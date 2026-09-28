@@ -266,7 +266,7 @@ These are used by everyone, so a careless edit breaks the whole team. Post in th
 
 `server/src/app.js` · `server/src/models/*` · `server/src/middleware/*` · `server/src/constants/*` · `server/src/utils/*` · `client/src/theme/*` · `client/src/components/*` · `client/src/api/http.js` · `client/src/context/*` · `client/src/constants/*` · any `package.json` · `AGENTS.md`
 
-Registry files (`server/src/routes/index.js`, `client/src/routes/AppRoutes.jsx`, `client/src/constants/navigation.js`) are the exception. Just **add your one line** in a feature PR, and don't reorder other people's lines.
+Registry files (`server/src/routes/index.js` for route mounting, `client/src/routes/AppRoutes.jsx` for page routing, `client/src/constants/navigation.js` for sidebar items) are the exception. **Add your one line** in your feature PR and don't reorder other people's lines. The **Scrum Master owns these files** and resolves any merge conflicts in them.
 
 If you change an enum in `server/src/constants/enums.js`, change `client/src/constants/enums.js` **in the same PR**.
 
@@ -567,24 +567,30 @@ A requirement is **Done** only when all of these are true:
 
 ## 10. Sprint 1 scope: 46 requirements, 121 marks
 
-**F0 Foundation (critical path, merge by Wed 30 Sep).** Nobody can build features cleanly until this is on `main`:
-monorepo + npm workspaces + root scripts · ESLint/Prettier/`.gitattributes` · env config + DB connect · `AppError`, `asyncHandler`, `errorHandler`, `validate` · `enums.js`/`rules.js` · `User` model + `requireAuth`/`requireRole` · seed skeleton (users) · client: theme, `http.js`, `AuthContext`, `ProtectedRoute`, `AppShell`, `PageLayout`, `DataTable`, `FilterBar`, `StatusChip`, `ConfirmDialog`, toasts.
+This is the **team split agreed by the Scrum Master**. Each person owns one vertical slice: its DB model(s), API routes and React pages (FE + BE + DB).
 
-| Module | Requirements | Marks | Needs first |
-|---|---|---|---|
-| M1 Auth | 1 login · 2 OTP password reset · 3 logout | 15 | F0 |
-| M2 Profile & notifications | 4 view profile · 5 notifications + mark read | 10 | M1 |
-| M3 Student directory (Coord/Admin) | 6 list + workflow status · 7 search · 8 filter · 9 open details · 10 activate/deactivate | 18 | M1 |
-| M4 Advisor management | 11 add advisor · 12 remove advisor · 13 advisor email · 14 assign/reassign advisor · 15 student sees advisor | 10 | M1 |
-| M5 Terms & course catalogue | 16–17 create/update term · 18–21 course CRUD · 128 CSV import | 14 | F0 |
-| M6 Course offerings & slots | 22 create · 23 view · 25 update · 26 delete · 27 publish/unpublish | 10 | M5 |
-| M7 Standard schedule groups | 28 create template · 29 update template · 30 assign normal students to a group | 6 | M6 |
-| M8 Student schedule views | 31 weekly schedule · 32 registered courses + hours · 33 course slot details · 34 eligible swap groups · 49 download/print | 13 | M7 |
-| M9 Advisor's student list | 50 list · 51 search · 52 filter · 53 open advising details | 8 | M3/M4 |
-| M10 Academic history | 54 history · 55 transcript by year · 56 transcript PDF · 61 failed/unattended as mandatory candidates | 11 | M5 + seed results |
-| M11 Preferences & wallet | 57 submit preferences · 58 advisor views preferences · 89 wallet + history | 6 | M1 |
+| # | Slice | Requirements | Marks | Depends on | Models owned |
+|---|---|---|---|---|---|
+| 1 | Auth core: login, password reset, logout **+ project foundation** | 1, 2, 3 | 15 | None. Build first; everyone is blocked on this | `User` (base + auth fields), `utils/email.js`, seed runner |
+| 2 | Profile, notifications, wallet | 4, 5, 89 | 12 | Person 1 | `Notification`, `WalletTransaction` |
+| 3 | Student directory: list, search, filter, select | 6, 7, 8, 9 | 16 | Person 1 | `services/workflow.service.js` |
+| 4 | Account & advisor admin: activate/deactivate, add/remove/assign advisor | 10, 11, 12, 13, 14, 15 | 12 | Person 3 (select-student flow) | `advisorProfile` logic (fields already in `User`) |
+| 5 | Terms & course catalogue: CRUD + CSV import | 16, 17, 18, 19, 20, 21, 128 | 14 | Person 1 | `AcademicTerm`, `Course` |
+| 6 | Course offerings: CRUD + publish/unpublish | 22, 23, 25, 26, 27 | 10 | Person 5 | `CourseOffering`, `Slot` |
+| 7 | Schedule templates + student schedule view | 28, 29, 30, 31 | 11 | Person 6 | `ScheduleTemplate`, `StudentSchedule`, `WeeklySchedule` component |
+| 8 | Registration details: registered courses, slots, group options, download | 32, 33, 34, 49 | 8 | Person 7 | none (reads `StudentSchedule`) |
+| 9 | Advisor's student list: list, search, filter, select | 50, 51, 52, 53 | 8 | Person 1 | none (queries `User`) |
+| 10 | Transcript & preferences | 54, 55, 56, 57, 58, 61 | 15 | Persons 9 and 7 | `CourseResult`, `SchedulingPreference` |
 
-- The Scrum Master assigns owners. Ideally the same person owns a module's back-end **and** front-end, so every requirement is finished end to end.
+**Build order:** Person 1 first (days 1–2). Once login and auth middleware are on `main`, Persons 2, 3, 5 and 9 start in parallel. Then 4 after 3 · 6 after 5 · 7 after 6 · 8 after 7 · 10 after 9 and 7.
+
+**Person 1 delivers in two PRs so others are unblocked as early as possible:**
+1. `chore/project-foundation` (**target Tue 29 Sep**): client + server skeleton, npm workspaces and root scripts, ESLint/Prettier/`.gitattributes`, env + DB connection, `AppError`/`asyncHandler`/`errorHandler`/`validate`, `enums.js`/`rules.js`, **model files for every §6.3 model** (fields only, so everyone shares the same shapes from day 1), `requireAuth`/`requireRole`, seed runner + seeded users, and the client theme, `http.js`, `AuthContext`, `ProtectedRoute`, `AppShell`, `PageLayout`, `DataTable`, `FilterBar`, `StatusChip`, `ConfirmDialog` and toasts.
+2. `feature/req-1-3-auth` (**target Wed 30 Sep**): login, logout, OTP password reset (API + pages), `utils/email.js`.
+
+**Don't wait on the chain (1 → 5 → 6 → 7 → 8 / 10).** Model shapes are fixed in §6, so downstream people build against **seed data**, not against the upstream person's screens. Upstream owners: push **seed data for your model first** (in `server/src/seed/data/<model>.js`), then build your CRUD screens. After the foundation PR, each slice owner owns their model files (validation, indexes, virtuals). Changes to someone else's model go through that owner.
+
+- Every slice is finished end to end by its owner. There's no separate "front-end person".
 - **If we must slip (max 5 requirements):** never slip Reqs 1–5 or 31 (5 marks each) or 6–9 (4 marks each). Slip the 2-mark items with the fewest dependents.
 - Remember that "Depends on" numbers after Req 24 in the sheet look shifted by one (see §12).
 
