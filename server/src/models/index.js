@@ -1,0 +1,12 @@
+// Importing this file registers every model with Mongoose (needed before populate/seed).
+export { User } from './User.js';
+export { Notification } from './Notification.js';
+export { AcademicTerm } from './AcademicTerm.js';
+export { Course } from './Course.js';
+export { CourseOffering } from './CourseOffering.js';
+export { Slot } from './Slot.js';
+export { ScheduleTemplate } from './ScheduleTemplate.js';
+export { StudentSchedule } from './StudentSchedule.js';
+export { CourseResult } from './CourseResult.js';
+export { SchedulingPreference } from './SchedulingPreference.js';
+export { WalletTransaction } from './WalletTransaction.js';
