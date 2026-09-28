@@ -84,7 +84,7 @@ export default function Sidebar({ onNavigate }) {
       <Box sx={{ flexGrow: 1 }} />
 
       <Typography variant="caption" sx={{ color: 'text.disabled', px: 1.5 }}>
-        ACL Winter 2026 · Team Shaylisoma
+        ACL Winter 2026
       </Typography>
     </Box>
   );

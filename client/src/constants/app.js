@@ -1,5 +1,5 @@
-export const APP_NAME = 'Shaylisoma';
-export const APP_TAGLINE = 'University schedule management';
+export const APP_NAME = 'Advisa';
+export const APP_TAGLINE = 'Advising, simplified.';
 export const TIMEZONE = 'Africa/Cairo';
 
 // Must match server/src/constants/rules.js

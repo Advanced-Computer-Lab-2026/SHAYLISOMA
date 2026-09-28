@@ -1,6 +1,6 @@
-# SHAYLISOMA — University Schedule Management System
+# Advisa — University Schedule Management System
 
-ACL Winter 2026 (CSEN 704 / DMET 706). MERN stack: MongoDB · Express · React · Node.js.
+*Advising, simplified.* Built by team SHAYLISOMA for ACL Winter 2026 (CSEN 704 / DMET 706). MERN stack: MongoDB · Express · React · Node.js.
 
 > The full graded README (motivation, screenshots, API references, tests …) is written in Sprint 2.
 > Team rules and conventions live in [`AGENTS.md`](AGENTS.md). Read it before your first commit.

@@ -2,7 +2,7 @@ import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import { keyframes } from '@emotion/react';
 import { motion } from 'motion/react';
-import { APP_NAME } from '../../constants/app';
+import { APP_NAME, APP_TAGLINE } from '../../constants/app';
 import { spring } from '../../motion';
 import { brandGradient } from '../../theme/tokens';
 import BrandMark from '../common/BrandMark';
@@ -183,7 +183,7 @@ export default function AuthLayout({ children }) {
               component="h2"
               sx={{ fontSize: { md: '2rem', lg: '2.5rem' }, fontWeight: 700, lineHeight: 1.15, letterSpacing: '-0.03em', maxWidth: 460 }}
             >
-              Every schedule, in one calm place.
+              {APP_TAGLINE}
             </Typography>
             <Typography sx={{ mt: 1.5, color: 'rgba(255,255,255,.78)', maxWidth: 420, fontSize: '1rem' }}>
               Advising, course offerings and weekly schedules for students, advisors and coordinators.
