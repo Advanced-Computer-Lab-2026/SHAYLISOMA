@@ -651,57 +651,34 @@ A requirement is **Done** only when all of these are true:
 
 ---
 
-## 10. Sprint 1 plan: 46 requirements, 121 marks, 12 days
+## 10. Sprint 1 scope: 46 requirements, 121 marks
 
-### 10.1 Balanced split
+This is the **team split agreed by the Scrum Master**. Each person owns one vertical slice: its DB model(s), API routes and React pages (FE + BE + DB).
 
-Each person owns one vertical slice (model(s) + API + React pages + seed data) and finishes it end to end. Slices are balanced by **effort points** (1 = an hour or two, 5 = two days), not by marks: the grade is shared, but the workload must be fair. Every slice lands at **13–15 points**, and every person has real work on day 1 without waiting for anyone.
+| # | Slice | Requirements | Marks | Depends on | Models owned |
+|---|---|---|---|---|---|
+| 1 | Auth core: login, password reset, logout **+ project foundation** | 1, 2, 3 | 15 | None. Build first; everyone is blocked on this | `User` (base + auth fields), `utils/email.js`, seed runner |
+| 2 | Profile, notifications, wallet | 4, 5, 89 | 12 | Person 1 | `Notification`, `WalletTransaction` |
+| 3 | Student directory: list, search, filter, select | 6, 7, 8, 9 | 16 | Person 1 | `services/workflow.service.js` |
+| 4 | Account & advisor admin: activate/deactivate, add/remove/assign advisor | 10, 11, 12, 13, 14, 15 | 12 | Person 3 (select-student flow) | `advisorProfile` logic (fields already in `User`) |
+| 5 | Terms & course catalogue: CRUD + CSV import | 16, 17, 18, 19, 20, 21, 128 | 14 | Person 1 | `AcademicTerm`, `Course` |
+| 6 | Course offerings: CRUD + publish/unpublish | 22, 23, 25, 26, 27 | 10 | Person 5 | `CourseOffering`, `Slot` |
+| 7 | Schedule templates + student schedule view | 28, 29, 30, 31 | 11 | Person 6 | `ScheduleTemplate`, `StudentSchedule`, `WeeklySchedule` component |
+| 8 | Registration details: registered courses, slots, group options, download | 32, 33, 34, 49 | 8 | Person 7 | none (reads `StudentSchedule`) |
+| 9 | Advisor's student list: list, search, filter, select | 50, 51, 52, 53 | 8 | Person 1 | none (queries `User`) |
+| 10 | Transcript & preferences | 54, 55, 56, 57, 58, 61 | 15 | Persons 9 and 7 | `CourseResult`, `SchedulingPreference` |
 
-| # | Slice | Requirements | Effort | Marks | Owns | Day-1 task (no blockers) |
-|---|---|---|---|---|---|---|
-| 1 | **Platform & sign-in**: server foundation, login, logout | 1, 3 | 14 | 10 | Server skeleton, `User` model, all §6.3 model files, auth middleware, seed runner + admin/coordinator seed | Server foundation PR |
-| 2 | **Account recovery & student self-service**: OTP reset, notifications, preferences, wallet | 2, 5, 57, 58, 89 | 14 | 16 | `utils/email.js`, `Notification`, `SchedulingPreference`, `WalletTransaction` | Email util + OTP/email HTML templates; notification & wallet seed |
-| 3 | **Student directory & workflow** (Coordinator/Admin) | 6, 7, 8, 9, 10 | 13 | 18 | `services/workflow.service.js`, student seed | Seed 10 advising + ≥10 normal students (§11); list/filter query builder |
-| 4 | **Advisor workspace**: manage advisors + advisor's student list | 11, 12, 13, 14, 50, 51, 52, 53 | 13 | 16 | `advisorProfile` logic, advisor seed | Seed 5 advisors + assignments; add/remove email templates |
-| 5 | **Terms & course catalogue** + CSV import | 16, 17, 18, 19, 20, 21, 128 | 15 | 14 | `AcademicTerm`, `Course`, CSV import service | Turn the curriculum tab into `courses.csv` + CSV validator; the seed reuses the import |
-| 6 | **Course offerings & slots** | 22, 23, 25, 26 | 14 | 8 | `CourseOffering`, `Slot` | Seed Winter 2026/2027 offerings + slots using the real day-slot times |
-| 7 | **Publishing & standard schedule groups** | 27, 28, 29, 30 | 13 | 8 | `ScheduleTemplate`, `StudentSchedule` | Seed templates (≥ 2 groups with identical course sets per major/semester); group-assignment logic |
-| 8 | **Student schedule views** | 31, 32, 33, 34, 49 | 13 | 13 | `WeeklySchedule` component, schedule read APIs | Build `WeeklySchedule` from mock data; exact course-set matching for Req 34 |
-| 9 | **Design system, app shell & profile** | 4, 15 | 14 | 7 | `client/` foundation: theme, motion, `AppShell`, `AuthLayout`, shared components | Client foundation PR |
-| 10 | **Academic history & transcript** | 54, 55, 56, 61 | 14 | 11 | `CourseResult`, result seed | Seed course results (passed/failed/unattended/in-progress); remaining-courses calculation |
+**Build order:** Person 1 first (days 1–2). Once login and auth middleware are on `main`, Persons 2, 3, 5 and 9 start in parallel. Then 4 after 3 · 6 after 5 · 7 after 6 · 8 after 7 · 10 after 9 and 7.
 
-> **Scrum Master:** give slice 9 to the teammate with the strongest front-end eye. It sets the look of the whole app and is what the Sprint 2 UI/UX marks depend on.
+**Person 1 delivers in two PRs so others are unblocked as early as possible:**
+1. `chore/project-foundation` (**target Tue 29 Sep**): client + server skeleton, npm workspaces and root scripts, ESLint/Prettier/`.gitattributes`, env + DB connection, `AppError`/`asyncHandler`/`errorHandler`/`validate`, `enums.js`/`rules.js`, **model files for every §6.3 model** (fields only, so everyone shares the same shapes from day 1), `requireAuth`/`requireRole`, seed runner + seeded users, and the client theme, `http.js`, `AuthContext`, `ProtectedRoute`, `AppShell`, `PageLayout`, `DataTable`, `FilterBar`, `StatusChip`, `ConfirmDialog`, toasts and the motion primitives (§7.5).
+2. `feature/req-1-3-auth` (**target Wed 30 Sep**): login, logout, OTP password reset (API + pages), `utils/email.js`.
 
-### 10.2 Why this split works
+**Don't wait on the chain (1 → 5 → 6 → 7 → 8 / 10).** Model shapes are fixed in §6, so downstream people build against **seed data**, not against the upstream person's screens. Upstream owners: push **seed data for your model first** (in `server/src/seed/data/<model>.js`), then build your CRUD screens. After the foundation PR, each slice owner owns their model files (validation, indexes, virtuals). Changes to someone else's model go through that owner.
 
-- **Two foundations in parallel, not one bottleneck.** Person 1 builds `server/` while Person 9 builds `client/`. They touch different folders, so there are no conflicts, and both are ready by Wed 30 Sep.
-- **The dependency chain is cut.** All model files ship in Person 1's foundation PR, and each owner seeds their data first, so every slice builds against seed data instead of waiting for someone else's screens.
-- **Same feature, same person.** Coordinator and advisor student lists are nearly identical (Reqs 6–9 vs 50–53), so they share one `students` API: Person 3 builds it, Person 4 adds the advisor scope. The profile page (Req 4) and "view my advisor" (Req 15) sit with the design-system owner because the profile is the showcase page for `DetailsCard` and `StatCard`.
-- **Related rules stay together.** Unpublishing (Req 27) is blocked when it would break a schedule, so it lives with the person who owns schedules.
-
-### 10.3 Timeline
-
-| When | Milestone |
-|---|---|
-| **Tue 29 Sep** | Day 1. P1 opens the server-foundation PR, P9 opens the client-foundation PR, everyone else does their day-1 task on their own branch. Everyone sets up Node + their own Atlas database |
-| **Wed 30 Sep** | Both foundations merged. P9's shared components (`DataTable`, `FilterBar`, `StatusChip`, `ConfirmDialog`, motion primitives) follow by Thu |
-| Thu 1 Oct | Weekly report 1. P1's login/logout merged. Everyone building their slice's **API first** |
-| **Sat 3 Oct** | Checkpoint: every slice's API merged and tested in Postman |
-| Sun 4 – Tue 6 Oct | Front-end pages for every slice. Tue 6 = complaints deadline, so the Scrum Master checks progress daily |
-| **Wed 7 Oct, 23:59** | **Code freeze**: every Sprint 1 PR merged |
-| Thu 8 Oct | Weekly report 2. **Cross-testing**: each person tests their buddy's slice on a fresh clone + fresh seed and files bugs |
-| Fri 9 Oct | Fixes only. Final seed check, README notes (features, routes) |
-| Sat 10 Oct | Buffer. Nothing merges after 20:00. Deadline 23:59 |
-
-**Buddies** (review each other's PRs and cross-test each other's slices): 1 ↔ 2 · 3 ↔ 4 · 5 ↔ 6 · 7 ↔ 8 · 9 ↔ 10. Shared-file PRs are also reviewed by the Scrum Master.
-
-### 10.4 Rules for the plan
-
-- After the foundation PR, each slice owner owns their model files (validation, indexes, virtuals). Changes to someone else's model go through that owner.
-- Upstream owners push **seed data for their model first** (`server/src/seed/data/<model>.js`), then build their screens.
-- Blocked for more than half a day? Say so in the team chat immediately. Don't wait for the next meeting.
-- **If we must slip (max 5 requirements):** never slip Reqs 1–5 or 31 (5 marks each) or 6–9 (4 marks each). Slip 2-mark items with the fewest dependents.
-- "Depends on" numbers after Req 24 in the sheet look shifted by one (see §12).
+- Every slice is finished end to end by its owner. There's no separate "front-end person".
+- **If we must slip (max 5 requirements):** never slip Reqs 1–5 or 31 (5 marks each) or 6–9 (4 marks each). Slip the 2-mark items with the fewest dependents.
+- Remember that "Depends on" numbers after Req 24 in the sheet look shifted by one (see §12).
 
 ---
 
