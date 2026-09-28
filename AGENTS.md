@@ -25,17 +25,18 @@ This file is the **single source of truth** for how our team builds this project
 You are helping **one member of a 10-person student team**. They will run your code, commit it under their own name, and may be **tested individually by a TA** on it. Follow these rules in every answer:
 
 1. **This file overrides your defaults.** The stack, folder layout, naming, API format and UI theme below are already decided. Don't propose alternatives (TypeScript, Next.js, Tailwind, Redux, another UI kit, a different folder structure) unless the student explicitly asks for a comparison.
-2. **No new dependencies.** Use only the packages listed in §3. If something really needs a new package, say so and tell the student to get team approval first.
-3. **Use the data dictionary (§6) exactly**: same model names, field names and enum values. If a task needs a new model, field or enum value, write `⚠️ NEW FIELD — needs team agreement`, explain why, and let the student decide. Don't add it silently.
-4. **Stay in scope.** Change only the files needed for the requirement being worked on. Shared files (§5.4) need a separate small PR, so flag the change instead of making it.
-5. **You can't see the repo? Ask.** If you're a web chatbot, ask the student to paste the relevant existing files (model, route, page) instead of guessing what they contain.
-6. **Business rules come from the requirements sheet.** Cite the requirement number (e.g. "Req 25") when you implement a rule. If a rule is unclear, say so and suggest asking our Product Manager (TA). Don't invent behaviour.
-7. **Git safety.** Never run or suggest any of these:
+2. **Use the versions we actually run:** Express 5, Mongoose 9, React 19, MUI 9, React Router 7, Zod 4, `motion` (not `framer-motion`). Much online code is for older versions. In particular: no `asyncHandler`, no MUI system props (use `sx`), `returnDocument: 'after'` instead of `new: true`, and `slotProps` instead of `InputProps`/`inputProps`.
+3. **No new dependencies.** Use only the packages listed in §3. If something really needs a new package, say so and tell the student to get team approval first.
+4. **Use the data dictionary (§6) exactly**: same model names, field names and enum values. If a task needs a new model, field or enum value, write `⚠️ NEW FIELD — needs team agreement`, explain why, and let the student decide. Don't add it silently.
+5. **Stay in scope.** Change only the files needed for the requirement being worked on. Shared files (§5.4) need a separate small PR, so flag the change instead of making it.
+6. **You can't see the repo? Ask.** If you're a web chatbot, ask the student to paste the relevant existing files (model, route, page) instead of guessing what they contain.
+7. **Business rules come from the requirements sheet.** Cite the requirement number (e.g. "Req 25") when you implement a rule. If a rule is unclear, say so and suggest asking our Product Manager (TA). Don't invent behaviour.
+8. **Git safety.** Never run or suggest any of these:
    `git push --force` / `-f` · `git push origin main` · `git switch -C` / `git checkout -B` · `git reset --hard` on a pushed branch · `git rebase` on a pushed branch · `git clean -fd` · deleting someone else's branch · committing `.env`.
    Explain what each git command does before the student runs it. If the student is confused about repo state, ask for their `git status` output first.
-8. **Explain the code you write.** End each answer with a short explanation the student could give a TA during an evaluation.
-9. **Security basics, always:** hash passwords with `bcryptjs`, never return `passwordHash` or OTP fields, validate every request body, enforce roles **on the server** (hiding a button is not access control), and never log secrets.
-10. **Tag requirement numbers in code.** Put a `// REQ-18` comment above the route and the page/component that implements Req 18, so anyone can find a requirement quickly during evaluation.
+9. **Explain the code you write.** End each answer with a short explanation the student could give a TA during an evaluation.
+10. **Security basics, always:** hash passwords with `bcryptjs`, never return `passwordHash` or OTP fields, validate every request body, enforce roles **on the server** (hiding a button is not access control), and never log secrets.
+11. **Tag requirement numbers in code.** Put a `// REQ-18` comment above the route and the page/component that implements Req 18, so anyone can find a requirement quickly during evaluation.
 
 ---
 
@@ -117,7 +118,7 @@ SHAYLISOMA/
 │       ├── services/         ← course.service.js     (business rules + DB access)
 │       ├── validators/       ← course.validators.js  (zod schemas)
 │       ├── middleware/       ← auth.js, validate.js, errorHandler.js, upload.js
-│       ├── utils/            ← AppError.js, asyncHandler.js, email.js, pagination.js
+│       ├── utils/            ← AppError.js, query.js (search/paginate), token.js, email.js
 │       └── seed/             ← seed.js + data/*.js  (evaluation data, see §11)
 └── client/
     └── src/
@@ -185,10 +186,11 @@ export default router;
 
 ```js
 // server/src/controllers/course.controller.js
-export const createCourse = asyncHandler(async (req, res) => {
+// Express 5 catches errors thrown in async handlers by itself: no try/catch, no asyncHandler.
+export async function createCourse(req, res) {
   const course = await courseService.createCourse(req.body);
   res.status(201).json({ data: course, message: 'Course created' });
-});
+}
 ```
 
 ```js
@@ -205,7 +207,8 @@ export async function createCourse(input) {
 
 - Base path `/api`. Resources are plural kebab-case: `/api/courses`, `/api/course-offerings`, `/api/academic-terms`, `/api/users`.
 - CRUD maps to `GET` / `POST` / `PATCH` / `DELETE`. A **state-changing action** that isn't CRUD uses `POST /api/<resource>/:id/<verb>`, e.g. `POST /api/course-offerings/:id/publish`.
-- List endpoints take query params: `?search=&major=CS&page=1&limit=20&sort=-updatedAt`. Default `limit` is 20.
+- List endpoints take query params: `?search=&major=CS&page=1&limit=20&sort=-updatedAt`. Default `limit` is 20. Use the helpers in `utils/query.js`: `searchFilter(search, ['fullName', 'email'])` and `paginate(Model, filter, { query, sortable })`, which returns `{ data, meta }` ready for `res.json()`.
+- Validated input: `req.body` (replaced with the parsed data) and `req.valid.query` / `req.valid.params`. **Express 5 makes `req.query` read-only**, so never assign to it.
 - **Success:** `{ data, message? }`. Lists: `{ data: [...], meta: { page, limit, total } }`.
 - **Error:** `{ message, errors?: [{ field, message }] }`, always thrown as `new AppError(status, message)` and formatted by the central `errorHandler`.
 - Status codes: `200` ok · `201` created · `400` invalid input · `401` not logged in · `403` wrong role or not your data · `404` not found · `409` conflict (duplicate, capacity full, deadline passed, invalid state).
@@ -227,7 +230,7 @@ export async function createCourse(input) {
 const slot = await Slot.findOneAndUpdate(
   { _id: slotId, $expr: { $lt: ['$assignedCount', '$capacity'] } },
   { $inc: { assignedCount: 1 } },
-  { new: true },
+  { returnDocument: 'after' }, // Mongoose 9: `new: true` is deprecated
 );
 if (!slot) throw new AppError(409, 'This slot is full');
 ```
@@ -242,7 +245,11 @@ Multi-document changes (swaps and slot changes in Sprint 2) use a Mongoose trans
 - Data loading uses the shared `useFetch` hook, so every page handles `loading` / `error` / empty the same way.
 - Who is logged in comes from `AuthContext` (`user`, `login`, `logout`), loaded from `GET /api/auth/me`.
 - Routes are guarded with `<ProtectedRoute roles={[ROLES.ADMIN]}>`. Each role's sidebar items live in `constants/navigation.js`.
-- Show enum values through `constants/labels.js` (`'READY_FOR_STUDENT_REVIEW'` → "Ready for Student Review"). Never hard-code display strings for statuses.
+- Show enum values through `constants/labels.js` (`labelFor('READY_FOR_STUDENT_REVIEW')` → "Ready for Student Review"; `optionsFor(MAJORS)` for selects). Never hard-code display strings for statuses.
+- Toasts: `const toast = useToast(); toast.success('Course created'); toast.error(error);`. Show server field errors under inputs with `error.fieldErrors` (an `ApiError` from `http.js`).
+- **MUI 9 has no "system props".** Styling props like `color="text.secondary"`, `mt={2}`, `alignItems="center"` on `Typography`, `Stack` or `Box` are **silently ignored or leak into the HTML**. Always use `sx`: `<Typography variant="body2" sx={{ color: 'text.secondary', mt: 1 }}>`. Component props (`variant`, `direction`, `spacing`, `noWrap`) are fine.
+- Import icons by path (`import AddRounded from '@mui/icons-material/AddRounded'`), never from the package root, or the dev server gets slow.
+- Look at `/design-system` (dev only, in the sidebar) before building a page. It shows every shared component with working code in `features/system/pages/DesignSystemPage.jsx`.
 
 ```jsx
 // REQ-19
@@ -454,7 +461,8 @@ UI/UX is graded in Sprint 2 on **consistency, professional look, feedback, rever
 | `h4` | 28 / 36 / 700, letter-spacing −0.02em | Login headline, dashboard greeting |
 | `h5` | 22 / 30 / 600, −0.01em | Page titles (`PageLayout`) |
 | `h6` | 18 / 26 / 600 | Card and section titles |
-| `subtitle2` | 13 / 20 / 600, uppercase, +0.06em | Overlines, table group headers |
+| `subtitle2` | 14 / 20 / 600 | Emphasised small labels |
+| `overline` | 12 / 20 / 600, uppercase, +0.06em | Section labels (sidebar "MENU"), table group headers |
 | `body1` / `body2` | 15 / 24 / 400 · 14 / 20 / 400 | Body text / tables and forms |
 | `caption` | 12 / 16 / 500 | Meta info, timestamps |
 
@@ -671,8 +679,8 @@ This is the **team split agreed by the Scrum Master**. Each person owns one vert
 **Build order:** Person 1 first (days 1–2). Once login and auth middleware are on `main`, Persons 2, 3, 5 and 9 start in parallel. Then 4 after 3 · 6 after 5 · 7 after 6 · 8 after 7 · 10 after 9 and 7.
 
 **Person 1 delivers in two PRs so others are unblocked as early as possible:**
-1. `chore/project-foundation` (**target Tue 29 Sep**): client + server skeleton, npm workspaces and root scripts, ESLint/Prettier/`.gitattributes`, env + DB connection, `AppError`/`asyncHandler`/`errorHandler`/`validate`, `enums.js`/`rules.js`, **model files for every §6.3 model** (fields only, so everyone shares the same shapes from day 1), `requireAuth`/`requireRole`, seed runner + seeded users, and the client theme, `http.js`, `AuthContext`, `ProtectedRoute`, `AppShell`, `PageLayout`, `DataTable`, `FilterBar`, `StatusChip`, `ConfirmDialog`, toasts and the motion primitives (§7.5).
-2. `feature/req-1-3-auth` (**target Wed 30 Sep**): login, logout, OTP password reset (API + pages), `utils/email.js`.
+1. `chore/project-foundation` (**target Tue 29 Sep**), which **also delivers Reqs 1 and 3 (login + logout)** because nobody can test a protected API without logging in: client + server skeleton, npm workspaces and root scripts, ESLint/Prettier/`.gitattributes`, env + DB connection, `AppError`/`errorHandler`/`validate`, `enums.js`/`rules.js`, **model files for every §6.3 model** (fields only, so everyone shares the same shapes from day 1), `requireAuth`/`requireRole`, seed runner + seeded users, and the client theme, `http.js`, `AuthContext`, `ProtectedRoute`, `AppShell`, `PageLayout`, `DataTable`, `FilterBar`, `StatusChip`, `ConfirmDialog`, toasts and the motion primitives (§7.5).
+2. `feature/req-2-password-reset` (**target Wed 30 Sep**): OTP password reset (API + pages) and `utils/email.js` (Person 4 reuses it for Req 13).
 
 **Don't wait on the chain (1 → 5 → 6 → 7 → 8 / 10).** Model shapes are fixed in §6, so downstream people build against **seed data**, not against the upstream person's screens. Upstream owners: push **seed data for your model first** (in `server/src/seed/data/<model>.js`), then build your CRUD screens. After the foundation PR, each slice owner owns their model files (validation, indexes, virtuals). Changes to someone else's model go through that owner.
 
