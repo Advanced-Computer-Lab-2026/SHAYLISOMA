@@ -78,6 +78,8 @@ You are helping **one member of a 10-person student team**. They will run your c
 | Database | MongoDB Atlas with Mongoose |
 | Front-end | React with Vite, **JavaScript (`.jsx`)**, React Router |
 | UI kit | **MUI (`@mui/material`)** + `@mui/icons-material`, `@mui/x-date-pickers`, `notistack` for toasts |
+| Motion | **`motion`** (Framer Motion; `import { motion, AnimatePresence } from 'motion/react'`), used only through `client/src/motion/` (§7.5) |
+| Font | `@fontsource-variable/inter` (bundled locally, so it works on the evaluation laptop even without internet) |
 | HTTP client | `axios` (one shared instance, see §5.3) |
 | Auth | `jsonwebtoken` in an **httpOnly cookie**, `bcryptjs`, `cookie-parser` |
 | Validation | `zod` (server request bodies/queries) |
@@ -120,7 +122,8 @@ SHAYLISOMA/
 └── client/
     └── src/
         ├── main.jsx  App.jsx
-        ├── theme/            ← theme.js (the ONLY place colours/fonts are defined)
+        ├── theme/            ← tokens.js + theme.js (the ONLY place colours/fonts/shadows are defined)
+        ├── motion/           ← tokens.js, variants.js, MotionProvider, PageTransition, Stagger … (§7.5)
         ├── api/              ← http.js (axios instance)
         ├── context/          ← AuthContext.jsx
         ├── hooks/            ← useFetch.js, useDebounce.js
@@ -264,7 +267,7 @@ export default function CourseCatalogPage() {
 
 These are used by everyone, so a careless edit breaks the whole team. Post in the team chat when you open a PR that touches them:
 
-`server/src/app.js` · `server/src/models/*` · `server/src/middleware/*` · `server/src/constants/*` · `server/src/utils/*` · `client/src/theme/*` · `client/src/components/*` · `client/src/api/http.js` · `client/src/context/*` · `client/src/constants/*` · any `package.json` · `AGENTS.md`
+`server/src/app.js` · `server/src/models/*` · `server/src/middleware/*` · `server/src/constants/*` · `server/src/utils/*` · `client/src/theme/*` · `client/src/motion/*` · `client/src/components/*` · `client/src/api/http.js` · `client/src/context/*` · `client/src/constants/*` · any `package.json` · `AGENTS.md`
 
 Registry files (`server/src/routes/index.js` for route mounting, `client/src/routes/AppRoutes.jsx` for page routing, `client/src/constants/navigation.js` for sidebar items) are the exception. **Add your one line** in your feature PR and don't reorder other people's lines. The **Scrum Master owns these files** and resolves any merge conflicts in them.
 
@@ -428,22 +431,45 @@ WalletTransaction                                            // Req 89
 
 UI/UX is graded in Sprint 2 on **consistency, professional look, feedback, reversible navigation, and design for errors**. We get those marks for free if everyone uses the same shared pieces from day one.
 
-### 7.1 Theme (`client/src/theme/theme.js` is the only place these are defined)
+**Design direction: calm, precise, alive.** It's a scheduling tool staff use all day, so it has to feel fast and trustworthy first. Delight comes from polish (smooth transitions, crisp typography, soft depth, tactile hover states), never from decoration that slows people down. The login page and the weekly schedule are our two "wow" screens; everything else is quietly excellent.
+
+### 7.1 Design tokens (`client/src/theme/`: `tokens.js` holds the values, `theme.js` builds the MUI theme from them)
+
+**Colour.** Every text/background pair below was checked against WCAG AA (≥ 4.5:1).
 
 | Token | Value | Use |
 |---|---|---|
-| `primary.main` | `#1E3A5F` (navy) | App bar, primary buttons, links, active nav item |
-| `secondary.main` | `#0F766E` (teal) | Secondary highlights, selected tabs |
-| `background.default` | `#F5F7FA` | Page background |
-| `background.paper` | `#FFFFFF` | Cards, tables, dialogs |
-| `text.primary` / `text.secondary` | `#1F2937` / `#6B7280` | Body / helper text |
-| `success` / `warning` / `error` / `info` | MUI defaults | Status only (see 7.4) |
-| Font | **Inter** (Google Fonts), fallback `Roboto, Arial, sans-serif` | Everything |
-| `shape.borderRadius` | `8` | Cards, inputs, buttons |
-| Buttons | `textTransform: 'none'`, `disableElevation` | Sentence-case labels |
-| Spacing | 8px grid, use `sx={{ p: 2, mb: 3 }}` | Never raw px values |
+| `primary` 50 / 100 / 200 / 500 / **700 (main)** / 800 / 900 | `#EEF3F9` / `#D6E2F0` / `#ADC4E0` / `#2F5F99` / **`#1E3A5F`** / `#162B47` / `#0E1C2F` | Brand navy. `main` for primary buttons, active nav, headings accents; `500` for links; `50`/`100` for selected rows and hover fills |
+| `secondary` light / **main** / dark | `#14B8A6` / **`#0F766E`** / `#115E59` | Teal accent: selected tabs, progress, highlights. Use sparingly |
+| `brandGradient` | `linear-gradient(135deg, #1E3A5F 0%, #2F5F99 55%, #0F766E 100%)` | Login hero panel and the sidebar logo mark **only** |
+| `background.default` / `paper` | `#F6F8FB` / `#FFFFFF` | Page / surfaces |
+| `divider` | `#E5E7EB` | Borders, table lines |
+| `text.primary` / `secondary` / `disabled` | `#111827` / `#4B5563` / `#9CA3AF` | Body / helper / disabled |
+| `success` / `warning` / `error` / `info` (main) | `#15803D` / `#B45309` / `#B91C1C` / `#1D4ED8` | Solid buttons and icons only; status pills use the soft pairs in §7.4 |
 
-Light mode only. **Never hard-code colours, fonts or pixel sizes in a component.** Use `theme.palette.*`, typography variants and spacing units.
+**Typography.** Inter Variable. Numbers in tables, IDs and credit hours use `fontVariantNumeric: 'tabular-nums'`.
+
+| Variant | Size / line height / weight | Use |
+|---|---|---|
+| `h4` | 28 / 36 / 700, letter-spacing −0.02em | Login headline, dashboard greeting |
+| `h5` | 22 / 30 / 600, −0.01em | Page titles (`PageLayout`) |
+| `h6` | 18 / 26 / 600 | Card and section titles |
+| `subtitle2` | 13 / 20 / 600, uppercase, +0.06em | Overlines, table group headers |
+| `body1` / `body2` | 15 / 24 / 400 · 14 / 20 / 400 | Body text / tables and forms |
+| `caption` | 12 / 16 / 500 | Meta info, timestamps |
+
+**Shape, depth and spacing**
+
+| Token | Value |
+|---|---|
+| Radius | `8` for inputs/buttons · `12` for cards/dialogs · `999` for chips/avatars |
+| Shadows | `xs 0 1px 2px rgba(16,24,40,.05)` · `sm 0 1px 3px rgba(16,24,40,.08), 0 1px 2px rgba(16,24,40,.04)` · `md 0 6px 16px -4px rgba(16,24,40,.10)` · `lg 0 16px 40px -8px rgba(16,24,40,.18)` |
+| Cards | `elevation={0}`, 1px `divider` border + shadow `xs`; interactive cards lift to `md` on hover |
+| Focus ring | `0 0 0 3px rgba(47,95,153,.35)` on every focusable element. Never remove outlines |
+| Spacing | 8px grid via `sx={{ p: 2, mb: 3 }}`. Page padding `3`, card padding `2.5`, gap between cards `2` |
+| Buttons | `textTransform: 'none'`, `disableElevation`, weight 600, height 40 (medium) / 32 (small) |
+
+Light mode only. **Never hard-code colours, fonts, shadows or pixel sizes in a component.** Use `theme.palette.*`, typography variants, `theme.shadows`/tokens and spacing units.
 
 ### 7.2 Layout and shared components (built once, used everywhere)
 
@@ -457,7 +483,15 @@ Light mode only. **Never hard-code colours, fonts or pixel sizes in a component.
 | `ConfirmDialog` | **Required** before any destructive or irreversible action: delete, deactivate, remove advisor, unpublish, process, reopen. |
 | `StatusChip` | The only way to display any status (see 7.4). |
 | `WeeklySchedule` | Sat–Thu × 5 day slots grid. Lecture / tutorial / lab use different tints of primary. Empty days are labelled **Day off** (Req 31). Has a print/download button (Req 49). |
-| `EmptyState`, `LoadingState`, `ErrorState` | Every page shows one of these instead of a blank area. |
+| `EmptyState`, `LoadingState`, `ErrorState` | Every page shows one of these instead of a blank area. `LoadingState` uses MUI `Skeleton` shaped like the real content (table rows, cards); spinners are only for buttons. |
+| `AuthLayout` | Split screen for login / forgot / reset password: left = brand panel (`brandGradient`, slowly drifting soft shapes, a floating mini week-grid illustration, app name + one-line tagline); right = centred form card. Below 900px the brand panel collapses into a header strip. |
+| `StatCard` | Icon + label + big number (`AnimatedNumber`) + optional trend/sub-label. Used on dashboards and profile (credit hours, wallet balance, pending items). |
+
+**What makes it feel premium** (every shared component does these; features get them for free):
+- Tables: sticky header, 52px rows, row hover `primary.50`, selected row with a 3px `primary.main` left bar, zebra striping **off**, and a sticky toolbar with a result count ("24 students").
+- Inputs: outlined, label always visible, helper text reserves its line so the form never jumps when an error appears.
+- Empty states: a small line icon, one sentence of what's missing, and the action that fixes it ("No offerings yet · **Add offering**").
+- Consistent iconography: `@mui/icons-material` **Rounded** variants only (e.g. `EventNoteRounded`), 20px in tables and buttons, 24px in navigation.
 
 ### 7.3 UX rules (these map directly to the graded UX criteria)
 
@@ -472,14 +506,66 @@ Light mode only. **Never hard-code colours, fonts or pixel sizes in a component.
 
 ### 7.4 Status colours (`StatusChip` mapping, same everywhere)
 
-| Colour | Statuses |
+`StatusChip` is a **soft pill**: tinted background, dark text of the same hue, and a 6px dot before the label. Colour is never the only signal; the label is always there.
+
+| Tone | Background / text | Statuses |
+|---|---|---|
+| Neutral | `#F3F4F6` / `#374151` | Not Started, Draft, Withdrawn, Expired, Cancelled, Unpublished |
+| Info | `#DBEAFE` / `#1E40AF` | Ready for Student Review, Swap Request Open, Open |
+| Warning | `#FEF3C7` / `#92400E` | Pending, Change Request Pending, Pending Approval, Awaiting Payment Choice, Deferred to Next Installment |
+| Success | `#DCFCE7` / `#166534` | Schedule Assigned, Ready to Process, Processed, Swap Completed, Completed, Approved, Accepted, Paid, Published, Active, Good Standing |
+| Error | `#FEE2E2` / `#991B1B` | Rejected, Failed, Inactive, Probation |
+| Special | `#EDE9FE` / `#5B21B6` | Reopened, Refunded |
+
+Weekly schedule blocks use the same idea: Lecture = primary soft (`#D6E2F0` / `#162B47`), Tutorial = teal soft (`#CCFBF1` / `#115E59`), Lab = special soft (`#EDE9FE` / `#5B21B6`), each with a 3px left border in the strong colour.
+
+### 7.5 Motion design system
+
+Motion explains what happened: where something came from, what changed, what's clickable. It is **fast, subtle and never in the way**. All motion comes from `client/src/motion/`; features never write their own `transition` numbers.
+
+**Tokens (`motion/tokens.js`)**
+
+```js
+export const duration = { fast: 0.15, base: 0.22, slow: 0.32, hero: 0.6 };        // seconds
+export const ease = {
+  standard: [0.2, 0, 0, 1],   // most UI: quick start, soft landing
+  exit: [0.4, 0, 1, 1],       // leaving the screen
+};
+export const spring = {
+  snappy: { type: 'spring', stiffness: 520, damping: 38 },   // indicators, toggles, badges (no visible bounce)
+  soft: { type: 'spring', stiffness: 260, damping: 30 },     // cards, larger surfaces
+};
+```
+
+The MUI theme uses the same numbers (`transitions.duration.shorter = 150`, `standard = 220`, `easing.easeOut = 'cubic-bezier(0.2, 0, 0, 1)'`), so MUI's own menus, dialogs and tooltips feel identical to our motion.
+
+**Primitives (use these, not raw `motion.div` in features)**
+
+| Primitive | What it does |
 |---|---|
-| Grey (`default`) | Not Started, Draft, Withdrawn, Expired, Cancelled, Unpublished |
-| Blue (`info`) | Ready for Student Review, Swap Request Open, Open |
-| Amber (`warning`) | Pending, Change Request Pending, Pending Approval, Awaiting Payment Choice, Deferred to Next Installment |
-| Green (`success`) | Schedule Assigned, Ready to Process, Processed, Swap Completed, Completed, Approved, Accepted, Paid, Published, Active, Good Standing |
-| Red (`error`) | Rejected, Failed, Inactive, Probation |
-| Purple (`secondary`) | Reopened, Refunded |
+| `<MotionProvider>` | Wraps the app in `<MotionConfig reducedMotion="user">`. Users with *reduce motion* enabled get instant changes |
+| `<PageTransition>` | Route change: content fades in and rises 8px (`base`); old page fades out (`fast`). Wired once in `AppShell` with `AnimatePresence mode="wait"` keyed on the path |
+| `<Stagger>` + `<StaggerItem>` | Children fade-up one after another (0.04s apart, first 12 items only). For card grids and first table load |
+| `<FadeIn>` / `<ScaleIn>` | Single element entrance (`base`) |
+| `<AnimatedNumber value>` | Counts up to a number on mount / change (`slow`). For `StatCard`, credit hours, wallet balance |
+| `<HoverLift>` | Interactive cards: `y: -2` + shadow `md` on hover, `scale: 0.98` on press (`snappy`) |
+| `shake` variant | Horizontal shake (x: 0 → −8 → 8 → −4 → 4 → 0, 0.35s) for a rejected form: wrong password, invalid OTP |
+
+**Signature moments (where the "wow" lives)**
+
+1. **Login:** the brand panel's soft shapes drift slowly (CSS, 20–30s loops), the mini week-grid's blocks settle in one by one, and the form card fades up. Wrong password → the card shakes and the error slides in under the field. Success → the button shows a check, then a page transition into the app.
+2. **App shell:** the active-nav pill **slides** between items (`layoutId="nav-pill"`, `snappy`). The notification badge pops when the count rises, and the bell wiggles once. Tabs share a sliding underline the same way.
+3. **Weekly schedule:** day columns stagger in, course blocks scale in from 0.96, hovering a block lifts it and shows room/instructor, and switching week/list view crossfades.
+4. **Status changes:** when an action changes a status, the `StatusChip` crossfades to the new colour and a success toast confirms it.
+5. **Dashboards and profile:** `StatCard` numbers count up; cards stagger in on first load.
+
+**Rules**
+- Animate only `transform` and `opacity` (plus colour for chips). Never animate width/height/top/left.
+- UI motion ≤ 320ms. Only the login hero may use `hero` (0.6s).
+- Motion never delays data or blocks a click. Nothing waits for an animation to finish.
+- No per-row animation on tables with more than 12 rows, or when filtering/sorting (animate the first load only).
+- The only infinite animations allowed: loading skeleton shimmer, the login background, and a subtle float on empty-state icons.
+- Always respect *reduce motion* (handled by `MotionProvider`; don't bypass it).
 
 ---
 
@@ -565,34 +651,57 @@ A requirement is **Done** only when all of these are true:
 
 ---
 
-## 10. Sprint 1 scope: 46 requirements, 121 marks
+## 10. Sprint 1 plan: 46 requirements, 121 marks, 12 days
 
-This is the **team split agreed by the Scrum Master**. Each person owns one vertical slice: its DB model(s), API routes and React pages (FE + BE + DB).
+### 10.1 Balanced split
 
-| # | Slice | Requirements | Marks | Depends on | Models owned |
-|---|---|---|---|---|---|
-| 1 | Auth core: login, password reset, logout **+ project foundation** | 1, 2, 3 | 15 | None. Build first; everyone is blocked on this | `User` (base + auth fields), `utils/email.js`, seed runner |
-| 2 | Profile, notifications, wallet | 4, 5, 89 | 12 | Person 1 | `Notification`, `WalletTransaction` |
-| 3 | Student directory: list, search, filter, select | 6, 7, 8, 9 | 16 | Person 1 | `services/workflow.service.js` |
-| 4 | Account & advisor admin: activate/deactivate, add/remove/assign advisor | 10, 11, 12, 13, 14, 15 | 12 | Person 3 (select-student flow) | `advisorProfile` logic (fields already in `User`) |
-| 5 | Terms & course catalogue: CRUD + CSV import | 16, 17, 18, 19, 20, 21, 128 | 14 | Person 1 | `AcademicTerm`, `Course` |
-| 6 | Course offerings: CRUD + publish/unpublish | 22, 23, 25, 26, 27 | 10 | Person 5 | `CourseOffering`, `Slot` |
-| 7 | Schedule templates + student schedule view | 28, 29, 30, 31 | 11 | Person 6 | `ScheduleTemplate`, `StudentSchedule`, `WeeklySchedule` component |
-| 8 | Registration details: registered courses, slots, group options, download | 32, 33, 34, 49 | 8 | Person 7 | none (reads `StudentSchedule`) |
-| 9 | Advisor's student list: list, search, filter, select | 50, 51, 52, 53 | 8 | Person 1 | none (queries `User`) |
-| 10 | Transcript & preferences | 54, 55, 56, 57, 58, 61 | 15 | Persons 9 and 7 | `CourseResult`, `SchedulingPreference` |
+Each person owns one vertical slice (model(s) + API + React pages + seed data) and finishes it end to end. Slices are balanced by **effort points** (1 = an hour or two, 5 = two days), not by marks: the grade is shared, but the workload must be fair. Every slice lands at **13–15 points**, and every person has real work on day 1 without waiting for anyone.
 
-**Build order:** Person 1 first (days 1–2). Once login and auth middleware are on `main`, Persons 2, 3, 5 and 9 start in parallel. Then 4 after 3 · 6 after 5 · 7 after 6 · 8 after 7 · 10 after 9 and 7.
+| # | Slice | Requirements | Effort | Marks | Owns | Day-1 task (no blockers) |
+|---|---|---|---|---|---|---|
+| 1 | **Platform & sign-in**: server foundation, login, logout | 1, 3 | 14 | 10 | Server skeleton, `User` model, all §6.3 model files, auth middleware, seed runner + admin/coordinator seed | Server foundation PR |
+| 2 | **Account recovery & student self-service**: OTP reset, notifications, preferences, wallet | 2, 5, 57, 58, 89 | 14 | 16 | `utils/email.js`, `Notification`, `SchedulingPreference`, `WalletTransaction` | Email util + OTP/email HTML templates; notification & wallet seed |
+| 3 | **Student directory & workflow** (Coordinator/Admin) | 6, 7, 8, 9, 10 | 13 | 18 | `services/workflow.service.js`, student seed | Seed 10 advising + ≥10 normal students (§11); list/filter query builder |
+| 4 | **Advisor workspace**: manage advisors + advisor's student list | 11, 12, 13, 14, 50, 51, 52, 53 | 13 | 16 | `advisorProfile` logic, advisor seed | Seed 5 advisors + assignments; add/remove email templates |
+| 5 | **Terms & course catalogue** + CSV import | 16, 17, 18, 19, 20, 21, 128 | 15 | 14 | `AcademicTerm`, `Course`, CSV import service | Turn the curriculum tab into `courses.csv` + CSV validator; the seed reuses the import |
+| 6 | **Course offerings & slots** | 22, 23, 25, 26 | 14 | 8 | `CourseOffering`, `Slot` | Seed Winter 2026/2027 offerings + slots using the real day-slot times |
+| 7 | **Publishing & standard schedule groups** | 27, 28, 29, 30 | 13 | 8 | `ScheduleTemplate`, `StudentSchedule` | Seed templates (≥ 2 groups with identical course sets per major/semester); group-assignment logic |
+| 8 | **Student schedule views** | 31, 32, 33, 34, 49 | 13 | 13 | `WeeklySchedule` component, schedule read APIs | Build `WeeklySchedule` from mock data; exact course-set matching for Req 34 |
+| 9 | **Design system, app shell & profile** | 4, 15 | 14 | 7 | `client/` foundation: theme, motion, `AppShell`, `AuthLayout`, shared components | Client foundation PR |
+| 10 | **Academic history & transcript** | 54, 55, 56, 61 | 14 | 11 | `CourseResult`, result seed | Seed course results (passed/failed/unattended/in-progress); remaining-courses calculation |
 
-**Person 1 delivers in two PRs so others are unblocked as early as possible:**
-1. `chore/project-foundation` (**target Tue 29 Sep**): client + server skeleton, npm workspaces and root scripts, ESLint/Prettier/`.gitattributes`, env + DB connection, `AppError`/`asyncHandler`/`errorHandler`/`validate`, `enums.js`/`rules.js`, **model files for every §6.3 model** (fields only, so everyone shares the same shapes from day 1), `requireAuth`/`requireRole`, seed runner + seeded users, and the client theme, `http.js`, `AuthContext`, `ProtectedRoute`, `AppShell`, `PageLayout`, `DataTable`, `FilterBar`, `StatusChip`, `ConfirmDialog` and toasts.
-2. `feature/req-1-3-auth` (**target Wed 30 Sep**): login, logout, OTP password reset (API + pages), `utils/email.js`.
+> **Scrum Master:** give slice 9 to the teammate with the strongest front-end eye. It sets the look of the whole app and is what the Sprint 2 UI/UX marks depend on.
 
-**Don't wait on the chain (1 → 5 → 6 → 7 → 8 / 10).** Model shapes are fixed in §6, so downstream people build against **seed data**, not against the upstream person's screens. Upstream owners: push **seed data for your model first** (in `server/src/seed/data/<model>.js`), then build your CRUD screens. After the foundation PR, each slice owner owns their model files (validation, indexes, virtuals). Changes to someone else's model go through that owner.
+### 10.2 Why this split works
 
-- Every slice is finished end to end by its owner. There's no separate "front-end person".
-- **If we must slip (max 5 requirements):** never slip Reqs 1–5 or 31 (5 marks each) or 6–9 (4 marks each). Slip the 2-mark items with the fewest dependents.
-- Remember that "Depends on" numbers after Req 24 in the sheet look shifted by one (see §12).
+- **Two foundations in parallel, not one bottleneck.** Person 1 builds `server/` while Person 9 builds `client/`. They touch different folders, so there are no conflicts, and both are ready by Wed 30 Sep.
+- **The dependency chain is cut.** All model files ship in Person 1's foundation PR, and each owner seeds their data first, so every slice builds against seed data instead of waiting for someone else's screens.
+- **Same feature, same person.** Coordinator and advisor student lists are nearly identical (Reqs 6–9 vs 50–53), so they share one `students` API: Person 3 builds it, Person 4 adds the advisor scope. The profile page (Req 4) and "view my advisor" (Req 15) sit with the design-system owner because the profile is the showcase page for `DetailsCard` and `StatCard`.
+- **Related rules stay together.** Unpublishing (Req 27) is blocked when it would break a schedule, so it lives with the person who owns schedules.
+
+### 10.3 Timeline
+
+| When | Milestone |
+|---|---|
+| **Tue 29 Sep** | Day 1. P1 opens the server-foundation PR, P9 opens the client-foundation PR, everyone else does their day-1 task on their own branch. Everyone sets up Node + their own Atlas database |
+| **Wed 30 Sep** | Both foundations merged. P9's shared components (`DataTable`, `FilterBar`, `StatusChip`, `ConfirmDialog`, motion primitives) follow by Thu |
+| Thu 1 Oct | Weekly report 1. P1's login/logout merged. Everyone building their slice's **API first** |
+| **Sat 3 Oct** | Checkpoint: every slice's API merged and tested in Postman |
+| Sun 4 – Tue 6 Oct | Front-end pages for every slice. Tue 6 = complaints deadline, so the Scrum Master checks progress daily |
+| **Wed 7 Oct, 23:59** | **Code freeze**: every Sprint 1 PR merged |
+| Thu 8 Oct | Weekly report 2. **Cross-testing**: each person tests their buddy's slice on a fresh clone + fresh seed and files bugs |
+| Fri 9 Oct | Fixes only. Final seed check, README notes (features, routes) |
+| Sat 10 Oct | Buffer. Nothing merges after 20:00. Deadline 23:59 |
+
+**Buddies** (review each other's PRs and cross-test each other's slices): 1 ↔ 2 · 3 ↔ 4 · 5 ↔ 6 · 7 ↔ 8 · 9 ↔ 10. Shared-file PRs are also reviewed by the Scrum Master.
+
+### 10.4 Rules for the plan
+
+- After the foundation PR, each slice owner owns their model files (validation, indexes, virtuals). Changes to someone else's model go through that owner.
+- Upstream owners push **seed data for their model first** (`server/src/seed/data/<model>.js`), then build their screens.
+- Blocked for more than half a day? Say so in the team chat immediately. Don't wait for the next meeting.
+- **If we must slip (max 5 requirements):** never slip Reqs 1–5 or 31 (5 marks each) or 6–9 (4 marks each). Slip 2-mark items with the fewest dependents.
+- "Depends on" numbers after Req 24 in the sheet look shifted by one (see §12).
 
 ---
 
