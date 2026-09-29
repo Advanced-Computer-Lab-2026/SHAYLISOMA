@@ -18,7 +18,9 @@ export default function TopBar({ showMenuButton, onMenuClick }) {
         borderColor: 'divider',
       }}
     >
-      <Toolbar sx={{ minHeight: `${layout.topBarHeight}px !important`, gap: 1, px: { xs: 2, sm: 3 } }}>
+      <Toolbar
+        sx={{ minHeight: `${layout.topBarHeight}px !important`, gap: 1, px: { xs: 2, sm: 3 } }}
+      >
         {showMenuButton && (
           <IconButton edge="start" onClick={onMenuClick} aria-label="Open navigation menu">
             <MenuRounded />

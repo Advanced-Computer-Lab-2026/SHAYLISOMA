@@ -99,7 +99,10 @@ export default function FilterBar({
         <Box sx={{ flexGrow: 1 }} />
 
         {typeof resultCount === 'number' && (
-          <Typography variant="body2" sx={{ color: 'text.secondary', fontVariantNumeric: 'tabular-nums' }}>
+          <Typography
+            variant="body2"
+            sx={{ color: 'text.secondary', fontVariantNumeric: 'tabular-nums' }}
+          >
             {resultCount.toLocaleString('en-US')} {resultLabel}
           </Typography>
         )}

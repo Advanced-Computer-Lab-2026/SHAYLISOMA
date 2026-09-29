@@ -13,9 +13,11 @@ export function useToast() {
 
   return useMemo(
     () => ({
-      success: (message) => enqueueSnackbar(message, { variant: 'success', autoHideDuration: 3000 }),
+      success: (message) =>
+        enqueueSnackbar(message, { variant: 'success', autoHideDuration: 3000 }),
       info: (message) => enqueueSnackbar(message, { variant: 'info', autoHideDuration: 4000 }),
-      warning: (message) => enqueueSnackbar(message, { variant: 'warning', autoHideDuration: 5000 }),
+      warning: (message) =>
+        enqueueSnackbar(message, { variant: 'warning', autoHideDuration: 5000 }),
       error: (errorOrMessage) =>
         enqueueSnackbar(
           typeof errorOrMessage === 'string'

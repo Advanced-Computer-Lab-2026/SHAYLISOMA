@@ -14,7 +14,11 @@ export default function AppShell() {
   const isDesktop = useMediaQuery(theme.breakpoints.up('md'));
   const [mobileOpen, setMobileOpen] = useState(false);
 
-  const paperSx = { width: layout.sidebarWidth, boxSizing: 'border-box', bgcolor: 'background.paper' };
+  const paperSx = {
+    width: layout.sidebarWidth,
+    boxSizing: 'border-box',
+    bgcolor: 'background.paper',
+  };
 
   return (
     <Box sx={{ display: 'flex', minHeight: '100vh' }}>

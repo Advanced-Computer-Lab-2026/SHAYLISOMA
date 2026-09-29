@@ -29,7 +29,12 @@ export default function Sidebar({ onNavigate }) {
         Menu
       </Typography>
 
-      <List component="nav" aria-label="Main navigation" disablePadding sx={{ display: 'grid', gap: 0.5 }}>
+      <List
+        component="nav"
+        aria-label="Main navigation"
+        disablePadding
+        sx={{ display: 'grid', gap: 0.5 }}
+      >
         {items.map((item) => {
           const active = isActivePath(pathname, item.path);
           const Icon = item.icon;
@@ -74,7 +79,11 @@ export default function Sidebar({ onNavigate }) {
                 }}
               />
               {item.dev && (
-                <Chip label="dev" size="small" sx={{ position: 'relative', height: 20, fontSize: 11 }} />
+                <Chip
+                  label="dev"
+                  size="small"
+                  sx={{ position: 'relative', height: 20, fontSize: 11 }}
+                />
               )}
             </ListItemButton>
           );

@@ -29,7 +29,12 @@ export default function ToastProvider({ children }) {
         info: StyledToast,
       }}
       action={(key) => (
-        <IconButton size="small" aria-label="Dismiss" onClick={() => closeSnackbar(key)} sx={{ color: 'inherit' }}>
+        <IconButton
+          size="small"
+          aria-label="Dismiss"
+          onClick={() => closeSnackbar(key)}
+          sx={{ color: 'inherit' }}
+        >
           <CloseRounded fontSize="small" />
         </IconButton>
       )}

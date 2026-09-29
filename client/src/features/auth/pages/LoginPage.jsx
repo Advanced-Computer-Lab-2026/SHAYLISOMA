@@ -24,7 +24,8 @@ import DemoAccounts from '../components/DemoAccounts';
 function validate({ email, password }) {
   const errors = {};
   if (!email.trim()) errors.email = 'Enter your GUC email';
-  else if (!isGucEmail(email)) errors.email = 'Use your GUC email (@guc.edu.eg or @student.guc.edu.eg)';
+  else if (!isGucEmail(email))
+    errors.email = 'Use your GUC email (@guc.edu.eg or @student.guc.edu.eg)';
   if (!password) errors.password = 'Enter your password';
   return errors;
 }
@@ -136,7 +137,11 @@ export default function LoginPage() {
                       edge="end"
                       size="small"
                     >
-                      {showPassword ? <VisibilityOffRounded fontSize="small" /> : <VisibilityRounded fontSize="small" />}
+                      {showPassword ? (
+                        <VisibilityOffRounded fontSize="small" />
+                      ) : (
+                        <VisibilityRounded fontSize="small" />
+                      )}
                     </IconButton>
                   </InputAdornment>
                 ),

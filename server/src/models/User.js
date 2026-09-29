@@ -91,7 +91,9 @@ const userSchema = new Schema(
     },
     advisorProfile: { type: advisorProfileSchema, default: undefined },
   },
-  schemaOptions({ hide: ['passwordHash', 'resetOtpHash', 'resetOtpExpiresAt', 'resetOtpAttempts'] }),
+  schemaOptions({
+    hide: ['passwordHash', 'resetOtpHash', 'resetOtpExpiresAt', 'resetOtpAttempts'],
+  }),
 );
 
 userSchema.index({ 'studentProfile.studentId': 1 }, { unique: true, sparse: true });

@@ -20,7 +20,10 @@ export function verifyToken(token) {
 }
 
 export function setAuthCookie(res, token) {
-  res.cookie(AUTH_COOKIE_NAME, token, { ...cookieOptions, maxAge: SESSION_TTL_HOURS * 3600 * 1000 });
+  res.cookie(AUTH_COOKIE_NAME, token, {
+    ...cookieOptions,
+    maxAge: SESSION_TTL_HOURS * 3600 * 1000,
+  });
 }
 
 export function clearAuthCookie(res) {

@@ -64,7 +64,14 @@ export default function AuthProvider({ children }) {
   }, [applyUser]);
 
   const value = useMemo(
-    () => ({ user, status, isAuthenticated: status === 'authenticated', login, logout, refreshUser }),
+    () => ({
+      user,
+      status,
+      isAuthenticated: status === 'authenticated',
+      login,
+      logout,
+      refreshUser,
+    }),
     [user, status, login, logout, refreshUser],
   );
 

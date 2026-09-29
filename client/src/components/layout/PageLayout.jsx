@@ -22,7 +22,14 @@ import { useDocumentTitle } from '../../hooks/useDocumentTitle';
  * The Back button appears automatically when there are 2+ breadcrumbs (goes to the previous one),
  * or when you pass `backTo`. Never rely on the browser's back button.
  */
-export default function PageLayout({ title, subtitle, breadcrumbs = [], backTo, actions, children }) {
+export default function PageLayout({
+  title,
+  subtitle,
+  breadcrumbs = [],
+  backTo,
+  actions,
+  children,
+}) {
   useDocumentTitle(title);
   const back = backTo ?? (breadcrumbs.length > 1 ? breadcrumbs.at(-2).to : undefined);
 
@@ -31,7 +38,11 @@ export default function PageLayout({ title, subtitle, breadcrumbs = [], backTo, 
       <Stack
         direction={{ xs: 'column', sm: 'row' }}
         spacing={2}
-        sx={{ mb: 3, justifyContent: 'space-between', alignItems: { xs: 'stretch', sm: 'flex-end' } }}
+        sx={{
+          mb: 3,
+          justifyContent: 'space-between',
+          alignItems: { xs: 'stretch', sm: 'flex-end' },
+        }}
       >
         <Box sx={{ minWidth: 0 }}>
           {breadcrumbs.length > 1 && (
@@ -41,11 +52,21 @@ export default function PageLayout({ title, subtitle, breadcrumbs = [], backTo, 
             >
               {breadcrumbs.map((crumb, index) =>
                 crumb.to && index < breadcrumbs.length - 1 ? (
-                  <Link sx={{ color: 'text.secondary' }} key={crumb.label} component={RouterLink} to={crumb.to}>
+                  <Link
+                    sx={{ color: 'text.secondary' }}
+                    key={crumb.label}
+                    component={RouterLink}
+                    to={crumb.to}
+                  >
                     {crumb.label}
                   </Link>
                 ) : (
-                  <Typography sx={{ color: 'text.primary' }} key={crumb.label} variant="body2" aria-current="page">
+                  <Typography
+                    sx={{ color: 'text.primary' }}
+                    key={crumb.label}
+                    variant="body2"
+                    aria-current="page"
+                  >
                     {crumb.label}
                   </Typography>
                 ),
@@ -55,7 +76,13 @@ export default function PageLayout({ title, subtitle, breadcrumbs = [], backTo, 
           <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
             {back && (
               <Tooltip title="Back">
-                <IconButton component={RouterLink} to={back} aria-label="Back" size="small" sx={{ ml: -0.75 }}>
+                <IconButton
+                  component={RouterLink}
+                  to={back}
+                  aria-label="Back"
+                  size="small"
+                  sx={{ ml: -0.75 }}
+                >
                   <ArrowBackRounded fontSize="small" />
                 </IconButton>
               </Tooltip>

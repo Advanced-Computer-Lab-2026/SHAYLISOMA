@@ -60,7 +60,11 @@ function MiniWeekGrid() {
     >
       <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: 0.75, mb: 1 }}>
         {DAYS.map((day) => (
-          <Typography key={day} variant="caption" sx={{ color: 'rgba(255,255,255,.7)', textAlign: 'center' }}>
+          <Typography
+            key={day}
+            variant="caption"
+            sx={{ color: 'rgba(255,255,255,.7)', textAlign: 'center' }}
+          >
             {day}
           </Typography>
         ))}
@@ -181,12 +185,21 @@ export default function AuthLayout({ children }) {
           >
             <Typography
               component="h2"
-              sx={{ fontSize: { md: '2rem', lg: '2.5rem' }, fontWeight: 700, lineHeight: 1.15, letterSpacing: '-0.03em', maxWidth: 460 }}
+              sx={{
+                fontSize: { md: '2rem', lg: '2.5rem' },
+                fontWeight: 700,
+                lineHeight: 1.15,
+                letterSpacing: '-0.03em',
+                maxWidth: 460,
+              }}
             >
               {APP_TAGLINE}
             </Typography>
-            <Typography sx={{ mt: 1.5, color: 'rgba(255,255,255,.78)', maxWidth: 420, fontSize: '1rem' }}>
-              Advising, course offerings and weekly schedules for students, advisors and coordinators.
+            <Typography
+              sx={{ mt: 1.5, color: 'rgba(255,255,255,.78)', maxWidth: 420, fontSize: '1rem' }}
+            >
+              Advising, course offerings and weekly schedules for students, advisors and
+              coordinators.
             </Typography>
           </Box>
           <MiniWeekGrid />
@@ -199,7 +212,13 @@ export default function AuthLayout({ children }) {
 
       <Box
         component="main"
-        sx={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', p: { xs: 3, sm: 6 } }}
+        sx={{
+          flex: 1,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          p: { xs: 3, sm: 6 },
+        }}
       >
         <Box sx={{ width: '100%', maxWidth: 400 }}>
           <BrandMark sx={{ display: { xs: 'flex', md: 'none' }, mb: 5 }} />

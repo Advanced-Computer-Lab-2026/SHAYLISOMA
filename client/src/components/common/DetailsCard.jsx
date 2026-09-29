@@ -17,7 +17,10 @@ export default function DetailsCard({ title, action, items = [], columns = 2, ch
     <Card sx={sx}>
       <CardContent>
         {(title || action) && (
-          <Stack direction="row" sx={{ mb: 2, alignItems: 'center', justifyContent: 'space-between' }}>
+          <Stack
+            direction="row"
+            sx={{ mb: 2, alignItems: 'center', justifyContent: 'space-between' }}
+          >
             {title && <Typography variant="h6">{title}</Typography>}
             {action}
           </Stack>
@@ -33,7 +36,10 @@ export default function DetailsCard({ title, action, items = [], columns = 2, ch
           }}
         >
           {items.map((item) => (
-            <Box key={item.label} sx={{ minWidth: 0, gridColumn: item.fullWidth ? '1 / -1' : undefined }}>
+            <Box
+              key={item.label}
+              sx={{ minWidth: 0, gridColumn: item.fullWidth ? '1 / -1' : undefined }}
+            >
               <Typography sx={{ color: 'text.secondary' }} component="dt" variant="caption">
                 {item.label}
               </Typography>
