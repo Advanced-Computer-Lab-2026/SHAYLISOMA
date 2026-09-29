@@ -45,6 +45,23 @@ Open http://localhost:5173. In development the login page lists the demo account
 | Advising Student | `advising.student.demo@student.guc.edu.eg` |
 | Deactivated (can't log in) | `inactive.student.demo@student.guc.edu.eg` |
 
+## Email (password reset codes, advisor notifications)
+
+With `SMTP_HOST` empty (the default), emails are **printed in the server terminal** instead of sent. That's enough to test "Forgot password?": copy the 6-digit code from the terminal.
+
+To send real emails, use one team Gmail account:
+
+1. Turn on 2-Step Verification for that Google account, then create an **App Password** at https://myaccount.google.com/apppasswords.
+2. In `server/.env`:
+   ```
+   SMTP_HOST=smtp.gmail.com
+   SMTP_PORT=465
+   SMTP_USER=yourteam@gmail.com
+   SMTP_PASS=the-16-character-app-password
+   EMAIL_OVERRIDE_TO=yourteam@gmail.com
+   ```
+3. `EMAIL_OVERRIDE_TO` sends **every** email to that inbox (the real recipient is shown in the subject), because the seeded accounts use made-up addresses. Remove it only when accounts have real inboxes.
+
 ## Scripts (run from the repo root)
 
 | Command | What it does |

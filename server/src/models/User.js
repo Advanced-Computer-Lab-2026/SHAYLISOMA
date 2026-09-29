@@ -78,6 +78,8 @@ const userSchema = new Schema(
     resetOtpHash: { type: String, select: false },
     resetOtpExpiresAt: { type: Date, select: false },
     resetOtpAttempts: { type: Number, default: 0, select: false },
+    // Bumped on every password reset; login tokens carrying an older number are rejected (REQ-2)
+    sessionVersion: { type: Number, default: 0 },
 
     studentProfile: {
       type: studentProfileSchema,
@@ -92,7 +94,13 @@ const userSchema = new Schema(
     advisorProfile: { type: advisorProfileSchema, default: undefined },
   },
   schemaOptions({
-    hide: ['passwordHash', 'resetOtpHash', 'resetOtpExpiresAt', 'resetOtpAttempts'],
+    hide: [
+      'passwordHash',
+      'resetOtpHash',
+      'resetOtpExpiresAt',
+      'resetOtpAttempts',
+      'sessionVersion',
+    ],
   }),
 );
 

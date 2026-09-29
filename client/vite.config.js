@@ -1,13 +1,30 @@
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
-export default defineConfig({
-  plugins: [react()],
-  server: {
-    port: 5173,
-    // The browser only ever talks to :5173; Vite forwards /api to Express. No CORS setup needed.
-    proxy: {
-      '/api': { target: 'http://localhost:5000', changeOrigin: true },
+// Follow the API port from server/.env (macOS uses 5000 for AirPlay, so Mac users may change it).
+try {
+  process.loadEnvFile(fileURLToPath(new URL('../server/.env', import.meta.url)));
+} catch {
+  // no server/.env yet: use the default below
+}
+const apiPort = process.env.PORT || 5000;
+
+export default defineConfig(({ command }) => {
+  // Dev server only: the login page's demo-accounts menu shows and fills the seeded password.
+  // Never set for `vite build`, so it can't end up in a production bundle.
+  if (command === 'serve' && process.env.SEED_PASSWORD) {
+    process.env.VITE_DEMO_PASSWORD = process.env.SEED_PASSWORD;
+  }
+
+  return {
+    plugins: [react()],
+    server: {
+      port: 5173,
+      // The browser only ever talks to Vite; it forwards /api to Express. No CORS setup needed.
+      proxy: {
+        '/api': { target: `http://localhost:${apiPort}`, changeOrigin: true },
+      },
     },
-  },
+  };
 });

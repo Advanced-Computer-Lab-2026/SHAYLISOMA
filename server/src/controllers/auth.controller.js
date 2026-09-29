@@ -18,3 +18,19 @@ export async function me(req, res) {
   const user = await authService.getCurrentUser(req.user._id);
   res.json({ data: { user } });
 }
+
+// REQ-2 (step 1): same answer whether or not the email has an account
+export async function forgotPassword(req, res) {
+  await authService.requestPasswordReset(req.body.email);
+  res.json({
+    data: null,
+    message: 'If this email belongs to an active account, a 6-digit code is on its way',
+  });
+}
+
+// REQ-2 (step 2)
+export async function resetPassword(req, res) {
+  await authService.resetPassword(req.body);
+  clearAuthCookie(res); // start fresh: log in with the new password
+  res.json({ data: null, message: 'Your password has been reset. Log in with your new password' });
+}

@@ -3,7 +3,9 @@ import { lazy, Suspense } from 'react';
 import { Route, Routes } from 'react-router-dom';
 import FullPageLoader from '../components/common/FullPageLoader';
 import AppShell from '../components/layout/AppShell';
+import ForgotPasswordPage from '../features/auth/pages/ForgotPasswordPage';
 import LoginPage from '../features/auth/pages/LoginPage';
+import ResetPasswordPage from '../features/auth/pages/ResetPasswordPage';
 import HomePage from '../features/home/pages/HomePage';
 import NotFoundPage from '../features/system/pages/NotFoundPage';
 import ProtectedRoute from './ProtectedRoute';
@@ -16,6 +18,8 @@ export default function AppRoutes() {
       <Routes>
         {/* Public (Person 1) */}
         <Route path="/login" element={<LoginPage />} />
+        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+        <Route path="/reset-password" element={<ResetPasswordPage />} />
 
         {/* Logged in: every page below renders inside the AppShell */}
         <Route

@@ -23,8 +23,10 @@ export default function EmptyState({ icon: Icon = InboxRounded, title, descripti
           borderRadius: '16px',
           display: 'grid',
           placeItems: 'center',
-          bgcolor: 'primary.50',
-          color: 'primary.500',
+          bgcolor: 'grey.50',
+          border: 1,
+          borderColor: 'divider',
+          color: 'text.primary',
         }}
       >
         <Icon />

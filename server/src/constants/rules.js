@@ -51,6 +51,7 @@ export const BACHELOR_MIN_COMPLETED_HOURS_FOR_DEFERRAL = 157; // Req 64
 export const OTP_LENGTH = 6;
 export const OTP_TTL_MINUTES = 10;
 export const OTP_MAX_ATTEMPTS = 5;
+export const OTP_RESEND_COOLDOWN_SECONDS = 60;
 
 // --- sessions ---
 export const AUTH_COOKIE_NAME = 'token';

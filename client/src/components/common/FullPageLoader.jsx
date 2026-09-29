@@ -1,16 +1,21 @@
 import Box from '@mui/material/Box';
-import { motion } from 'motion/react';
+import { motion, useReducedMotion } from 'motion/react';
 import BrandMark from './BrandMark';
 
 /** Shown while the session is being restored on first load. */
 export default function FullPageLoader() {
+  const reduceMotion = useReducedMotion();
   return (
-    <Box sx={{ minHeight: '100vh', display: 'grid', placeItems: 'center' }} aria-busy="true">
+    <Box
+      sx={{ minHeight: '100vh', display: 'grid', placeItems: 'center' }}
+      aria-busy="true"
+      aria-label="Loading"
+    >
       <motion.div
-        animate={{ opacity: [0.55, 1, 0.55], scale: [0.98, 1, 0.98] }}
-        transition={{ duration: 1.6, repeat: Infinity, ease: 'easeInOut' }}
+        animate={reduceMotion ? undefined : { scale: [1, 1.04, 1], opacity: [0.85, 1, 0.85] }}
+        transition={{ duration: 1.8, repeat: Infinity, ease: 'easeInOut' }}
       >
-        <BrandMark size={44} />
+        <BrandMark size={52} showName={false} animated />
       </motion.div>
     </Box>
   );

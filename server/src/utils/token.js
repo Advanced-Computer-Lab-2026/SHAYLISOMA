@@ -10,9 +10,14 @@ const cookieOptions = {
 };
 
 export function signToken(user) {
-  return jwt.sign({ sub: String(user._id), role: user.role }, env.JWT_SECRET, {
-    expiresIn: `${SESSION_TTL_HOURS}h`,
-  });
+  // `v` = the user's sessionVersion: a password reset bumps it and ends every older session
+  return jwt.sign(
+    { sub: String(user._id), role: user.role, v: user.sessionVersion ?? 0 },
+    env.JWT_SECRET,
+    {
+      expiresIn: `${SESSION_TTL_HOURS}h`,
+    },
+  );
 }
 
 export function verifyToken(token) {

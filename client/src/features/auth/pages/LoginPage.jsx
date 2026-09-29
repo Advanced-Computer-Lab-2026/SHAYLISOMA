@@ -1,25 +1,25 @@
 import CheckRounded from '@mui/icons-material/CheckRounded';
-import VisibilityOffRounded from '@mui/icons-material/VisibilityOffRounded';
-import VisibilityRounded from '@mui/icons-material/VisibilityRounded';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import CircularProgress from '@mui/material/CircularProgress';
 import Collapse from '@mui/material/Collapse';
-import IconButton from '@mui/material/IconButton';
-import InputAdornment from '@mui/material/InputAdornment';
+import Link from '@mui/material/Link';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { AnimatePresence, motion } from 'motion/react';
-import { useState } from 'react';
-import { Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { useRef, useState } from 'react';
+import { Navigate, Link as RouterLink, useLocation, useNavigate } from 'react-router-dom';
+import GradientText from '../../../components/common/GradientText';
 import AuthLayout from '../../../components/layout/AuthLayout';
 import { isGucEmail } from '../../../constants/app';
 import { useAuth } from '../../../hooks/useAuth';
 import { useDocumentTitle } from '../../../hooks/useDocumentTitle';
 import { useToast } from '../../../hooks/useToast';
-import { FadeIn, duration, useShake } from '../../../motion';
+import { FadeIn, RevealText, duration, useShake } from '../../../motion';
+import { labelAbove } from '../../../theme/fieldProps';
 import DemoAccounts from '../components/DemoAccounts';
+import PasswordField from '../components/PasswordField';
 
 function validate({ email, password }) {
   const errors = {};
@@ -38,11 +38,12 @@ export default function LoginPage() {
   const location = useLocation();
   const toast = useToast();
   const [scope, shake] = useShake();
+  const submitRef = useRef(null);
 
-  const [values, setValues] = useState({ email: '', password: '' });
+  // After a password reset we come back with the email already known
+  const [values, setValues] = useState({ email: location.state?.email ?? '', password: '' });
   const [fieldErrors, setFieldErrors] = useState({});
   const [formError, setFormError] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
   const [phase, setPhase] = useState('idle'); // idle | submitting | success
 
   const redirectTo = location.state?.from?.pathname ?? '/';
@@ -70,7 +71,7 @@ export default function LoginPage() {
       const user = await login(values.email.trim(), values.password);
       setPhase('success');
       toast.success(`Welcome back, ${user.firstName ?? user.fullName}`);
-      setTimeout(() => navigate(redirectTo, { replace: true }), 450); // let the ✓ land first
+      setTimeout(() => navigate(redirectTo, { replace: true }), 650); // let the ✓ and the logo land
     } catch (error) {
       setPhase('idle');
       setFieldErrors(error.fieldErrors ?? {});
@@ -82,13 +83,33 @@ export default function LoginPage() {
   const busy = phase !== 'idle';
 
   return (
-    <AuthLayout>
+    <AuthLayout
+      corner={
+        import.meta.env.DEV && (
+          <DemoAccounts
+            onPick={(email, password) => {
+              setValues({ email, password });
+              setFieldErrors({});
+              setFormError('');
+              requestAnimationFrame(() => submitRef.current?.focus()); // after the menu closes
+            }}
+          />
+        )
+      }
+      // The logo reacts: a cell flashes on every keystroke, all cells light up on success
+      mark={{
+        pulse: values.email.length + values.password.length,
+        celebrate: phase === 'success',
+      }}
+    >
       <FadeIn>
         <Typography variant="h4" component="h1">
-          Welcome back
+          <RevealText delay={0.2}>
+            Advising, <GradientText>simplified.</GradientText>
+          </RevealText>
         </Typography>
-        <Typography sx={{ color: 'text.secondary', mt: 1, mb: 4 }}>
-          Log in with your GUC email and password.
+        <Typography sx={{ color: 'text.secondary', mt: 1, mb: 3 }}>
+          Log in with your GUC email to see your schedule, requests and advising status.
         </Typography>
       </FadeIn>
 
@@ -101,62 +122,56 @@ export default function LoginPage() {
           </Collapse>
 
           <TextField
+            {...labelAbove}
             label="GUC email"
             type="email"
             name="email"
             autoComplete="username"
-            autoFocus
+            autoFocus={!values.email}
             fullWidth
             value={values.email}
             onChange={handleChange('email')}
             error={Boolean(fieldErrors.email)}
-            helperText={fieldErrors.email ?? ' '}
+            helperText={fieldErrors.email}
             disabled={busy}
             placeholder="name@student.guc.edu.eg"
-            sx={{ mb: 1 }}
+            sx={{ mb: 2.25 }}
           />
 
-          <TextField
+          <PasswordField
+            {...labelAbove}
             label="Password"
-            type={showPassword ? 'text' : 'password'}
             name="password"
             autoComplete="current-password"
+            autoFocus={Boolean(values.email)}
             fullWidth
             value={values.password}
             onChange={handleChange('password')}
             error={Boolean(fieldErrors.password)}
-            helperText={fieldErrors.password ?? ' '}
+            helperText={fieldErrors.password}
             disabled={busy}
-            slotProps={{
-              input: {
-                endAdornment: (
-                  <InputAdornment position="end">
-                    <IconButton
-                      onClick={() => setShowPassword((show) => !show)}
-                      aria-label={showPassword ? 'Hide password' : 'Show password'}
-                      edge="end"
-                      size="small"
-                    >
-                      {showPassword ? (
-                        <VisibilityOffRounded fontSize="small" />
-                      ) : (
-                        <VisibilityRounded fontSize="small" />
-                      )}
-                    </IconButton>
-                  </InputAdornment>
-                ),
-              },
-            }}
           />
+          {/* REQ-2 */}
+          <Box sx={{ display: 'flex', justifyContent: 'flex-end', mt: 1.25 }}>
+            <Link
+              component={RouterLink}
+              to="/forgot-password"
+              state={{ email: values.email.trim() }}
+              variant="body2"
+            >
+              Forgot password?
+            </Link>
+          </Box>
 
           <Button
+            ref={submitRef}
             type="submit"
             variant="contained"
             size="large"
             fullWidth
             disabled={phase === 'submitting'}
             color={phase === 'success' ? 'success' : 'primary'}
-            sx={{ mt: 2, pointerEvents: busy ? 'none' : 'auto' }}
+            sx={{ mt: 2.25, pointerEvents: busy ? 'none' : 'auto' }}
           >
             <AnimatePresence mode="wait" initial={false}>
               <Box
@@ -180,12 +195,13 @@ export default function LoginPage() {
       </FadeIn>
 
       <FadeIn delay={0.16}>
-        <Typography variant="body2" sx={{ color: 'text.secondary', mt: 3, textAlign: 'center' }}>
-          There's no sign-up. Accounts are created by the university.
+        <Typography
+          variant="overline"
+          component="p"
+          sx={{ color: 'text.secondary', mt: 2.75, textAlign: 'center', lineHeight: 1.4 }}
+        >
+          No sign-up · Accounts come from the university
         </Typography>
-        {import.meta.env.DEV && (
-          <DemoAccounts onPick={(email) => setValues((prev) => ({ ...prev, email }))} />
-        )}
       </FadeIn>
     </AuthLayout>
   );
