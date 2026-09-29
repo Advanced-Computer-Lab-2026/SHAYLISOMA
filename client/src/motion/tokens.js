@@ -6,6 +6,7 @@ export const duration = {
   slow: 0.32,
   count: 0.8, // number count-up (AnimatedNumber) — slow enough to read
   hero: 0.6, // login page only
+  draw: 0.9, // rail progress lines drawing in
 };
 
 export const ease = {
@@ -16,6 +17,7 @@ export const ease = {
 export const spring = {
   snappy: { type: 'spring', stiffness: 520, damping: 38 }, // indicators, toggles, badges
   soft: { type: 'spring', stiffness: 260, damping: 30 }, // cards, larger surfaces
+  gentle: { type: 'spring', stiffness: 170, damping: 26 }, // hero elements, floating cards
 };
 
 export const STAGGER = 0.04; // seconds between items
