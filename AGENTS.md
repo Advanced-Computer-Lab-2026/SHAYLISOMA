@@ -80,7 +80,7 @@ You are helping **one member of a 10-person student team**. They will run your c
 | Front-end | React with Vite, **JavaScript (`.jsx`)**, React Router |
 | UI kit | **MUI (`@mui/material`)** + `@mui/icons-material`, `@mui/x-date-pickers`, `notistack` for toasts |
 | Motion | **`motion`** (Framer Motion; `import { motion, AnimatePresence } from 'motion/react'`), used only through `client/src/motion/` (§7.5) |
-| Font | `@fontsource-variable/inter` (bundled locally, so it works on the evaluation laptop even without internet) |
+| Fonts | `@fontsource-variable/geist` + `@fontsource-variable/geist-mono` (bundled locally, so they work on the evaluation laptop even without internet) |
 | HTTP client | `axios` (one shared instance, see §5.3) |
 | Auth | `jsonwebtoken` in an **httpOnly cookie**, `bcryptjs`, `cookie-parser` |
 | Validation | `zod` (server request bodies/queries) |
@@ -436,144 +436,116 @@ WalletTransaction                                            // Req 89
 
 ## 7. UI theme & UX rules (one look for the whole app)
 
-UI/UX is graded in Sprint 2 on **consistency, professional look, feedback, reversible navigation, and design for errors**. We get those marks for free if everyone uses the same shared pieces from day one.
+UI/UX is graded in Sprint 2 on **consistency, professional look, feedback, reversible navigation, and design for errors**. We get those marks for free if everyone uses the same shared pieces from day one. Open **`/design-system`** (dev builds, in the sidebar) to see every piece live, with its code in `client/src/features/system/pages/DesignSystemPage.jsx`.
 
-**Design direction: calm, precise, alive.** It's a scheduling tool staff use all day, so it has to feel fast and trustworthy first. Delight comes from polish (smooth transitions, crisp typography, soft depth, tactile hover states), never from decoration that slows people down. The login page and the weekly schedule are our two "wow" screens; everything else is quietly excellent.
+**Design direction: "Grid & Rail", monochrome edition.** Two ideas from the domain drive everything:
+- **The grid** is the weekly timetable. It's our logo (an ink tile with a 3×2 grid and one live cell), the login texture, and our bento card layouts.
+- **The rail** is time and progress: workflow steps, semester deadlines, request history.
 
-### 7.1 Design tokens (`client/src/theme/`: `tokens.js` holds the values, `theme.js` builds the MUI theme from them)
+The base is calm and near-monochrome: soft grey surface, white cards, **ink-black pill buttons**, one **live gradient** for what's *current*, and one **lime accent** for what's *next*. Restraint is what makes it look premium, so don't add colours.
 
-**Colour.** Every text/background pair below was checked against WCAG AA (≥ 4.5:1).
+### 7.1 Design tokens (`client/src/theme/`: `tokens.js` holds the values, `theme.js` builds the MUI theme)
+
+Every text/background pair below was checked against WCAG AA.
 
 | Token | Value | Use |
 |---|---|---|
-| `primary` 50 / 100 / 200 / 500 / **700 (main)** / 800 / 900 | `#EEF3F9` / `#D6E2F0` / `#ADC4E0` / `#2F5F99` / **`#1E3A5F`** / `#162B47` / `#0E1C2F` | Brand navy. `main` for primary buttons, active nav, headings accents; `500` for links; `50`/`100` for selected rows and hover fills |
-| `secondary` light / **main** / dark | `#14B8A6` / **`#0F766E`** / `#115E59` | Teal accent: selected tabs, progress, highlights. Use sparingly |
-| `brandGradient` | `linear-gradient(135deg, #1E3A5F 0%, #2F5F99 55%, #0F766E 100%)` | Login hero panel and the sidebar logo mark **only** |
-| `background.default` / `paper` | `#F6F8FB` / `#FFFFFF` | Page / surfaces |
-| `divider` | `#E5E7EB` | Borders, table lines |
-| `text.primary` / `secondary` / `disabled` | `#111827` / `#4B5563` / `#9CA3AF` | Body / helper / disabled |
-| `success` / `warning` / `error` / `info` (main) | `#15803D` / `#B45309` / `#B91C1C` / `#1D4ED8` | Solid buttons and icons only; status pills use the soft pairs in §7.4 |
+| Ink (`primary.main`, `palette.ink[900]`) | `#0B0B12` | Primary buttons, active nav pill, done steps, "next" slot |
+| Ink scale (`grey.50`…`grey.900` = `primary.50`…) | `#F4F4F7` → `#0B0B12` | Hover fills, borders, muted text |
+| Surface / card / line | `#F3F3F6` / `#FFFFFF` / `#E6E6EC` | Page background / cards / dividers |
+| Text | `#111118` / `#4A4A5E` (secondary) / `#6B6B80` (muted) | Body / helper / captions |
+| Live gradient (`liveGradient`, `GradientText`) | `#7C5CFF → #3B82F6` | **Only** what's current: the current rail step, today, the live logo cell, one highlighted phrase per page (text ≥ 24px only) |
+| Accent (`accent.*`, `secondary.main`) | `#6B4BFF`, text `#4B32D6`, links `#3D3DB8` | Focus rings, links, "NOW" captions, tints (`accent.50`) |
+| Next (`next.main`) | `#D4F56A` on `#1A2104` | The single "do this next" chip (e.g. *UP NEXT*) |
+| Status | success `#15803D` · warning `#B45309` · error `#B91C1C` · info `#1D4ED8` | Solid buttons/icons only; pills use the soft tones in §7.4 |
 
-**Typography.** Inter Variable. Numbers in tables, IDs and credit hours use `fontVariantNumeric: 'tabular-nums'`.
+**Type**: **Geist** for words, **Geist Mono** for data (course codes, rooms, times, student IDs, money, overlines). Both are bundled via `@fontsource-variable`, so they work offline on the evaluation laptop.
 
-| Variant | Size / line height / weight | Use |
-|---|---|---|
-| `h4` | 28 / 36 / 700, letter-spacing −0.02em | Login headline, dashboard greeting |
-| `h5` | 22 / 30 / 600, −0.01em | Page titles (`PageLayout`) |
-| `h6` | 18 / 26 / 600 | Card and section titles |
-| `subtitle2` | 14 / 20 / 600 | Emphasised small labels |
-| `overline` | 12 / 20 / 600, uppercase, +0.06em | Section labels (sidebar "MENU"), table group headers |
-| `body1` / `body2` | 15 / 24 / 400 · 14 / 20 / 400 | Body text / tables and forms |
-| `caption` | 12 / 16 / 500 | Meta info, timestamps |
-
-**Shape, depth and spacing**
-
-| Token | Value |
+| Variant | Use |
 |---|---|
-| Radius | `8` for inputs/buttons · `12` for cards/dialogs · `999` for chips/avatars |
-| Shadows | `xs 0 1px 2px rgba(16,24,40,.05)` · `sm 0 1px 3px rgba(16,24,40,.08), 0 1px 2px rgba(16,24,40,.04)` · `md 0 6px 16px -4px rgba(16,24,40,.10)` · `lg 0 16px 40px -8px rgba(16,24,40,.18)` |
-| Cards | `elevation={0}`, 1px `divider` border + shadow `xs`; interactive cards lift to `md` on hover |
-| Focus ring | `0 0 0 3px rgba(47,95,153,.35)` on every focusable element. Never remove outlines |
-| Spacing | 8px grid via `sx={{ p: 2, mb: 3 }}`. Page padding `3`, card padding `2.5`, gap between cards `2` |
-| Buttons | `textTransform: 'none'`, `disableElevation`, weight 600, height 40 (medium) / 32 (small) |
+| `h1` 52px · `h3` 38px | Login/hero headline · greetings (`Good afternoon, Farida.`) |
+| `h4` 32px | Page titles (`PageLayout`) |
+| `h5` 22px · `h6` 16px | Section titles · card titles |
+| `body1` 15px · `body2` 14px | Paragraphs · tables and forms |
+| `overline` (mono, uppercase) | Section labels, table headers, breadcrumbs, the date chip |
+| `mono` (custom variant) | `<Typography variant="mono">CSEN 301 · H14 · 08:15</Typography>` |
 
-Light mode only. **Never hard-code colours, fonts, shadows or pixel sizes in a component.** Use `theme.palette.*`, typography variants, `theme.shadows`/tokens and spacing units.
+**Shape & depth**: radius `14` controls/inputs · `22` cards · `26` dialogs · `999` buttons/chips. Cards are white with a 1px line and almost no shadow; interactive cards lift on hover. Dialog backdrops blur. The focus ring `0 0 0 3px rgba(107,75,255,.28)` is on everything focusable; never remove it.
+
+**Never hard-code colours, fonts, shadows or radii in a component.** Use theme paths (`'grey.50'`, `'accent.700'`, `'primary.main'`), typography variants, or the exports in `tokens.js`. And remember **MUI 9 has no system props**: always `sx` (§5.3).
 
 ### 7.2 Layout and shared components (built once, used everywhere)
 
 | Component | Rule |
 |---|---|
-| `AppShell` | Left sidebar (240px, role-based items from `navigation.js`) and top bar (app name, 🔔 notification bell with unread count, user menu → *My profile*, *Log out*). Every logged-in page renders inside it. |
-| `PageLayout` | Every page: **title** (`h5`) + **breadcrumbs** + optional **Back** button + **actions** on the right. Content max-width 1280px. |
-| `DataTable` + `FilterBar` | Every list: search box first, then filters, then **Clear filters**. 20 rows per page, sortable columns, clickable rows open details (Reqs 9, 53). |
-| `DetailsCard` | Label/value grid for details pages (profile, course, offering). |
-| `FormDialog` | Short create/edit forms in a dialog; long forms on their own page. |
-| `ConfirmDialog` | **Required** before any destructive or irreversible action: delete, deactivate, remove advisor, unpublish, process, reopen. |
-| `StatusChip` | The only way to display any status (see 7.4). |
-| `WeeklySchedule` | Sat–Thu × 5 day slots grid. Lecture / tutorial / lab use different tints of primary. Empty days are labelled **Day off** (Req 31). Has a print/download button (Req 49). |
-| `EmptyState`, `LoadingState`, `ErrorState` | Every page shows one of these instead of a blank area. `LoadingState` uses MUI `Skeleton` shaped like the real content (table rows, cards); spinners are only for buttons. |
-| `AuthLayout` | Split screen for login / forgot / reset password: left = brand panel (`brandGradient`, slowly drifting soft shapes, a floating mini week-grid illustration, app name + one-line tagline); right = centred form card. Below 900px the brand panel collapses into a header strip. |
-| `StatCard` | Icon + label + big number (`AnimatedNumber`) + optional trend/sub-label. Used on dashboards and profile (credit hours, wallet balance, pending items). |
+| `AppShell` | Slim **icon rail** (88px, icon + small label; the active item's black pill slides between items) + top bar (date chip, search button, notification bell, avatar menu). Every logged-in page renders inside it. On mobile the rail becomes a drawer. |
+| `CommandPalette` | **Ctrl/⌘ + K** anywhere: jump to any page the role can open. Slices may later add search groups (students, courses). |
+| `PageLayout` | Every page: mono breadcrumbs + round **Back** button + `h4` title + subtitle + actions on the right. |
+| `AuthLayout` | Login / forgot / reset: drifting ribbon background, grid texture, frosted card, floating preview cards (wide screens). |
+| `DataTable` + `FilterBar` | Every list: search box first, then filters, then **Clear filters**, result count. Mono uppercase headers, 20 rows per page, clickable rows open details. |
+| `DetailsCard` | Label/value grid for details pages. |
+| `StatCard` | Label + icon tile + big counting number (+ `suffix`, optional `progress` bar). |
+| `StatusChip` | The only way to display any status (§7.4). |
+| **`Rail`** | Horizontal steps: `done` · `current` · `upcoming` · `deadline`. Use it for schedule workflow, request life cycles, semester milestones. |
+| **`HistoryRail`** | Vertical timeline for history/audit (Reqs 95, 123), newest first. |
+| **`SlotBlock`** | A lecture/tutorial/lab block for timetables; `state="next"` (ink) or `"past"` (faded). Drops into a CSS-grid cell. |
+| `GradientText` | The live gradient on one phrase of a big heading. Nothing smaller than 24px. |
+| `ConfirmDialog` / `FormDialog` | Required before destructive actions / short create-edit forms. |
+| `EmptyState` · `LoadingState` · `ErrorState` | Every page shows one of these instead of a blank area. Skeletons, never a lone spinner. |
+| `BrandMark` | The logo. `animated` lights the grid cells in sequence (login, loader). |
 
-**What makes it feel premium** (every shared component does these; features get them for free):
-- Tables: sticky header, 52px rows, row hover `primary.50`, selected row with a 3px `primary.main` left bar, zebra striping **off**, and a sticky toolbar with a result count ("24 students").
-- Inputs: outlined, label always visible, helper text reserves its line so the form never jumps when an error appears.
-- Empty states: a small line icon, one sentence of what's missing, and the action that fixes it ("No offerings yet · **Add offering**").
-- Consistent iconography: `@mui/icons-material` **Rounded** variants only (e.g. `EventNoteRounded`), 20px in tables and buttons, 24px in navigation.
+**What makes it feel premium** (the shared components already do this, so features get it for free): pill buttons that **press in** (`scale 0.97`), cards that lift with a soft **cursor spotlight** (`HoverLift`), rows that stagger in on first load, a blurred dialog backdrop, ink toasts with coloured icons, thin scrollbars, and data set in mono.
 
 ### 7.3 UX rules (these map directly to the graded UX criteria)
 
 1. **Reversible navigation:** never rely on the browser back button. Every non-top-level page has breadcrumbs and a Back button. *(Graded: 1 mark lost per non-reversible page.)*
 2. **Feedback:** every button that calls the API shows a spinner and is disabled while loading. Every result shows a toast: success auto-hides after 3s, errors stay until closed.
 3. **Design for errors:** validate forms inline (red helper text under the field) before submitting, and show the server's `errors[]` next to the matching fields. Error messages say what to do ("Advising deadline passed on 5 Oct. Contact the coordinator.") instead of "Error 409".
-4. **Consistency:** the primary action sits top-right of the page header. In dialogs, **Cancel** is on the left and the primary action on the right. The same action gets the same wording everywhere.
+4. **Consistency:** one black primary action per page, top-right of the page header. In dialogs, **Cancel** is on the left and the primary action on the right. The same action gets the same wording everywhere.
 5. **Wording:** use the requirement terms exactly: *Course Offering, Advisor, Coordinator, Ready for Student Review, Advising Student, Normal Student*. Buttons are sentence case verbs: *Add course*, *Save draft*, *Mark as read*.
-6. **Formats:** dates `12 Oct 2026` · times `08:15` (24h) · date-time `12 Oct 2026, 14:30` · money `EGP 1,000` · student ID `64-12345`.
+6. **Formats:** dates `12 Oct 2026` · times `08:15` (24h) · date-time `12 Oct 2026, 14:30` · money `EGP 1,000` · student ID `64-12345`. Codes, rooms, times, IDs and money in **mono**.
 7. **Access:** only show nav items and buttons the role can use, **and** also block them on the server.
-8. Desktop first (≥ 1280px wide), and nothing may break at 1024px.
+8. Desktop first (≥ 1280px wide), nothing may break at 1024px, and the student pages must work on a phone.
 
 ### 7.4 Status colours (`StatusChip` mapping, same everywhere)
 
-`StatusChip` is a **soft pill**: tinted background, dark text of the same hue, and a 6px dot before the label. Colour is never the only signal; the label is always there.
+`StatusChip` is a **soft pill**: tinted background, dark text of the same hue, and a 6px dot. Colour is never the only signal; the label is always there. The colour **crossfades** when a status changes.
 
-| Tone | Background / text | Statuses |
-|---|---|---|
-| Neutral | `#F3F4F6` / `#374151` | Not Started, Draft, Withdrawn, Expired, Cancelled, Unpublished |
-| Info | `#DBEAFE` / `#1E40AF` | Ready for Student Review, Swap Request Open, Open |
-| Warning | `#FEF3C7` / `#92400E` | Pending, Change Request Pending, Pending Approval, Awaiting Payment Choice, Deferred to Next Installment |
-| Success | `#DCFCE7` / `#166534` | Schedule Assigned, Ready to Process, Processed, Swap Completed, Completed, Approved, Accepted, Paid, Published, Active, Good Standing |
-| Error | `#FEE2E2` / `#991B1B` | Rejected, Failed, Inactive, Probation |
-| Special | `#EDE9FE` / `#5B21B6` | Reopened, Refunded |
+| Tone | Statuses |
+|---|---|
+| Neutral | Not Started, Draft, Withdrawn, Expired, Cancelled, Unpublished |
+| Info | Ready for Student Review, Swap Request Open, Open, In Progress |
+| Warning | Pending, Change Request Pending, Pending Approval, Awaiting Payment Choice, Deferred to Next Installment |
+| Success | Schedule Assigned, Ready to Process, Processed, Swap Completed, Completed, Approved, Accepted, Paid, Passed, Published, Active, Good Standing |
+| Error | Rejected, Failed, Unattended, Inactive, Probation |
+| Special | Reopened, Refunded |
 
-Weekly schedule blocks use the same idea: Lecture = primary soft (`#D6E2F0` / `#162B47`), Tutorial = teal soft (`#CCFBF1` / `#115E59`), Lab = special soft (`#EDE9FE` / `#5B21B6`), each with a 3px left border in the strong colour.
+Timetable blocks: Lecture = indigo soft (`#E0E7FF`/`#312E81`), Tutorial = teal soft (`#CCFBF1`/`#134E4A`), Lab = violet soft (`#EDE9FE`/`#4C1D95`), each with a dot. Use `SlotBlock`.
 
 ### 7.5 Motion design system
 
-Motion explains what happened: where something came from, what changed, what's clickable. It is **fast, subtle and never in the way**. All motion comes from `client/src/motion/`; features never write their own `transition` numbers.
+Motion explains what happened: where something came from, what changed, what's clickable. It is **fast, subtle and never in the way**. All motion comes from `client/src/motion/` and the shared components; features never write their own `transition` numbers.
 
-**Tokens (`motion/tokens.js`)**
-
-```js
-export const duration = { fast: 0.15, base: 0.22, slow: 0.32, hero: 0.6 };        // seconds
-export const ease = {
-  standard: [0.2, 0, 0, 1],   // most UI: quick start, soft landing
-  exit: [0.4, 0, 1, 1],       // leaving the screen
-};
-export const spring = {
-  snappy: { type: 'spring', stiffness: 520, damping: 38 },   // indicators, toggles, badges (no visible bounce)
-  soft: { type: 'spring', stiffness: 260, damping: 30 },     // cards, larger surfaces
-};
-```
-
-The MUI theme uses the same numbers (`transitions.duration.shorter = 150`, `standard = 220`, `easing.easeOut = 'cubic-bezier(0.2, 0, 0, 1)'`), so MUI's own menus, dialogs and tooltips feel identical to our motion.
-
-**Primitives (use these, not raw `motion.div` in features)**
+**Tokens (`motion/tokens.js`)**: `duration` fast `0.15` · base `0.22` · slow `0.32` · count `0.8` · draw `0.9` · hero `0.6` (seconds) · `ease.standard [0.2, 0, 0, 1]` · `ease.exit [0.4, 0, 1, 1]` · `spring.snappy` (indicators, pills) · `spring.soft` (cards) · `spring.gentle` (hero elements). The MUI theme uses the same timings, so menus and dialogs match.
 
 | Primitive | What it does |
 |---|---|
-| `<MotionProvider>` | Wraps the app in `<MotionConfig reducedMotion="user">`. Users with *reduce motion* enabled get instant changes |
-| `<PageTransition>` | Route change: content fades in and rises 8px (`base`); old page fades out (`fast`). Wired once in `AppShell` with `AnimatePresence mode="wait"` keyed on the path |
-| `<Stagger>` + `<StaggerItem>` | Children fade-up one after another (0.04s apart, first 12 items only). For card grids and first table load |
-| `<FadeIn>` / `<ScaleIn>` | Single element entrance (`base`) |
-| `<AnimatedNumber value>` | Counts up to a number on mount / change (`slow`). For `StatCard`, credit hours, wallet balance |
-| `<HoverLift>` | Interactive cards: `y: -2` + shadow `md` on hover, `scale: 0.98` on press (`snappy`) |
-| `shake` variant | Horizontal shake (x: 0 → −8 → 8 → −4 → 4 → 0, 0.35s) for a rejected form: wrong password, invalid OTP |
-
-**Signature moments (where the "wow" lives)**
-
-1. **Login:** the brand panel's soft shapes drift slowly (CSS, 20–30s loops), the mini week-grid's blocks settle in one by one, and the form card fades up. Wrong password → the card shakes and the error slides in under the field. Success → the button shows a check, then a page transition into the app.
-2. **App shell:** the active-nav pill **slides** between items (`layoutId="nav-pill"`, `snappy`). The notification badge pops when the count rises, and the bell wiggles once. Tabs share a sliding underline the same way.
-3. **Weekly schedule:** day columns stagger in, course blocks scale in from 0.96, hovering a block lifts it and shows room/instructor, and switching week/list view crossfades.
-4. **Status changes:** when an action changes a status, the `StatusChip` crossfades to the new colour and a success toast confirms it.
-5. **Dashboards and profile:** `StatCard` numbers count up; cards stagger in on first load.
+| `<MotionProvider>` | Wraps the app in `<MotionConfig reducedMotion="user">`. *Reduce motion* users get instant changes |
+| `<PageTransition>` | Route change: fade + rise (in `AppShell`) |
+| `<Stagger>` + `<StaggerItem>` | Children fade up one after another (first 12 only) |
+| `<FadeIn>` / `<ScaleIn>` | Single element entrance, optional `delay` |
+| `<AnimatedNumber>` | Numbers count up (`StatCard` uses it) |
+| `<HoverLift>` | Interactive card: lift, press, and a soft light following the cursor |
+| `useShake()` | Shake a rejected form (wrong password, invalid code) |
+| Built into components | Nav pill slides (`layoutId`), `Rail` draws its line and pops its nodes, the palette highlight slides, buttons press in, `BrandMark` cells light up, status chips crossfade, progress bars grow |
 
 **Rules**
-- Animate only `transform` and `opacity` (plus colour for chips). Never animate width/height/top/left.
-- UI motion ≤ 320ms. Only the login hero may use `hero` (0.6s).
-- Motion never delays data or blocks a click. Nothing waits for an animation to finish.
-- No per-row animation on tables with more than 12 rows, or when filtering/sorting (animate the first load only).
-- The only infinite animations allowed: loading skeleton shimmer, the login background, and a subtle float on empty-state icons.
-- Always respect *reduce motion* (handled by `MotionProvider`; don't bypass it).
+- Animate `transform` and `opacity` (plus colour for chips). Never width/height/top/left.
+- UI motion ≤ 320ms. Longer only for: number count-up, rail drawing, and the login hero.
+- Motion never delays data or blocks a click.
+- No per-row animation on tables with more than 12 rows, or when filtering/sorting.
+- The only infinite animations: login ribbons and floating cards, skeleton shimmer, the loader, the empty-state icon float, and the `Rail` current-step pulse.
+- Always respect *reduce motion* (the provider and CSS media queries handle it; don't bypass them).
 
 ---
 
