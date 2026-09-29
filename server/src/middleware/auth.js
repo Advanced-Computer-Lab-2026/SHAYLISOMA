@@ -25,6 +25,11 @@ export async function requireAuth(req, res, next) {
     clearAuthCookie(res);
     throw new AppError(401, 'Your account is no longer active');
   }
+  // REQ-2: a password reset bumps sessionVersion, which ends every session opened before it
+  if ((payload.v ?? 0) !== (user.sessionVersion ?? 0)) {
+    clearAuthCookie(res);
+    throw new AppError(401, 'Your password was changed. Please log in again');
+  }
 
   req.user = user;
   next();
