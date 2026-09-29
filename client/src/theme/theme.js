@@ -256,6 +256,30 @@ export const theme = createTheme({
         notchedOutline: { borderColor: palette.ink[200] },
       },
     },
+    MuiTextField: {
+      styleOverrides: {
+        root: {
+          // Opt-in via `labelAbove` (theme/fieldProps.js)
+          '&.label-above': {
+            '& .MuiInputLabel-root': {
+              position: 'static',
+              transform: 'none',
+              maxWidth: 'none',
+              marginBottom: 8,
+              fontSize: '0.8125rem',
+              fontWeight: 600,
+              lineHeight: 1.4,
+              color: palette.text.primary,
+              '&.Mui-focused': { color: palette.text.primary },
+              '&.Mui-error': { color: palette.error },
+              '&.Mui-disabled': { color: palette.text.disabled },
+            },
+            '& .MuiOutlinedInput-notchedOutline': { top: 0 },
+            '& .MuiOutlinedInput-notchedOutline legend': { display: 'none' },
+          },
+        },
+      },
+    },
     MuiInputLabel: {
       styleOverrides: { root: { '&.Mui-focused': { color: palette.accent[700] } } },
     },

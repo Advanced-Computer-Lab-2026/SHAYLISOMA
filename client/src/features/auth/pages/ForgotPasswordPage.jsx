@@ -10,6 +10,7 @@ import { isGucEmail } from '../../../constants/app';
 import { useDocumentTitle } from '../../../hooks/useDocumentTitle';
 import { useToast } from '../../../hooks/useToast';
 import { FadeIn, useShake } from '../../../motion';
+import { labelAbove } from '../../../theme/fieldProps';
 import { authApi } from '../api';
 import BackToLogin from '../components/BackToLogin';
 
@@ -58,7 +59,7 @@ export default function ForgotPasswordPage() {
         <Typography variant="h4" component="h1">
           Reset your password
         </Typography>
-        <Typography sx={{ color: 'text.secondary', mt: 1, mb: 4 }}>
+        <Typography sx={{ color: 'text.secondary', mt: 1, mb: 3 }}>
           Enter your GUC email and we'll send you a 6-digit code.
         </Typography>
       </FadeIn>
@@ -66,6 +67,7 @@ export default function ForgotPasswordPage() {
       <FadeIn delay={0.08}>
         <Box ref={scope} component="form" onSubmit={handleSubmit} noValidate>
           <TextField
+            {...labelAbove}
             label="GUC email"
             type="email"
             autoComplete="username"

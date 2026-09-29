@@ -1,8 +1,8 @@
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
+import useMediaQuery from '@mui/material/useMediaQuery';
 import { keyframes } from '@emotion/react';
 import { motion, useReducedMotion } from 'motion/react';
-import { APP_NAME } from '../../constants/app';
 import { spring } from '../../motion';
 import { liveGradient, palette } from '../../theme/tokens';
 import BrandMark from '../common/BrandMark';
@@ -54,8 +54,12 @@ const RIBBONS = [
   },
 ];
 
+// Laptop screens at 100% zoom show ~600–730px of page: below 680px the card tightens so nothing scrolls
+const COMPACT_QUERY = '(max-height: 680px)';
+const COMPACT = `@media ${COMPACT_QUERY}`;
+
 const glass = {
-  bgcolor: 'rgba(255,255,255,0.76)',
+  bgcolor: 'rgba(255,255,255,0.8)',
   border: '1px solid rgba(255,255,255,0.92)',
   backdropFilter: 'blur(26px) saturate(160%)',
   boxShadow: '0 40px 90px -30px rgba(30,27,75,0.45), inset 0 1px 0 rgba(255,255,255,0.9)',
@@ -152,9 +156,11 @@ function FloatingCard({ children, delay, floatDelay, sx }) {
 
 /**
  * Login / forgot password / reset password (AGENTS.md §7.2): animated ribbon background,
- * a frosted card in the middle holding the page's form.
+ * a frosted card in the middle holding the page's form. `corner` renders bottom-left, outside
+ * the card (the card is transformed, so fixed children inside it wouldn't pin to the screen).
  */
-export default function AuthLayout({ children }) {
+export default function AuthLayout({ children, corner, showMark = true }) {
+  const compact = useMediaQuery(COMPACT_QUERY);
   return (
     <Box sx={{ position: 'relative', minHeight: '100vh' }}>
       <Background />
@@ -164,10 +170,11 @@ export default function AuthLayout({ children }) {
         sx={{
           position: 'absolute',
           zIndex: 3,
-          top: 32,
-          left: 40,
-          right: 40,
+          top: { xs: 20, md: 36 },
+          left: { xs: 20, md: 48 },
+          right: { xs: 20, md: 48 },
           display: 'flex',
+          [COMPACT]: { top: 24 },
           alignItems: 'center',
           justifyContent: 'space-between',
         }}
@@ -177,14 +184,14 @@ export default function AuthLayout({ children }) {
           variant="overline"
           sx={{ display: { xs: 'none', md: 'block' }, color: 'grey.700' }}
         >
-          Advising · Schedules · Requests
+          Winter 2026/2027 · MET Faculty
         </Typography>
       </Box>
 
       <FloatingCard
         delay={0.55}
         floatDelay={0}
-        sx={{ left: 'max(40px, calc(50% - 600px))', bottom: '14%' }}
+        sx={{ left: 'max(40px, calc(50% - 570px))', bottom: '19%' }}
       >
         <Box
           component="span"
@@ -222,7 +229,7 @@ export default function AuthLayout({ children }) {
       <FloatingCard
         delay={0.7}
         floatDelay={1.4}
-        sx={{ right: 'max(40px, calc(50% - 600px))', top: '20%' }}
+        sx={{ right: 'max(40px, calc(50% - 592px))', top: '21%' }}
       >
         <Typography variant="overline" component="p" sx={{ color: 'text.secondary' }}>
           Schedule status
@@ -295,7 +302,9 @@ export default function AuthLayout({ children }) {
           alignItems: 'center',
           justifyContent: 'center',
           px: 2,
-          py: { xs: 14, md: 12 },
+          pt: { xs: 10, md: 3 },
+          pb: { xs: 9, md: 3 },
+          [COMPACT]: { pb: { md: 1.5 }, pt: { md: 1.5 } },
           boxSizing: 'border-box',
         }}
       >
@@ -307,33 +316,38 @@ export default function AuthLayout({ children }) {
           sx={{
             width: '100%',
             maxWidth: 448,
-            p: { xs: 3.5, sm: 5 },
+            p: { xs: 3, sm: 5 },
             boxSizing: 'border-box',
             borderRadius: '28px',
             ...glass,
+            [COMPACT]: { px: { sm: 4 }, py: { sm: 3.5 } },
           }}
         >
-          <BrandMark size={60} showName={false} animated sx={{ mb: 3 }} />
+          {showMark && (
+            <BrandMark
+              size={compact ? 48 : 64}
+              showName={false}
+              animated
+              sx={{ mb: compact ? 2 : 2.75 }}
+            />
+          )}
           {children}
         </Box>
       </Box>
 
-      <Typography
-        variant="overline"
-        component="footer"
-        sx={{
-          position: 'absolute',
-          zIndex: 3,
-          bottom: 20,
-          left: 0,
-          right: 0,
-          textAlign: 'center',
-          color: 'grey.600',
-          display: { xs: 'none', md: 'block' },
-        }}
-      >
-        © 2026 {APP_NAME} · ACL Winter 2026
-      </Typography>
+      {corner && (
+        <Box
+          sx={{
+            position: 'fixed',
+            zIndex: 3,
+            left: { xs: 16, md: 48 },
+            bottom: { xs: 16, md: 28 },
+            [COMPACT]: { bottom: { md: 20 } },
+          }}
+        >
+          {corner}
+        </Box>
+      )}
     </Box>
   );
 }
