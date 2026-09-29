@@ -27,7 +27,11 @@ export default function BrandMark({ size = 36, showName = true, inverted = false
         <Typography
           variant="h6"
           component="span"
-          sx={{ fontWeight: 700, letterSpacing: '-0.02em', color: inverted ? '#fff' : 'text.primary' }}
+          sx={{
+            fontWeight: 700,
+            letterSpacing: '-0.02em',
+            color: inverted ? '#fff' : 'text.primary',
+          }}
         >
           {APP_NAME}
         </Typography>

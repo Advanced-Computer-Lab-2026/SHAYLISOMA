@@ -28,13 +28,21 @@ export default function HomePage() {
     >
       {destinations.length > 0 ? (
         <Stagger
-          sx={{ display: 'grid', gap: 2, gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))' }}
+          sx={{
+            display: 'grid',
+            gap: 2,
+            gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))',
+          }}
         >
           {destinations.map((item, index) => {
             const Icon = item.icon;
             return (
               <StaggerItem key={item.path} index={index}>
-                <HoverLift component={RouterLink} to={item.path} sx={{ display: 'block', textDecoration: 'none' }}>
+                <HoverLift
+                  component={RouterLink}
+                  to={item.path}
+                  sx={{ display: 'block', textDecoration: 'none' }}
+                >
                   <CardContent>
                     <Box
                       sx={{

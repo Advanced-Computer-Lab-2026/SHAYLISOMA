@@ -31,7 +31,10 @@ export default function EmptyState({ icon: Icon = InboxRounded, title, descripti
       </Box>
       <Typography variant="h6">{title}</Typography>
       {description && (
-        <Typography variant="body2" sx={{ color: 'text.secondary', mt: 0.5, maxWidth: 420, mx: 'auto' }}>
+        <Typography
+          variant="body2"
+          sx={{ color: 'text.secondary', mt: 0.5, maxWidth: 420, mx: 'auto' }}
+        >
           {description}
         </Typography>
       )}

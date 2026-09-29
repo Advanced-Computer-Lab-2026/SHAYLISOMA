@@ -30,11 +30,19 @@ export default function ErrorState({
         <ErrorOutlineRounded />
       </Box>
       <Typography variant="h6">{title}</Typography>
-      <Typography variant="body2" sx={{ color: 'text.secondary', mt: 0.5, maxWidth: 420, mx: 'auto' }}>
+      <Typography
+        variant="body2"
+        sx={{ color: 'text.secondary', mt: 0.5, maxWidth: 420, mx: 'auto' }}
+      >
         {message ?? error?.message ?? 'Please try again in a moment.'}
       </Typography>
       {onRetry && (
-        <Button variant="outlined" startIcon={<RefreshRounded />} onClick={onRetry} sx={{ mt: 2.5 }}>
+        <Button
+          variant="outlined"
+          startIcon={<RefreshRounded />}
+          onClick={onRetry}
+          sx={{ mt: 2.5 }}
+        >
           Try again
         </Button>
       )}

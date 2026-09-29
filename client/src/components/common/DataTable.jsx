@@ -64,7 +64,8 @@ export default function DataTable({
     return () => clearTimeout(timer);
   }, [hasRows]);
 
-  if (loading && !hasRows) return <LoadingState variant="table" columns={Math.min(columns.length, 5)} />;
+  if (loading && !hasRows)
+    return <LoadingState variant="table" columns={Math.min(columns.length, 5)} />;
   if (error) return <ErrorState error={error} onRetry={onRetry} />;
   if (!hasRows) {
     return (
@@ -150,9 +151,7 @@ export default function DataTable({
                   transition={{ duration: duration.base, ease: ease.standard, delay: index * 0.03 }}
                   onClick={onRowClick ? () => onRowClick(row) : undefined}
                   onKeyDown={
-                    onRowClick
-                      ? (event) => event.key === 'Enter' && onRowClick(row)
-                      : undefined
+                    onRowClick ? (event) => event.key === 'Enter' && onRowClick(row) : undefined
                   }
                   tabIndex={onRowClick ? 0 : undefined}
                   sx={{ cursor: onRowClick ? 'pointer' : 'default' }}

@@ -51,7 +51,13 @@ const columns = [
   { field: 'studentId', headerName: 'Student ID', sortable: true, numeric: true },
   { field: 'fullName', headerName: 'Full name', sortable: true },
   { field: 'major', headerName: 'Major', sortable: true },
-  { field: 'currentSemester', headerName: 'Semester', sortable: true, align: 'right', numeric: true },
+  {
+    field: 'currentSemester',
+    headerName: 'Semester',
+    sortable: true,
+    align: 'right',
+    numeric: true,
+  },
   {
     field: 'workflowStatus',
     headerName: 'Workflow status',
@@ -105,11 +111,22 @@ export default function DesignSystemPage() {
         </Button>
       }
     >
-      <Section title="Colour" description="From theme/tokens.js. Never hard-code colours in components.">
+      <Section
+        title="Colour"
+        description="From theme/tokens.js. Never hard-code colours in components."
+      >
         <Stack direction="row" useFlexGap sx={{ flexWrap: 'wrap', gap: 1 }}>
           {Object.entries(palette.primary).map(([step, hex]) => (
             <Box key={step} sx={{ width: 84 }}>
-              <Box sx={{ height: 48, borderRadius: 2, bgcolor: hex, border: 1, borderColor: 'divider' }} />
+              <Box
+                sx={{
+                  height: 48,
+                  borderRadius: 2,
+                  bgcolor: hex,
+                  border: 1,
+                  borderColor: 'divider',
+                }}
+              />
               <Typography variant="caption" sx={{ display: 'block', mt: 0.5 }}>
                 primary.{step}
               </Typography>
@@ -147,7 +164,9 @@ export default function DesignSystemPage() {
             <Typography sx={{ color: 'text.secondary' }} variant="overline">
               overline · table group headers
             </Typography>
-            <Typography variant="body1">body1 · Body text for paragraphs and descriptions.</Typography>
+            <Typography variant="body1">
+              body1 · Body text for paragraphs and descriptions.
+            </Typography>
             <Typography variant="body2">body2 · Tables, forms and secondary text.</Typography>
             <Typography sx={{ color: 'text.secondary' }} variant="caption">
               caption · meta information, timestamps
@@ -156,7 +175,10 @@ export default function DesignSystemPage() {
         </Card>
       </Section>
 
-      <Section title="Buttons" description="Primary action top-right of the page header. Sentence-case verbs.">
+      <Section
+        title="Buttons"
+        description="Primary action top-right of the page header. Sentence-case verbs."
+      >
         <Stack direction="row" useFlexGap sx={{ flexWrap: 'wrap', gap: 1.5, alignItems: 'center' }}>
           <Button variant="contained">Save draft</Button>
           <Button variant="outlined">Export</Button>
@@ -173,17 +195,25 @@ export default function DesignSystemPage() {
         </Stack>
       </Section>
 
-      <Section title="Status chips" description="Soft pills. Click the first chip to watch it crossfade.">
+      <Section
+        title="Status chips"
+        description="Soft pills. Click the first chip to watch it crossfade."
+      >
         <Stack direction="row" useFlexGap sx={{ flexWrap: 'wrap', gap: 1, mb: 2 }}>
-          <Box onClick={() => setStatusIndex((i) => (i + 1) % cycle.length)} sx={{ cursor: 'pointer' }}>
+          <Box
+            onClick={() => setStatusIndex((i) => (i + 1) % cycle.length)}
+            sx={{ cursor: 'pointer' }}
+          >
             <StatusChip status={cycle[statusIndex]} />
           </Box>
           {Object.values(WORKFLOW_STATUSES).map((status) => (
             <StatusChip key={status} status={status} />
           ))}
-          {['PENDING', 'APPROVED', 'REJECTED', 'ACTIVE', 'INACTIVE', 'PROBATION', 'REFUNDED'].map((s) => (
-            <StatusChip key={s} status={s} />
-          ))}
+          {['PENDING', 'APPROVED', 'REJECTED', 'ACTIVE', 'INACTIVE', 'PROBATION', 'REFUNDED'].map(
+            (s) => (
+              <StatusChip key={s} status={s} />
+            ),
+          )}
         </Stack>
         <Stack direction="row" spacing={1}>
           {Object.entries(slotTones).map(([type, tone]) => (
@@ -204,7 +234,17 @@ export default function DesignSystemPage() {
             </Box>
           ))}
           {Object.keys(tones).map((tone) => (
-            <Box key={tone} sx={{ px: 1.5, py: 1, borderRadius: 1.5, bgcolor: tones[tone].bg, color: tones[tone].fg, fontSize: 13 }}>
+            <Box
+              key={tone}
+              sx={{
+                px: 1.5,
+                py: 1,
+                borderRadius: 1.5,
+                bgcolor: tones[tone].bg,
+                color: tones[tone].fg,
+                fontSize: 13,
+              }}
+            >
               {tone}
             </Box>
           ))}
@@ -212,21 +252,51 @@ export default function DesignSystemPage() {
       </Section>
 
       <Section title="Stat cards" description="Numbers count up (AnimatedNumber).">
-        <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))' }}>
-          <StatCard icon={SchoolRounded} label="Registered credit hours" value={28} sub="of 34 allowed" />
-          <StatCard icon={AccountBalanceWalletRounded} label="Wallet balance" value={2400} format={formatMoney} tone="teal" />
-          <StatCard icon={PendingActionsRounded} label="Requests awaiting action" value={7} tone="warning" />
+        <Box
+          sx={{
+            display: 'grid',
+            gap: 2,
+            gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))',
+          }}
+        >
+          <StatCard
+            icon={SchoolRounded}
+            label="Registered credit hours"
+            value={28}
+            sub="of 34 allowed"
+          />
+          <StatCard
+            icon={AccountBalanceWalletRounded}
+            label="Wallet balance"
+            value={2400}
+            format={formatMoney}
+            tone="teal"
+          />
+          <StatCard
+            icon={PendingActionsRounded}
+            label="Requests awaiting action"
+            value={7}
+            tone="warning"
+          />
         </Box>
       </Section>
 
-      <Section title="Lists: FilterBar + DataTable" description="Search is debounced; rows stagger on first load only.">
+      <Section
+        title="Lists: FilterBar + DataTable"
+        description="Search is debounced; rows stagger on first load only."
+      >
         <FilterBar
           values={filters}
           onChange={setFilters}
           searchPlaceholder="Search by name or student ID"
           filters={[
             { name: 'major', label: 'Major', options: optionsFor(MAJORS) },
-            { name: 'workflowStatus', label: 'Workflow status', options: optionsFor(WORKFLOW_STATUSES), minWidth: 200 },
+            {
+              name: 'workflowStatus',
+              label: 'Workflow status',
+              options: optionsFor(WORKFLOW_STATUSES),
+              minWidth: 200,
+            },
           ]}
           resultCount={rows.length}
           resultLabel="students"
@@ -261,11 +331,18 @@ export default function DesignSystemPage() {
             <EmptyState
               title="No offerings yet"
               description="Create the first course offering for this term."
-              action={<Button variant="contained" size="small">Add offering</Button>}
+              action={
+                <Button variant="contained" size="small">
+                  Add offering
+                </Button>
+              }
             />
           </Card>
           <Card>
-            <ErrorState message="The server didn't respond." onRetry={() => toast.info('Retrying…')} />
+            <ErrorState
+              message="The server didn't respond."
+              onRetry={() => toast.info('Retrying…')}
+            />
           </Card>
         </Box>
         <Box sx={{ mt: 2 }}>
@@ -295,25 +372,40 @@ export default function DesignSystemPage() {
         </Stack>
       </Section>
 
-      <Section title="Motion" description="Stagger + HoverLift. Hover the cards; replay the entrance.">
+      <Section
+        title="Motion"
+        description="Stagger + HoverLift. Hover the cards; replay the entrance."
+      >
         <Button size="small" onClick={() => setReplayKey((k) => k + 1)} sx={{ mb: 1.5 }}>
           Replay
         </Button>
-        <Stagger key={replayKey} sx={{ display: 'grid', gap: 2, gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))' }}>
-          {['Course catalogue', 'Offerings', 'Schedule groups', 'Students', 'Advisors', 'Transcript'].map(
-            (label, index) => (
-              <StaggerItem key={label} index={index}>
-                <HoverLift>
-                  <CardContent>
-                    <Typography variant="subtitle2">{label}</Typography>
-                    <Typography sx={{ color: 'text.secondary' }} variant="caption">
-                      Hover me
-                    </Typography>
-                  </CardContent>
-                </HoverLift>
-              </StaggerItem>
-            ),
-          )}
+        <Stagger
+          key={replayKey}
+          sx={{
+            display: 'grid',
+            gap: 2,
+            gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))',
+          }}
+        >
+          {[
+            'Course catalogue',
+            'Offerings',
+            'Schedule groups',
+            'Students',
+            'Advisors',
+            'Transcript',
+          ].map((label, index) => (
+            <StaggerItem key={label} index={index}>
+              <HoverLift>
+                <CardContent>
+                  <Typography variant="subtitle2">{label}</Typography>
+                  <Typography sx={{ color: 'text.secondary' }} variant="caption">
+                    Hover me
+                  </Typography>
+                </CardContent>
+              </HoverLift>
+            </StaggerItem>
+          ))}
         </Stagger>
       </Section>
 

@@ -22,7 +22,8 @@ import PasswordField from '../components/PasswordField';
 function validate({ email, password }) {
   const errors = {};
   if (!email.trim()) errors.email = 'Enter your GUC email';
-  else if (!isGucEmail(email)) errors.email = 'Use your GUC email (@guc.edu.eg or @student.guc.edu.eg)';
+  else if (!isGucEmail(email))
+    errors.email = 'Use your GUC email (@guc.edu.eg or @student.guc.edu.eg)';
   if (!password) errors.password = 'Enter your password';
   return errors;
 }

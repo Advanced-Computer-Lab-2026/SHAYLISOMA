@@ -31,7 +31,10 @@ export default function NotificationBell({ count = 0, children }) {
           aria-label={count ? `Notifications, ${count} unread` : 'Notifications'}
         >
           <Badge badgeContent={count} color="error" max={99}>
-            <motion.span animate={controls} style={{ display: 'inline-flex', transformOrigin: '50% 10%' }}>
+            <motion.span
+              animate={controls}
+              style={{ display: 'inline-flex', transformOrigin: '50% 10%' }}
+            >
               <NotificationsNoneRounded />
             </motion.span>
           </Badge>

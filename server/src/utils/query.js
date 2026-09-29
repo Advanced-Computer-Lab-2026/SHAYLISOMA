@@ -36,7 +36,11 @@ export function parseSort(sort, allowed = [], fallback = { createdAt: -1 }) {
  *   const result = await paginate(Course, filter, { query: req.valid.query, sortable: ['code', 'name'] });
  *   res.json(result);
  */
-export async function paginate(Model, filter, { query = {}, sortable = [], populate, select } = {}) {
+export async function paginate(
+  Model,
+  filter,
+  { query = {}, sortable = [], populate, select } = {},
+) {
   const { page, limit, skip } = parsePagination(query);
   const sort = parseSort(query.sort, sortable);
   let cursor = Model.find(filter).sort(sort).skip(skip).limit(limit);

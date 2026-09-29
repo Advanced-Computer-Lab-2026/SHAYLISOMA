@@ -13,7 +13,11 @@ export default function LoadingState({ variant = 'table', rows = 6, columns = 4,
     return (
       <Box
         aria-busy="true"
-        sx={{ display: 'grid', gap: 2, gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))' }}
+        sx={{
+          display: 'grid',
+          gap: 2,
+          gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))',
+        }}
       >
         {Array.from({ length: count }, (_, i) => (
           <Card key={i}>

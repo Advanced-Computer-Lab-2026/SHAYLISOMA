@@ -47,7 +47,12 @@ export const theme = createTheme({
     body1: { fontSize: '0.9375rem', lineHeight: 24 / 15 },
     body2: { fontSize: '0.875rem', lineHeight: 20 / 14 },
     caption: { fontSize: '0.75rem', lineHeight: 16 / 12, fontWeight: 500 },
-    overline: { fontSize: '0.75rem', lineHeight: 20 / 12, fontWeight: 600, letterSpacing: '0.06em' },
+    overline: {
+      fontSize: '0.75rem',
+      lineHeight: 20 / 12,
+      fontWeight: 600,
+      letterSpacing: '0.06em',
+    },
     button: { textTransform: 'none', fontWeight: 600 },
   },
 
@@ -91,7 +96,10 @@ export const theme = createTheme({
         sizeMedium: { minHeight: 40 },
         sizeLarge: { minHeight: 48, fontSize: '0.9375rem' },
         containedPrimary: { '&:hover': { backgroundColor: palette.primary[800] } },
-        outlined: { borderColor: palette.neutral[300], '&:hover': { borderColor: palette.neutral[400] } },
+        outlined: {
+          borderColor: palette.neutral[300],
+          '&:hover': { borderColor: palette.neutral[400] },
+        },
       },
     },
     MuiIconButton: {

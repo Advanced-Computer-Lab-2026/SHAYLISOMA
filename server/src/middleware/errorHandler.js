@@ -55,6 +55,8 @@ function normalize(err) {
 
   return {
     status: 500,
-    message: env.isProduction ? 'Something went wrong. Please try again' : err?.message ?? 'Unknown error',
+    message: env.isProduction
+      ? 'Something went wrong. Please try again'
+      : (err?.message ?? 'Unknown error'),
   };
 }
