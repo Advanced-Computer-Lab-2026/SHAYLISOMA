@@ -1,0 +1,23 @@
+// Route registry — mounted at /api by app.js.
+// Owned by the Scrum Master: add ONE line for your router, don't reorder other lines.
+import { Router } from 'express';
+import mongoose from 'mongoose';
+import authRoutes from './auth.routes.js';
+
+const router = Router();
+
+router.get('/health', (_req, res) => {
+  const dbStates = ['disconnected', 'connected', 'connecting', 'disconnecting'];
+  res.json({ data: { status: 'ok', db: dbStates[mongoose.connection.readyState] ?? 'unknown' } });
+});
+
+router.use('/auth', authRoutes); // Person 1 — Reqs 1–3
+// router.use('/users', userRoutes);                       // Persons 2, 3, 4
+// router.use('/notifications', notificationRoutes);       // Person 2
+// router.use('/academic-terms', academicTermRoutes);      // Person 5
+// router.use('/courses', courseRoutes);                   // Person 5
+// router.use('/course-offerings', courseOfferingRoutes);  // Person 6
+// router.use('/schedule-templates', scheduleTemplateRoutes); // Person 7
+// router.use('/schedules', scheduleRoutes);               // Persons 7, 8
+
+export default router;

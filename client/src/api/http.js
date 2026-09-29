@@ -1,0 +1,52 @@
+import axios from 'axios';
+
+/** Every failed request becomes an ApiError: { status, message, errors: [{ field, message }] } */
+export class ApiError extends Error {
+  constructor(status, message, errors = []) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.errors = errors;
+  }
+
+  /** { email: 'Use your GUC email', … } — handy for showing server errors under form fields */
+  get fieldErrors() {
+    return Object.fromEntries(this.errors.map((e) => [e.field, e.message]));
+  }
+}
+
+const http = axios.create({
+  baseURL: '/api',
+  withCredentials: true,
+  timeout: 20000,
+});
+
+let handleUnauthorized = null;
+
+/** AuthProvider registers this so an expired session logs the user out everywhere. */
+export function setUnauthorizedHandler(handler) {
+  handleUnauthorized = handler;
+}
+
+http.interceptors.response.use(
+  // Resolve with the API envelope directly: { data, meta?, message? }
+  (response) => response.data,
+  (error) => {
+    const status = error.response?.status ?? 0;
+    const body = error.response?.data ?? {};
+    const message =
+      body.message ??
+      (status === 0
+        ? 'Cannot reach the server. Check your connection and that the API is running.'
+        : 'Something went wrong. Please try again.');
+
+    // Pass { skipAuthRedirect: true } in the request config to opt out (login, /me)
+    if (status === 401 && handleUnauthorized && !error.config?.skipAuthRedirect) {
+      handleUnauthorized();
+    }
+
+    return Promise.reject(new ApiError(status, message, body.errors ?? []));
+  },
+);
+
+export default http;

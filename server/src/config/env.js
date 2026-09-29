@@ -1,0 +1,44 @@
+import { fileURLToPath } from 'node:url';
+import { z } from 'zod';
+
+// Load server/.env when it exists; real environment variables always win.
+try {
+  process.loadEnvFile(fileURLToPath(new URL('../../.env', import.meta.url)));
+} catch {
+  // no .env file: rely on the process environment
+}
+
+const emptyToUndefined = (value) => (value === '' ? undefined : value);
+const optional = z.preprocess(emptyToUndefined, z.string().optional());
+
+const schema = z.object({
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  PORT: z.coerce.number().int().positive().default(5000),
+  MONGO_URI: z.string({ error: 'MONGO_URI is missing' }).min(1, 'MONGO_URI is missing'),
+  JWT_SECRET: z
+    .string({ error: 'JWT_SECRET is missing' })
+    .min(32, 'JWT_SECRET must be at least 32 characters'),
+  CLIENT_URL: z.string().default('http://localhost:5173'),
+  SEED_PASSWORD: optional,
+  SMTP_HOST: optional,
+  SMTP_PORT: z.coerce.number().int().positive().default(587),
+  SMTP_USER: optional,
+  SMTP_PASS: optional,
+  EMAIL_FROM: optional,
+  EMAIL_OVERRIDE_TO: optional,
+});
+
+const parsed = schema.safeParse(process.env);
+
+if (!parsed.success) {
+  console.error('\n❌ Invalid server environment. Check server/.env (see server/.env.example):');
+  for (const issue of parsed.error.issues) {
+    console.error(`   • ${issue.path.join('.')}: ${issue.message}`);
+  }
+  process.exit(1);
+}
+
+export const env = Object.freeze({
+  ...parsed.data,
+  isProduction: parsed.data.NODE_ENV === 'production',
+});

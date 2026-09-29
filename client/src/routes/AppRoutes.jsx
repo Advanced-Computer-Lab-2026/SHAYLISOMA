@@ -1,0 +1,47 @@
+// Page registry. Owned by the Scrum Master: add your routes in your slice's block, don't reorder.
+import { lazy, Suspense } from 'react';
+import { Route, Routes } from 'react-router-dom';
+import FullPageLoader from '../components/common/FullPageLoader';
+import AppShell from '../components/layout/AppShell';
+import LoginPage from '../features/auth/pages/LoginPage';
+import HomePage from '../features/home/pages/HomePage';
+import NotFoundPage from '../features/system/pages/NotFoundPage';
+import ProtectedRoute from './ProtectedRoute';
+
+const DesignSystemPage = lazy(() => import('../features/system/pages/DesignSystemPage'));
+
+export default function AppRoutes() {
+  return (
+    <Suspense fallback={<FullPageLoader />}>
+      <Routes>
+        {/* Public (Person 1) */}
+        <Route path="/login" element={<LoginPage />} />
+
+        {/* Logged in: every page below renders inside the AppShell */}
+        <Route
+          element={
+            <ProtectedRoute>
+              <AppShell />
+            </ProtectedRoute>
+          }
+        >
+          <Route index element={<HomePage />} />
+
+          {/* Person 2 — profile, notifications, wallet
+          <Route path="/profile" element={<ProfilePage />} /> */}
+
+          {/* Person 3 — student directory (Coordinator/Admin)
+          <Route element={<ProtectedRoute roles={[ROLES.COORDINATOR, ROLES.ADMIN]} />}>
+            <Route path="/students" element={<StudentsPage />} />
+            <Route path="/students/:id" element={<StudentDetailsPage />} />
+          </Route> */}
+
+          {/* Persons 4–10: add your block here */}
+
+          {import.meta.env.DEV && <Route path="/design-system" element={<DesignSystemPage />} />}
+          <Route path="*" element={<NotFoundPage />} />
+        </Route>
+      </Routes>
+    </Suspense>
+  );
+}
