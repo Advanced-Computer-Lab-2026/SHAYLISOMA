@@ -17,6 +17,7 @@ import { useCountdown } from '../../../hooks/useCountdown';
 import { useDocumentTitle } from '../../../hooks/useDocumentTitle';
 import { useToast } from '../../../hooks/useToast';
 import { FadeIn, useShake } from '../../../motion';
+import { labelAbove } from '../../../theme/fieldProps';
 import { authApi } from '../api';
 import BackToLogin from '../components/BackToLogin';
 import OtpInput from '../components/OtpInput';
@@ -111,14 +112,15 @@ export default function ResetPasswordPage() {
   };
 
   return (
-    <AuthLayout>
+    // The longest auth form: no logo in the card so it fits a laptop screen at 100% zoom
+    <AuthLayout showMark={false}>
       <FadeIn>
         <BackToLogin email={email.trim()} />
         <Typography variant="h4" component="h1">
           Choose a new password
         </Typography>
         {emailFromPreviousStep ? (
-          <Box sx={{ display: 'flex', gap: 1.25, alignItems: 'flex-start', mt: 1.5, mb: 4 }}>
+          <Box sx={{ display: 'flex', gap: 1.25, alignItems: 'flex-start', mt: 1.25, mb: 2.5 }}>
             <MarkEmailReadRounded sx={{ color: 'secondary.main', mt: '2px' }} />
             <Typography sx={{ color: 'text.secondary' }}>
               We sent a 6-digit code to{' '}
@@ -136,7 +138,7 @@ export default function ResetPasswordPage() {
             </Typography>
           </Box>
         ) : (
-          <Typography sx={{ color: 'text.secondary', mt: 1, mb: 4 }}>
+          <Typography sx={{ color: 'text.secondary', mt: 1, mb: 3 }}>
             Enter your GUC email, the 6-digit code we emailed you, and a new password.
           </Typography>
         )}
@@ -152,6 +154,7 @@ export default function ResetPasswordPage() {
 
           {!emailFromPreviousStep && (
             <TextField
+              {...labelAbove}
               label="GUC email"
               type="email"
               autoComplete="username"
@@ -162,15 +165,36 @@ export default function ResetPasswordPage() {
                 clearError('email');
               }}
               error={Boolean(errors.email)}
-              helperText={errors.email ?? ' '}
+              helperText={errors.email}
               disabled={busy}
-              sx={{ mb: 1 }}
+              sx={{ mb: 2.25 }}
             />
           )}
 
-          <Typography variant="subtitle2" component="label" sx={{ display: 'block', mb: 1 }}>
-            6-digit code
-          </Typography>
+          <Box
+            sx={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              mb: 0.5,
+            }}
+          >
+            <Typography variant="subtitle2" component="label" sx={{ fontSize: '0.8125rem' }}>
+              6-digit code
+            </Typography>
+            <Button
+              size="small"
+              onClick={handleResend}
+              disabled={resendIn > 0 || resending || busy}
+              sx={{ flexShrink: 0, minHeight: 28, px: 1, mr: -1 }}
+            >
+              {resending
+                ? 'Sending…'
+                : resendIn > 0
+                  ? `Resend code in ${resendIn}s`
+                  : 'Resend code'}
+            </Button>
+          </Box>
           <OtpInput
             value={code}
             onChange={(next) => {
@@ -181,51 +205,33 @@ export default function ResetPasswordPage() {
             disabled={busy}
             autoFocus={Boolean(emailFromPreviousStep)}
           />
-          <Box
-            sx={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'flex-start',
-              gap: 2,
-              mt: 0.5,
-              mb: 2.5,
-            }}
-          >
-            <FormHelperText error={Boolean(errors.otp)} sx={{ m: 0 }}>
-              {errors.otp ?? ' '}
+          <Collapse in={Boolean(errors.otp)}>
+            <FormHelperText error sx={{ mx: 0.5, mt: 0.75 }}>
+              {errors.otp}
             </FormHelperText>
-            <Button
-              size="small"
-              onClick={handleResend}
-              disabled={resendIn > 0 || resending || busy}
-              sx={{ flexShrink: 0, minHeight: 28, px: 1 }}
-            >
-              {resending
-                ? 'Sending…'
-                : resendIn > 0
-                  ? `Resend code in ${resendIn}s`
-                  : 'Resend code'}
-            </Button>
-          </Box>
+          </Collapse>
 
           <PasswordField
+            {...labelAbove}
             label="New password"
             autoComplete="new-password"
             fullWidth
+            sx={{ mt: 2.25 }}
             value={password}
             onChange={(event) => {
               setPassword(event.target.value);
               clearError('newPassword');
             }}
             error={Boolean(errors.newPassword)}
-            helperText={errors.newPassword ?? ' '}
+            helperText={errors.newPassword}
             disabled={busy}
           />
-          <Box sx={{ mt: 0.5, mb: 2.5 }}>
+          <Box sx={{ mt: 1.25, mb: 2.25 }}>
             <PasswordChecklist password={password} />
           </Box>
 
           <PasswordField
+            {...labelAbove}
             label="Confirm new password"
             autoComplete="new-password"
             fullWidth
@@ -236,7 +242,7 @@ export default function ResetPasswordPage() {
             }}
             error={Boolean(errors.confirm)}
             helperText={
-              errors.confirm ?? (confirm && confirm === password ? 'Passwords match' : ' ')
+              errors.confirm ?? (confirm && confirm === password ? 'Passwords match' : undefined)
             }
             disabled={busy}
           />

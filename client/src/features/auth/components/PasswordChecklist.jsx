@@ -6,12 +6,20 @@ import { AnimatePresence, motion } from 'motion/react';
 import { spring } from '../../../motion';
 import { PASSWORD_RULES } from '../passwordRules';
 
-/** Live checklist under a new-password field. Each rule ticks green as soon as it's met. */
+/** Live one-line checklist under a new-password field. Each rule ticks green as soon as it's met. */
 export default function PasswordChecklist({ password }) {
   return (
     <Box
       component="ul"
-      sx={{ listStyle: 'none', m: 0, p: 0, display: 'grid', gap: 0.5 }}
+      sx={{
+        listStyle: 'none',
+        m: 0,
+        p: 0,
+        display: 'flex',
+        flexWrap: 'wrap',
+        columnGap: 2,
+        rowGap: 0.5,
+      }}
       aria-live="polite"
     >
       {PASSWORD_RULES.map((rule) => {
@@ -20,7 +28,7 @@ export default function PasswordChecklist({ password }) {
           <Box
             component="li"
             key={rule.label}
-            sx={{ display: 'flex', alignItems: 'center', gap: 1 }}
+            sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}
           >
             <Box sx={{ width: 18, height: 18, position: 'relative', display: 'inline-flex' }}>
               <AnimatePresence initial={false} mode="popLayout">
@@ -49,7 +57,11 @@ export default function PasswordChecklist({ password }) {
             </Box>
             <Typography
               variant="body2"
-              sx={{ color: met ? 'text.primary' : 'text.secondary', transition: 'color 150ms' }}
+              sx={{
+                fontSize: '0.8125rem',
+                color: met ? 'text.primary' : 'text.secondary',
+                transition: 'color 150ms',
+              }}
             >
               {rule.label}
               <Box component="span" sx={{ position: 'absolute', left: -9999 }}>

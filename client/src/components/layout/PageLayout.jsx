@@ -1,17 +1,17 @@
 import ArrowBackRounded from '@mui/icons-material/ArrowBackRounded';
-import NavigateNextRounded from '@mui/icons-material/NavigateNextRounded';
 import Box from '@mui/material/Box';
-import Breadcrumbs from '@mui/material/Breadcrumbs';
 import IconButton from '@mui/material/IconButton';
 import Link from '@mui/material/Link';
 import Stack from '@mui/material/Stack';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
+import { Fragment } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
+import { RevealText } from '../../motion';
 
 /**
- * Every page: title + breadcrumbs + Back button + actions (AGENTS.md §7.2, §7.3 rule 1).
+ * Every page: breadcrumbs + Back button + title + actions (AGENTS.md §7.2, §7.3 rule 1).
  *
  *   <PageLayout
  *     title="CSEN 301 · Data Structures"
@@ -19,8 +19,8 @@ import { useDocumentTitle } from '../../hooks/useDocumentTitle';
  *     actions={<Button variant="contained">Edit course</Button>}
  *   >…</PageLayout>
  *
- * The Back button appears automatically when there are 2+ breadcrumbs (goes to the previous one),
- * or when you pass `backTo`. Never rely on the browser's back button.
+ * The Back button appears automatically with 2+ breadcrumbs (it goes to the previous one), or
+ * when you pass `backTo`. Never rely on the browser's back button.
  */
 export default function PageLayout({
   title,
@@ -36,69 +36,92 @@ export default function PageLayout({
   return (
     <Box>
       <Stack
-        direction={{ xs: 'column', sm: 'row' }}
-        spacing={2}
+        direction={{ xs: 'column', md: 'row' }}
+        spacing={2.5}
         sx={{
-          mb: 3,
+          mb: 4,
           justifyContent: 'space-between',
-          alignItems: { xs: 'stretch', sm: 'flex-end' },
+          alignItems: { xs: 'stretch', md: 'flex-end' },
         }}
       >
         <Box sx={{ minWidth: 0 }}>
           {breadcrumbs.length > 1 && (
-            <Breadcrumbs
-              separator={<NavigateNextRounded sx={{ fontSize: 16 }} />}
-              sx={{ mb: 1, typography: 'body2' }}
-            >
-              {breadcrumbs.map((crumb, index) =>
-                crumb.to && index < breadcrumbs.length - 1 ? (
-                  <Link
-                    sx={{ color: 'text.secondary' }}
-                    key={crumb.label}
-                    component={RouterLink}
-                    to={crumb.to}
-                  >
-                    {crumb.label}
-                  </Link>
-                ) : (
-                  <Typography
-                    sx={{ color: 'text.primary' }}
-                    key={crumb.label}
-                    variant="body2"
-                    aria-current="page"
-                  >
-                    {crumb.label}
-                  </Typography>
-                ),
-              )}
-            </Breadcrumbs>
+            <Box component="nav" aria-label="Breadcrumb" sx={{ mb: 1.5 }}>
+              <Box
+                component="ol"
+                sx={{
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  alignItems: 'center',
+                  gap: 1,
+                  listStyle: 'none',
+                  m: 0,
+                  p: 0,
+                }}
+              >
+                {breadcrumbs.map((crumb, index) => {
+                  const last = index === breadcrumbs.length - 1;
+                  return (
+                    <Fragment key={crumb.label}>
+                      <Box component="li">
+                        {crumb.to && !last ? (
+                          <Link
+                            component={RouterLink}
+                            to={crumb.to}
+                            variant="overline"
+                            sx={{ color: 'text.secondary', '&:hover': { color: 'text.primary' } }}
+                          >
+                            {crumb.label}
+                          </Link>
+                        ) : (
+                          <Typography
+                            variant="overline"
+                            aria-current="page"
+                            sx={{ color: 'text.primary' }}
+                          >
+                            {crumb.label}
+                          </Typography>
+                        )}
+                      </Box>
+                      {!last && (
+                        <Box component="li" aria-hidden sx={{ color: 'grey.300', fontSize: 12 }}>
+                          /
+                        </Box>
+                      )}
+                    </Fragment>
+                  );
+                })}
+              </Box>
+            </Box>
           )}
-          <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+          <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center' }}>
             {back && (
               <Tooltip title="Back">
                 <IconButton
                   component={RouterLink}
                   to={back}
                   aria-label="Back"
-                  size="small"
-                  sx={{ ml: -0.75 }}
+                  sx={{
+                    width: 40,
+                    height: 40,
+                    borderRadius: '50%',
+                    border: 1,
+                    borderColor: 'divider',
+                    bgcolor: 'background.paper',
+                  }}
                 >
                   <ArrowBackRounded fontSize="small" />
                 </IconButton>
               </Tooltip>
             )}
-            <Typography variant="h5" component="h1" noWrap>
-              {title}
+            <Typography variant="h4" component="h1" sx={{ minWidth: 0 }}>
+              <RevealText>{title}</RevealText>
             </Typography>
           </Stack>
-          {subtitle && (
-            <Typography variant="body2" sx={{ color: 'text.secondary', mt: 0.5 }}>
-              {subtitle}
-            </Typography>
-          )}
+          {subtitle && <Typography sx={{ color: 'text.secondary', mt: 1 }}>{subtitle}</Typography>}
         </Box>
         {actions && (
-          <Stack direction="row" spacing={1} sx={{ flexShrink: 0, alignItems: 'center' }}>
+          <Stack direction="row" spacing={1.25} sx={{ flexShrink: 0, alignItems: 'center' }}>
             {actions}
           </Stack>
         )}

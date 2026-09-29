@@ -9,7 +9,7 @@ export default function BackToLogin({ email }) {
       component={RouterLink}
       to="/login"
       state={email ? { email } : undefined}
-      sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5, mb: 4, typography: 'body2' }}
+      sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5, mb: 2, typography: 'body2' }}
     >
       <ArrowBackRounded sx={{ fontSize: 18 }} /> Back to log in
     </Link>
