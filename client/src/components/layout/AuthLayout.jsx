@@ -1,230 +1,339 @@
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import { keyframes } from '@emotion/react';
-import { motion } from 'motion/react';
-import { APP_NAME, APP_TAGLINE } from '../../constants/app';
+import { motion, useReducedMotion } from 'motion/react';
+import { APP_NAME } from '../../constants/app';
 import { spring } from '../../motion';
-import { brandGradient } from '../../theme/tokens';
+import { liveGradient, palette } from '../../theme/tokens';
 import BrandMark from '../common/BrandMark';
 
-// Slow background drift for the brand panel (§7.5 — one of the few allowed infinite animations)
-const drift = keyframes`
-  0%   { transform: translate(0, 0) scale(1); }
-  50%  { transform: translate(40px, -30px) scale(1.08); }
-  100% { transform: translate(0, 0) scale(1); }
+// Slow ribbon drift (§7.5: the login background is one of the few allowed infinite animations)
+const driftA = keyframes`
+  0%, 100% { transform: rotate(-17deg) translate3d(0, 0, 0); }
+  50%      { transform: rotate(-15deg) translate3d(40px, -24px, 0); }
+`;
+const driftB = keyframes`
+  0%, 100% { transform: rotate(-24deg) translate3d(0, 0, 0); }
+  50%      { transform: rotate(-26deg) translate3d(-50px, 18px, 0); }
+`;
+const driftC = keyframes`
+  0%, 100% { transform: rotate(-31deg) translate3d(0, 0, 0); }
+  50%      { transform: rotate(-29deg) translate3d(30px, 30px, 0); }
 `;
 
-const ORBS = [
-  { size: 420, top: '-12%', left: '-10%', color: 'rgba(94, 234, 212, .35)', duration: 26 },
-  { size: 360, top: '55%', left: '55%', color: 'rgba(125, 162, 204, .45)', duration: 32 },
-  { size: 260, top: '30%', left: '70%', color: 'rgba(255, 255, 255, .18)', duration: 22 },
+const RIBBONS = [
+  {
+    left: '-18%',
+    top: '52%',
+    width: '105%',
+    height: 190,
+    animation: driftA,
+    duration: 26,
+    opacity: 0.92,
+    background: 'linear-gradient(90deg, #5B4BF5 0%, #4C7DF7 40%, #9DB8FF 68%, #6E5CF8 100%)',
+  },
+  {
+    left: '26%',
+    top: '68%',
+    width: '98%',
+    height: 150,
+    animation: driftB,
+    duration: 32,
+    opacity: 0.85,
+    background: 'linear-gradient(90deg, #3B6CF2 0%, #7C9CFF 45%, #5846EE 100%)',
+  },
+  {
+    left: '48%',
+    top: '6%',
+    width: '78%',
+    height: 130,
+    animation: driftC,
+    duration: 29,
+    opacity: 0.7,
+    background: 'linear-gradient(90deg, #8FA9FF 0%, #5C4FF2 55%, #3E73F5 100%)',
+  },
 ];
 
-const DAYS = ['Sat', 'Sun', 'Mon', 'Tue', 'Wed', 'Thu'];
-
-// Decorative schedule blocks: [day column, slot row, kind, label]
-const BLOCKS = [
-  [1, 1, 'lecture', 'CSEN 301'],
-  [1, 2, 'tutorial', 'T-12'],
-  [2, 3, 'lab', 'Lab 4'],
-  [3, 1, 'lecture', 'MATH 401'],
-  [3, 4, 'tutorial', 'T-07'],
-  [4, 2, 'lecture', 'DMET 501'],
-  [6, 1, 'lab', 'Lab 2'],
-  [6, 3, 'lecture', 'CSEN 403'],
-];
-
-const BLOCK_COLORS = {
-  lecture: { bg: 'rgba(255,255,255,.94)', fg: '#162B47' },
-  tutorial: { bg: '#5EEAD4', fg: '#134E4A' },
-  lab: { bg: '#C4B5FD', fg: '#3B0764' },
+const glass = {
+  bgcolor: 'rgba(255,255,255,0.76)',
+  border: '1px solid rgba(255,255,255,0.92)',
+  backdropFilter: 'blur(26px) saturate(160%)',
+  boxShadow: '0 40px 90px -30px rgba(30,27,75,0.45), inset 0 1px 0 rgba(255,255,255,0.9)',
 };
 
-function MiniWeekGrid() {
+function Background() {
   return (
     <Box
-      component={motion.div}
-      animate={{ y: [0, -6, 0] }}
-      transition={{ duration: 6, repeat: Infinity, ease: 'easeInOut' }}
       aria-hidden
       sx={{
-        width: '100%',
-        maxWidth: 440,
-        p: 2,
-        borderRadius: '18px',
-        bgcolor: 'rgba(255,255,255,.08)',
-        border: '1px solid rgba(255,255,255,.16)',
-        backdropFilter: 'blur(8px)',
-        boxShadow: '0 30px 60px -24px rgba(8, 15, 30, .55)',
+        position: 'fixed',
+        inset: 0,
+        zIndex: 0,
+        overflow: 'hidden',
+        background: 'linear-gradient(160deg, #EEF0FB 0%, #E6E9F8 45%, #F3F1FB 100%)',
       }}
     >
-      <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: 0.75, mb: 1 }}>
-        {DAYS.map((day) => (
-          <Typography
-            key={day}
-            variant="caption"
-            sx={{ color: 'rgba(255,255,255,.7)', textAlign: 'center' }}
-          >
-            {day}
-          </Typography>
-        ))}
-      </Box>
+      {RIBBONS.map((ribbon) => (
+        <Box
+          key={ribbon.top}
+          sx={{
+            position: 'absolute',
+            left: ribbon.left,
+            top: ribbon.top,
+            width: ribbon.width,
+            height: ribbon.height,
+            borderRadius: 999,
+            opacity: ribbon.opacity,
+            background: ribbon.background,
+            boxShadow:
+              'inset 0 26px 46px rgba(255,255,255,0.45), inset 0 -34px 54px rgba(22,18,90,0.38)',
+            animation: `${ribbon.animation} ${ribbon.duration}s ease-in-out infinite`,
+            willChange: 'transform',
+            '@media (prefers-reduced-motion: reduce)': { animation: 'none' },
+          }}
+        />
+      ))}
+      <Box
+        sx={{
+          position: 'absolute',
+          left: '-12%',
+          top: '-18%',
+          width: 760,
+          height: 760,
+          borderRadius: '50%',
+          background: 'radial-gradient(circle, rgba(124,92,255,0.26) 0%, rgba(124,92,255,0) 65%)',
+        }}
+      />
+      <Box
+        sx={{
+          position: 'absolute',
+          inset: 0,
+          backgroundImage:
+            'radial-gradient(circle at 0 0, rgba(17,17,24,0.22) 1.2px, transparent 1.8px), linear-gradient(rgba(17,17,24,0.05) 1px, transparent 1px), linear-gradient(90deg, rgba(17,17,24,0.05) 1px, transparent 1px)',
+          backgroundSize: '48px 48px',
+          maskImage: 'radial-gradient(ellipse at 50% 42%, #000 22%, transparent 72%)',
+          WebkitMaskImage: 'radial-gradient(ellipse at 50% 42%, #000 22%, transparent 72%)',
+        }}
+      />
+    </Box>
+  );
+}
+
+/** Decorative preview cards floating beside the form (wide screens only). */
+function FloatingCard({ children, delay, floatDelay, sx }) {
+  const reduceMotion = useReducedMotion();
+  return (
+    <Box
+      aria-hidden
+      component={motion.div}
+      initial={{ opacity: 0, y: 24 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ ...spring.gentle, delay }}
+      sx={{ position: 'fixed', zIndex: 1, display: { xs: 'none', lg: 'block' }, ...sx }}
+    >
       <Box
         component={motion.div}
-        initial="hidden"
-        animate="visible"
-        variants={{ visible: { transition: { staggerChildren: 0.07, delayChildren: 0.35 } } }}
+        animate={reduceMotion ? undefined : { y: [0, -8, 0] }}
+        transition={{ duration: 6.5, repeat: Infinity, ease: 'easeInOut', delay: floatDelay }}
         sx={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(6, 1fr)',
-          gridTemplateRows: 'repeat(5, 30px)',
-          gap: 0.75,
-          position: 'relative',
+          width: 272,
+          p: 2.25,
+          borderRadius: '20px',
+          boxSizing: 'border-box',
+          ...glass,
+          boxShadow: '0 24px 48px -20px rgba(30,27,75,0.35)',
         }}
       >
-        {Array.from({ length: 30 }, (_, i) => (
-          <Box
-            key={i}
-            sx={{
-              gridColumn: (i % 6) + 1,
-              gridRow: Math.floor(i / 6) + 1,
-              borderRadius: '6px',
-              bgcolor: 'rgba(255,255,255,.05)',
-            }}
-          />
-        ))}
-        {BLOCKS.map(([day, slot, kind, label]) => (
-          <Box
-            key={`${day}-${slot}`}
-            component={motion.div}
-            variants={{
-              hidden: { opacity: 0, scale: 0.6 },
-              visible: { opacity: 1, scale: 1, transition: spring.soft },
-            }}
-            sx={{
-              gridColumn: day,
-              gridRow: slot,
-              borderRadius: '6px',
-              bgcolor: BLOCK_COLORS[kind].bg,
-              color: BLOCK_COLORS[kind].fg,
-              fontSize: 10,
-              fontWeight: 700,
-              display: 'grid',
-              placeItems: 'center',
-              letterSpacing: '0.01em',
-              boxShadow: '0 6px 14px -8px rgba(0,0,0,.5)',
-            }}
-          >
-            {label}
-          </Box>
-        ))}
+        {children}
       </Box>
     </Box>
   );
 }
 
 /**
- * Split-screen layout for login / forgot password / reset password (AGENTS.md §7.2).
- * Left: animated brand panel (hidden below md). Right: the form.
+ * Login / forgot password / reset password (AGENTS.md §7.2): animated ribbon background,
+ * a frosted card in the middle holding the page's form.
  */
 export default function AuthLayout({ children }) {
   return (
-    <Box sx={{ minHeight: '100vh', display: 'flex', bgcolor: 'background.paper' }}>
+    <Box sx={{ position: 'relative', minHeight: '100vh' }}>
+      <Background />
+
       <Box
+        component="header"
         sx={{
-          display: { xs: 'none', md: 'flex' },
-          flex: '0 0 46%',
-          position: 'relative',
-          overflow: 'hidden',
-          background: brandGradient,
-          color: '#fff',
-          flexDirection: 'column',
+          position: 'absolute',
+          zIndex: 3,
+          top: 32,
+          left: 40,
+          right: 40,
+          display: 'flex',
+          alignItems: 'center',
           justifyContent: 'space-between',
-          p: { md: 5, lg: 7 },
         }}
       >
-        {ORBS.map((orb) => (
-          <Box
-            key={orb.top}
-            aria-hidden
-            sx={{
-              position: 'absolute',
-              top: orb.top,
-              left: orb.left,
-              width: orb.size,
-              height: orb.size,
-              borderRadius: '50%',
-              background: `radial-gradient(circle, ${orb.color} 0%, transparent 70%)`,
-              filter: 'blur(20px)',
-              animation: `${drift} ${orb.duration}s ease-in-out infinite`,
-              '@media (prefers-reduced-motion: reduce)': { animation: 'none' },
-            }}
-          />
-        ))}
-        {/* faint grid texture */}
-        <Box
-          aria-hidden
-          sx={{
-            position: 'absolute',
-            inset: 0,
-            backgroundImage:
-              'linear-gradient(rgba(255,255,255,.06) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.06) 1px, transparent 1px)',
-            backgroundSize: '36px 36px',
-            maskImage: 'radial-gradient(ellipse at 30% 40%, #000 20%, transparent 75%)',
-          }}
-        />
-
-        <BrandMark inverted sx={{ position: 'relative' }} />
-
-        <Box sx={{ position: 'relative', display: 'grid', gap: 4 }}>
-          <Box
-            component={motion.div}
-            initial={{ opacity: 0, y: 16 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6, ease: [0.2, 0, 0, 1] }}
-          >
-            <Typography
-              component="h2"
-              sx={{
-                fontSize: { md: '2rem', lg: '2.5rem' },
-                fontWeight: 700,
-                lineHeight: 1.15,
-                letterSpacing: '-0.03em',
-                maxWidth: 460,
-              }}
-            >
-              {APP_TAGLINE}
-            </Typography>
-            <Typography
-              sx={{ mt: 1.5, color: 'rgba(255,255,255,.78)', maxWidth: 420, fontSize: '1rem' }}
-            >
-              Advising, course offerings and weekly schedules for students, advisors and
-              coordinators.
-            </Typography>
-          </Box>
-          <MiniWeekGrid />
-        </Box>
-
-        <Typography variant="caption" sx={{ position: 'relative', color: 'rgba(255,255,255,.6)' }}>
-          © 2026 {APP_NAME} · ACL Winter 2026
+        <BrandMark size={38} animated />
+        <Typography
+          variant="overline"
+          sx={{ display: { xs: 'none', md: 'block' }, color: 'grey.700' }}
+        >
+          Advising · Schedules · Requests
         </Typography>
       </Box>
 
+      <FloatingCard
+        delay={0.55}
+        floatDelay={0}
+        sx={{ left: 'max(40px, calc(50% - 600px))', bottom: '14%' }}
+      >
+        <Box
+          component="span"
+          sx={{
+            display: 'inline-block',
+            px: 1.25,
+            py: 0.5,
+            borderRadius: 999,
+            bgcolor: 'next.main',
+            color: 'next.contrastText',
+            fontFamily: (t) => t.typography.mono.fontFamily,
+            fontSize: 11,
+            fontWeight: 600,
+            letterSpacing: '0.06em',
+          }}
+        >
+          UP NEXT · IN 25 MIN
+        </Box>
+        <Typography
+          variant="mono"
+          component="p"
+          sx={{ fontSize: 22, fontWeight: 600, letterSpacing: '-0.02em', mt: 1.25 }}
+        >
+          DMET 704
+        </Typography>
+        <Typography
+          variant="mono"
+          component="p"
+          sx={{ fontSize: 12, color: 'text.secondary', mt: 0.25 }}
+        >
+          TUTORIAL · 13:45 · C3.201
+        </Typography>
+      </FloatingCard>
+
+      <FloatingCard
+        delay={0.7}
+        floatDelay={1.4}
+        sx={{ right: 'max(40px, calc(50% - 600px))', top: '20%' }}
+      >
+        <Typography variant="overline" component="p" sx={{ color: 'text.secondary' }}>
+          Schedule status
+        </Typography>
+        <Box
+          sx={{
+            position: 'relative',
+            height: 18,
+            my: 1.5,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+          }}
+        >
+          <Box
+            sx={{ position: 'absolute', left: 8, right: 8, top: 8, height: 2, bgcolor: 'grey.200' }}
+          />
+          <Box
+            sx={{
+              position: 'absolute',
+              left: 8,
+              width: '50%',
+              top: 8,
+              height: 2,
+              background: `linear-gradient(90deg, ${palette.ink[900]}, ${palette.accent[500]})`,
+            }}
+          />
+          <Box
+            sx={{
+              position: 'relative',
+              width: 16,
+              height: 16,
+              borderRadius: '50%',
+              bgcolor: 'primary.main',
+            }}
+          />
+          <Box
+            sx={{
+              position: 'relative',
+              width: 16,
+              height: 16,
+              borderRadius: '50%',
+              background: liveGradient,
+              boxShadow: '0 0 0 5px rgba(124,92,255,0.18)',
+            }}
+          />
+          <Box
+            sx={{
+              position: 'relative',
+              width: 16,
+              height: 16,
+              borderRadius: '50%',
+              bgcolor: '#fff',
+              border: `2px solid ${palette.ink[300]}`,
+              boxSizing: 'border-box',
+            }}
+          />
+        </Box>
+        <Typography variant="body2" sx={{ fontWeight: 600 }}>
+          Ready for Student Review
+        </Typography>
+      </FloatingCard>
+
       <Box
-        component="main"
         sx={{
-          flex: 1,
+          position: 'relative',
+          zIndex: 2,
+          minHeight: '100vh',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          p: { xs: 3, sm: 6 },
+          px: 2,
+          py: { xs: 14, md: 12 },
+          boxSizing: 'border-box',
         }}
       >
-        <Box sx={{ width: '100%', maxWidth: 400 }}>
-          <BrandMark sx={{ display: { xs: 'flex', md: 'none' }, mb: 5 }} />
+        <Box
+          component={motion.main}
+          initial={{ opacity: 0, y: 18, scale: 0.985 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          transition={{ ...spring.gentle, delay: 0.1 }}
+          sx={{
+            width: '100%',
+            maxWidth: 448,
+            p: { xs: 3.5, sm: 5 },
+            boxSizing: 'border-box',
+            borderRadius: '28px',
+            ...glass,
+          }}
+        >
+          <BrandMark size={60} showName={false} animated sx={{ mb: 3 }} />
           {children}
         </Box>
       </Box>
+
+      <Typography
+        variant="overline"
+        component="footer"
+        sx={{
+          position: 'absolute',
+          zIndex: 3,
+          bottom: 20,
+          left: 0,
+          right: 0,
+          textAlign: 'center',
+          color: 'grey.600',
+          display: { xs: 'none', md: 'block' },
+        }}
+      >
+        © 2026 {APP_NAME} · ACL Winter 2026
+      </Typography>
     </Box>
   );
 }

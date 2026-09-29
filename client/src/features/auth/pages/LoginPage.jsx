@@ -10,6 +10,7 @@ import Typography from '@mui/material/Typography';
 import { AnimatePresence, motion } from 'motion/react';
 import { useState } from 'react';
 import { Navigate, Link as RouterLink, useLocation, useNavigate } from 'react-router-dom';
+import GradientText from '../../../components/common/GradientText';
 import AuthLayout from '../../../components/layout/AuthLayout';
 import { isGucEmail } from '../../../constants/app';
 import { useAuth } from '../../../hooks/useAuth';
@@ -83,10 +84,10 @@ export default function LoginPage() {
     <AuthLayout>
       <FadeIn>
         <Typography variant="h4" component="h1">
-          Welcome back
+          Advising, <GradientText>simplified.</GradientText>
         </Typography>
-        <Typography sx={{ color: 'text.secondary', mt: 1, mb: 4 }}>
-          Log in with your GUC email and password.
+        <Typography sx={{ color: 'text.secondary', mt: 1.25, mb: 4 }}>
+          Log in with your GUC email to see your schedule, requests and advising status.
         </Typography>
       </FadeIn>
 
