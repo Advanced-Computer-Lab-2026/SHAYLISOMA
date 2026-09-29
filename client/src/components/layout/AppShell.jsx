@@ -8,35 +8,28 @@ import { layout } from '../../theme/tokens';
 import Sidebar from './Sidebar';
 import TopBar from './TopBar';
 
-/** Every logged-in page renders inside this (sidebar + top bar + animated page area). */
+/** Every logged-in page renders inside this: icon rail + top bar + animated page area. */
 export default function AppShell() {
   const theme = useTheme();
   const isDesktop = useMediaQuery(theme.breakpoints.up('md'));
   const [mobileOpen, setMobileOpen] = useState(false);
-
-  const paperSx = {
-    width: layout.sidebarWidth,
-    boxSizing: 'border-box',
-    bgcolor: 'background.paper',
-  };
 
   return (
     <Box sx={{ display: 'flex', minHeight: '100vh' }}>
       {isDesktop ? (
         <Drawer
           variant="permanent"
-          sx={{ width: layout.sidebarWidth, flexShrink: 0, '& .MuiDrawer-paper': paperSx }}
+          sx={{
+            width: layout.railWidth,
+            flexShrink: 0,
+            '& .MuiDrawer-paper': { width: layout.railWidth, boxSizing: 'border-box' },
+          }}
         >
-          <Sidebar />
+          <Sidebar variant="rail" />
         </Drawer>
       ) : (
-        <Drawer
-          variant="temporary"
-          open={mobileOpen}
-          onClose={() => setMobileOpen(false)}
-          sx={{ '& .MuiDrawer-paper': paperSx }}
-        >
-          <Sidebar onNavigate={() => setMobileOpen(false)} />
+        <Drawer variant="temporary" open={mobileOpen} onClose={() => setMobileOpen(false)}>
+          <Sidebar variant="list" onNavigate={() => setMobileOpen(false)} />
         </Drawer>
       )}
 
@@ -47,10 +40,12 @@ export default function AppShell() {
           sx={{
             flexGrow: 1,
             width: '100%',
-            maxWidth: layout.contentMaxWidth,
+            maxWidth: layout.contentMaxWidth + 80,
             mx: 'auto',
-            px: { xs: 2, sm: 3 },
-            py: 3,
+            px: { xs: 2, md: 5 },
+            pt: 2,
+            pb: 8,
+            boxSizing: 'border-box',
           }}
         >
           <PageTransition />

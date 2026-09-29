@@ -1,7 +1,6 @@
 import ExpandMoreRounded from '@mui/icons-material/ExpandMoreRounded';
 import LogoutRounded from '@mui/icons-material/LogoutRounded';
 import PersonOutlineRounded from '@mui/icons-material/PersonOutlineRounded';
-import Avatar from '@mui/material/Avatar';
 import Box from '@mui/material/Box';
 import ButtonBase from '@mui/material/ButtonBase';
 import Divider from '@mui/material/Divider';
@@ -15,7 +14,42 @@ import { ROLES } from '../../constants/enums';
 import { labelFor } from '../../constants/labels';
 import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../hooks/useToast';
+import { liveGradient } from '../../theme/tokens';
 import { initials } from '../../utils/format';
+
+/** Initials inside a live-gradient ring. */
+export function UserAvatar({ name, size = 40 }) {
+  return (
+    <Box
+      aria-hidden
+      sx={{
+        width: size,
+        height: size,
+        borderRadius: '50%',
+        p: '2px',
+        boxSizing: 'border-box',
+        background: liveGradient,
+        flexShrink: 0,
+      }}
+    >
+      <Box
+        sx={{
+          width: '100%',
+          height: '100%',
+          borderRadius: '50%',
+          bgcolor: 'background.paper',
+          display: 'grid',
+          placeItems: 'center',
+          fontSize: size * 0.33,
+          fontWeight: 600,
+          letterSpacing: '-0.02em',
+        }}
+      >
+        {initials(name)}
+      </Box>
+    </Box>
+  );
+}
 
 export default function UserMenu() {
   const { user, logout } = useAuth();
@@ -42,29 +76,34 @@ export default function UserMenu() {
         onClick={(event) => setAnchor(event.currentTarget)}
         aria-label="Account menu"
         aria-haspopup="menu"
-        sx={{ borderRadius: 2, px: 1, py: 0.5, gap: 1.25, '&:hover': { bgcolor: 'grey.100' } }}
+        sx={{
+          borderRadius: 999,
+          pl: 0.5,
+          pr: 1.25,
+          py: 0.5,
+          gap: 1.25,
+          transition: 'background-color 160ms, transform 120ms',
+          '&:hover': { bgcolor: 'grey.50' },
+          '&:active': { transform: 'scale(0.98)' },
+        }}
       >
-        <Avatar
-          sx={{
-            width: 34,
-            height: 34,
-            fontSize: '0.8125rem',
-            fontWeight: 600,
-            bgcolor: 'primary.100',
-            color: 'primary.800',
-          }}
-        >
-          {initials(user.fullName)}
-        </Avatar>
+        <UserAvatar name={user.fullName} />
         <Box sx={{ textAlign: 'left', display: { xs: 'none', sm: 'block' } }}>
-          <Typography variant="body2" sx={{ fontWeight: 600, lineHeight: 1.2 }}>
+          <Typography variant="body2" sx={{ fontWeight: 600, lineHeight: 1.25 }}>
             {user.fullName}
           </Typography>
-          <Typography sx={{ color: 'text.secondary' }} variant="caption">
+          <Typography variant="caption" sx={{ color: 'text.secondary' }}>
             {roleLabel}
           </Typography>
         </Box>
-        <ExpandMoreRounded fontSize="small" sx={{ color: 'text.secondary' }} />
+        <ExpandMoreRounded
+          fontSize="small"
+          sx={{
+            color: 'text.secondary',
+            transition: 'transform 200ms',
+            transform: anchor ? 'rotate(180deg)' : 'none',
+          }}
+        />
       </ButtonBase>
 
       <Menu
@@ -73,17 +112,20 @@ export default function UserMenu() {
         onClose={() => setAnchor(null)}
         anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
         transformOrigin={{ vertical: 'top', horizontal: 'right' }}
-        slotProps={{ paper: { sx: { minWidth: 240 } } }}
+        slotProps={{ paper: { sx: { minWidth: 260 } } }}
       >
-        <Box sx={{ px: 2, py: 1.25 }}>
-          <Typography variant="body2" sx={{ fontWeight: 600 }}>
-            {user.fullName}
-          </Typography>
-          <Typography sx={{ color: 'text.secondary' }} variant="caption">
-            {user.email}
-          </Typography>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, px: 1.5, py: 1.25 }}>
+          <UserAvatar name={user.fullName} size={36} />
+          <Box sx={{ minWidth: 0 }}>
+            <Typography variant="body2" sx={{ fontWeight: 600 }}>
+              {user.fullName}
+            </Typography>
+            <Typography variant="mono" sx={{ fontSize: 11, color: 'text.secondary' }}>
+              {user.email}
+            </Typography>
+          </Box>
         </Box>
-        <Divider sx={{ my: 0.5 }} />
+        <Divider sx={{ my: 0.75 }} />
         {/* Person 2 (Req 4): enable once /profile exists */}
         <MenuItem disabled onClick={() => navigate('/profile')}>
           <ListItemIcon>
