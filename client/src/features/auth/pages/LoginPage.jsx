@@ -16,7 +16,7 @@ import { isGucEmail } from '../../../constants/app';
 import { useAuth } from '../../../hooks/useAuth';
 import { useDocumentTitle } from '../../../hooks/useDocumentTitle';
 import { useToast } from '../../../hooks/useToast';
-import { FadeIn, duration, useShake } from '../../../motion';
+import { FadeIn, RevealText, duration, useShake } from '../../../motion';
 import { labelAbove } from '../../../theme/fieldProps';
 import DemoAccounts from '../components/DemoAccounts';
 import PasswordField from '../components/PasswordField';
@@ -38,7 +38,7 @@ export default function LoginPage() {
   const location = useLocation();
   const toast = useToast();
   const [scope, shake] = useShake();
-  const passwordRef = useRef(null);
+  const submitRef = useRef(null);
 
   // After a password reset we come back with the email already known
   const [values, setValues] = useState({ email: location.state?.email ?? '', password: '' });
@@ -71,7 +71,7 @@ export default function LoginPage() {
       const user = await login(values.email.trim(), values.password);
       setPhase('success');
       toast.success(`Welcome back, ${user.firstName ?? user.fullName}`);
-      setTimeout(() => navigate(redirectTo, { replace: true }), 450); // let the ✓ land first
+      setTimeout(() => navigate(redirectTo, { replace: true }), 650); // let the ✓ and the logo land
     } catch (error) {
       setPhase('idle');
       setFieldErrors(error.fieldErrors ?? {});
@@ -87,18 +87,26 @@ export default function LoginPage() {
       corner={
         import.meta.env.DEV && (
           <DemoAccounts
-            onPick={(email) => {
-              setValues((prev) => ({ ...prev, email }));
+            onPick={(email, password) => {
+              setValues({ email, password });
               setFieldErrors({});
-              requestAnimationFrame(() => passwordRef.current?.focus()); // after the menu closes
+              setFormError('');
+              requestAnimationFrame(() => submitRef.current?.focus()); // after the menu closes
             }}
           />
         )
       }
+      // The logo reacts: a cell flashes on every keystroke, all cells light up on success
+      mark={{
+        pulse: values.email.length + values.password.length,
+        celebrate: phase === 'success',
+      }}
     >
       <FadeIn>
         <Typography variant="h4" component="h1">
-          Advising, <GradientText>simplified.</GradientText>
+          <RevealText delay={0.2}>
+            Advising, <GradientText>simplified.</GradientText>
+          </RevealText>
         </Typography>
         <Typography sx={{ color: 'text.secondary', mt: 1, mb: 3 }}>
           Log in with your GUC email to see your schedule, requests and advising status.
@@ -132,7 +140,6 @@ export default function LoginPage() {
 
           <PasswordField
             {...labelAbove}
-            inputRef={passwordRef}
             label="Password"
             name="password"
             autoComplete="current-password"
@@ -157,6 +164,7 @@ export default function LoginPage() {
           </Box>
 
           <Button
+            ref={submitRef}
             type="submit"
             variant="contained"
             size="large"

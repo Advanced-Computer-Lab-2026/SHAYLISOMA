@@ -17,7 +17,10 @@ const ACCOUNTS = [
   { label: 'Deactivated', email: 'inactive.student.demo@student.guc.edu.eg' },
 ];
 
-/** Small glass pill in the login page's corner that fills the email with a seeded account. */
+// SEED_PASSWORD from server/.env, injected by vite.config.js on the dev server only
+const DEMO_PASSWORD = import.meta.env.VITE_DEMO_PASSWORD ?? '';
+
+/** Small glass pill in the login page's corner: one click fills a seeded account's email + password. */
 export default function DemoAccounts({ onPick }) {
   const [anchor, setAnchor] = useState(null);
   const open = Boolean(anchor);
@@ -79,13 +82,22 @@ export default function DemoAccounts({ onPick }) {
         slotProps={{ paper: { sx: { mt: -1, minWidth: 300 } } }}
       >
         <Typography variant="overline" component="p" sx={{ px: 1.5, pt: 0.5, color: 'grey.600' }}>
-          Password = SEED_PASSWORD
+          {DEMO_PASSWORD ? (
+            <>
+              Password ·{' '}
+              <Box component="span" sx={{ color: 'text.primary', textTransform: 'none' }}>
+                {DEMO_PASSWORD}
+              </Box>
+            </>
+          ) : (
+            'Password = SEED_PASSWORD in server/.env'
+          )}
         </Typography>
         {ACCOUNTS.map((account) => (
           <MenuItem
             key={account.email}
             onClick={() => {
-              onPick(account.email);
+              onPick(account.email, DEMO_PASSWORD);
               setAnchor(null);
             }}
           >

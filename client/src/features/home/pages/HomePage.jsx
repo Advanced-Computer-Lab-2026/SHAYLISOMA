@@ -11,7 +11,7 @@ import { labelFor } from '../../../constants/labels';
 import { getNavigation } from '../../../constants/navigation';
 import { useAuth } from '../../../hooks/useAuth';
 import { useDocumentTitle } from '../../../hooks/useDocumentTitle';
-import { FadeIn, HoverLift, Stagger, StaggerItem } from '../../../motion';
+import { FadeIn, HoverLift, RevealText, Stagger, StaggerItem } from '../../../motion';
 import { greeting } from '../../../utils/format';
 
 const ROLE_LINE = {
@@ -38,9 +38,11 @@ export default function HomePage() {
           {roleLabel} · Workspace
         </Typography>
         <Typography variant="h3" component="h1">
-          {greeting()}, {user.firstName ?? user.fullName}.
-          <br />
-          <GradientText>{ROLE_LINE[roleKey] ?? 'Welcome back.'}</GradientText>
+          <RevealText>
+            {`${greeting()}, ${user.firstName ?? user.fullName}.`}
+            <br />
+            <GradientText>{ROLE_LINE[roleKey] ?? 'Welcome back.'}</GradientText>
+          </RevealText>
         </Typography>
       </FadeIn>
 

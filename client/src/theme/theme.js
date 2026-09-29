@@ -141,7 +141,22 @@ export const theme = createTheme({
         sizeMedium: { minHeight: 44 },
         sizeLarge: { minHeight: 52, paddingInline: 24, fontSize: '0.9375rem' },
         containedPrimary: {
+          overflow: 'hidden',
+          '&::after': {
+            content: '""',
+            position: 'absolute',
+            inset: 0,
+            pointerEvents: 'none',
+            background:
+              'linear-gradient(115deg, transparent 30%, rgba(255,255,255,0.22) 50%, transparent 70%)',
+            transform: 'translateX(-110%)',
+          },
           '&:hover': { backgroundColor: palette.ink[800], boxShadow: shadows.ink },
+          '&:hover::after': {
+            transform: 'translateX(110%)',
+            transition: 'transform 700ms cubic-bezier(0.2, 0, 0, 1)',
+          },
+          '@media (prefers-reduced-motion: reduce)': { '&::after': { display: 'none' } },
         },
         outlined: {
           backgroundColor: palette.paper,

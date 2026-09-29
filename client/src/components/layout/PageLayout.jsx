@@ -8,6 +8,7 @@ import Typography from '@mui/material/Typography';
 import { Fragment } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
+import { RevealText } from '../../motion';
 
 /**
  * Every page: breadcrumbs + Back button + title + actions (AGENTS.md §7.2, §7.3 rule 1).
@@ -114,7 +115,7 @@ export default function PageLayout({
               </Tooltip>
             )}
             <Typography variant="h4" component="h1" sx={{ minWidth: 0 }}>
-              {title}
+              <RevealText>{title}</RevealText>
             </Typography>
           </Stack>
           {subtitle && <Typography sx={{ color: 'text.secondary', mt: 1 }}>{subtitle}</Typography>}

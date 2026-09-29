@@ -68,6 +68,7 @@ export default function Sidebar({ variant = 'rail', onNavigate }) {
               '&:hover': { color: 'text.primary' },
               '&:hover .nav-icon': { bgcolor: active ? undefined : 'grey.50' },
               '&:active .nav-icon': { transform: 'scale(0.94)' },
+              '&:hover .nav-glyph': { transform: active ? 'none' : 'translateY(-1px) scale(1.1)' },
             }}
           >
             <Box
@@ -97,11 +98,12 @@ export default function Sidebar({ variant = 'rail', onNavigate }) {
                 />
               )}
               <Icon
+                className="nav-glyph"
                 sx={{
                   position: 'relative',
                   fontSize: 20,
                   color: active ? '#FFFFFF' : 'inherit',
-                  transition: 'color 160ms',
+                  transition: 'color 160ms, transform 260ms cubic-bezier(0.34, 1.56, 0.64, 1)',
                 }}
               />
             </Box>

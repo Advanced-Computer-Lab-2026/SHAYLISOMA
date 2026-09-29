@@ -8,6 +8,7 @@ import Toolbar from '@mui/material/Toolbar';
 import Typography from '@mui/material/Typography';
 import useScrollTrigger from '@mui/material/useScrollTrigger';
 import { useEffect, useState } from 'react';
+import { ScrollProgress } from '../../motion';
 import { layout } from '../../theme/tokens';
 import { formatToday } from '../../utils/format';
 import CommandPalette from './CommandPalette';
@@ -96,14 +97,22 @@ export default function TopBar({ showMenuButton, onMenuClick }) {
               px: { xs: 0, md: 1.75 },
               color: 'text.secondary',
               transition: 'border-color 160ms, box-shadow 200ms, transform 120ms',
+              '& .search-icon': { transition: 'transform 220ms cubic-bezier(0.2, 0, 0, 1)' },
+              '& kbd': { transition: 'background-color 160ms, color 160ms, border-color 160ms' },
               '&:hover': {
                 borderColor: 'grey.300',
                 boxShadow: '0 6px 18px -12px rgba(17,17,24,.3)',
               },
+              '&:hover .search-icon': { transform: 'scale(1.12) rotate(-8deg)' },
+              '&:hover kbd': {
+                bgcolor: 'primary.main',
+                color: '#fff',
+                borderColor: 'primary.main',
+              },
               '&:active': { transform: 'scale(0.99)' },
             }}
           >
-            <SearchRounded sx={{ fontSize: 20 }} />
+            <SearchRounded className="search-icon" sx={{ fontSize: 20 }} />
             <Box
               component="span"
               sx={{
@@ -137,6 +146,7 @@ export default function TopBar({ showMenuButton, onMenuClick }) {
         <NotificationBell />
         <UserMenu />
       </Toolbar>
+      <ScrollProgress />
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
     </AppBar>
   );

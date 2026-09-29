@@ -1,27 +1,53 @@
+import { useReducedMotion, useSpring } from 'motion/react';
 import { shadows } from '../theme/tokens';
 import { MotionCard } from './primitives';
 import { spring } from './tokens';
 
-// Keeps the spotlight in sync with the cursor without re-rendering React.
-const trackCursor = (event) => {
-  const rect = event.currentTarget.getBoundingClientRect();
-  event.currentTarget.style.setProperty('--spot-x', `${event.clientX - rect.left}px`);
-  event.currentTarget.style.setProperty('--spot-y', `${event.clientY - rect.top}px`);
-};
+const MAX_TILT = 4; // degrees
+const tiltSpring = { stiffness: 300, damping: 26 };
 
 /**
- * Interactive card: lifts 2px on hover, presses in on click, and a soft light follows the cursor.
+ * Interactive card: lifts on hover, tilts slightly toward the cursor, presses in on click, and a
+ * soft light follows the cursor. `tilt={false}` for wide cards (tables, forms).
  * All other props go to the MUI Card (`component={RouterLink} to="/courses"` works).
  */
-export default function HoverLift({ children, sx, onMouseMove, ...props }) {
+export default function HoverLift({
+  children,
+  sx,
+  style,
+  tilt = true,
+  onMouseMove,
+  onMouseLeave,
+  ...props
+}) {
+  const reduceMotion = useReducedMotion();
+  const rotateX = useSpring(0, tiltSpring);
+  const rotateY = useSpring(0, tiltSpring);
+  const tilts = tilt && !reduceMotion;
+
   return (
     <MotionCard
       whileHover={{ y: -3 }}
       whileTap={{ scale: 0.985 }}
       transition={spring.snappy}
+      style={{ rotateX, rotateY, transformPerspective: 900, ...style }}
       onMouseMove={(event) => {
-        trackCursor(event);
+        // The spotlight follows the cursor through CSS vars: no React re-renders
+        const rect = event.currentTarget.getBoundingClientRect();
+        const px = event.clientX - rect.left;
+        const py = event.clientY - rect.top;
+        event.currentTarget.style.setProperty('--spot-x', `${px}px`);
+        event.currentTarget.style.setProperty('--spot-y', `${py}px`);
+        if (tilts) {
+          rotateY.set((px / rect.width - 0.5) * 2 * MAX_TILT);
+          rotateX.set((0.5 - py / rect.height) * 2 * MAX_TILT);
+        }
         onMouseMove?.(event);
+      }}
+      onMouseLeave={(event) => {
+        rotateX.set(0);
+        rotateY.set(0);
+        onMouseLeave?.(event);
       }}
       sx={{
         position: 'relative',
