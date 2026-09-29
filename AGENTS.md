@@ -481,7 +481,8 @@ Every text/background pair below was checked against WCAG AA.
 | `AppShell` | Slim **icon rail** (88px, icon + small label; the active item's black pill slides between items) + top bar (date chip, search button, notification bell, avatar menu). Every logged-in page renders inside it. On mobile the rail becomes a drawer. |
 | `CommandPalette` | **Ctrl/⌘ + K** anywhere: jump to any page the role can open. Slices may later add search groups (students, courses). |
 | `PageLayout` | Every page: mono breadcrumbs + round **Back** button + `h4` title + subtitle + actions on the right. |
-| `AuthLayout` | Login / forgot / reset: drifting ribbon background, grid texture, frosted card, floating preview cards (wide screens). |
+| `AuthLayout` | Login / forgot / reset: drifting ribbon background with cursor parallax, grid texture, frosted card whose border catches the cursor light, floating preview cards (wide screens). Fits a laptop screen at 100% zoom; `corner` holds the dev-only demo-accounts pill. |
+| `labelAbove` (`theme/fieldProps.js`) | `<TextField {...labelAbove} label="GUC email" />`: label above the input instead of floating inside it (the auth pages' look). Error text only takes space when there is an error. |
 | `DataTable` + `FilterBar` | Every list: search box first, then filters, then **Clear filters**, result count. Mono uppercase headers, 20 rows per page, clickable rows open details. |
 | `DetailsCard` | Label/value grid for details pages. |
 | `StatCard` | Label + icon tile + big counting number (+ `suffix`, optional `progress` bar). |
@@ -492,7 +493,7 @@ Every text/background pair below was checked against WCAG AA.
 | `GradientText` | The live gradient on one phrase of a big heading. Nothing smaller than 24px. |
 | `ConfirmDialog` / `FormDialog` | Required before destructive actions / short create-edit forms. |
 | `EmptyState` · `LoadingState` · `ErrorState` | Every page shows one of these instead of a blank area. Skeletons, never a lone spinner. |
-| `BrandMark` | The logo. `animated` lights the grid cells in sequence (login, loader). |
+| `BrandMark` | The logo. `animated` lights the grid cells in sequence (login, loader); `pulse` (change the number) flashes the next cell, e.g. per keystroke; `celebrate` lights every cell (successful login). |
 
 **What makes it feel premium** (the shared components already do this, so features get it for free): pill buttons that **press in** (`scale 0.97`), cards that lift with a soft **cursor spotlight** (`HoverLift`), rows that stagger in on first load, a blurred dialog backdrop, ink toasts with coloured icons, thin scrollbars, and data set in mono.
 
@@ -535,9 +536,12 @@ Motion explains what happened: where something came from, what changed, what's c
 | `<Stagger>` + `<StaggerItem>` | Children fade up one after another (first 12 only) |
 | `<FadeIn>` / `<ScaleIn>` | Single element entrance, optional `delay` |
 | `<AnimatedNumber>` | Numbers count up (`StatCard` uses it) |
-| `<HoverLift>` | Interactive card: lift, press, and a soft light following the cursor |
+| `<HoverLift>` | Interactive card: lift, press, a slight tilt toward the cursor (`tilt={false}` for wide cards) and a soft light following it |
+| `<RevealText>` | Headline words rise out of a soft blur one by one. Wrap the heading's content: `<Typography variant="h3"><RevealText>…</RevealText></Typography>`. `PageLayout` titles already use it |
+| `usePointer()` | Cursor position as springy values from -1 to 1 for parallax (`useTransform(pointer.x, (v) => v * 12)`). Stays still on touch screens and for *reduce motion* |
+| `<ScrollProgress>` | The live-gradient line under the top bar that fills as the page scrolls (already in `TopBar`) |
 | `useShake()` | Shake a rejected form (wrong password, invalid code) |
-| Built into components | Nav pill slides (`layoutId`), `Rail` draws its line and pops its nodes, the palette highlight slides, buttons press in, `BrandMark` cells light up, status chips crossfade, progress bars grow |
+| Built into components | Nav pill slides (`layoutId`), `Rail` draws its line and pops its nodes, the palette highlight slides, buttons press in (black ones get a light sweep on hover), rail icons pop on hover, the bell wiggles on hover, `BrandMark` cells light up, status chips crossfade, progress bars grow |
 
 **Rules**
 - Animate `transform` and `opacity` (plus colour for chips). Never width/height/top/left.
@@ -675,7 +679,7 @@ It must contain at least what the sheet's *Evaluation DB* tab requires, plus wha
 - The current term (**Winter 2026/2027**) with published offerings, slots and schedule templates
 - Notifications and wallet transactions for at least one student
 
-All seeded accounts share the demo password from `SEED_PASSWORD` in `.env`. List the demo logins per role in the README. Each developer uses **their own database** (their own `MONGO_URI`) for day-to-day work, so we never overwrite each other's data.
+All seeded accounts share the demo password from `SEED_PASSWORD` in `.env`. List the demo logins per role in the README. On the dev server (`npm run dev`) the login page's **Demo accounts** pill shows that password and fills email + password in one click; `client/vite.config.js` passes it as `VITE_DEMO_PASSWORD` for `vite serve` only, never for a build. Each developer uses **their own database** (their own `MONGO_URI`) for day-to-day work, so we never overwrite each other's data.
 
 **`server/.env.example`**
 
