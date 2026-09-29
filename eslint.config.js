@@ -31,4 +31,9 @@ export default [
       'react-refresh/only-export-components': ['warn', { allowConstantExport: true }],
     },
   },
+  {
+    // Build config runs in Node, not the browser
+    files: ['client/vite.config.js'],
+    languageOptions: { globals: globals.node },
+  },
 ];

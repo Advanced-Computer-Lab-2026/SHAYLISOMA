@@ -1,18 +1,15 @@
 import CheckRounded from '@mui/icons-material/CheckRounded';
-import VisibilityOffRounded from '@mui/icons-material/VisibilityOffRounded';
-import VisibilityRounded from '@mui/icons-material/VisibilityRounded';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import CircularProgress from '@mui/material/CircularProgress';
 import Collapse from '@mui/material/Collapse';
-import IconButton from '@mui/material/IconButton';
-import InputAdornment from '@mui/material/InputAdornment';
+import Link from '@mui/material/Link';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { AnimatePresence, motion } from 'motion/react';
 import { useState } from 'react';
-import { Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { Navigate, Link as RouterLink, useLocation, useNavigate } from 'react-router-dom';
 import AuthLayout from '../../../components/layout/AuthLayout';
 import { isGucEmail } from '../../../constants/app';
 import { useAuth } from '../../../hooks/useAuth';
@@ -20,6 +17,7 @@ import { useDocumentTitle } from '../../../hooks/useDocumentTitle';
 import { useToast } from '../../../hooks/useToast';
 import { FadeIn, duration, useShake } from '../../../motion';
 import DemoAccounts from '../components/DemoAccounts';
+import PasswordField from '../components/PasswordField';
 
 function validate({ email, password }) {
   const errors = {};
@@ -38,10 +36,10 @@ export default function LoginPage() {
   const toast = useToast();
   const [scope, shake] = useShake();
 
-  const [values, setValues] = useState({ email: '', password: '' });
+  // After a password reset we come back with the email already known
+  const [values, setValues] = useState({ email: location.state?.email ?? '', password: '' });
   const [fieldErrors, setFieldErrors] = useState({});
   const [formError, setFormError] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
   const [phase, setPhase] = useState('idle'); // idle | submitting | success
 
   const redirectTo = location.state?.from?.pathname ?? '/';
@@ -104,7 +102,7 @@ export default function LoginPage() {
             type="email"
             name="email"
             autoComplete="username"
-            autoFocus
+            autoFocus={!values.email}
             fullWidth
             value={values.email}
             onChange={handleChange('email')}
@@ -115,34 +113,29 @@ export default function LoginPage() {
             sx={{ mb: 1 }}
           />
 
-          <TextField
+          <PasswordField
             label="Password"
-            type={showPassword ? 'text' : 'password'}
             name="password"
             autoComplete="current-password"
+            autoFocus={Boolean(values.email)}
             fullWidth
             value={values.password}
             onChange={handleChange('password')}
             error={Boolean(fieldErrors.password)}
             helperText={fieldErrors.password ?? ' '}
             disabled={busy}
-            slotProps={{
-              input: {
-                endAdornment: (
-                  <InputAdornment position="end">
-                    <IconButton
-                      onClick={() => setShowPassword((show) => !show)}
-                      aria-label={showPassword ? 'Hide password' : 'Show password'}
-                      edge="end"
-                      size="small"
-                    >
-                      {showPassword ? <VisibilityOffRounded fontSize="small" /> : <VisibilityRounded fontSize="small" />}
-                    </IconButton>
-                  </InputAdornment>
-                ),
-              },
-            }}
           />
+          {/* REQ-2 */}
+          <Box sx={{ display: 'flex', justifyContent: 'flex-end', mt: -0.5 }}>
+            <Link
+              component={RouterLink}
+              to="/forgot-password"
+              state={{ email: values.email.trim() }}
+              variant="body2"
+            >
+              Forgot password?
+            </Link>
+          </Box>
 
           <Button
             type="submit"
