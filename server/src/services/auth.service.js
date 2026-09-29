@@ -8,6 +8,7 @@ import {
 } from '../constants/rules.js';
 import { passwordResetEmail } from '../emails/passwordResetEmail.js';
 import { User } from '../models/User.js';
+import { env } from '../config/env.js';
 import { AppError } from '../utils/AppError.js';
 import { sendEmail } from '../utils/email.js';
 
@@ -15,6 +16,12 @@ import { sendEmail } from '../utils/email.js';
 const INVALID_CREDENTIALS = 'Incorrect email or password';
 // Compared against when the email doesn't exist, so both cases take the same time.
 const DUMMY_HASH = bcrypt.hashSync('not-a-real-password', 10);
+
+// The client always gets the same answer (so accounts can't be discovered), but developers
+// need to know why no email arrived. Development only: production logs nothing.
+const devNote = (message) => {
+  if (!env.isProduction) console.info(`📧 Password reset: ${message}`);
+};
 
 /** REQ-1: log in with GUC email + password. There is no sign-up; only active accounts may log in. */
 export async function login({ email, password }) {
@@ -50,12 +57,18 @@ export async function getCurrentUser(userId) {
  */
 export async function requestPasswordReset(email) {
   const user = await User.findOne({ email }).select('+resetOtpExpiresAt');
-  if (!user || !user.isActive) return;
+  if (!user) return devNote(`no email sent: no account uses ${email}`);
+  if (!user.isActive) return devNote(`no email sent: ${email} is deactivated`);
 
   const now = Date.now();
   if (user.resetOtpExpiresAt) {
     const sentAt = user.resetOtpExpiresAt.getTime() - OTP_TTL_MINUTES * 60_000;
-    if (now - sentAt < OTP_RESEND_COOLDOWN_SECONDS * 1000) return;
+    const waitSeconds = Math.ceil((sentAt + OTP_RESEND_COOLDOWN_SECONDS * 1000 - now) / 1000);
+    if (waitSeconds > 0) {
+      return devNote(
+        `no new email sent to ${email}: the previous code is still valid (new one allowed in ${waitSeconds}s)`,
+      );
+    }
   }
 
   const otp = randomInt(0, 10 ** OTP_LENGTH)
