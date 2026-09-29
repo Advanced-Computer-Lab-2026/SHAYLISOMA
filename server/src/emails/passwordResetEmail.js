@@ -2,7 +2,10 @@
 import { OTP_TTL_MINUTES } from '../constants/rules.js';
 
 const escapeHtml = (value) =>
-  String(value).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  String(value).replace(
+    /[&<>"']/g,
+    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
+  );
 
 export function passwordResetEmail({ firstName, otp }) {
   const name = escapeHtml(firstName || 'there');

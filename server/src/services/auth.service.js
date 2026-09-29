@@ -58,7 +58,9 @@ export async function requestPasswordReset(email) {
     if (now - sentAt < OTP_RESEND_COOLDOWN_SECONDS * 1000) return;
   }
 
-  const otp = randomInt(0, 10 ** OTP_LENGTH).toString().padStart(OTP_LENGTH, '0');
+  const otp = randomInt(0, 10 ** OTP_LENGTH)
+    .toString()
+    .padStart(OTP_LENGTH, '0');
   await User.updateOne(
     { _id: user._id },
     {
@@ -84,7 +86,12 @@ export async function resetPassword({ email, otp, newPassword }) {
 
   // Count this attempt atomically BEFORE checking, so parallel guesses can't skip the limit
   const user = await User.findOneAndUpdate(
-    { email, isActive: true, resetOtpHash: { $exists: true }, resetOtpExpiresAt: { $gt: new Date() } },
+    {
+      email,
+      isActive: true,
+      resetOtpHash: { $exists: true },
+      resetOtpExpiresAt: { $gt: new Date() },
+    },
     { $inc: { resetOtpAttempts: 1 } },
     { returnDocument: 'after' },
   ).select('+resetOtpHash +resetOtpAttempts');

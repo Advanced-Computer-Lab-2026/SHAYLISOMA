@@ -10,7 +10,8 @@ export const authApi = {
   logout: () => http.post('/auth/logout', null, { skipAuthRedirect: true }),
   me: () => http.get('/auth/me', { skipAuthRedirect: true }).then((res) => res.data.user),
   // REQ-2
-  forgotPassword: (email) => http.post('/auth/forgot-password', { email }, { skipAuthRedirect: true }),
+  forgotPassword: (email) =>
+    http.post('/auth/forgot-password', { email }, { skipAuthRedirect: true }),
   resetPassword: ({ email, otp, newPassword }) =>
     http.post('/auth/reset-password', { email, otp, newPassword }, { skipAuthRedirect: true }),
 };

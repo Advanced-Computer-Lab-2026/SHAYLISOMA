@@ -94,7 +94,13 @@ const userSchema = new Schema(
     advisorProfile: { type: advisorProfileSchema, default: undefined },
   },
   schemaOptions({
-    hide: ['passwordHash', 'resetOtpHash', 'resetOtpExpiresAt', 'resetOtpAttempts', 'sessionVersion'],
+    hide: [
+      'passwordHash',
+      'resetOtpHash',
+      'resetOtpExpiresAt',
+      'resetOtpAttempts',
+      'sessionVersion',
+    ],
   }),
 );
 

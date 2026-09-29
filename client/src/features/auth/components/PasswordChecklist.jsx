@@ -9,11 +9,19 @@ import { PASSWORD_RULES } from '../passwordRules';
 /** Live checklist under a new-password field. Each rule ticks green as soon as it's met. */
 export default function PasswordChecklist({ password }) {
   return (
-    <Box component="ul" sx={{ listStyle: 'none', m: 0, p: 0, display: 'grid', gap: 0.5 }} aria-live="polite">
+    <Box
+      component="ul"
+      sx={{ listStyle: 'none', m: 0, p: 0, display: 'grid', gap: 0.5 }}
+      aria-live="polite"
+    >
       {PASSWORD_RULES.map((rule) => {
         const met = rule.test(password);
         return (
-          <Box component="li" key={rule.label} sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+          <Box
+            component="li"
+            key={rule.label}
+            sx={{ display: 'flex', alignItems: 'center', gap: 1 }}
+          >
             <Box sx={{ width: 18, height: 18, position: 'relative', display: 'inline-flex' }}>
               <AnimatePresence initial={false} mode="popLayout">
                 {met ? (
@@ -28,7 +36,12 @@ export default function PasswordChecklist({ password }) {
                     <CheckCircleRounded sx={{ fontSize: 18, color: 'success.main' }} />
                   </motion.span>
                 ) : (
-                  <motion.span key="unmet" initial={{ opacity: 0 }} animate={{ opacity: 1 }} style={{ display: 'inline-flex' }}>
+                  <motion.span
+                    key="unmet"
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    style={{ display: 'inline-flex' }}
+                  >
                     <RadioButtonUncheckedRounded sx={{ fontSize: 18, color: 'text.disabled' }} />
                   </motion.span>
                 )}

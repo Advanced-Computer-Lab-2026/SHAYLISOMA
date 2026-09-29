@@ -24,7 +24,11 @@ export default function PasswordField(props) {
                 edge="end"
                 size="small"
               >
-                {visible ? <VisibilityOffRounded fontSize="small" /> : <VisibilityRounded fontSize="small" />}
+                {visible ? (
+                  <VisibilityOffRounded fontSize="small" />
+                ) : (
+                  <VisibilityRounded fontSize="small" />
+                )}
               </IconButton>
             </InputAdornment>
           ),

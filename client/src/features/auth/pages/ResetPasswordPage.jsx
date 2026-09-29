@@ -60,7 +60,8 @@ export default function ResetPasswordPage() {
     const next = {};
     if (!isGucEmail(email)) next.email = 'Use your GUC email (@guc.edu.eg or @student.guc.edu.eg)';
     if (otp.length !== OTP_LENGTH) next.otp = 'Enter all 6 digits from the email';
-    if (!isStrongPassword(password)) next.newPassword = 'Your new password doesn’t meet the rules below';
+    if (!isStrongPassword(password))
+      next.newPassword = 'Your new password doesn’t meet the rules below';
     if (confirm !== password) next.confirm = 'The passwords don’t match';
     return next;
   };
@@ -120,9 +121,16 @@ export default function ResetPasswordPage() {
           <Box sx={{ display: 'flex', gap: 1.25, alignItems: 'flex-start', mt: 1.5, mb: 4 }}>
             <MarkEmailReadRounded sx={{ color: 'secondary.main', mt: '2px' }} />
             <Typography sx={{ color: 'text.secondary' }}>
-              We sent a 6-digit code to <Box component="strong" sx={{ color: 'text.primary' }}>{emailFromPreviousStep}</Box>.
-              It expires in 10 minutes.{' '}
-              <Link component={RouterLink} to="/forgot-password" state={{ email: emailFromPreviousStep }}>
+              We sent a 6-digit code to{' '}
+              <Box component="strong" sx={{ color: 'text.primary' }}>
+                {emailFromPreviousStep}
+              </Box>
+              . It expires in 10 minutes.{' '}
+              <Link
+                component={RouterLink}
+                to="/forgot-password"
+                state={{ email: emailFromPreviousStep }}
+              >
                 Change email
               </Link>
             </Typography>
@@ -173,7 +181,16 @@ export default function ResetPasswordPage() {
             disabled={busy}
             autoFocus={Boolean(emailFromPreviousStep)}
           />
-          <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 2, mt: 0.5, mb: 2.5 }}>
+          <Box
+            sx={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'flex-start',
+              gap: 2,
+              mt: 0.5,
+              mb: 2.5,
+            }}
+          >
             <FormHelperText error={Boolean(errors.otp)} sx={{ m: 0 }}>
               {errors.otp ?? ' '}
             </FormHelperText>
@@ -183,7 +200,11 @@ export default function ResetPasswordPage() {
               disabled={resendIn > 0 || resending || busy}
               sx={{ flexShrink: 0, minHeight: 28, px: 1 }}
             >
-              {resending ? 'Sending…' : resendIn > 0 ? `Resend code in ${resendIn}s` : 'Resend code'}
+              {resending
+                ? 'Sending…'
+                : resendIn > 0
+                  ? `Resend code in ${resendIn}s`
+                  : 'Resend code'}
             </Button>
           </Box>
 
@@ -214,7 +235,9 @@ export default function ResetPasswordPage() {
               clearError('confirm');
             }}
             error={Boolean(errors.confirm)}
-            helperText={errors.confirm ?? (confirm && confirm === password ? 'Passwords match' : ' ')}
+            helperText={
+              errors.confirm ?? (confirm && confirm === password ? 'Passwords match' : ' ')
+            }
             disabled={busy}
           />
 
@@ -234,7 +257,11 @@ export default function ResetPasswordPage() {
             }
             sx={{ mt: 2, pointerEvents: busy ? 'none' : 'auto' }}
           >
-            {phase === 'submitting' ? 'Saving…' : phase === 'success' ? 'Password updated' : 'Reset password'}
+            {phase === 'submitting'
+              ? 'Saving…'
+              : phase === 'success'
+                ? 'Password updated'
+                : 'Reset password'}
           </Button>
         </Box>
       </FadeIn>

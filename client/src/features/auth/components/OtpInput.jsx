@@ -6,7 +6,13 @@ import { focusRing, palette } from '../../../theme/tokens';
  * 6-box one-time-code input (REQ-2). `value` is an array of single digits ('' = empty box).
  * Typing moves forward, Backspace moves back, pasting or autofilling a full code fills every box.
  */
-export default function OtpInput({ value, onChange, error = false, disabled = false, autoFocus = false }) {
+export default function OtpInput({
+  value,
+  onChange,
+  error = false,
+  disabled = false,
+  autoFocus = false,
+}) {
   const refs = useRef([]);
   const length = value.length;
 
@@ -58,7 +64,11 @@ export default function OtpInput({ value, onChange, error = false, disabled = fa
   };
 
   return (
-    <Box role="group" aria-label="6-digit code" sx={{ display: 'flex', gap: 1, justifyContent: 'space-between' }}>
+    <Box
+      role="group"
+      aria-label="6-digit code"
+      sx={{ display: 'flex', gap: 1, justifyContent: 'space-between' }}
+    >
       {value.map((digit, index) => (
         <Box
           key={index}

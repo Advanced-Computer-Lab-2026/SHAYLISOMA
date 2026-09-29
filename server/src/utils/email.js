@@ -18,7 +18,9 @@ const transporter = smtpConfigured
     })
   : null;
 
-const FROM = env.EMAIL_FROM ?? (env.SMTP_USER ? `Advisa <${env.SMTP_USER}>` : 'Advisa <no-reply@advisa.local>');
+const FROM =
+  env.EMAIL_FROM ??
+  (env.SMTP_USER ? `Advisa <${env.SMTP_USER}>` : 'Advisa <no-reply@advisa.local>');
 
 export async function sendEmail({ to, subject, html, text }) {
   const recipient = env.EMAIL_OVERRIDE_TO ?? to;
