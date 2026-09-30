@@ -126,8 +126,13 @@ export default function UserMenu() {
           </Box>
         </Box>
         <Divider sx={{ my: 0.75 }} />
-        {/* Person 2 (Req 4): enable once /profile exists */}
-        <MenuItem disabled onClick={() => navigate('/profile')}>
+        {/* REQ-4 */}
+        <MenuItem
+          onClick={() => {
+            setAnchor(null);
+            navigate('/profile');
+          }}
+        >
           <ListItemIcon>
             <PersonOutlineRounded fontSize="small" />
           </ListItemIcon>

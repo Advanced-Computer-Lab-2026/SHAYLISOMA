@@ -7,6 +7,7 @@ import ForgotPasswordPage from '../features/auth/pages/ForgotPasswordPage';
 import LoginPage from '../features/auth/pages/LoginPage';
 import ResetPasswordPage from '../features/auth/pages/ResetPasswordPage';
 import HomePage from '../features/home/pages/HomePage';
+import ProfilePage from '../features/profile/pages/ProfilePage';
 import NotFoundPage from '../features/system/pages/NotFoundPage';
 import ProtectedRoute from './ProtectedRoute';
 
@@ -31,8 +32,8 @@ export default function AppRoutes() {
         >
           <Route index element={<HomePage />} />
 
-          {/* Person 2 — profile, notifications, wallet
-          <Route path="/profile" element={<ProfilePage />} /> */}
+          {/* Person 2 — profile (REQ-4), notifications, wallet */}
+          <Route path="/profile" element={<ProfilePage />} />
 
           {/* Person 3 — student directory (Coordinator/Admin)
           <Route element={<ProtectedRoute roles={[ROLES.COORDINATOR, ROLES.ADMIN]} />}>
