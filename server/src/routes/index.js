@@ -5,6 +5,7 @@ import mongoose from 'mongoose';
 import authRoutes from './auth.routes.js';
 import notificationRoutes from './notification.routes.js';
 import userRoutes from './user.routes.js';
+import walletRoutes from './wallet.routes.js';
 
 const router = Router();
 
@@ -16,6 +17,7 @@ router.get('/health', (_req, res) => {
 router.use('/auth', authRoutes); // Person 1 — Reqs 1–3
 router.use('/users', userRoutes); // Persons 2, 3, 4
 router.use('/notifications', notificationRoutes); // Person 2 — Req 5
+router.use('/wallet', walletRoutes); // Person 2 — Req 89
 // router.use('/academic-terms', academicTermRoutes);      // Person 5
 // router.use('/courses', courseRoutes);                   // Person 5
 // router.use('/course-offerings', courseOfferingRoutes);  // Person 6

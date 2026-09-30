@@ -3,6 +3,7 @@
 // and may return a short summary string, e.g. "12 courses".
 import { notificationsSeeder } from './data/notifications.js';
 import { usersSeeder } from './data/users.js';
+import { walletTransactionsSeeder } from './data/walletTransactions.js';
 
 export const seeders = [
   usersSeeder, // Person 1 — staff accounts + demo students
@@ -13,4 +14,5 @@ export const seeders = [
   // studentsSeeder,        // Person 3 — 10 advising + ≥10 normal students
   // courseResultsSeeder,   // Person 10
   notificationsSeeder, // Person 2 — Req 5
+  walletTransactionsSeeder, // Person 2 — Req 89
 ];

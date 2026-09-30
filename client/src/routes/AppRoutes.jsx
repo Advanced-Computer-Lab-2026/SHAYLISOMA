@@ -10,6 +10,8 @@ import HomePage from '../features/home/pages/HomePage';
 import NotificationsPage from '../features/notifications/pages/NotificationsPage';
 import ProfilePage from '../features/profile/pages/ProfilePage';
 import NotFoundPage from '../features/system/pages/NotFoundPage';
+import WalletPage from '../features/wallet/pages/WalletPage';
+import { ROLES, STUDENT_TYPES } from '../constants/enums';
 import ProtectedRoute from './ProtectedRoute';
 
 const DesignSystemPage = lazy(() => import('../features/system/pages/DesignSystemPage'));
@@ -33,9 +35,16 @@ export default function AppRoutes() {
         >
           <Route index element={<HomePage />} />
 
-          {/* Person 2 — profile (REQ-4), notifications (REQ-5), wallet */}
+          {/* Person 2 — profile (REQ-4), notifications (REQ-5), wallet (REQ-89) */}
           <Route path="/profile" element={<ProfilePage />} />
           <Route path="/notifications" element={<NotificationsPage />} />
+          <Route
+            element={
+              <ProtectedRoute roles={[ROLES.STUDENT]} studentTypes={[STUDENT_TYPES.ADVISING]} />
+            }
+          >
+            <Route path="/wallet" element={<WalletPage />} />
+          </Route>
 
           {/* Person 3 — student directory (Coordinator/Admin)
           <Route element={<ProtectedRoute roles={[ROLES.COORDINATOR, ROLES.ADMIN]} />}>

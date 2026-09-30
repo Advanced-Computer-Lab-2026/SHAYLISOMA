@@ -1,8 +1,9 @@
 // Sidebar items per role. Owned by the Scrum Master: add ONE line for your page, don't reorder.
 // Icons: @mui/icons-material "Rounded" variants only, imported by path (faster dev server).
+import AccountBalanceWalletRounded from '@mui/icons-material/AccountBalanceWalletRounded';
 import HomeRounded from '@mui/icons-material/HomeRounded';
 import PaletteRounded from '@mui/icons-material/PaletteRounded';
-import { ROLES } from './enums';
+import { ROLES, STUDENT_TYPES } from './enums';
 
 /**
  * { label, path, icon, studentTypes? }
@@ -30,6 +31,12 @@ export const NAVIGATION = {
     { label: 'Home', path: '/', icon: HomeRounded },
     // { label: 'My schedule', path: '/my-schedule', icon: CalendarMonthRounded },        // Person 7
     // { label: 'Transcript', path: '/transcript', icon: HistoryEduRounded, studentTypes: [STUDENT_TYPES.ADVISING] }, // Person 10
+    {
+      label: 'Wallet',
+      path: '/wallet',
+      icon: AccountBalanceWalletRounded,
+      studentTypes: [STUDENT_TYPES.ADVISING],
+    }, // Person 2 — Req 89
   ],
 };
 
