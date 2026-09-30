@@ -16,10 +16,12 @@ const ring = (controls, strength = 1) =>
 
 /**
  * Bell with unread count. Wiggles once when the count goes up (§7.5).
- * Person 2 (Req 5): pass the real `count` and replace the popover content with the notification list.
+ * `children` is the popover content; pass a function `({ close }) => …` to close it from inside.
+ * `onOpen` runs each time the popover opens (e.g. to load the latest notifications). REQ-5
  */
-export default function NotificationBell({ count = 0, children }) {
+export default function NotificationBell({ count = 0, onOpen, children }) {
   const [anchor, setAnchor] = useState(null);
+  const close = () => setAnchor(null);
   const controls = useAnimationControls();
   const previous = useRef(count);
 
@@ -32,7 +34,10 @@ export default function NotificationBell({ count = 0, children }) {
     <>
       <Tooltip title="Notifications">
         <IconButton
-          onClick={(event) => setAnchor(event.currentTarget)}
+          onClick={(event) => {
+            setAnchor(event.currentTarget);
+            onOpen?.();
+          }}
           onMouseEnter={() => ring(controls, 0.5)}
           aria-label={count ? `Notifications, ${count} unread` : 'Notifications'}
         >
@@ -49,12 +54,12 @@ export default function NotificationBell({ count = 0, children }) {
       <Popover
         open={Boolean(anchor)}
         anchorEl={anchor}
-        onClose={() => setAnchor(null)}
+        onClose={close}
         anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
         transformOrigin={{ vertical: 'top', horizontal: 'right' }}
-        slotProps={{ paper: { sx: { width: 360, mt: 1 } } }}
+        slotProps={{ paper: { sx: { width: 380, maxWidth: 'calc(100vw - 32px)', mt: 1 } } }}
       >
-        {children ?? (
+        {(typeof children === 'function' ? children({ close }) : children) ?? (
           <EmptyState
             icon={NotificationsNoneRounded}
             title="You're all caught up"

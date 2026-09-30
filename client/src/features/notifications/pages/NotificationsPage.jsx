@@ -1,0 +1,169 @@
+import DoneAllRounded from '@mui/icons-material/DoneAllRounded';
+import NotificationsNoneRounded from '@mui/icons-material/NotificationsNoneRounded';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Card from '@mui/material/Card';
+import CircularProgress from '@mui/material/CircularProgress';
+import Divider from '@mui/material/Divider';
+import Pagination from '@mui/material/Pagination';
+import Stack from '@mui/material/Stack';
+import ToggleButton from '@mui/material/ToggleButton';
+import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
+import Typography from '@mui/material/Typography';
+import { Fragment, useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import EmptyState from '../../../components/common/EmptyState';
+import ErrorState from '../../../components/common/ErrorState';
+import LoadingState from '../../../components/common/LoadingState';
+import PageLayout from '../../../components/layout/PageLayout';
+import { useFetch } from '../../../hooks/useFetch';
+import { useToast } from '../../../hooks/useToast';
+import { announceNotificationsChanged, notificationsApi, onNotificationsChanged } from '../api';
+import NotificationItem from '../components/NotificationItem';
+
+const PAGE_SIZE = 20;
+
+// REQ-5
+export default function NotificationsPage() {
+  const navigate = useNavigate();
+  const toast = useToast();
+  const [status, setStatus] = useState('all');
+  const [page, setPage] = useState(1);
+  const [busyId, setBusyId] = useState(null);
+
+  const { data, meta, loading, error, reload } = useFetch(
+    () => notificationsApi.list({ status, page, limit: PAGE_SIZE }),
+    [status, page],
+  );
+
+  // Changes made from the bell (e.g. "Mark all as read") show up here too
+  useEffect(() => onNotificationsChanged(reload), [reload]);
+
+  const unreadCount = meta?.unreadCount ?? 0;
+  const pageCount = meta ? Math.ceil(meta.total / meta.limit) : 0;
+
+  const changeStatus = (_event, next) => {
+    if (!next) return; // keep one option selected
+    setStatus(next);
+    setPage(1);
+  };
+
+  const markAsRead = async (notification) => {
+    setBusyId(notification._id);
+    try {
+      await notificationsApi.markAsRead(notification._id);
+      // In "Unread", the item disappears; don't leave the user on a page that is now empty
+      if (status === 'unread' && data.length === 1 && page > 1) setPage(page - 1);
+      announceNotificationsChanged(); // refreshes the bell badge and this list
+    } catch (err) {
+      toast.error(err);
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const markAllAsRead = async () => {
+    setBusyId('all');
+    try {
+      const { message } = await notificationsApi.markAllAsRead();
+      toast.success(message);
+      setPage(1);
+      announceNotificationsChanged();
+    } catch (err) {
+      toast.error(err);
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const open = (notification) => {
+    if (!notification.isRead) markAsRead(notification);
+    if (notification.link) navigate(notification.link);
+  };
+
+  return (
+    <PageLayout
+      title="Notifications"
+      subtitle="Updates about your account, schedule and requests."
+      breadcrumbs={[{ label: 'Home', to: '/' }, { label: 'Notifications' }]}
+      actions={
+        <Button
+          variant="contained"
+          startIcon={
+            busyId === 'all' ? <CircularProgress size={16} color="inherit" /> : <DoneAllRounded />
+          }
+          onClick={markAllAsRead}
+          disabled={!unreadCount || busyId === 'all'}
+        >
+          Mark all as read
+        </Button>
+      }
+    >
+      <Stack
+        direction="row"
+        spacing={2}
+        sx={{ mb: 2, alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap' }}
+      >
+        <ToggleButtonGroup
+          exclusive
+          size="small"
+          value={status}
+          onChange={changeStatus}
+          aria-label="Show notifications"
+        >
+          <ToggleButton value="all">All</ToggleButton>
+          <ToggleButton value="unread">Unread ({unreadCount})</ToggleButton>
+        </ToggleButtonGroup>
+        {meta && (
+          <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+            {meta.total} {meta.total === 1 ? 'notification' : 'notifications'}
+          </Typography>
+        )}
+      </Stack>
+
+      {loading && !data && <LoadingState variant="table" rows={5} columns={1} />}
+
+      {error && (
+        <Card>
+          <ErrorState title="We couldn't load your notifications" error={error} onRetry={reload} />
+        </Card>
+      )}
+
+      {!error && data?.length === 0 && (
+        <Card>
+          <EmptyState
+            icon={NotificationsNoneRounded}
+            title={status === 'unread' ? "You're all caught up" : 'No notifications yet'}
+            description={
+              status === 'unread'
+                ? 'You have no unread notifications.'
+                : 'Updates about your schedule and requests will show up here.'
+            }
+          />
+        </Card>
+      )}
+
+      {!error && data?.length > 0 && (
+        <Card sx={{ opacity: loading ? 0.6 : 1, transition: 'opacity 150ms' }}>
+          {data.map((notification, index) => (
+            <Fragment key={notification._id}>
+              {index > 0 && <Divider />}
+              <NotificationItem
+                notification={notification}
+                onOpen={open}
+                onMarkAsRead={markAsRead}
+                busy={busyId === notification._id}
+              />
+            </Fragment>
+          ))}
+        </Card>
+      )}
+
+      {pageCount > 1 && (
+        <Box sx={{ display: 'flex', justifyContent: 'center', mt: 3 }}>
+          <Pagination count={pageCount} page={page} onChange={(_event, next) => setPage(next)} />
+        </Box>
+      )}
+    </PageLayout>
+  );
+}

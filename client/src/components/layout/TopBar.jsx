@@ -12,7 +12,7 @@ import { ScrollProgress } from '../../motion';
 import { layout } from '../../theme/tokens';
 import { formatToday } from '../../utils/format';
 import CommandPalette from './CommandPalette';
-import NotificationBell from './NotificationBell';
+import NotificationCenter from '../../features/notifications/components/NotificationCenter';
 import UserMenu from './UserMenu';
 
 const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
@@ -143,7 +143,8 @@ export default function TopBar({ showMenuButton, onMenuClick }) {
           </ButtonBase>
         </Box>
 
-        <NotificationBell />
+        {/* REQ-5 */}
+        <NotificationCenter />
         <UserMenu />
       </Toolbar>
       <ScrollProgress />
