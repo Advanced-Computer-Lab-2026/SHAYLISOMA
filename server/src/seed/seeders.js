@@ -1,6 +1,7 @@
 // Seeder registry — runs top to bottom. Add ONE line for your seeder in dependency order.
 // A seeder is `{ name, run(context) }`; `run` may add things to `context` for later seeders
 // and may return a short summary string, e.g. "12 courses".
+import { notificationsSeeder } from './data/notifications.js';
 import { usersSeeder } from './data/users.js';
 
 export const seeders = [
@@ -11,5 +12,5 @@ export const seeders = [
   // templatesSeeder,       // Person 7
   // studentsSeeder,        // Person 3 — 10 advising + ≥10 normal students
   // courseResultsSeeder,   // Person 10
-  // notificationsSeeder,   // Person 2
+  notificationsSeeder, // Person 2 — Req 5
 ];
