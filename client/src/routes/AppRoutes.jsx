@@ -9,6 +9,8 @@ import ResetPasswordPage from '../features/auth/pages/ResetPasswordPage';
 import HomePage from '../features/home/pages/HomePage';
 import NotificationsPage from '../features/notifications/pages/NotificationsPage';
 import ProfilePage from '../features/profile/pages/ProfilePage';
+import StudentsPage from '../features/students/pages/StudentsPage';
+import StudentDetailsPage from '../features/students/pages/StudentDetailsPage';
 import NotFoundPage from '../features/system/pages/NotFoundPage';
 import WalletPage from '../features/wallet/pages/WalletPage';
 import { ROLES, STUDENT_TYPES } from '../constants/enums';
@@ -46,11 +48,11 @@ export default function AppRoutes() {
             <Route path="/wallet" element={<WalletPage />} />
           </Route>
 
-          {/* Person 3 — student directory (Coordinator/Admin)
+          {/* Person 3 — student directory (Coordinator/Admin) */}
           <Route element={<ProtectedRoute roles={[ROLES.COORDINATOR, ROLES.ADMIN]} />}>
             <Route path="/students" element={<StudentsPage />} />
             <Route path="/students/:id" element={<StudentDetailsPage />} />
-          </Route> */}
+          </Route>
 
           {/* Persons 4–10: add your block here */}
 
