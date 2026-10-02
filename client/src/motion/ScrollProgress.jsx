@@ -1,7 +1,7 @@
 import { motion, useScroll, useSpring, useTransform } from 'motion/react';
 import { liveGradient } from '../theme/tokens';
 
-/** Thin live-gradient line along the bottom of the top bar that fills as the page scrolls. */
+/** Thin gradient line along the top of the window that fills as the page scrolls. */
 export default function ScrollProgress() {
   const { scrollYProgress } = useScroll();
   const scaleX = useSpring(scrollYProgress, { stiffness: 220, damping: 34, restDelta: 0.001 });
@@ -14,10 +14,11 @@ export default function ScrollProgress() {
         scaleX,
         opacity,
         transformOrigin: '0 50%',
-        position: 'absolute',
+        position: 'fixed',
+        zIndex: 1300,
         left: 0,
         right: 0,
-        bottom: -1,
+        top: 0,
         height: 2,
         background: liveGradient,
       }}

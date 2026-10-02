@@ -3,54 +3,92 @@ import Drawer from '@mui/material/Drawer';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { useTheme } from '@mui/material/styles';
 import { useState } from 'react';
-import { PageTransition } from '../../motion';
-import { layout } from '../../theme/tokens';
+import { PageTransition, ScrollProgress } from '../../motion';
+import { glass, layout, radius } from '../../theme/tokens';
+import { CommandPaletteProvider } from './CommandPalette';
+import GlassBackdrop from './GlassBackdrop';
 import Sidebar from './Sidebar';
 import TopBar from './TopBar';
 
-/** Every logged-in page renders inside this: icon rail + top bar + animated page area. */
+/**
+ * Every logged-in page renders inside this: drifting colour backdrop, the glass side rail
+ * (a drawer on phones), and the animated page area. ⌘K works everywhere inside.
+ */
 export default function AppShell() {
   const theme = useTheme();
   const isDesktop = useMediaQuery(theme.breakpoints.up('md'));
   const [mobileOpen, setMobileOpen] = useState(false);
+  const gap = `${layout.shellGap}px`;
 
   return (
-    <Box sx={{ display: 'flex', minHeight: '100vh' }}>
-      {isDesktop ? (
-        <Drawer
-          variant="permanent"
-          sx={{
-            width: layout.railWidth,
-            flexShrink: 0,
-            '& .MuiDrawer-paper': { width: layout.railWidth, boxSizing: 'border-box' },
-          }}
-        >
-          <Sidebar variant="rail" />
-        </Drawer>
-      ) : (
-        <Drawer variant="temporary" open={mobileOpen} onClose={() => setMobileOpen(false)}>
-          <Sidebar variant="list" onNavigate={() => setMobileOpen(false)} />
-        </Drawer>
-      )}
+    <CommandPaletteProvider>
+      <GlassBackdrop />
+      <ScrollProgress />
+      <Box
+        sx={{
+          position: 'relative',
+          zIndex: 1,
+          display: 'grid',
+          gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: `${layout.railWidth}px minmax(0, 1fr)` },
+          gap,
+          p: { xs: 1.5, md: gap },
+          minHeight: '100vh',
+          boxSizing: 'border-box',
+        }}
+      >
+        {isDesktop ? (
+          <Box
+            component="aside"
+            sx={{
+              ...glass.card,
+              position: 'sticky',
+              top: gap,
+              alignSelf: 'start',
+              height: `calc(100vh - ${layout.shellGap * 2}px)`,
+              boxSizing: 'border-box',
+              borderRadius: `${radius.rail}px`,
+              overflowY: 'auto',
+            }}
+          >
+            <Sidebar />
+          </Box>
+        ) : (
+          <Drawer
+            variant="temporary"
+            open={mobileOpen}
+            onClose={() => setMobileOpen(false)}
+            slotProps={{
+              paper: {
+                sx: {
+                  width: 260,
+                  m: 1.5,
+                  height: 'calc(100% - 24px)',
+                  borderRadius: `${radius.rail}px`,
+                },
+              },
+            }}
+          >
+            <Sidebar onNavigate={() => setMobileOpen(false)} />
+          </Drawer>
+        )}
 
-      <Box sx={{ flexGrow: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
-        <TopBar showMenuButton={!isDesktop} onMenuClick={() => setMobileOpen(true)} />
         <Box
           component="main"
           sx={{
-            flexGrow: 1,
+            minWidth: 0,
             width: '100%',
-            maxWidth: layout.contentMaxWidth + 80,
+            maxWidth: layout.contentMaxWidth,
             mx: 'auto',
-            px: { xs: 2, md: 5 },
-            pt: 2,
-            pb: 8,
+            px: { xs: 0.5, md: 1 },
+            pt: { xs: 0, md: 1 },
+            pb: 5,
             boxSizing: 'border-box',
           }}
         >
+          {!isDesktop && <TopBar onMenuClick={() => setMobileOpen(true)} />}
           <PageTransition />
         </Box>
       </Box>
-    </Box>
+    </CommandPaletteProvider>
   );
 }

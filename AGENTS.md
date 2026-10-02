@@ -436,119 +436,141 @@ WalletTransaction                                            // Req 89
 
 ## 7. UI theme & UX rules (one look for the whole app)
 
-UI/UX is graded in Sprint 2 on **consistency, professional look, feedback, reversible navigation, and design for errors**. We get those marks for free if everyone uses the same shared pieces from day one. Open **`/design-system`** (dev builds, in the sidebar) to see every piece live, with its code in `client/src/features/system/pages/DesignSystemPage.jsx`.
+UI/UX is graded in Sprint 2 on **consistency, professional look, feedback, reversible navigation, and design for errors**. We get those marks for free if everyone uses the same shared pieces from day one. Open **`/design-system`** (dev builds, in the sidebar) to see every piece live, with its code in `client/src/features/system/pages/DesignSystemPage.jsx`. The full style guide and an interactive prototype of every screen live in the **Advisa project in Claude Design** (ask Adam for access).
 
-**Design direction: "Grid & Rail", monochrome edition.** Two ideas from the domain drive everything:
-- **The grid** is the weekly timetable. It's our logo (an ink tile with a 3×2 grid and one live cell), the login texture, and our bento card layouts.
-- **The rail** is time and progress: workflow steps, semester deadlines, request history.
-
-The base is calm and near-monochrome: soft grey surface, white cards, **ink-black pill buttons**, one **live gradient** for what's *current*, and one **lime accent** for what's *next*. Restraint is what makes it look premium, so don't add colours.
+**Design direction: "Liquid Glass".** Calm, glassy and quick to work through, with a light touch of colour:
+- **Every surface is glass** over a softly drifting colour field (blue, violet, teal and peach blobs). Cards are frosted white; drawers, dialogs and ⌘K are denser "sheets".
+- **Ink and greys carry the interface.** Primary buttons are ink-black pills.
+- **Blue is the only action colour** (focus, links, unread, the current step). The **blue → violet gradient** marks progress only: bars, completed steps, the avatar ring.
+- **Colour means something.** Status tones show state; subject tints are for timetable blocks only. Never colour for decoration.
+- **One job per screen.** Lead with what the user must do next (the home "hero"); everything else waits a click.
 
 ### 7.1 Design tokens (`client/src/theme/`: `tokens.js` holds the values, `theme.js` builds the MUI theme)
 
-Every text/background pair below was checked against WCAG AA.
-
 | Token | Value | Use |
 |---|---|---|
-| Ink (`primary.main`, `palette.ink[900]`) | `#0B0B12` | Primary buttons, active nav pill, done steps, "next" slot |
-| Ink scale (`grey.50`…`grey.900` = `primary.50`…) | `#F4F4F7` → `#0B0B12` | Hover fills, borders, muted text |
-| Surface / card / line | `#F3F3F6` / `#FFFFFF` / `#E6E6EC` | Page background / cards / dividers |
-| Text | `#111118` / `#4A4A5E` (secondary) / `#6B6B80` (muted) | Body / helper / captions |
-| Live gradient (`liveGradient`, `GradientText`) | `#7C5CFF → #3B82F6` | **Only** what's current: the current rail step, today, the live logo cell, one highlighted phrase per page (text ≥ 24px only) |
-| Accent (`accent.*`, `secondary.main`) | `#6B4BFF`, text `#4B32D6`, links `#3D3DB8` | Focus rings, links, "NOW" captions, tints (`accent.50`) |
-| Next (`next.main`) | `#D4F56A` on `#1A2104` | The single "do this next" chip (e.g. *UP NEXT*) |
-| Status | success `#15803D` · warning `#B45309` · error `#B91C1C` · info `#1D4ED8` | Solid buttons/icons only; pills use the soft tones in §7.4 |
+| Ink (`primary.main`, `palette.ink[900]`) | `#1D1D1F` | Text, primary buttons |
+| Greys (`grey.50`…`grey.900`) | `#F5F5F7` → `#1D1D1F` | Hover fills, muted UI |
+| Text | `#1D1D1F` / `#6E6E73` (secondary) / `#86868B` (labels, meta) / `#A1A1A6` (disabled) | Body / helper / captions |
+| Blue (`accent.500`, `secondary.main`) | `#0A84FF`; text `#0A6FD8` / `#0058B8`; links `#0066CC` | Actions, focus ring, unread dot, active nav, current step |
+| Progress (`liveGradient`, `gradient.progress`) | `#0A84FF → #7D5CF6` | Bars, pipelines, done steps, avatar ring. Never decoration |
+| Page | `#ECEEF6` + 4 fixed radial washes (`gradient.page`) | `body` background; `GlassBackdrop` drifts blobs on top |
+| Divider | `rgba(0,0,0,.05–.06)` | Row separators |
+| Status | success `#1F7A3A` (solid `#28A745`) · error `#D70015` (border `#FF453A`) · warning `#A54D00` | Text and solids; pills use the tones in §7.4 |
 
-**Type**: **Geist** for words, **Geist Mono** for data (course codes, rooms, times, student IDs, money, overlines). Both are bundled via `@fontsource-variable`, so they work offline on the evaluation laptop.
+**Glass recipes** (`glass.*` in `tokens.js`; MUI `Card`, `Paper`, `Dialog`, `Menu` and `Drawer` already use them):
+
+| Recipe | Where | Look |
+|---|---|---|
+| `glass.card` | Cards, the side rail, page sections | white 52% → 14% → 30%, `blur(22px) saturate(240%)`, bright rim, radius 24 (rail 22, profile hero 28) |
+| `glass.pill` | Search, filter selects, small floating controls | whiter, `blur(24px)`, radius 999 |
+| `glass.tile` | A tile **inside** a card | `rgba(255,255,255,.55)`, no blur, radius 14–18 |
+| `glass.sheet` | Drawers, ⌘K, dialogs, menus | `rgba(255,255,255,.76)`, `blur(40px)`, deep shadow, radius 20–24 |
+
+Never nest more than **two** glass levels (a tile inside a card is fine; a card inside a card is not).
+
+**Type**: **Geist** for everything, **Geist Mono** for IDs, emails, times and money. Weights 400 / 500 / 600 only. Both are bundled via `@fontsource-variable`, so they work offline on the evaluation laptop.
 
 | Variant | Use |
 |---|---|
-| `h1` 52px · `h3` 38px | Login/hero headline · greetings (`Good afternoon, Farida.`) |
-| `h4` 32px | Page titles (`PageLayout`) |
-| `h5` 22px · `h6` 16px | Section titles · card titles |
-| `body1` 15px · `body2` 14px | Paragraphs · tables and forms |
-| `overline` (mono, uppercase) | Section labels, table headers, breadcrumbs, the date chip |
-| `mono` (custom variant) | `<Typography variant="mono">CSEN 301 · H14 · 08:15</Typography>` |
+| `h1` 44 | Display (design system) |
+| `h3` 28 | Home hero titles |
+| `h4` 26 | Page titles (`PageLayout`) |
+| `h5` 20 · `h6` 15 | Drawer / dialog titles · card titles |
+| `body1` 14 · `body2` 13 | Body · small body |
+| `overline` 12/500 grey, sentence case | Labels and eyebrows ("Wallet balance", "Schedule status") |
+| `mono` 12 | `<Typography variant="mono">49-8812 · 08:15 · EGP 1,500</Typography>` |
 
-**Shape & depth**: radius `14` controls/inputs · `22` cards · `26` dialogs · `999` buttons/chips. Cards are white with a 1px line and almost no shadow; interactive cards lift on hover. Dialog backdrops blur. The focus ring `0 0 0 3px rgba(107,75,255,.28)` is on everything focusable; never remove it.
+**Shape**: radius `999` buttons/chips/pills · `24` cards · `14` tiles/rows · `12` inputs · `10` nav items · `9` timetable blocks. Spacing on a 4-pt grid (4 · 8 · 12 · 16 · 20 · 24 · 32); shell padding 16, card gap 16, card padding 20–28. Focus ring `0 0 0 4px rgba(10,132,255,.15)` on everything focusable; never remove it.
 
-**Never hard-code colours, fonts, shadows or radii in a component.** Use theme paths (`'grey.50'`, `'accent.700'`, `'primary.main'`), typography variants, or the exports in `tokens.js`. And remember **MUI 9 has no system props**: always `sx` (§5.3).
+**Never hard-code colours, fonts, shadows or radii in a component.** Use theme paths (`'grey.50'`, `'accent.600'`, `'primary.main'`), typography variants, or the exports in `tokens.js` (`glass`, `tones`, `subjectFor()`). And remember **MUI 9 has no system props**: always `sx` (§5.3).
 
 ### 7.2 Layout and shared components (built once, used everywhere)
 
 | Component | Rule |
 |---|---|
-| `AppShell` | Slim **icon rail** (88px, icon + small label; the active item's black pill slides between items) + top bar (date chip, search button, notification bell, avatar menu). Every logged-in page renders inside it. On mobile the rail becomes a drawer. |
-| `CommandPalette` | **Ctrl/⌘ + K** anywhere: jump to any page the role can open. Slices may later add search groups (students, courses). |
-| `PageLayout` | Every page: mono breadcrumbs + round **Back** button + `h4` title + subtitle + actions on the right. |
-| `AuthLayout` | Login / forgot / reset: drifting ribbon background with cursor parallax, grid texture, frosted card whose border catches the cursor light, floating preview cards (wide screens). Fits a laptop screen at 100% zoom; `corner` holds the dev-only demo-accounts pill. |
-| `labelAbove` (`theme/fieldProps.js`) | `<TextField {...labelAbove} label="GUC email" />`: label above the input instead of floating inside it (the auth pages' look). Error text only takes space when there is an error. |
-| `DataTable` + `FilterBar` | Every list: search box first, then filters, then **Clear filters**, result count. Mono uppercase headers, 20 rows per page, clickable rows open details. |
-| `DetailsCard` | Label/value grid for details pages. |
-| `StatCard` | Label + icon tile + big counting number (+ `suffix`, optional `progress` bar). |
+| `AppShell` | Drifting `GlassBackdrop` + a 220px **glass side rail** (brand, one row per page the role can open, the active row's white pill slides between rows, live unread badge on Notifications, the user at the bottom opening *My profile*, then *Log out*). On phones the rail is a drawer. ⌘K works everywhere. |
+| `CommandPalette` | **Ctrl/⌘ + K**: a glass sheet that jumps to any page the role can open; coordinators and admins also find students (opens their drawer). |
+| `PageLayout` | Every page: small breadcrumbs + round **Back** button + `h4` title, then actions and the **search pill** on the right; `subtitle` below; `maxWidth` narrows text-heavy pages (760 lists, 860 wallet). |
+| `AuthLayout` | Login / forgot / reset: logo, optional headline, a glass card, `below` (demo accounts) and an optional `aside` (login's live week preview). Fits a laptop at 100% zoom. |
+| Inputs | Labels sit **above** every input (theme default). Helper/error text under the field. Inputs are 42px, radius 12. |
+| `DataTable` + `FilterBar` | Every list. `FilterBar`: search pill first ("/" focuses it), a filter with `segmented: true` becomes an All / A / B control, the rest are pill selects, then **Clear**; the result count sits underneath. `DataTable`: glass card, sentence-case grey headers, white hover, `selectedId` = blue wash. Put secondary info on a second line in the cell, not in its own column. |
+| Side drawer | Opening a record from a list: a glass sheet sliding in from the right (see `features/students/components/StudentDrawer.jsx`): ↑/↓ steps through records, Esc closes, link to the full page for deep links. |
+| `DetailsCard` | Label / value rows for details pages. |
+| `StatCard` | Label + icon tile + big counting number. |
 | `StatusChip` | The only way to display any status (§7.4). |
-| **`Rail`** | Horizontal steps: `done` · `current` · `upcoming` · `deadline`. Use it for schedule workflow, request life cycles, semester milestones. |
-| **`HistoryRail`** | Vertical timeline for history/audit (Reqs 95, 123), newest first. |
-| **`SlotBlock`** | A lecture/tutorial/lab block for timetables; `state="next"` (ink) or `"past"` (faded). Drops into a CSS-grid cell. |
-| `GradientText` | The live gradient on one phrase of a big heading. Nothing smaller than 24px. |
-| `ConfirmDialog` / `FormDialog` | Required before destructive actions / short create-edit forms. |
+| `JourneyStepper` (`features/home/components`) | A single record's journey: done = gradient dot, current = blue ring + pulse, todo = grey ring; the track grows to the current step. |
+| `Pipeline` (`features/home/components`) | A group's distribution: segmented bar that grows in by stage + one count tile per stage. |
+| `WeekTimetable` | Sat–Thu × 5 slots; blocks tinted by subject (`subjectFor(code)`), prefix over number in mono, Lec / Tut / Lab. |
+| `ConfirmDialog` / `FormDialog` | Required before destructive actions / short create-edit forms. Glass sheets. |
 | `EmptyState` · `LoadingState` · `ErrorState` | Every page shows one of these instead of a blank area. Skeletons, never a lone spinner. |
-| `BrandMark` | The logo. `animated` lights the grid cells in sequence (login, loader); `pulse` (change the number) flashes the next cell, e.g. per keystroke; `celebrate` lights every cell (successful login). |
-
-**What makes it feel premium** (the shared components already do this, so features get it for free): pill buttons that **press in** (`scale 0.97`), cards that lift with a soft **cursor spotlight** (`HoverLift`), rows that stagger in on first load, a blurred dialog backdrop, ink toasts with coloured icons, thin scrollbars, and data set in mono.
+| `BrandMark` | The logo: ink tile with a 2×2 grid. `animated` pops it in; `pulse` (a number) lights cell `pulse % 4` per keystroke; `state="busy"` turns it 45°, `"done"` 90° with every cell lit. |
+| `UserAvatar` | Initials disc; `ring` adds the rotating blue → violet → teal ring (profile hero). |
 
 ### 7.3 UX rules (these map directly to the graded UX criteria)
 
 1. **Reversible navigation:** never rely on the browser back button. Every non-top-level page has breadcrumbs and a Back button. *(Graded: 1 mark lost per non-reversible page.)*
 2. **Feedback:** every button that calls the API shows a spinner and is disabled while loading. Every result shows a toast: success auto-hides after 3s, errors stay until closed.
-3. **Design for errors:** validate forms inline (red helper text under the field) before submitting, and show the server's `errors[]` next to the matching fields. Error messages say what to do ("Advising deadline passed on 5 Oct. Contact the coordinator.") instead of "Error 409".
-4. **Consistency:** one black primary action per page, top-right of the page header. In dialogs, **Cancel** is on the left and the primary action on the right. The same action gets the same wording everywhere.
+3. **Design for errors:** validate forms inline (red helper text under the field) before submitting, and show the server's `errors[]` next to the matching fields. Error messages say what to do ("Advising deadline passed on 5 Oct. Contact the coordinator.") instead of "Error 409". Rejected forms shake.
+4. **Consistency:** one ink primary action per page (or per card), top-right of the page header. In dialogs, **Cancel** is on the left and the primary action on the right. The same action gets the same wording everywhere.
 5. **Wording:** use the requirement terms exactly: *Course Offering, Advisor, Coordinator, Ready for Student Review, Advising Student, Normal Student*. Buttons are sentence case verbs: *Add course*, *Save draft*, *Mark as read*.
-6. **Formats:** dates `12 Oct 2026` · times `08:15` (24h) · date-time `12 Oct 2026, 14:30` · money `EGP 1,000` · student ID `64-12345`. Codes, rooms, times, IDs and money in **mono**.
-7. **Access:** only show nav items and buttons the role can use, **and** also block them on the server.
-8. Desktop first (≥ 1280px wide), nothing may break at 1024px, and the student pages must work on a phone.
+6. **Formats:** dates `12 Oct 2026` · times `08:15` (24h) · date-time `12 Oct 2026, 14:30` (compact: `12 Oct, 14:30`) · money `EGP 1,000` · student ID `64-12345`. IDs, emails, times and money in **mono**.
+7. **Keyboard first:** ⌘K jumps anywhere, `/` focuses the list search, ↑/↓ steps through records in a drawer, Esc closes.
+8. **Access:** only show nav items and buttons the role can use, **and** also block them on the server. Never show a button that leads nowhere.
+9. **Real data only:** no mock numbers in the app. When the data doesn't exist yet, show a designed empty state that says when it will appear.
+10. Desktop first (≥ 1280px wide), nothing may break at 1024px, and the student pages must work on a phone.
 
-### 7.4 Status colours (`StatusChip` mapping, same everywhere)
+### 7.4 Status colours (`StatusChip` mapping in `theme/statusTones.js`, same everywhere)
 
-`StatusChip` is a **soft pill**: tinted background, dark text of the same hue, and a 6px dot. Colour is never the only signal; the label is always there. The colour **crossfades** when a status changes.
+`StatusChip` is a **soft pill** (12/500): tinted background with dark text of the same hue. The label is always shown; colour is never the only signal. The colour **crossfades** when a status changes.
 
-| Tone | Statuses |
-|---|---|
-| Neutral | Not Started, Draft, Withdrawn, Expired, Cancelled, Unpublished |
-| Info | Ready for Student Review, Swap Request Open, Open, In Progress |
-| Warning | Pending, Change Request Pending, Pending Approval, Awaiting Payment Choice, Deferred to Next Installment |
-| Success | Schedule Assigned, Ready to Process, Processed, Swap Completed, Completed, Approved, Accepted, Paid, Passed, Published, Active, Good Standing |
-| Error | Rejected, Failed, Unattended, Inactive, Probation |
-| Special | Reopened, Refunded |
+| Tone | bg / text | Statuses |
+|---|---|---|
+| Gray | `rgba(118,118,128,.13)` / `#4A4A50` | Not Started, Draft, Swap Withdrawn, Withdrawn, Expired, Cancelled, Unpublished |
+| Blue | `rgba(10,132,255,.12)` / `#0058B8` | Ready for Student Review, Ready to Process, Deferred to Next Installment, Open, In Progress, Refunded |
+| Orange | `rgba(255,149,0,.15)` / `#A54D00` | Change Request Pending, Pending Approval, Awaiting Payment Choice, Swap Request Open, Pending |
+| Green | `rgba(52,199,89,.14)` / `#1F7A3A` | Processed, Schedule Assigned, Swap Completed, Good Standing, Active, Completed, Approved, Accepted, Paid, Passed, Published |
+| Red | `rgba(255,59,48,.12)` / `#C4140B` | Reopened, Swap Expired, Probation, Rejected, Failed, Unattended, Inactive |
 
-Timetable blocks: Lecture = indigo soft (`#E0E7FF`/`#312E81`), Tutorial = teal soft (`#CCFBF1`/`#134E4A`), Lab = violet soft (`#EDE9FE`/`#4C1D95`), each with a dot. Use `SlotBlock`.
+Pipeline stage colours (home): Not started `rgba(118,118,128,.45)` · In review `#0A84FF` · Approval & payment `#FF9F0A` · Needs rework `#FF453A` · Done `#30D158`.
+
+Subject tints (timetable blocks only, bg / text / solid): CSEN `rgba(10,132,255,.16)` / `#0050A8` / `#0A84FF` · DMET `rgba(150,90,250,.17)` / `#5B2FB8` / `#8E5CF7` · MATH `rgba(20,190,170,.18)` / `#0B6E62` / `#14B8A6` · other `rgba(255,149,0,.16)` / `#9A4A00`. Use `subjectFor(code)`.
 
 ### 7.5 Motion design system
 
-Motion explains what happened: where something came from, what changed, what's clickable. It is **fast, subtle and never in the way**. All motion comes from `client/src/motion/` and the shared components; features never write their own `transition` numbers.
+Motion **confirms**: it shows arrival, progress and success. Keep it under 900ms and never block input. All motion comes from `client/src/motion/` and the shared components; features never write their own `transition` numbers.
 
-**Tokens (`motion/tokens.js`)**: `duration` fast `0.15` · base `0.22` · slow `0.32` · count `0.8` · draw `0.9` · hero `0.6` (seconds) · `ease.standard [0.2, 0, 0, 1]` · `ease.exit [0.4, 0, 1, 1]` · `spring.snappy` (indicators, pills) · `spring.soft` (cards) · `spring.gentle` (hero elements). The MUI theme uses the same timings, so menus and dialogs match.
+| Name | What | Timing | Use |
+|---|---|---|---|
+| rise | fade up 6px | 350–500ms, `ease.standard` | Rows, list items (`<Stagger>`, `<FadeIn>`) |
+| word | fade up 18px out of an 8px blur | 800ms, `ease.standard` | Cards and headlines (`<FadeIn variant="word">`, `<RevealText>`) |
+| pop | scale .4 → 1.15 → 1 | 500–700ms, `ease.overshoot` | Avatars, tiles, timetable blocks (`<FadeIn variant="pop">`) |
+| grow | scaleX 0 → 1 from the left | 900–1200ms, `ease.grow` | Progress bars, pipelines, steppers |
+| pulse | blue ring 0 → 12px, fading | 2s loop | The current step only |
+| shake | ±8px x | 450ms | Rejected forms (`useShake()`) |
+| drift | slow translate / scale | 24–34s loop | Backdrop blobs (`GlassBackdrop`) |
+
+**Tokens (`motion/tokens.js`)**: `duration` fast `0.2` · base `0.3` · slow `0.45` · sheet `0.35` · pop `0.6` · word / count / hero `0.8` · draw `1.0` · `ease.standard [.2,.8,.2,1]` (arrivals) · `ease.move [.65,0,.2,1]` (moves) · `ease.grow [.6,0,.2,1]` · `ease.overshoot [.3,1.4,.5,1]` · `STAGGER` 0.06s (cards 0.1, steps 0.09). Hover lifts `-1px` (buttons) to `-3px` (cards); press is `scale(.97)`.
 
 | Primitive | What it does |
 |---|---|
-| `<MotionProvider>` | Wraps the app in `<MotionConfig reducedMotion="user">`. *Reduce motion* users get instant changes |
-| `<PageTransition>` | Route change: fade + rise (in `AppShell`) |
-| `<Stagger>` + `<StaggerItem>` | Children fade up one after another (first 12 only) |
-| `<FadeIn>` / `<ScaleIn>` | Single element entrance, optional `delay` |
-| `<AnimatedNumber>` | Numbers count up (`StatCard` uses it) |
-| `<HoverLift>` | Interactive card: lift, press, a slight tilt toward the cursor (`tilt={false}` for wide cards) and a soft light following it |
-| `<RevealText>` | Headline words rise out of a soft blur one by one. Wrap the heading's content: `<Typography variant="h3"><RevealText>…</RevealText></Typography>`. `PageLayout` titles already use it |
-| `usePointer()` | Cursor position as springy values from -1 to 1 for parallax (`useTransform(pointer.x, (v) => v * 12)`). Stays still on touch screens and for *reduce motion* |
-| `<ScrollProgress>` | The live-gradient line under the top bar that fills as the page scrolls (already in `TopBar`) |
-| `useShake()` | Shake a rejected form (wrong password, invalid code) |
-| Built into components | Nav pill slides (`layoutId`), `Rail` draws its line and pops its nodes, the palette highlight slides, buttons press in (black ones get a light sweep on hover), rail icons pop on hover, the bell wiggles on hover, `BrandMark` cells light up, status chips crossfade, progress bars grow |
+| `<MotionProvider>` | `<MotionConfig reducedMotion="user">`: *reduce motion* users get instant changes |
+| `<PageTransition>` | Route change: rise (in `AppShell`) |
+| `<Stagger>` + `<StaggerItem>` | Children rise one after another (first 12 only) |
+| `<FadeIn variant="rise" \| "word" \| "pop">` / `<ScaleIn>` | Single element entrance, optional `delay` |
+| `<RevealText>` | Headline words rise out of a blur one by one (`PageLayout` titles use it) |
+| `<AnimatedNumber>` | Numbers count up |
+| `<HoverLift>` | Interactive card: lift, press, slight tilt, cursor light |
+| `<ScrollProgress>` | 2px gradient line at the top of the window that fills as you scroll |
+| `usePointer()` · `useShake()` | Cursor-follow values for parallax · shake a rejected form |
+| Built into components | Rail active pill slides (`layoutId`), unread badge pops, palette rows rise, drawer slides in, steppers grow and pulse, pipeline segments grow 90ms apart, timetable blocks pop, chips crossfade, buttons lift and press, login logo turns |
 
 **Rules**
-- Animate `transform` and `opacity` (plus colour for chips). Never width/height/top/left.
-- UI motion ≤ 320ms. Longer only for: number count-up, rail drawing, and the login hero.
+- Animate `transform`, `opacity` and `filter` (plus colour for chips). Never width/height/top/left (the login preview's moving blocks are the one exception).
+- Blur entrances must end with `filter: none` (`transitionEnd`): a leftover filter stops glass inside from blurring what's behind it. The shared variants already do this.
 - Motion never delays data or blocks a click.
 - No per-row animation on tables with more than 12 rows, or when filtering/sorting.
-- The only infinite animations: login ribbons and floating cards, skeleton shimmer, the loader, the empty-state icon float, and the `Rail` current-step pulse.
+- The only infinite animations: backdrop drift, the login preview, skeleton shimmer, the loader, the avatar ring, and the current-step pulse.
 - Always respect *reduce motion* (the provider and CSS media queries handle it; don't bypass them).
 
 ---

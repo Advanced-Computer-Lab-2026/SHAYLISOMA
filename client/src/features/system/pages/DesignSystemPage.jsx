@@ -30,7 +30,7 @@ import { MAJORS, WORKFLOW_STATUSES } from '../../../constants/enums';
 import { optionsFor } from '../../../constants/labels';
 import { useToast } from '../../../hooks/useToast';
 import { HoverLift, Stagger, StaggerItem, useShake } from '../../../motion';
-import { liveGradient, palette } from '../../../theme/tokens';
+import { glass, liveGradient, palette } from '../../../theme/tokens';
 import { formatMoney } from '../../../utils/format';
 
 const SAMPLE_STUDENTS = [
@@ -156,7 +156,7 @@ export default function DesignSystemPage() {
   return (
     <PageLayout
       title="Design system"
-      subtitle="Grid & Rail: every shared component, token and motion pattern. Development builds only."
+      subtitle="Liquid Glass: every shared component, token and motion pattern. Development builds only. Full style guide: the Advisa project in Claude Design."
       breadcrumbs={[{ label: 'Home', to: '/' }, { label: 'Design system' }]}
       actions={
         <Button variant="contained" startIcon={<AddRounded />} onClick={() => setFormOpen(true)}>
@@ -166,16 +166,16 @@ export default function DesignSystemPage() {
     >
       <Section
         title="Colour"
-        description="Ink for actions, one live gradient for what's current, lime for what's next."
+        description="Ink and greys carry the interface. Blue is the only action colour; the blue → violet gradient marks progress. Every surface is glass over the drifting colour field."
       >
         <Stack direction="row" useFlexGap sx={{ flexWrap: 'wrap', gap: 2 }}>
           <Swatch name="Ink" value={palette.ink[900]} dark />
           <Swatch name="Surface" value={palette.background} />
-          <Swatch name="Card" value={palette.paper} />
-          <Swatch name="Line" value={palette.divider} />
+          <Swatch name="Glass" value={glass.card.background} />
           <Swatch name="Text 2" value={palette.text.secondary} dark />
-          <Swatch name="Live" value={liveGradient} dark />
-          <Swatch name="Next" value={palette.next.main} dark />
+          <Swatch name="Blue" value={palette.accent[500]} dark />
+          <Swatch name="Link" value={palette.accent.link} dark />
+          <Swatch name="Progress" value={liveGradient} dark />
         </Stack>
       </Section>
 
@@ -203,7 +203,7 @@ export default function DesignSystemPage() {
 
       <Section
         title="Actions"
-        description="Pill buttons that press in. One black primary per page, top right."
+        description="Pill buttons: hover lifts 1px, press sinks to 0.97. One ink primary per page, top right."
       >
         <Stack direction="row" useFlexGap sx={{ flexWrap: 'wrap', gap: 1.5, alignItems: 'center' }}>
           <Button variant="contained">Process schedule</Button>
@@ -311,7 +311,7 @@ export default function DesignSystemPage() {
 
       <Section
         title="The grid"
-        description="SlotBlock drops straight into a CSS-grid timetable. Today is tinted; next is ink."
+        description="Timetable blocks are tinted by subject (CSEN blue, DMET violet, MATH teal). The GUC week runs Sat–Thu."
       >
         <Card sx={{ p: 3 }}>
           <Box
@@ -497,7 +497,7 @@ export default function DesignSystemPage() {
 
       <Section
         title="Feedback"
-        description="Ink toasts, blurred-backdrop dialogs, and the shake for rejected input."
+        description="Dark glass toasts, glass-sheet dialogs, and the shake for rejected input."
       >
         <Stack direction="row" useFlexGap sx={{ flexWrap: 'wrap', gap: 1.5, alignItems: 'center' }}>
           <Button variant="outlined" onClick={() => toast.success('Course created')}>

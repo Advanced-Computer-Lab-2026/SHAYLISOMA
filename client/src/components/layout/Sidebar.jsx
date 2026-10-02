@@ -1,50 +1,42 @@
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import { motion } from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
 import { Link as RouterLink, useLocation } from 'react-router-dom';
 import { getNavigation } from '../../constants/navigation';
+import { useUnreadCount } from '../../features/notifications/useUnreadCount';
 import { useAuth } from '../../hooks/useAuth';
 import { spring } from '../../motion';
-import { layout } from '../../theme/tokens';
 import BrandMark from '../common/BrandMark';
+import { RailUser } from './UserMenu';
 
 const isActivePath = (pathname, path) =>
   path === '/' ? pathname === '/' : pathname === path || pathname.startsWith(`${path}/`);
 
 /**
- * Navigation. `rail` (desktop): slim icon rail with labels, the active item's black pill slides
- * between items. `list` (mobile drawer): full-width rows.
+ * The glass side rail: brand, one row per page the role can open (the active row's white pill
+ * slides between rows), the live unread badge on Notifications, then the user and Log out.
+ * Rendered inside a glass card on desktop and inside the drawer on phones.
  */
-export default function Sidebar({ variant = 'rail', onNavigate }) {
+export default function Sidebar({ onNavigate }) {
   const { user } = useAuth();
   const { pathname } = useLocation();
+  const unread = useUnreadCount();
   const items = getNavigation(user);
-  const rail = variant === 'rail';
 
   return (
     <Box
       component="nav"
       aria-label="Main navigation"
-      sx={{
-        width: rail ? layout.railWidth : 280,
-        height: '100%',
-        boxSizing: 'border-box',
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: rail ? 'center' : 'stretch',
-        py: 2.75,
-        px: rail ? 0 : 2,
-        gap: 0.75,
-        bgcolor: 'background.paper',
-      }}
+      sx={{ height: '100%', display: 'flex', flexDirection: 'column', gap: 0.5, p: '14px 10px' }}
     >
-      <Box sx={{ mb: 3, px: rail ? 0 : 1 }}>
-        <BrandMark size={40} showName={!rail} />
+      <Box sx={{ px: 1, pt: 0.5, pb: 1.75 }}>
+        <BrandMark size={24} />
       </Box>
 
       {items.map((item) => {
         const active = isActivePath(pathname, item.path);
         const Icon = item.icon;
+        const badge = item.badge === 'unread' ? unread : 0;
         return (
           <Box
             key={item.path}
@@ -55,93 +47,88 @@ export default function Sidebar({ variant = 'rail', onNavigate }) {
             sx={{
               position: 'relative',
               display: 'flex',
-              flexDirection: rail ? 'column' : 'row',
               alignItems: 'center',
-              gap: rail ? 0.6 : 1.5,
-              width: rail ? 76 : 'auto',
-              py: rail ? 0.75 : 1,
-              px: rail ? 0 : 1.5,
-              borderRadius: rail ? '16px' : '14px',
+              gap: 1.25,
+              height: 36,
+              px: 1.25,
+              borderRadius: '10px',
               textDecoration: 'none',
-              color: active ? 'text.primary' : 'text.secondary',
-              transition: 'color 160ms',
-              '&:hover': { color: 'text.primary' },
-              '&:hover .nav-icon': { bgcolor: active ? undefined : 'grey.50' },
-              '&:active .nav-icon': { transform: 'scale(0.94)' },
-              '&:hover .nav-glyph': { transform: active ? 'none' : 'translateY(-1px) scale(1.1)' },
+              fontSize: 14,
+              fontWeight: active ? 600 : 400,
+              color: active ? 'accent.600' : 'grey.700',
+              transition: 'background-color 150ms, color 150ms',
+              '&:hover': {
+                bgcolor: active ? undefined : 'rgba(255,255,255,.6)',
+                textDecoration: 'none',
+                color: active ? 'accent.600' : 'grey.900',
+              },
+              '&:active .nav-icon': { transform: 'scale(0.9)' },
             }}
           >
-            <Box
-              className="nav-icon"
-              sx={{
-                position: 'relative',
-                width: 46,
-                height: 34,
-                borderRadius: 999,
-                display: 'grid',
-                placeItems: 'center',
-                flexShrink: 0,
-                transition: 'background-color 160ms, transform 120ms',
-              }}
-            >
-              {active && (
-                <Box
-                  component={motion.span}
-                  layoutId={`nav-pill-${variant}`}
-                  transition={spring.snappy}
-                  sx={{
-                    position: 'absolute',
-                    inset: 0,
-                    borderRadius: 999,
-                    bgcolor: 'primary.main',
-                  }}
-                />
-              )}
-              <Icon
-                className="nav-glyph"
+            {active && (
+              <Box
+                component={motion.span}
+                layoutId="rail-active"
+                transition={spring.snappy}
                 sx={{
-                  position: 'relative',
-                  fontSize: 20,
-                  color: active ? '#FFFFFF' : 'inherit',
-                  transition: 'color 160ms, transform 260ms cubic-bezier(0.34, 1.56, 0.64, 1)',
+                  position: 'absolute',
+                  inset: 0,
+                  borderRadius: '10px',
+                  bgcolor: 'rgba(255,255,255,.95)',
+                  boxShadow: '0 1px 4px rgba(0,0,0,.06)',
                 }}
               />
-            </Box>
-            <Typography
-              component="span"
-              sx={{
-                fontSize: rail ? '0.6875rem' : '0.875rem',
-                fontWeight: active ? 600 : 500,
-                lineHeight: 1.2,
-                textAlign: 'center',
-                letterSpacing: rail ? '0' : '-0.005em',
-              }}
-            >
+            )}
+            <Icon
+              className="nav-icon"
+              sx={{ position: 'relative', fontSize: 18, transition: 'transform 150ms' }}
+            />
+            <Box component="span" sx={{ position: 'relative', flex: 1, minWidth: 0 }}>
               {item.label}
-            </Typography>
+            </Box>
+            <AnimatePresence>
+              {badge > 0 && (
+                <Box
+                  component={motion.span}
+                  key="badge"
+                  initial={{ scale: 0.4, opacity: 0 }}
+                  animate={{ scale: 1, opacity: 1 }}
+                  exit={{ scale: 0.4, opacity: 0 }}
+                  transition={spring.snappy}
+                  aria-label={`${badge} unread`}
+                  sx={{
+                    position: 'relative',
+                    minWidth: 18,
+                    height: 18,
+                    px: '5px',
+                    boxSizing: 'border-box',
+                    borderRadius: '9px',
+                    bgcolor: 'accent.500',
+                    color: '#FFFFFF',
+                    fontSize: 11,
+                    fontWeight: 600,
+                    display: 'grid',
+                    placeItems: 'center',
+                  }}
+                >
+                  {badge > 99 ? '99+' : badge}
+                </Box>
+              )}
+            </AnimatePresence>
             {item.dev && (
-              <Box
+              <Typography
                 component="span"
-                sx={{
-                  position: rail ? 'absolute' : 'static',
-                  top: -2,
-                  right: 0,
-                  ml: rail ? 0 : 'auto',
-                  px: 0.75,
-                  borderRadius: 999,
-                  bgcolor: 'grey.100',
-                  color: 'text.secondary',
-                  fontFamily: (theme) => theme.typography.mono.fontFamily,
-                  fontSize: 8,
-                  lineHeight: '14px',
-                }}
+                sx={{ position: 'relative', fontSize: 10, color: 'text.disabled' }}
               >
-                DEV
-              </Box>
+                dev
+              </Typography>
             )}
           </Box>
         );
       })}
+
+      <Box sx={{ flex: 1 }} />
+      <RailUser onNavigate={onNavigate} />
     </Box>
   );
 }

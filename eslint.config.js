@@ -4,7 +4,16 @@ import reactHooks from 'eslint-plugin-react-hooks';
 import reactRefresh from 'eslint-plugin-react-refresh';
 
 export default [
-  { ignores: ['**/node_modules/**', '**/dist/**', '**/coverage/**'] },
+  {
+    ignores: [
+      '**/node_modules/**',
+      '**/dist/**',
+      '**/coverage/**',
+      '.design-sync/**',
+      '.ds-sync/**',
+      'ds-bundle/**',
+    ],
+  },
   js.configs.recommended,
   {
     rules: {

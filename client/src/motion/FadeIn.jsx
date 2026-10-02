@@ -1,5 +1,5 @@
 import { MotionBox } from './primitives';
-import { fadeUp, scaleIn } from './variants';
+import { fadeUp, popIn, scaleIn, wordIn } from './variants';
 
 // A variant's own `transition` wins over the `transition` prop, so bake the delay into the variant.
 const withDelay = (variants, delay) =>
@@ -13,10 +13,20 @@ const withDelay = (variants, delay) =>
       }
     : variants;
 
-/** Single element entrance: fades in and rises 8px. */
-export function FadeIn({ children, delay = 0, ...props }) {
+const ENTRANCES = { rise: fadeUp, word: wordIn, pop: popIn };
+
+/**
+ * Single element entrance. `variant`: "rise" (default, rows), "word" (cards and headlines:
+ * rise out of a blur) or "pop" (tiles, avatars).
+ */
+export function FadeIn({ children, delay = 0, variant = 'rise', ...props }) {
   return (
-    <MotionBox variants={withDelay(fadeUp, delay)} initial="hidden" animate="visible" {...props}>
+    <MotionBox
+      variants={withDelay(ENTRANCES[variant] ?? fadeUp, delay)}
+      initial="hidden"
+      animate="visible"
+      {...props}
+    >
       {children}
     </MotionBox>
   );

@@ -2,16 +2,17 @@ import ArrowBackRounded from '@mui/icons-material/ArrowBackRounded';
 import Box from '@mui/material/Box';
 import IconButton from '@mui/material/IconButton';
 import Link from '@mui/material/Link';
-import Stack from '@mui/material/Stack';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import { Fragment } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
 import { RevealText } from '../../motion';
+import SearchPill from './SearchPill';
 
 /**
- * Every page: breadcrumbs + Back button + title + actions (AGENTS.md §7.2, §7.3 rule 1).
+ * Every page: breadcrumbs + Back button + title, then actions and the ⌘K search pill on the
+ * right (AGENTS.md §7.2, §7.3 rule 1).
  *
  *   <PageLayout
  *     title="CSEN 301 · Data Structures"
@@ -20,7 +21,8 @@ import { RevealText } from '../../motion';
  *   >…</PageLayout>
  *
  * The Back button appears automatically with 2+ breadcrumbs (it goes to the previous one), or
- * when you pass `backTo`. Never rely on the browser's back button.
+ * when you pass `backTo`. Never rely on the browser's back button. `subtitle` sits under the
+ * title; `maxWidth` narrows the page (lists of text read better at ~760px).
  */
 export default function PageLayout({
   title,
@@ -28,6 +30,7 @@ export default function PageLayout({
   breadcrumbs = [],
   backTo,
   actions,
+  maxWidth,
   children,
 }) {
   useDocumentTitle(title);
@@ -35,28 +38,49 @@ export default function PageLayout({
 
   return (
     <Box>
-      <Stack
-        direction={{ xs: 'column', md: 'row' }}
-        spacing={2.5}
+      <Box
+        component="header"
         sx={{
-          mb: 4,
-          justifyContent: 'space-between',
-          alignItems: { xs: 'stretch', md: 'flex-end' },
+          display: 'flex',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          columnGap: 2,
+          rowGap: 1.5,
+          mb: subtitle ? 2.5 : 2.75,
+          minHeight: 44,
         }}
       >
-        <Box sx={{ minWidth: 0 }}>
+        {back && (
+          <Tooltip title="Back">
+            <IconButton
+              component={RouterLink}
+              to={back}
+              aria-label="Back"
+              sx={{
+                width: 34,
+                height: 34,
+                bgcolor: 'rgba(118,118,128,.12)',
+                '&:hover': { bgcolor: 'rgba(255,255,255,.85)' },
+              }}
+            >
+              <ArrowBackRounded sx={{ fontSize: 18 }} />
+            </IconButton>
+          </Tooltip>
+        )}
+        <Box sx={{ flex: '1 1 260px', minWidth: 0 }}>
           {breadcrumbs.length > 1 && (
-            <Box component="nav" aria-label="Breadcrumb" sx={{ mb: 1.5 }}>
+            <Box component="nav" aria-label="Breadcrumb">
               <Box
                 component="ol"
                 sx={{
                   display: 'flex',
                   flexWrap: 'wrap',
                   alignItems: 'center',
-                  gap: 1,
+                  gap: 0.75,
                   listStyle: 'none',
                   m: 0,
                   p: 0,
+                  fontSize: 12,
                 }}
               >
                 {breadcrumbs.map((crumb, index) => {
@@ -68,24 +92,27 @@ export default function PageLayout({
                           <Link
                             component={RouterLink}
                             to={crumb.to}
-                            variant="overline"
-                            sx={{ color: 'text.secondary', '&:hover': { color: 'text.primary' } }}
+                            sx={{
+                              fontSize: 12,
+                              color: 'text.disabled',
+                              '&:hover': { color: 'text.primary' },
+                            }}
                           >
                             {crumb.label}
                           </Link>
                         ) : (
-                          <Typography
-                            variant="overline"
+                          <Box
+                            component="span"
                             aria-current="page"
-                            sx={{ color: 'text.primary' }}
+                            sx={{ color: 'text.secondary' }}
                           >
                             {crumb.label}
-                          </Typography>
+                          </Box>
                         )}
                       </Box>
                       {!last && (
-                        <Box component="li" aria-hidden sx={{ color: 'grey.300', fontSize: 12 }}>
-                          /
+                        <Box component="li" aria-hidden sx={{ color: 'text.disabled' }}>
+                          ›
                         </Box>
                       )}
                     </Fragment>
@@ -94,39 +121,23 @@ export default function PageLayout({
               </Box>
             </Box>
           )}
-          <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center' }}>
-            {back && (
-              <Tooltip title="Back">
-                <IconButton
-                  component={RouterLink}
-                  to={back}
-                  aria-label="Back"
-                  sx={{
-                    width: 40,
-                    height: 40,
-                    borderRadius: '50%',
-                    border: 1,
-                    borderColor: 'divider',
-                    bgcolor: 'background.paper',
-                  }}
-                >
-                  <ArrowBackRounded fontSize="small" />
-                </IconButton>
-              </Tooltip>
-            )}
-            <Typography variant="h4" component="h1" sx={{ minWidth: 0 }}>
-              <RevealText>{title}</RevealText>
-            </Typography>
-          </Stack>
-          {subtitle && <Typography sx={{ color: 'text.secondary', mt: 1 }}>{subtitle}</Typography>}
+          <Typography variant="h4" component="h1" sx={{ minWidth: 0 }}>
+            <RevealText>{title}</RevealText>
+          </Typography>
         </Box>
-        {actions && (
-          <Stack direction="row" spacing={1.25} sx={{ flexShrink: 0, alignItems: 'center' }}>
-            {actions}
-          </Stack>
-        )}
-      </Stack>
-      {children}
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
+          {actions}
+          <SearchPill sx={{ display: { xs: 'none', md: 'flex' } }} />
+        </Box>
+      </Box>
+      {subtitle && (
+        <Typography
+          sx={{ color: 'text.secondary', fontSize: 15, mt: -1.5, mb: 2.75, maxWidth: 640 }}
+        >
+          {subtitle}
+        </Typography>
+      )}
+      <Box sx={{ maxWidth }}>{children}</Box>
     </Box>
   );
 }

@@ -1,31 +1,68 @@
-import KeyboardReturnRounded from '@mui/icons-material/KeyboardReturnRounded';
 import SearchRounded from '@mui/icons-material/SearchRounded';
 import Box from '@mui/material/Box';
 import Dialog from '@mui/material/Dialog';
 import InputBase from '@mui/material/InputBase';
 import Typography from '@mui/material/Typography';
-import { AnimatePresence, motion } from 'motion/react';
-import { useMemo, useState } from 'react';
+import { motion } from 'motion/react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { ROLES } from '../../constants/enums';
+import { labelFor } from '../../constants/labels';
 import { getNavigation } from '../../constants/navigation';
 import { useAuth } from '../../hooks/useAuth';
-import { spring } from '../../motion';
+import { useDebounce } from '../../hooks/useDebounce';
+import { studentsApi } from '../../features/students/api';
+import { duration, ease } from '../../motion';
+import { PaletteContext } from './commandPaletteContext';
+
+const MAX_RESULTS = 8;
+// Only roles that may open the student directory get student results
+const STUDENT_SEARCH_ROLES = [ROLES.COORDINATOR, ROLES.ADMIN];
 
 /**
- * Ctrl/⌘ + K: jump anywhere. Lists every page the user's role can open (from navigation.js).
- * Slices can later add search results (students, courses, requests) as extra groups.
+ * ⌘/Ctrl + K anywhere: jump to a page, or (staff) to a student. Wraps the logged-in app.
+ * ↑/↓ moves the highlight, Enter opens, Esc or a click outside closes.
  */
-export default function CommandPalette({ open, onClose }) {
+export function CommandPaletteProvider({ children }) {
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    const onKeyDown = (event) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        setOpen((current) => !current);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  const value = useMemo(() => ({ openPalette: () => setOpen(true) }), []);
+
   return (
-    <Dialog
-      open={open}
-      onClose={onClose}
-      fullWidth
-      maxWidth="sm"
-      slotProps={{ paper: { sx: { alignSelf: 'flex-start', mt: '14vh', overflow: 'hidden' } } }}
-    >
-      {open && <PaletteBody onClose={onClose} />}
-    </Dialog>
+    <PaletteContext.Provider value={value}>
+      {children}
+      <Dialog
+        open={open}
+        onClose={() => setOpen(false)}
+        fullWidth
+        maxWidth={false}
+        slotProps={{
+          paper: {
+            sx: {
+              width: 560,
+              maxWidth: 'calc(100vw - 32px)',
+              alignSelf: 'flex-start',
+              m: 0,
+              mt: '14vh',
+            },
+          },
+          transition: { timeout: 200 },
+        }}
+      >
+        {open && <PaletteBody onClose={() => setOpen(false)} />}
+      </Dialog>
+    </PaletteContext.Provider>
   );
 }
 
@@ -34,19 +71,45 @@ function PaletteBody({ onClose }) {
   const navigate = useNavigate();
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
+  const [students, setStudents] = useState([]);
+  const term = useDebounce(query.trim(), 200);
+  const canSearchStudents = STUDENT_SEARCH_ROLES.includes(user?.role);
+
+  // Staff: matching students from the directory (REQ-7 search), max 5
+  useEffect(() => {
+    if (!canSearchStudents || term.length < 2) return undefined;
+    let current = true;
+    studentsApi
+      .list({ search: term, limit: 5 })
+      .then(({ data }) => current && setStudents(data ?? []))
+      .catch(() => current && setStudents([]));
+    return () => {
+      current = false;
+    };
+  }, [term, canSearchStudents]);
 
   const results = useMemo(() => {
-    const term = query.trim().toLowerCase();
-    return getNavigation(user).filter(
-      (item) => !term || item.label.toLowerCase().includes(term) || item.path.includes(term),
-    );
-  }, [query, user]);
+    const lower = query.trim().toLowerCase();
+    const pages = [...getNavigation(user), { label: 'My profile', path: '/profile' }]
+      .filter((item) => !lower || item.label.toLowerCase().includes(lower))
+      .map((item) => ({ key: item.path, label: item.label, kind: 'Page', to: item.path }));
+    const people =
+      canSearchStudents && term.length >= 2
+        ? students.map((student) => ({
+            key: student._id,
+            label: `${student.fullName} · ${student.studentProfile?.studentId ?? ''}`,
+            kind: labelFor(student.studentProfile?.workflowStatus),
+            to: `/students?selected=${student._id}`,
+          }))
+        : [];
+    return [...pages, ...people].slice(0, MAX_RESULTS);
+  }, [query, term, students, user, canSearchStudents]);
 
   const selected = Math.min(active, Math.max(0, results.length - 1));
 
-  const open = (item) => {
+  const go = (result) => {
     onClose();
-    navigate(item.path);
+    navigate(result.to);
   };
 
   const handleKeyDown = (event) => {
@@ -58,7 +121,7 @@ function PaletteBody({ onClose }) {
       setActive((index) => Math.max(index - 1, 0));
     } else if (event.key === 'Enter' && results[selected]) {
       event.preventDefault();
-      open(results[selected]);
+      go(results[selected]);
     }
   };
 
@@ -68,143 +131,67 @@ function PaletteBody({ onClose }) {
         sx={{
           display: 'flex',
           alignItems: 'center',
-          gap: 1.5,
-          px: 3,
-          py: 2.25,
-          borderBottom: 1,
-          borderColor: 'divider',
+          gap: 1.25,
+          px: 2.25,
+          height: 54,
+          borderBottom: '1px solid rgba(0,0,0,.06)',
         }}
       >
-        <SearchRounded sx={{ color: 'text.secondary' }} />
+        <SearchRounded sx={{ fontSize: 18, color: 'text.disabled' }} />
         <InputBase
           autoFocus
           fullWidth
-          placeholder="Where do you want to go?"
+          placeholder={canSearchStudents ? 'Jump to a page or student…' : 'Jump to a page…'}
           value={query}
           onChange={(event) => {
             setQuery(event.target.value);
             setActive(0);
           }}
-          slotProps={{ input: { 'aria-label': 'Search pages' } }}
-          sx={{ fontSize: '1.0625rem' }}
+          slotProps={{ input: { 'aria-label': 'Search pages', role: 'combobox' } }}
+          sx={{ fontSize: '1rem' }}
         />
-        <Box
-          component="kbd"
-          sx={{
-            px: 1,
-            py: 0.25,
-            borderRadius: 1.5,
-            bgcolor: 'grey.50',
-            border: 1,
-            borderColor: 'divider',
-            fontFamily: (t) => t.typography.mono.fontFamily,
-            fontSize: 11,
-            color: 'text.secondary',
-          }}
-        >
-          ESC
-        </Box>
       </Box>
 
-      <Box role="listbox" aria-label="Pages" sx={{ p: 1, maxHeight: 360, overflowY: 'auto' }}>
+      <Box role="listbox" aria-label="Results" sx={{ p: 0.75, maxHeight: 340, overflowY: 'auto' }}>
         {results.length === 0 && (
           <Typography sx={{ px: 2, py: 3, color: 'text.secondary', textAlign: 'center' }}>
             Nothing matches “{query}”.
           </Typography>
         )}
-        {results.map((item, index) => {
-          const Icon = item.icon;
-          const isActive = index === selected;
-          return (
-            <Box
-              key={item.path}
-              role="option"
-              aria-selected={isActive}
-              onMouseEnter={() => setActive(index)}
-              onClick={() => open(item)}
-              component={motion.div}
-              initial={{ opacity: 0, y: 4 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: Math.min(index, 8) * 0.025 }}
-              sx={{
-                position: 'relative',
-                display: 'flex',
-                alignItems: 'center',
-                gap: 1.5,
-                px: 1.5,
-                py: 1.25,
-                borderRadius: '14px',
-                cursor: 'pointer',
-              }}
-            >
-              <AnimatePresence>
-                {isActive && (
-                  <Box
-                    component={motion.span}
-                    layoutId="palette-active"
-                    transition={spring.snappy}
-                    sx={{
-                      position: 'absolute',
-                      inset: 0,
-                      borderRadius: '14px',
-                      bgcolor: 'grey.50',
-                    }}
-                  />
-                )}
-              </AnimatePresence>
-              <Box
-                sx={{
-                  position: 'relative',
-                  width: 36,
-                  height: 36,
-                  borderRadius: '11px',
-                  display: 'grid',
-                  placeItems: 'center',
-                  bgcolor: isActive ? 'primary.main' : 'grey.50',
-                  color: isActive ? '#fff' : 'text.primary',
-                  transition: 'background-color 160ms, color 160ms',
-                }}
-              >
-                <Icon sx={{ fontSize: 19 }} />
-              </Box>
-              <Typography sx={{ position: 'relative', flexGrow: 1, fontWeight: 500 }}>
-                {item.label}
-              </Typography>
-              <Typography
-                variant="mono"
-                sx={{ position: 'relative', fontSize: 11, color: 'text.secondary' }}
-              >
-                {item.path}
-              </Typography>
-              {isActive && (
-                <KeyboardReturnRounded
-                  sx={{ position: 'relative', fontSize: 16, color: 'text.secondary' }}
-                />
-              )}
-            </Box>
-          );
-        })}
-      </Box>
-
-      <Box
-        sx={{
-          display: 'flex',
-          gap: 2,
-          px: 3,
-          py: 1.5,
-          borderTop: 1,
-          borderColor: 'divider',
-          bgcolor: 'grey.50',
-        }}
-      >
-        {['↑ ↓  MOVE', '↵  OPEN', 'ESC  CLOSE'].map((hint) => (
-          <Typography
-            key={hint}
-            variant="overline"
-            sx={{ color: 'text.secondary', lineHeight: 1.4 }}
+        {results.map((result, index) => (
+          <Box
+            key={result.key}
+            role="option"
+            aria-selected={index === selected}
+            component={motion.div}
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{
+              duration: duration.fast,
+              ease: ease.standard,
+              delay: Math.min(index, 8) * 0.03,
+            }}
+            onMouseEnter={() => setActive(index)}
+            onClick={() => go(result)}
+            sx={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 1.5,
+              px: 1.5,
+              py: 1.25,
+              borderRadius: '10px',
+              cursor: 'pointer',
+              fontSize: '0.875rem',
+              bgcolor: index === selected ? 'rgba(10,132,255,.10)' : 'transparent',
+              transition: 'background-color 150ms',
+            }}
           >
-            {hint}
-          </Typography>
+            <span>{result.label}</span>
+            <Typography component="span" sx={{ fontSize: 12, color: 'text.disabled' }}>
+              {result.kind}
+            </Typography>
+          </Box>
         ))}
       </Box>
     </Box>

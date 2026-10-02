@@ -86,6 +86,7 @@ export default function NotificationsPage() {
       title="Notifications"
       subtitle="Updates about your account, schedule and requests."
       breadcrumbs={[{ label: 'Home', to: '/' }, { label: 'Notifications' }]}
+      maxWidth={760}
       actions={
         <Button
           variant="contained"
