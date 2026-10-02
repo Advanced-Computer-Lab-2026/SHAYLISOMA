@@ -21,6 +21,17 @@ export async function listStudents(query) {
     ...searchFilter(query.search, ['studentProfile.studentId', 'fullName', 'email']),
   };
 
+  if (query.studentType) filter['studentProfile.studentType'] = query.studentType;
+  if (query.assignedAdvisor) filter['studentProfile.assignedAdvisor'] = query.assignedAdvisor;
+  if (query.major) filter['studentProfile.major'] = query.major;
+  if (query.currentSemester) filter['studentProfile.currentSemester'] = query.currentSemester;
+  if (query.academicStanding) {
+    filter['studentProfile.academicStanding'] = query.academicStanding;
+  }
+  if (query.workflowStatus) filter['studentProfile.workflowStatus'] = query.workflowStatus;
+  if (query.blockingStep) filter['studentProfile.blockingStep'] = query.blockingStep;
+  if (query.accountStatus) filter.isActive = query.accountStatus === 'ACTIVE';
+
   return paginate(
     User,
     filter,
