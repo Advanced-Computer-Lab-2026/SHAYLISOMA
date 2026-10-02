@@ -23,7 +23,11 @@ const schema = z.object({
   SMTP_HOST: optional,
   SMTP_PORT: z.coerce.number().int().positive().default(587),
   SMTP_USER: optional,
-  SMTP_PASS: optional,
+  // Gmail shows App Passwords as 'abcd efgh ijkl mnop': the spaces aren't part of it
+  SMTP_PASS: z.preprocess(
+    (value) => emptyToUndefined(typeof value === 'string' ? value.replace(/\s+/g, '') : value),
+    z.string().optional(),
+  ),
   EMAIL_FROM: optional,
   EMAIL_OVERRIDE_TO: optional,
 });

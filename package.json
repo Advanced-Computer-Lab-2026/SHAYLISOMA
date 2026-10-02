@@ -13,6 +13,7 @@
   "scripts": {
     "dev": "concurrently -k -n server,client -c blue,magenta \"npm run dev -w server\" \"npm run dev -w client\"",
     "seed": "npm run seed -w server",
+    "email:test": "npm run email:test -w server --",
     "build": "npm run build -w client",
     "lint": "eslint .",
     "format": "prettier --write .",

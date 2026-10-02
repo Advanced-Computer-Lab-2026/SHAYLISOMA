@@ -51,8 +51,8 @@ With `SMTP_HOST` empty (the default), emails are **printed in the server termina
 
 To send real emails, use one team Gmail account:
 
-1. Turn on 2-Step Verification for that Google account, then create an **App Password** at https://myaccount.google.com/apppasswords.
-2. In `server/.env`:
+1. Turn on **2-Step Verification** for that Google account (https://myaccount.google.com/security), then create an **App Password** at https://myaccount.google.com/apppasswords (name it "Advisa"). Copy the 16 letters; spaces don't matter.
+2. In `server/.env` (never commit this file, and never paste the App Password into a chat):
    ```
    SMTP_HOST=smtp.gmail.com
    SMTP_PORT=465
@@ -61,6 +61,13 @@ To send real emails, use one team Gmail account:
    EMAIL_OVERRIDE_TO=yourteam@gmail.com
    ```
 3. `EMAIL_OVERRIDE_TO` sends **every** email to that inbox (the real recipient is shown in the subject), because the seeded accounts use made-up addresses. Remove it only when accounts have real inboxes.
+4. Check it: `npm run email:test -- yourteam@gmail.com` sends a sample code email. When the server starts it also prints whether email is working (`📧 Email: sending through smtp.gmail.com …`).
+
+| Message | Fix |
+|---|---|
+| `refused the login` | `SMTP_PASS` must be the App Password, not the Gmail password; 2-Step Verification must be on |
+| `Can't reach smtp.gmail.com:465` | Your network blocks mail ports (common on university Wi-Fi): try a phone hotspot |
+| Email never arrives | Look in Spam once and mark it "Not spam" |
 
 ## Scripts (run from the repo root)
 
@@ -68,6 +75,7 @@ To send real emails, use one team Gmail account:
 |---|---|
 | `npm run dev` | Starts the API (nodemon) and the React app (Vite) together |
 | `npm run seed` | Rebuilds your database with the evaluation data |
+| `npm run email:test -- you@x.com` | Sends a sample password-reset email to check the email setup |
 | `npm run lint` | ESLint for server and client |
 | `npm run format` | Prettier on the whole repo |
 | `npm run build` | Production build of the client |

@@ -1,6 +1,7 @@
 import { env } from './config/env.js';
 import { connectDB } from './config/db.js';
 import { createApp } from './app.js';
+import { checkEmailSetup } from './utils/email.js';
 
 try {
   await connectDB();
@@ -13,4 +14,5 @@ const app = createApp();
 
 app.listen(env.PORT, () => {
   console.info(`🚀 API ready on http://localhost:${env.PORT}/api`);
+  checkEmailSetup(); // logs whether password-reset emails are really sent (never blocks startup)
 });

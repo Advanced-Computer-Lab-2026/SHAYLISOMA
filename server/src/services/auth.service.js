@@ -10,7 +10,7 @@ import { passwordResetEmail } from '../emails/passwordResetEmail.js';
 import { User } from '../models/User.js';
 import { env } from '../config/env.js';
 import { AppError } from '../utils/AppError.js';
-import { sendEmail } from '../utils/email.js';
+import { explainEmailError, sendEmail } from '../utils/email.js';
 
 // Same message for "no such email" and "wrong password" so attackers can't discover valid emails.
 const INVALID_CREDENTIALS = 'Incorrect email or password';
@@ -88,8 +88,13 @@ export async function requestPasswordReset(email) {
   try {
     await sendEmail({ to: user.email, ...passwordResetEmail({ firstName: user.firstName, otp }) });
   } catch (error) {
-    console.error('Password reset email failed:', error.message);
-    throw new AppError(502, "We couldn't send the email right now. Please try again in a minute");
+    console.error(`Password reset email failed: ${explainEmailError(error)}`);
+    // Forget the unsent code, or the 60 s resend cooldown would silently swallow the retry
+    await User.updateOne(
+      { _id: user._id },
+      { $unset: { resetOtpHash: 1, resetOtpExpiresAt: 1, resetOtpAttempts: 1 } },
+    );
+    throw new AppError(502, "We couldn't send the email right now. Please try again");
   }
 }
 
