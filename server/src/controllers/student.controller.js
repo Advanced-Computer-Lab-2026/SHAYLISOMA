@@ -9,3 +9,8 @@ export async function listStudents(req, res) {
   const result = await studentService.listStudents(req.valid.query);
   res.json(result);
 }
+
+export async function getStudent(req, res) {
+  const student = await studentService.getStudent(req.valid.params.id);
+  res.json({ data: student });
+}
