@@ -1,0 +1,2 @@
+code,name,creditHours,type,faculty,majors,recommendedSemester,offeringSeasons,prerequisites,lectureHours,tutorialHours,labHours
+CSEN 301,Data Structures and Algorithms,6,CORE,MET,CS;DMET,3,WINTER,CSEN 102;CSEN 202,2,2,2

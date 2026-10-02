@@ -11,19 +11,28 @@ import { labelFor } from '../../../constants/labels';
 import { useFetch } from '../../../hooks/useFetch';
 import { formatDateTime } from '../../../utils/format';
 import { studentsApi } from '../api';
+import AccountStatusAction from '../../users/components/AccountStatusAction';
+import AssignAdvisorAction from '../../advisors/components/AssignAdvisorAction';
 
+// REQ-9, REQ-10
 export default function StudentDetailsPage() {
   const { id } = useParams();
-  const { data: student, loading, error, reload } = useFetch(
-    () => studentsApi.getById(id),
-    [id],
-  );
+  const { data: student, loading, error, reload } = useFetch(() => studentsApi.getById(id), [id]);
   const profile = student?.studentProfile;
   const advisor = profile?.assignedAdvisor;
 
   return (
     <PageLayout
       title="Student details"
+      actions={
+        !loading &&
+        !error && (
+          <Stack direction="row" spacing={1}>
+            <AccountStatusAction account={student} onUpdated={reload} />
+            <AssignAdvisorAction student={student} onUpdated={reload} />
+          </Stack>
+        )
+      }
       breadcrumbs={[
         { label: 'Home', to: '/' },
         { label: 'Students', to: '/students' },

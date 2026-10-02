@@ -2,7 +2,13 @@
 // Icons: @mui/icons-material "Rounded" variants only, imported by path (faster dev server).
 import AccountBalanceWalletRounded from '@mui/icons-material/AccountBalanceWalletRounded';
 import HomeRounded from '@mui/icons-material/HomeRounded';
+import GroupsRounded from '@mui/icons-material/GroupsRounded';
+import EventRounded from '@mui/icons-material/EventRounded';
+import MenuBookRounded from '@mui/icons-material/MenuBookRounded';
 import PaletteRounded from '@mui/icons-material/PaletteRounded';
+import ManageAccountsRounded from '@mui/icons-material/ManageAccountsRounded';
+import SupervisorAccountRounded from '@mui/icons-material/SupervisorAccountRounded';
+import MailOutlineRounded from '@mui/icons-material/MailOutlineRounded';
 import { ROLES, STUDENT_TYPES } from './enums';
 
 /**
@@ -12,19 +18,21 @@ import { ROLES, STUDENT_TYPES } from './enums';
 export const NAVIGATION = {
   [ROLES.ADMIN]: [
     { label: 'Home', path: '/', icon: HomeRounded },
-    // { label: 'Students', path: '/students', icon: GroupsRounded },            // Person 3
-    // { label: 'Academic terms', path: '/academic-terms', icon: EventRounded },  // Person 5
-    // { label: 'Course catalogue', path: '/courses', icon: MenuBookRounded },    // Person 5
+    { label: 'Users', path: '/users', icon: ManageAccountsRounded }, // Person 4 — REQ-10
+    { label: 'Students', path: '/students', icon: GroupsRounded }, // REQ-6, REQ-14
+    { label: 'Academic terms', path: '/academic-terms', icon: EventRounded }, // Person 5 — REQ-16
+    { label: 'Course catalogue', path: '/courses', icon: MenuBookRounded }, // Person 5 — REQ-19
     // { label: 'Course offerings', path: '/course-offerings', icon: ViewModuleRounded }, // Person 6
   ],
   [ROLES.COORDINATOR]: [
     { label: 'Home', path: '/', icon: HomeRounded },
-    // { label: 'Students', path: '/students', icon: GroupsRounded },            // Person 3
-    // { label: 'Advisors', path: '/advisors', icon: SupervisorAccountRounded }, // Person 4
+    { label: 'Students', path: '/students', icon: GroupsRounded }, // REQ-6, REQ-14
+    { label: 'Advisors', path: '/advisors', icon: SupervisorAccountRounded }, // Person 4 — REQ-11
     // { label: 'Schedule groups', path: '/schedule-templates', icon: CalendarViewWeekRounded }, // Person 7
   ],
   [ROLES.ADVISOR]: [
     { label: 'Home', path: '/', icon: HomeRounded },
+    { label: 'Inbox', path: '/inbox', icon: MailOutlineRounded }, // REQ-13
     // { label: 'Advising students', path: '/advising-students', icon: SchoolRounded }, // Person 9
   ],
   [ROLES.STUDENT]: [

@@ -68,7 +68,7 @@ function studentItems(student) {
   return items;
 }
 
-// REQ-4
+// REQ-4, REQ-15: Advising Students see their assigned Advisor's name and GUC email.
 export default function ProfilePage() {
   const { data: profile, loading, error, reload } = useFetch(() => profileApi.getMine(), []);
 

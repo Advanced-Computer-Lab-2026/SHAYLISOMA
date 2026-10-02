@@ -1,0 +1,90 @@
+import { Course } from '../models/Course.js';
+import { CourseOffering } from '../models/CourseOffering.js';
+import { Slot } from '../models/Slot.js';
+import { StudentSchedule } from '../models/StudentSchedule.js';
+import { CourseResult } from '../models/CourseResult.js';
+import { AppError } from '../utils/AppError.js';
+import { paginate } from '../utils/query.js';
+
+// REQ-21: user-approved policy — block deletion while references exist.
+export async function deleteCourse(id) {
+  return Course.db.transaction(async (session) => {
+    // Acquire the course write before checking links; any rejection rolls this back.
+    const course = await Course.findOneAndDelete({ _id: id }, { session });
+    if (!course) throw new AppError(404, 'Course not found');
+    const references = [
+      [CourseOffering, { course: id }, 'course offerings'],
+      [Slot, { course: id }, 'lecture, tutorial, or lab slots'],
+      [StudentSchedule, { 'items.course': id }, 'student schedules'],
+      [CourseResult, { course: id }, 'academic results'],
+      [Course, { prerequisites: course.code }, 'another course’s prerequisites'],
+    ];
+    // MongoDB transactions require sequential operations on a session.
+    for (const [Model, filter, label] of references) {
+      if (await Model.exists(filter).session(session)) {
+        throw new AppError(
+          409,
+          `Cannot delete ${course.code}: it is used in ${label}. Resolve those references before deleting this course`,
+        );
+      }
+    }
+    return { _id: course._id };
+  });
+}
+
+// REQ-19
+export function listCourses(query) {
+  return paginate(Course, {}, { query: { ...query, sort: 'code' }, sortable: ['code'] });
+}
+
+// REQ-19
+export async function getCourse(id) {
+  const course = await Course.findById(id);
+  if (!course) throw new AppError(404, 'Course not found');
+  return course;
+}
+
+// REQ-18: the unique code index protects against simultaneous duplicate submissions.
+export async function createCourse(input) {
+  try {
+    return await Course.create(input);
+  } catch (error) {
+    if (error.code === 11000) {
+      throw new AppError(409, 'A course with this code already exists', [
+        { field: 'code', message: 'Use a different course code' },
+      ]);
+    }
+    throw error;
+  }
+}
+
+// REQ-20: prerequisite references store codes, so renaming must preserve those links.
+export async function updateCourse(id, input) {
+  try {
+    return await Course.db.transaction(async (session) => {
+      const previous = await Course.findById(id).session(session);
+      if (!previous) throw new AppError(404, 'Course not found');
+      const course = await Course.findOneAndUpdate(
+        { _id: id },
+        { $set: input },
+        { returnDocument: 'after', runValidators: true, session },
+      );
+      if (!course) throw new AppError(404, 'Course not found');
+      if (course.code !== previous.code) {
+        await Course.updateMany(
+          { prerequisites: previous.code },
+          { $set: { 'prerequisites.$[code]': course.code } },
+          { arrayFilters: [{ code: previous.code }], session },
+        );
+      }
+      return course;
+    });
+  } catch (error) {
+    if (error.code === 11000) {
+      throw new AppError(409, 'A course with this code already exists', [
+        { field: 'code', message: 'Use a different course code' },
+      ]);
+    }
+    throw error;
+  }
+}

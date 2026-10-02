@@ -80,6 +80,283 @@ To send real emails, use one team Gmail account:
 | `npm run format` | Prettier on the whole repo |
 | `npm run build` | Production build of the client |
 
+## Account activation (REQ-10)
+
+Log in as `admin.demo@guc.edu.eg`, open **Users**, and select an account. Confirm
+**Activate account** or **Deactivate account**, then reload to verify its saved status.
+Users includes every role, with search by name, email or student ID and role/status filters.
+The same control appears on `/students/:id` for Administrators; Coordinators retain their
+existing read-only student details. `/api/users/me` remains available to every logged-in role.
+
+| Method | Route | Access | Result |
+|---|---|---|---|
+| GET | `/api/users?search=&role=&accountStatus=&page=1&limit=20` | Administrator | `{ data, meta }` |
+| GET | `/api/users/:id` | Administrator | `{ data }` |
+| POST | `/api/users/:id/activate` | Administrator | `{ data, message }` |
+| POST | `/api/users/:id/deactivate` | Administrator | `{ data, message }` |
+
+Both actions accept an empty JSON body `{}`. They update only `User.isActive`, preserving
+credentials, profile fields, academic records, schedules, and existing history. Deactivated
+accounts cannot log in; an existing session is rejected on its next protected API request.
+Self-deactivation is permitted and signs the Administrator out after confirmation.
+
+Manual checks: deactivate the seeded inactive student's account after first activating it;
+confirm login fails while inactive and succeeds after reactivation. With two browser sessions,
+deactivate a logged-in student and verify their next protected request signs them out. Check
+that non-Administrator requests return 403, logged-out requests return 401, malformed IDs or
+extra body fields return 400, and missing accounts return 404. Check profile, directory,
+notifications, wallet, and course/term pages still work with active accounts. The Postman
+**Account activation (REQ-10)** folder changes the seeded inactive student, then returns it
+to inactive; run it against your own evaluation/demo database.
+
+Run the isolated tests with
+`node --test server/src/validators/user.validators.test.js server/src/services/user.service.test.js server/src/routes/user.routes.test.js`.
+The HTTP tests use in-memory accounts and mock Mongoose operations; they never connect to MongoDB.
+
+## Add advisor (REQ-11)
+
+Log in as `coordinator.demo@guc.edu.eg`, open **Advisors**, and choose **Add advisor**.
+Enter `advisor4.demo@guc.edu.eg` and select **Find advisor**. The dialog displays
+**Youssef Ibrahim**, the name on the existing account. Select **Add advisor** to confirm,
+then reload the page to verify membership persists. `advisor5.demo@guc.edu.eg` is another
+seeded advisor initially outside the system. An already-added advisor is shown with an
+informational message and cannot be added again.
+
+| Method | Route | Access | Result |
+|---|---|---|---|
+| GET | `/api/advisors?page=1&limit=20` | Coordinator | `{ data, meta }` |
+| GET | `/api/advisors/lookup?email=advisor4.demo%40guc.edu.eg` | Coordinator | `{ data }` |
+| POST | `/api/advisors/:id/add` | Coordinator | `{ data, message }` |
+
+The add action accepts `{}` and changes only `advisorProfile.isInAdvisingSystem` and
+`advisorProfile.addedAt`. It uses an existing Advisor account, preserves previous removal
+dates and credentials, and does not change `isActive`. Account activation remains REQ-10.
+Advisor membership changes now trigger the REQ-13 notification email.
+
+Manual checks: try a malformed or student email (400), an unknown email or an existing
+non-Advisor staff account (404), an already-added advisor (409), and an Administrator or
+Student session (403). Lookup alone must not change membership. The Postman **Add advisor
+(REQ-11)** folder adds advisor4 on its first run; later runs may report existing membership.
+Do not reseed to undo this unless you intend to rebuild your demo database.
+
+Run the isolated tests with
+`node --test server/src/validators/advisor.validators.test.js server/src/services/advisor.service.test.js server/src/routes/advisor.routes.test.js`.
+These tests use mocked Mongoose operations and do not connect to MongoDB or send email.
+
+## Remove advisor (REQ-12)
+
+Log in as `coordinator.demo@guc.edu.eg`, open **Advisors**, and choose **Remove advisor**.
+Enter an advisor's GUC email, select **Find advisor**, verify the full name, then choose
+**Remove advisor** and confirm. Canceling the confirmation makes no database change.
+Reload the list to verify the advisor is no longer in the advising system. You can still
+look up the same email, and REQ-11 can add the existing account back.
+
+`POST /api/advisors/:id/remove` is Coordinator-only, accepts `{}`, and returns
+`{ data, message }`. It updates only `advisorProfile.isInAdvisingSystem` to `false` and
+`advisorProfile.removedAt`. It preserves `addedAt`, account activation, credentials,
+existing student assignments, and previous records. It does not delete or rewrite schedule
+activity history. The actual `ScheduleActivity` model remains separate Sprint 2 work.
+Membership removal now triggers the REQ-13 notification email.
+
+Manual checks: cancel removal, remove an enrolled advisor, refresh, repeat the lookup,
+attempt repeat removal (409), try invalid IDs or extra body fields (400), missing or
+non-Advisor accounts (404), and a non-Coordinator session (403). Compare the advisor's
+account and assigned students before/after: only membership and removal time should change.
+The **Remove advisor (REQ-12)** Postman folder uses advisor4 and adds it back at the end;
+membership dates change when running this folder against your own demo database.
+
+Run removal HTTP tests with
+`node --test server/src/routes/advisor.remove.routes.test.js`; the existing advisor service
+and validator test files cover removal as well as addition. These tests use in-memory
+accounts with mocked database operations and never connect to MongoDB or send email.
+
+## Advisor membership emails (REQ-13)
+
+Adding or removing an advisor sends the corresponding email to the advisor's existing
+GUC address through the shared `sendEmail` utility. The email includes their full name,
+the membership change, and advice to contact the Coordinator with questions. It contains
+no passwords, OTPs, or student records. Rejected or duplicate membership actions send no email.
+
+The add/remove API responses keep `{ data: advisor, message }`. The message reports both
+the saved membership change and the email outcome. The Coordinator sees it in a toast and
+a dismissible notice on the Advisors page. If SMTP is unavailable or sending fails, membership
+remains saved and the message explicitly states that the email was not sent. Sending an email
+and updating MongoDB are separate operations; this feature has no persistent retry queue.
+
+To test actual receipt, configure the existing SMTP settings and `EMAIL_OVERRIDE_TO` in
+your local environment, then restart the server. Log in as the Coordinator, add advisor4
+(or remove and add back if already enrolled), and inspect the override inbox. The subject
+contains the intended GUC recipient. Remove the same advisor and verify the second email
+describes removal. With no SMTP configured, the shared utility prints a development preview
+and the page says the email was not sent; that preview does not prove inbox delivery.
+
+Run isolated email tests with
+`node --test server/src/emails/advisorMembershipEmail.test.js server/src/services/advisorMembership.service.test.js server/src/services/advisorEmailDelivery.test.js`.
+They cover both changes, escaped names, delivery success/failure, duplicate suppression,
+and override routing using a fake transport. They never contact SMTP or MongoDB.
+The **Advisor membership emails (REQ-13)** Postman folder triggers real add/remove actions
+and may send emails when your local SMTP is configured. Verify receipt separately in the inbox.
+
+## Academic terms (REQ-16, REQ-17)
+
+Log in as `admin.demo@guc.edu.eg`, open **Academic terms**, and select **Create term**.
+Enter a season, academic year, and all six dates in Cairo time. The API stores UTC instants.
+The screen lists saved terms with pagination and displays validation errors inline.
+Select **Edit** beside a term to update its season, academic year, or dates. The form
+loads existing values in Cairo time and sends only changed fields.
+
+| Method | Route | Access | Result |
+|---|---|---|---|
+| GET | `/api/academic-terms?page=1&limit=20` | Administrator | `{ data, meta }` |
+| POST | `/api/academic-terms` | Administrator | `201 { data, message }` |
+| PATCH | `/api/academic-terms/:id` | Administrator | `200 { data, message }` |
+
+Manual checks: create a term and reload; repeat its season/year (409); omit a date (400);
+reverse the term or teaching interval (400); try the API as a student (403), or logged out
+(401). The Postman collection includes these requests. Run validator tests with
+`node --test server/src/validators/academicTerm.validators.test.js`.
+For editing, change one deadline and reload; check that other dates remain unchanged.
+Try reversing an interval, updating to another term's season/year, and updating a missing
+term. Partial edits are validated against stored dates, and concurrent writes during
+validation return 409. Run service tests with
+`node --test server/src/services/academicTerm.service.test.js`.
+
+The seed includes a current Winter 2026/2027 term with demonstration dates. New terms
+default to `isCurrent: false`; creating or editing dates does not switch the current term.
+Enforcing deadlines in future scheduling actions remains separate integration work.
+Seeding wipes the configured database, so do not run it against data you need to preserve.
+
+## Course creation (REQ-18)
+
+Log in as `admin.demo@guc.edu.eg`, open **Course catalogue**, and choose **Create course** (`/courses/new`).
+Enter its code, name, credit and component hours, type, majors, recommended semester,
+offering seasons, and comma-separated prerequisite codes. Faculty is MET. Leave
+prerequisites blank when none apply. Core, elective, and HUMA courses use the same form.
+After saving, the app opens the saved course's details page and fetches its record from the API.
+
+`POST /api/courses` requires an Administrator session and returns `201 { data, message }`.
+Course codes are normalized (for example, `csen301` becomes `CSEN 301`). Duplicate codes
+return 409 with a code-field error. Invalid inputs return 400, logged-out requests return
+401, and other roles receive 403. The database model and dependencies are unchanged.
+
+Example JSON body:
+
+```json
+{
+  "code": "CSEN 301",
+  "name": "Data Structures and Algorithms",
+  "creditHours": 6,
+  "lectureHours": 2,
+  "tutorialHours": 2,
+  "labHours": 2,
+  "type": "CORE",
+  "faculty": "MET",
+  "majors": ["CS", "DMET"],
+  "recommendedSemester": 3,
+  "offeringSeasons": ["WINTER"],
+  "prerequisites": ["CSEN 102", "CSEN 202"]
+}
+```
+
+Check creation, duplicate-code errors, blank names, negative hours, empty majors/seasons,
+and role restrictions using the UI and the **Courses (REQ-18?21)** Postman folder. Automated
+validation and mocked service tests run with:
+
+```bash
+node --test server/src/validators/course.validators.test.js server/src/services/course.service.test.js
+```
+
+Creation accepts prerequisite codes without requiring those courses
+to have been entered first.
+
+## Course catalogue and details (REQ-19)
+
+Administrators open **Course catalogue** (`/courses`) to view courses ordered by code,
+20 per page. Select a row to open `/courses/:id`, including prerequisites, component
+hours, type, faculty, majors, recommended semester, and offering seasons. The page has
+a Back button to the catalogue and handles loading, errors, and missing records.
+
+| Method | Route | Access | Result |
+|---|---|---|---|
+| GET | `/api/courses?page=1&limit=20` | Administrator | `{ data, meta: { page, limit, total } }` |
+| GET | `/api/courses/:id` | Administrator | `{ data }` |
+
+Check an empty catalogue, create and select a course, reload its details, and return to
+the catalogue. With more than 20 courses, check the next page. A malformed ID returns
+400; a valid but missing ID returns 404. Other roles receive 403, and anonymous requests
+receive 401. The Courses Postman folder includes these checks; pagination and details
+service tests use mocked database calls and do not replace live database verification.
+
+## Course editing (REQ-20)
+
+Open a course from the catalogue and choose **Edit course**. The prefilled form at
+`/courses/:id/edit` sends changed fields through `PATCH /api/courses/:id`, then returns
+to the details page. Cancel returns without saving. Only Administrators may update courses.
+
+The API validates partial updates, rejects empty updates and invalid IDs (400), missing
+courses (404), and duplicate codes (409). Omitted fields retain their values; an empty
+prerequisites array clears prerequisites. Code renames also update prerequisite references
+in other catalogue courses within the same MongoDB transaction (Atlas supports this).
+
+Manual checks: edit a name and reload; verify other fields remain unchanged; clear
+prerequisites; submit invalid hours; try another course's code; rename a prerequisite
+course and verify its referencing course shows the new code. The Postman folder includes
+partial-update and permission checks. The service tests mock transactions, so live Atlas
+verification is still required to check persistence and rollback.
+
+## Course deletion (REQ-21)
+
+Open course details and choose **Delete course**. The confirmation names the course;
+Cancel makes no request. Confirming calls Administrator-only `DELETE /api/courses/:id`
+and returns to the catalogue on success (`200 { data: { _id }, message }`).
+
+The user-approved policy blocks deletion with 409 while offerings, slots, student
+schedules, academic results, or another course's prerequisites reference the course.
+The message identifies the blocking reference. No related records are deleted.
+Deletion and checks run in an Atlas transaction, which rolls back on rejection or error.
+Malformed IDs return 400; missing or already deleted courses return 404.
+
+Check Cancel, successful deletion, page reload, repeated deletion, wrong-role access,
+and each reference category. The Postman folder deletes only its demonstration course.
+Run `node --test server/src/services/course.delete.test.js` for mocked service checks;
+live Atlas rollback verification remains necessary. Future services that create course
+references must coordinate concurrent writes with deletion; a transaction snapshot alone
+cannot prevent a different transaction from inserting a new reference concurrently.
+
+## CSV course import (REQ-128)
+
+Administrators open **Course catalogue > Import CSV**, download the template, and select
+one UTF-8 CSV file (maximum 2 MB). Import creates new codes and updates existing codes;
+these updates replace the required catalogue fields, including prerequisite lists.
+Success shows the created and updated counts and reloads the catalogue.
+
+`POST /api/courses/import` accepts multipart form data with one file field named `file`.
+The required, case-sensitive columns are:
+`code,name,creditHours,type,faculty,majors,recommendedSemester,offeringSeasons,prerequisites`.
+Optional columns: `lectureHours,tutorialHours,labHours`. Omitted optional columns preserve
+existing values; new courses receive the model defaults. Included numeric cells must not
+be blank. Use the existing enum values (`CORE`, `ELECTIVE`, `HUMA`; `CS`, `DMET`;
+`WINTER`, `SPRING`, `SUMMER`) and faculty `MET`.
+
+Use semicolons inside list cells (`CS;DMET`, `CSEN 102;CSEN 202`); an empty prerequisite
+cell means no prerequisites. Quote names containing commas. Codes are normalized before
+matching. Duplicate normalized codes within one file are reported as errors rather than
+choosing one row. Error labels use the physical line on which the CSV record ends, so
+quoted multiline cells may span more than one line.
+
+Every row is checked before writing. Missing columns, malformed rows, and invalid values
+return 400 with row/field errors and import nothing. Database writes use an Atlas
+transaction; a failure rolls back the whole batch. Success returns
+`{ data: { total, created, updated }, message }`; updated counts matched existing codes,
+including unchanged records. Other roles receive 403; logged-out requests receive 401.
+
+Verification: import a new code; change its name and reimport (same record, no duplicate);
+then combine a valid change with one invalid row and confirm the catalogue is unchanged.
+Correct the row and retry. Also try missing columns, duplicate codes, an empty file,
+a file larger than 2 MB, and non-Administrator access. Postman includes multipart examples.
+Run `node --test server/src/services/courseImport.service.test.js` for parser and mocked
+transaction tests. Live Atlas persistence/rollback and browser checks remain necessary.
+
 ## Project layout
 
 ```
@@ -88,3 +365,28 @@ client/src   theme · motion · components (layout, common) · features/<slice> 
 ```
 
 In development, the **Design system** page (`/design-system`, in the sidebar) shows every shared component with copy-paste examples.
+
+## Advisor assignment — REQ-14 and REQ-15
+
+REQ-13 also provides an independent [Advisor email Inbox](docs/REQ-13-inbox.md): automatic
+received emails for Coordinator add/remove actions, stored in MongoDB and accessible through
+the Advisor sidebar. Existing SMTP and REQ-5 Notifications remain separate.
+
+The Coordinator can open **Students**, select an Advising Student, and choose **Assign Advisor**
+or **Reassign Advisor**. The dialog lists existing Advisors in the advising system with their
+names and GUC emails. `POST /api/students/:id/assign-advisor` accepts only `{ "advisorId": "..." }`.
+Only Coordinators can perform this action; Normal Students and Advisors outside the advising
+system are rejected. Assignment changes only `studentProfile.assignedAdvisor`, preserving
+existing schedules, requests, plans, academic records and previous activity records.
+
+For REQ-15, log in as that Advising Student and open **My Profile** from the avatar menu.
+The existing own-profile page and `GET /api/users/me` show the assigned Advisor's full name
+and GUC email. Reassign as Coordinator, then reload the student's profile to verify the change.
+Normal Students' profile behavior is unchanged. No new model, field, dependency or seed is needed.
+This feature does not create a new historical assignment timeline; existing activity records
+remain untouched.
+
+Automated checks: `node --test server/src/routes/advisorAssignment.routes.test.js` tests role
+restrictions, input validation, assignment eligibility, reassignment, preservation of other
+stored user fields, and the student's own-profile response without a live database or SMTP.
+Postman requests are in `docs/postman/REQ-14-15.postman_collection.json`.

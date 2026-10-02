@@ -1,0 +1,3 @@
+code,name,creditHours,type,faculty,majors,recommendedSemester,offeringSeasons,prerequisites,lectureHours,tutorialHours,labHours
+DEMO 981,CSV Demo Atomic Update,6,CORE,MET,CS;DMET,3,WINTER;SPRING,,2,2,2
+DEMO 982,CSV Demo Second Course,-4,ELECTIVE,MET,CS,5,WINTER,DEMO 981,2,2,0

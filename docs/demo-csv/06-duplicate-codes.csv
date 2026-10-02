@@ -1,0 +1,3 @@
+code,name,creditHours,type,faculty,majors,recommendedSemester,offeringSeasons,prerequisites,lectureHours,tutorialHours,labHours
+DEMO 981,CSV Demo Original,6,CORE,MET,CS;DMET,3,WINTER;SPRING,,2,2,2
+demo981,Duplicate Row,6,CORE,MET,CS;DMET,3,WINTER;SPRING,,2,2,2
