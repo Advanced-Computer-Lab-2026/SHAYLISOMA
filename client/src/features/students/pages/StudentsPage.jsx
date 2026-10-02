@@ -5,6 +5,7 @@ import InputAdornment from '@mui/material/InputAdornment';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import DataTable from '../../../components/common/DataTable';
 import ErrorState from '../../../components/common/ErrorState';
 import FilterBar from '../../../components/common/FilterBar';
@@ -135,6 +136,7 @@ const columns = [
 
 // REQ-6, REQ-7, REQ-8
 export default function StudentsPage() {
+  const navigate = useNavigate();
   const [page, setPage] = useState(1);
   const [filters, setFilters] = useState(EMPTY_FILTERS);
   const debouncedBlockingStep = useDebounce(filters.blockingStep);
@@ -242,6 +244,7 @@ export default function StudentsPage() {
         loading={loading}
         error={error}
         onRetry={reload}
+        onRowClick={(student) => navigate(`/students/${student._id}`)}
         total={meta?.total}
         page={meta?.page ?? page}
         onPageChange={setPage}
