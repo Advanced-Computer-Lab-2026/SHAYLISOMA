@@ -1,13 +1,12 @@
-// REQ-2: one-time password email in the Grid & Rail look (AGENTS.md §7).
+// REQ-2: one-time password email in the Liquid Glass look (AGENTS.md §7), flattened for email.
 // Email clients ignore <style> tags and most modern CSS, so everything is inline styles + tables;
 // gradients always have a solid background-color fallback (Outlook).
 import { OTP_TTL_MINUTES } from '../constants/rules.js';
 
-const INK = '#0B0B12';
-const SURFACE = '#F3F3F6';
-const LINE = '#E6E6EC';
-const MUTED = '#4A4A5E';
-const ACCENT = '#6B4BFF';
+const INK = '#1D1D1F';
+const SURFACE = '#ECEEF6';
+const LINE = '#E2E2E6';
+const MUTED = '#6E6E73';
 const SANS = "'Geist','Segoe UI',Arial,sans-serif";
 const MONO = "'Geist Mono',Consolas,Menlo,monospace";
 
@@ -17,16 +16,16 @@ const escapeHtml = (value) =>
     (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
   );
 
-// The BrandMark as a table: ink tile, 3×2 grid, the top-middle cell live
-const cell = (live) =>
-  `<td style="width:7px;height:9px;border-radius:2px;background-color:${live ? ACCENT : '#3A3A46'};${live ? 'background-image:linear-gradient(135deg,#7C5CFF,#3B82F6);' : ''}font-size:0;line-height:0">&nbsp;</td>`;
+// The BrandMark as a table: ink tile, 2×2 grid, the diagonal cells lit
+const cell = (lit) =>
+  `<td style="width:8px;height:8px;border-radius:2px;background-color:${lit ? '#FFFFFF' : 'rgba(255,255,255,.28)'};font-size:0;line-height:0">&nbsp;</td>`;
 const gap = '<td style="width:3px;font-size:0;line-height:0">&nbsp;</td>';
 const logo = `
-<table role="presentation" cellpadding="0" cellspacing="0" style="background-color:${INK};border-radius:10px"><tr><td style="padding:8px">
+<table role="presentation" cellpadding="0" cellspacing="0" style="background-color:${INK};border-radius:9px"><tr><td style="padding:8px">
   <table role="presentation" cellpadding="0" cellspacing="0">
-    <tr>${cell(false)}${gap}${cell(true)}${gap}${cell(false)}</tr>
-    <tr><td colspan="5" style="height:3px;font-size:0;line-height:0">&nbsp;</td></tr>
-    <tr>${cell(false)}${gap}${cell(false)}${gap}${cell(false)}</tr>
+    <tr>${cell(true)}${gap}${cell(false)}</tr>
+    <tr><td colspan="3" style="height:3px;font-size:0;line-height:0">&nbsp;</td></tr>
+    <tr>${cell(false)}${gap}${cell(true)}</tr>
   </table>
 </td></tr></table>`;
 

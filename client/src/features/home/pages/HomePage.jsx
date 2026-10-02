@@ -214,7 +214,7 @@ function StudentHome({ user }) {
 
 /* ─────────────── Coordinator + Admin ─────────────── */
 
-function AttentionList({ students, delay }) {
+function AttentionList({ students, loading, delay }) {
   const navigate = useNavigate();
   const rows = students
     .filter((student) => ATTENTION_STATUSES.includes(student.studentProfile?.workflowStatus))
@@ -231,7 +231,14 @@ function AttentionList({ students, delay }) {
       }}
     >
       <HomeCardHeader title="Needs attention" linkTo="/students" linkLabel="All students →" />
-      {rows.length === 0 && (
+      {loading && (
+        <Box sx={{ px: 2.5, pb: 2 }}>
+          {[0, 1, 2].map((row) => (
+            <Skeleton key={row} height={52} />
+          ))}
+        </Box>
+      )}
+      {!loading && rows.length === 0 && (
         <Typography sx={{ px: 2.25, pb: 2.5, color: 'text.secondary', fontSize: 13 }}>
           Nothing needs attention right now.
         </Typography>
@@ -312,7 +319,7 @@ function AttentionList({ students, delay }) {
   );
 }
 
-function AdvisorLoad({ students, delay }) {
+function AdvisorLoad({ students, loading, delay }) {
   const byAdvisor = new Map();
   for (const student of students) {
     const advisor = student.studentProfile?.assignedAdvisor;
@@ -330,7 +337,8 @@ function AdvisorLoad({ students, delay }) {
       <Typography variant="h6" component="h2">
         Advisor load
       </Typography>
-      {advisors.length === 0 && (
+      {loading && <Skeleton height={40} />}
+      {!loading && advisors.length === 0 && (
         <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
           No advising students are assigned to an Advisor yet.
         </Typography>
@@ -506,8 +514,12 @@ function StaffHome({ user }) {
         {!loading && <Pipeline students={students} />}
       </Hero>
 
-      <AttentionList students={students} delay={0.2} />
-      {isAdmin ? <SemesterSetup delay={0.3} /> : <AdvisorLoad students={students} delay={0.3} />}
+      <AttentionList students={students} loading={loading} delay={0.2} />
+      {isAdmin ? (
+        <SemesterSetup delay={0.3} />
+      ) : (
+        <AdvisorLoad students={students} loading={loading} delay={0.3} />
+      )}
       <UpdatesCard delay={0.4} />
     </Box>
   );
