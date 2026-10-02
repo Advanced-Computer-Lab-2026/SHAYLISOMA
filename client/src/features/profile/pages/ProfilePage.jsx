@@ -268,13 +268,19 @@ export default function ProfilePage() {
               />
               <FadeIn variant="word" delay={0.35} sx={{ display: 'flex', flex: 1 }}>
                 <Card
-                  sx={{ flex: 1, p: 2.75, display: 'flex', flexDirection: 'column', gap: 1.75 }}
+                  sx={{
+                    flex: 1,
+                    p: 2.75,
+                    display: 'flex',
+                    // Centred in the card even when it stretches to match Student details
+                    alignItems: 'center',
+                  }}
                 >
-                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+                  <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.75 }}>
                     <Box
                       sx={{
-                        width: 36,
-                        height: 36,
+                        width: 40,
+                        height: 40,
                         flex: 'none',
                         borderRadius: '12px',
                         display: 'grid',
@@ -284,27 +290,28 @@ export default function ProfilePage() {
                           'linear-gradient(140deg, rgba(10,132,255,.18), rgba(125,92,246,.14))',
                       }}
                     >
-                      <MailOutlineRounded sx={{ fontSize: 18 }} />
+                      <MailOutlineRounded sx={{ fontSize: 20 }} />
                     </Box>
-                    <Box>
+                    <Box sx={{ minWidth: 0 }}>
                       <Typography variant="h6" component="h2">
                         Something not right?
                       </Typography>
-                      <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
+                      <Typography sx={{ fontSize: 13, color: 'text.secondary', mt: 0.5 }}>
                         Your details come from university records. The administrator can correct
                         them.
                       </Typography>
+                      {advisor?.email && (
+                        <Button
+                          variant="outlined"
+                          href={`mailto:${advisor.email}`}
+                          startIcon={<MailOutlineRounded sx={{ fontSize: 16 }} />}
+                          sx={{ mt: 2 }}
+                        >
+                          Email my advisor
+                        </Button>
+                      )}
                     </Box>
                   </Box>
-                  {advisor?.email && (
-                    <Button
-                      variant="outlined"
-                      href={`mailto:${advisor.email}`}
-                      sx={{ alignSelf: 'flex-start', mt: 'auto' }}
-                    >
-                      Email my advisor
-                    </Button>
-                  )}
                 </Card>
               </FadeIn>
             </Box>
