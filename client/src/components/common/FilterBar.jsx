@@ -2,31 +2,34 @@ import ClearRounded from '@mui/icons-material/ClearRounded';
 import SearchRounded from '@mui/icons-material/SearchRounded';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
-import Card from '@mui/material/Card';
-import InputAdornment from '@mui/material/InputAdornment';
+import InputBase from '@mui/material/InputBase';
 import MenuItem from '@mui/material/MenuItem';
 import TextField from '@mui/material/TextField';
+import ToggleButton from '@mui/material/ToggleButton';
+import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 import Typography from '@mui/material/Typography';
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useRef, useState } from 'react';
 import { duration } from '../../motion';
+import { pillFieldSx } from '../../theme/fieldProps';
+import { glass } from '../../theme/tokens';
 
 /**
- * Search box first, then filters, then "Clear filters" and the result count (AGENTS.md §7.2).
+ * Search first, then filters, then "Clear", with the result count underneath (AGENTS.md §7.2).
  *
- *   const [filters, setFilters] = useState({ search: '', major: '', status: '' });
  *   <FilterBar
  *     values={filters}
  *     onChange={setFilters}
  *     searchPlaceholder="Search by name, ID or email"
  *     filters={[
+ *       { name: 'type', label: 'Student type', options: optionsFor(STUDENT_TYPES), segmented: true },
  *       { name: 'major', label: 'Major', options: optionsFor(MAJORS) },
- *       { name: 'status', label: 'Status', options: optionsFor(WORKFLOW_STATUSES) },
  *     ]}
  *     resultCount={meta?.total}
  *     resultLabel="students"
  *   />
- * `values.search` is updated 300ms after the user stops typing.
+ * `values.search` is updated 300ms after the user stops typing; "/" focuses the search box.
+ * `segmented: true` shows a filter as an All / A / B segmented control instead of a select.
  */
 export default function FilterBar({
   values = {},
@@ -49,10 +52,10 @@ export default function FilterBar({
   };
 
   return (
-    <Card sx={{ p: 1.5, mb: 2 }}>
-      <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1.5 }}>
+    <Box sx={{ mb: 1.75 }}>
+      <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1 }}>
         {showSearch && (
-          <SearchInput
+          <SearchPillInput
             key={resetKey}
             initialValue={values.search ?? ''}
             placeholder={searchPlaceholder}
@@ -60,26 +63,63 @@ export default function FilterBar({
           />
         )}
 
-        {filters.map((filter) => (
-          <TextField
-            key={filter.name}
-            select
-            size="small"
-            label={filter.label}
-            value={values[filter.name] ?? ''}
-            onChange={(event) => onChange({ ...values, [filter.name]: event.target.value })}
-            sx={{ minWidth: filter.minWidth ?? 160 }}
-          >
-            <MenuItem value="">
-              <em>All</em>
-            </MenuItem>
-            {filter.options.map((option) => (
-              <MenuItem key={option.value} value={option.value}>
-                {option.label}
+        {filters.map((filter) =>
+          filter.segmented ? (
+            <ToggleButtonGroup
+              key={filter.name}
+              exclusive
+              size="small"
+              value={values[filter.name] ?? ''}
+              onChange={(_event, next) =>
+                next !== null && onChange({ ...values, [filter.name]: next })
+              }
+              aria-label={filter.label}
+            >
+              <ToggleButton value="">All</ToggleButton>
+              {filter.options.map((option) => (
+                <ToggleButton key={option.value} value={option.value}>
+                  {option.short ?? option.label}
+                </ToggleButton>
+              ))}
+            </ToggleButtonGroup>
+          ) : (
+            <TextField
+              key={filter.name}
+              select
+              size="small"
+              value={values[filter.name] ?? ''}
+              onChange={(event) => onChange({ ...values, [filter.name]: event.target.value })}
+              sx={{ ...pillFieldSx, minWidth: filter.minWidth ?? 150, maxWidth: 260 }}
+              slotProps={{
+                select: {
+                  displayEmpty: true,
+                  inputProps: { 'aria-label': filter.label },
+                  renderValue: (value) => {
+                    const chosen = filter.options.find((option) => option.value === value);
+                    return chosen ? (
+                      chosen.label
+                    ) : (
+                      <Box component="span" sx={{ color: 'text.secondary' }}>
+                        {filter.label}
+                      </Box>
+                    );
+                  },
+                },
+              }}
+            >
+              <MenuItem value="">
+                <em>Any {filter.label.toLowerCase()}</em>
               </MenuItem>
-            ))}
-          </TextField>
-        ))}
+              {filter.options.map((option) => (
+                <MenuItem key={option.value} value={option.value}>
+                  {option.label}
+                </MenuItem>
+              ))}
+            </TextField>
+          ),
+        )}
+
+        {actions}
 
         <AnimatePresence>
           {isActive && (
@@ -89,33 +129,36 @@ export default function FilterBar({
               exit={{ opacity: 0, scale: 0.95 }}
               transition={{ duration: duration.fast }}
             >
-              <Button size="small" startIcon={<ClearRounded />} onClick={clearAll}>
-                Clear filters
+              <Button size="small" variant="text" startIcon={<ClearRounded />} onClick={clearAll}>
+                Clear
               </Button>
             </motion.div>
           )}
         </AnimatePresence>
-
-        <Box sx={{ flexGrow: 1 }} />
-
-        {typeof resultCount === 'number' && (
-          <Typography
-            variant="body2"
-            sx={{ color: 'text.secondary', fontVariantNumeric: 'tabular-nums' }}
-          >
-            {resultCount.toLocaleString('en-US')} {resultLabel}
-          </Typography>
-        )}
-        {actions}
       </Box>
-    </Card>
+
+      {typeof resultCount === 'number' && (
+        <Typography
+          sx={{
+            mt: 1.25,
+            px: 0.5,
+            fontSize: 12,
+            color: 'text.disabled',
+            fontVariantNumeric: 'tabular-nums',
+          }}
+        >
+          {resultCount.toLocaleString('en-US')} {resultLabel}
+        </Typography>
+      )}
+    </Box>
   );
 }
 
-function SearchInput({ initialValue, placeholder, onDebouncedChange }) {
+function SearchPillInput({ initialValue, placeholder, onDebouncedChange }) {
   const [value, setValue] = useState(initialValue);
   const lastSent = useRef(initialValue);
   const callback = useRef(onDebouncedChange);
+  const inputRef = useRef(null);
 
   useEffect(() => {
     callback.current = onDebouncedChange;
@@ -130,23 +173,59 @@ function SearchInput({ initialValue, placeholder, onDebouncedChange }) {
     return () => clearTimeout(timer);
   }, [value]);
 
+  // "/" jumps to the search box (unless you're already typing somewhere)
+  useEffect(() => {
+    const onKeyDown = (event) => {
+      const tag = event.target.tagName?.toLowerCase();
+      if (event.key !== '/' || ['input', 'textarea', 'select'].includes(tag)) return;
+      if (event.target.isContentEditable) return;
+      event.preventDefault();
+      inputRef.current?.focus();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
   return (
-    <TextField
-      size="small"
-      value={value}
-      placeholder={placeholder}
-      onChange={(event) => setValue(event.target.value)}
-      sx={{ flex: '1 1 260px', maxWidth: 420 }}
-      slotProps={{
-        input: {
-          startAdornment: (
-            <InputAdornment position="start">
-              <SearchRounded fontSize="small" sx={{ color: 'text.disabled' }} />
-            </InputAdornment>
-          ),
-        },
-        htmlInput: { 'aria-label': placeholder },
+    <Box
+      sx={{
+        ...glass.pill,
+        flex: '1 1 260px',
+        maxWidth: 440,
+        display: 'flex',
+        alignItems: 'center',
+        gap: 1,
+        height: 38,
+        px: 1.75,
+        borderRadius: 999,
+        transition: 'box-shadow 200ms',
+        '&:focus-within': { boxShadow: `${glass.pill.boxShadow}, 0 0 0 4px rgba(10,132,255,.15)` },
       }}
-    />
+    >
+      <SearchRounded sx={{ fontSize: 16, color: 'text.disabled' }} />
+      <InputBase
+        inputRef={inputRef}
+        value={value}
+        placeholder={placeholder}
+        onChange={(event) => setValue(event.target.value)}
+        sx={{ flex: 1, minWidth: 0, fontSize: '0.875rem' }}
+        slotProps={{ input: { 'aria-label': placeholder } }}
+      />
+      <Box
+        component="kbd"
+        aria-hidden
+        sx={{
+          fontFamily: 'inherit',
+          fontSize: 11,
+          px: 0.75,
+          lineHeight: '18px',
+          border: '1px solid rgba(0,0,0,.1)',
+          borderRadius: '6px',
+          color: 'text.disabled',
+        }}
+      >
+        /
+      </Box>
+    </Box>
   );
 }

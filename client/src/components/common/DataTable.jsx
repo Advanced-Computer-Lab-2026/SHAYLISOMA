@@ -29,6 +29,7 @@ const PAGE_SIZE = 20;
  *
  * Server-side paging: pass `total`, `page` (1-based) and `onPageChange(page)`.
  * Server-side sorting: pass `sort` ("-name") and `onSortChange(sort)`.
+ * `selectedId` highlights one row (e.g. the student open in a side drawer).
  * Without them, paging and sorting happen in the browser.
  */
 export default function DataTable({
@@ -38,6 +39,7 @@ export default function DataTable({
   error,
   onRetry,
   onRowClick,
+  selectedId,
   getRowId = (row) => row._id,
   total,
   page,
@@ -146,6 +148,7 @@ export default function DataTable({
                 <MotionTableRow
                   key={getRowId(row)}
                   hover={Boolean(onRowClick)}
+                  selected={Boolean(selectedId) && getRowId(row) === selectedId}
                   initial={animated ? { opacity: 0, y: 6 } : false}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: duration.base, ease: ease.standard, delay: index * 0.03 }}

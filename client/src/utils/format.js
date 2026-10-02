@@ -18,6 +18,9 @@ export const formatDateTime = (value) =>
   value ? inCairo(value).format('D MMM YYYY, HH:mm') : EMPTY;
 
 /** "TUE 29 SEP 2026" — the top bar's date chip */
+/** '2 Oct, 09:14': compact meta lines (lists, drawers) */
+export const formatShortDateTime = (value) =>
+  value ? inCairo(value).format('D MMM, HH:mm') : EMPTY;
 export const formatToday = () => inCairo(new Date()).format('ddd D MMM YYYY').toUpperCase();
 
 /** "3 minutes ago" — for notifications and activity */

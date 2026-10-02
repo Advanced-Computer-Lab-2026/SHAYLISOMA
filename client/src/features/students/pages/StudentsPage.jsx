@@ -3,9 +3,10 @@ import Card from '@mui/material/Card';
 import IconButton from '@mui/material/IconButton';
 import InputAdornment from '@mui/material/InputAdornment';
 import TextField from '@mui/material/TextField';
+import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import DataTable from '../../../components/common/DataTable';
 import ErrorState from '../../../components/common/ErrorState';
 import FilterBar from '../../../components/common/FilterBar';
@@ -20,8 +21,10 @@ import {
 import { labelFor, optionsFor } from '../../../constants/labels';
 import { useDebounce } from '../../../hooks/useDebounce';
 import { useFetch } from '../../../hooks/useFetch';
+import { pillFieldSx } from '../../../theme/fieldProps';
 import { formatDateTime } from '../../../utils/format';
 import { studentsApi } from '../api';
+import StudentDrawer from '../components/StudentDrawer';
 
 const PAGE_SIZE = 20;
 const CURRENT_SEMESTERS = Array.from({ length: 10 }, (_, index) => ({
@@ -31,7 +34,15 @@ const CURRENT_SEMESTERS = Array.from({ length: 10 }, (_, index) => ({
 const ACCOUNT_STATUSES = ['ACTIVE', 'INACTIVE'].map((value) => ({ value, label: labelFor(value) }));
 
 const studentFilters = [
-  { name: 'studentType', label: 'Student type', options: optionsFor(STUDENT_TYPES) },
+  {
+    name: 'studentType',
+    label: 'Student type',
+    segmented: true,
+    options: optionsFor(STUDENT_TYPES).map((option) => ({
+      ...option,
+      short: option.label.replace(' Student', ''),
+    })),
+  },
   { name: 'assignedAdvisor', label: 'Assigned Advisor', options: [] },
   { name: 'major', label: 'Major', options: optionsFor(MAJORS) },
   { name: 'currentSemester', label: 'Current semester', options: CURRENT_SEMESTERS },
@@ -61,52 +72,71 @@ const EMPTY_FILTERS = {
   accountStatus: '',
 };
 
-const mono = (value) => <Typography variant="mono">{value || '—'}</Typography>;
+const meta = (children) => (
+  <Typography
+    component="span"
+    sx={{
+      display: 'block',
+      fontSize: 12,
+      color: 'text.disabled',
+      whiteSpace: 'nowrap',
+      overflow: 'hidden',
+      textOverflow: 'ellipsis',
+    }}
+  >
+    {children}
+  </Typography>
+);
 
+// REQ-6: every required field is shown; secondary ones sit on a second line to keep 6 columns
 const columns = [
-  { field: 'fullName', headerName: 'Full name', minWidth: 170 },
-  { field: 'email', headerName: 'GUC email', minWidth: 220 },
   {
-    field: 'studentId',
-    headerName: 'Student ID',
-    render: (student) => mono(student.studentProfile?.studentId),
+    field: 'fullName',
+    headerName: 'Student',
+    minWidth: 220,
+    render: (student) => (
+      <Box sx={{ minWidth: 0, maxWidth: 300 }}>
+        <Typography component="span" sx={{ display: 'block', fontWeight: 500, fontSize: 14 }}>
+          {student.fullName}
+        </Typography>
+        <Typography
+          variant="mono"
+          sx={{
+            display: 'block',
+            fontSize: 11,
+            color: 'text.disabled',
+            whiteSpace: 'nowrap',
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+          }}
+        >
+          {student.studentProfile?.studentId ?? '—'} · {student.email}
+        </Typography>
+      </Box>
+    ),
   },
   {
     field: 'studentType',
-    headerName: 'Student type',
+    headerName: 'Type',
     render: (student) => labelFor(student.studentProfile?.studentType),
   },
   {
     field: 'major',
-    headerName: 'Major',
-    render: (student) => labelFor(student.studentProfile?.major),
-  },
-  {
-    field: 'currentSemester',
-    headerName: 'Semester',
-    align: 'right',
-    numeric: true,
-    render: (student) => student.studentProfile?.currentSemester ?? '—',
+    headerName: 'Major · Sem',
+    render: (student) =>
+      `${labelFor(student.studentProfile?.major)} · ${student.studentProfile?.currentSemester ?? '—'}`,
   },
   {
     field: 'assignedAdvisor',
     headerName: 'Assigned Advisor',
-    minWidth: 180,
+    minWidth: 150,
     render: (student) => {
       const advisor = student.studentProfile?.assignedAdvisor;
       return advisor ? (
-        <>
+        <Box sx={{ maxWidth: 220 }}>
           {advisor.fullName}
-          {advisor.email && (
-            <Typography
-              variant="mono"
-              component="span"
-              sx={{ display: 'block', fontSize: 11, color: 'text.secondary' }}
-            >
-              {advisor.email}
-            </Typography>
-          )}
-        </>
+          {advisor.email && meta(advisor.email)}
+        </Box>
       ) : (
         '—'
       );
@@ -115,28 +145,32 @@ const columns = [
   {
     field: 'workflowStatus',
     headerName: 'Workflow status',
+    minWidth: 190,
     render: (student) => (
-      <StatusChip status={student.studentProfile?.workflowStatus} size="small" />
+      <Box>
+        <StatusChip status={student.studentProfile?.workflowStatus} size="small" />
+        {student.studentProfile?.blockingStep &&
+          meta(labelFor(student.studentProfile.blockingStep))}
+      </Box>
     ),
-  },
-  {
-    field: 'blockingStep',
-    headerName: 'Blocking step',
-    wrap: true,
-    minWidth: 150,
-    render: (student) => labelFor(student.studentProfile?.blockingStep),
   },
   {
     field: 'workflowUpdatedAt',
     headerName: 'Last update',
-    minWidth: 175,
-    render: (student) => mono(formatDateTime(student.studentProfile?.workflowUpdatedAt)),
+    align: 'right',
+    render: (student) => (
+      <Typography variant="mono" sx={{ color: 'text.disabled' }}>
+        {formatDateTime(student.studentProfile?.workflowUpdatedAt)}
+      </Typography>
+    ),
   },
 ];
 
 // REQ-6, REQ-7, REQ-8
 export default function StudentsPage() {
-  const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const selectedId = searchParams.get('selected');
+  const select = (id) => setSearchParams(id ? { selected: id } : {}, { replace: true });
   const [page, setPage] = useState(1);
   const [filters, setFilters] = useState(EMPTY_FILTERS);
   const debouncedBlockingStep = useDebounce(filters.blockingStep);
@@ -174,6 +208,28 @@ export default function StudentsPage() {
     ],
   );
 
+  // REQ-9: ↑ / ↓ move to the previous / next student while the drawer is open
+  useEffect(() => {
+    if (!selectedId || !data?.length) return undefined;
+    const onKeyDown = (event) => {
+      if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+      const index = data.findIndex((student) => student._id === selectedId);
+      const next = data[index + (event.key === 'ArrowDown' ? 1 : -1)];
+      if (next) {
+        event.preventDefault();
+        setSearchParams({ selected: next._id }, { replace: true });
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [selectedId, data, setSearchParams]);
+
+  const selectedIndex = data?.findIndex((student) => student._id === selectedId) ?? -1;
+  const position =
+    selectedIndex >= 0 && meta
+      ? `${(page - 1) * PAGE_SIZE + selectedIndex + 1} of ${meta.total}`
+      : null;
+
   const changeFilters = (nextFilters) => {
     setFilters((current) => ({ ...current, ...nextFilters }));
     setPage(1);
@@ -205,12 +261,12 @@ export default function StudentsPage() {
         actions={
           <TextField
             size="small"
-            label="Blocking step"
             value={filters.blockingStep}
             onChange={changeBlockingStep}
-            placeholder="Enter blocking step"
-            sx={{ minWidth: 180 }}
+            placeholder="Blocking step"
+            sx={{ ...pillFieldSx, width: 170 }}
             slotProps={{
+              htmlInput: { 'aria-label': 'Blocking step' },
               input: {
                 endAdornment: filters.blockingStep ? (
                   <InputAdornment position="end">
@@ -244,13 +300,20 @@ export default function StudentsPage() {
         loading={loading}
         error={error}
         onRetry={reload}
-        onRowClick={(student) => navigate(`/students/${student._id}`)}
+        onRowClick={(student) => select(student._id)}
+        selectedId={selectedId}
         total={meta?.total}
         page={meta?.page ?? page}
         onPageChange={setPage}
         pageSize={meta?.limit ?? PAGE_SIZE}
         emptyTitle="No students found"
-        emptyDescription="Student records will appear here when they are available."
+        emptyDescription="Try a different search or clear the filters."
+      />
+      <StudentDrawer
+        studentId={selectedId}
+        position={position}
+        onClose={() => select(null)}
+        onUpdated={reload}
       />
     </PageLayout>
   );
