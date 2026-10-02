@@ -31,7 +31,7 @@ const FROM =
 export function explainEmailError(error) {
   switch (error.code) {
     case 'EAUTH':
-      return 'The mail server refused the login. SMTP_USER must be the full Gmail address and SMTP_PASS a 16-character App Password (not the normal Gmail password), with 2-Step Verification on.';
+      return 'The mail server refused the login. SMTP_USER must be the full Gmail address and SMTP_PASS a 16-character App Password (not the normal Gmail password), with 2-Step Verification on. Also check you saved server/.env.';
     case 'EDNS':
     case 'ENOTFOUND':
       return `SMTP_HOST "${env.SMTP_HOST}" can't be found. For Gmail use smtp.gmail.com.`;
