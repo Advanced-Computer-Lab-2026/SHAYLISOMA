@@ -15,6 +15,17 @@ const STUDENT_DIRECTORY_FIELDS = [
   'studentProfile.workflowUpdatedAt',
 ].join(' ');
 
+export async function listAdvisors() {
+  const assignedAdvisorIds = await User.distinct('studentProfile.assignedAdvisor', {
+    role: ROLES.STUDENT,
+    'studentProfile.assignedAdvisor': { $ne: null },
+  });
+
+  return User.find({ _id: { $in: assignedAdvisorIds }, role: ROLES.ADVISOR })
+    .select('_id fullName email')
+    .sort({ fullName: 1 });
+}
+
 export async function listStudents(query) {
   const filter = {
     role: ROLES.STUDENT,

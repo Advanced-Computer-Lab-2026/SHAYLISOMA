@@ -9,6 +9,7 @@ const router = Router();
 
 router.use(requireAuth, requireRole(ROLES.COORDINATOR, ROLES.ADMIN));
 
+router.get('/advisors', studentController.listAdvisors);
 router.get('/', validate(listStudentsQuery, 'query'), studentController.listStudents);
 
 export default router;
