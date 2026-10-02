@@ -18,6 +18,11 @@ import StudentsPage from '../features/students/pages/StudentsPage';
 import StudentDetailsPage from '../features/students/pages/StudentDetailsPage';
 import NotFoundPage from '../features/system/pages/NotFoundPage';
 import WalletPage from '../features/wallet/pages/WalletPage';
+import UsersPage from '../features/users/pages/UsersPage';
+import UserDetailsPage from '../features/users/pages/UserDetailsPage';
+import AdvisorsPage from '../features/advisors/pages/AdvisorsPage';
+import AdvisorInboxPage from '../features/advisorEmails/pages/AdvisorInboxPage';
+import AdvisorEmailDetailsPage from '../features/advisorEmails/pages/AdvisorEmailDetailsPage';
 import { ROLES, STUDENT_TYPES } from '../constants/enums';
 import ProtectedRoute from './ProtectedRoute';
 
@@ -60,6 +65,20 @@ export default function AppRoutes() {
           </Route>
 
           {/* Persons 4–10: add your block here */}
+          {/* Person 4 — REQ-10 */}
+          <Route element={<ProtectedRoute roles={[ROLES.ADMIN]} />}>
+            <Route path="/users" element={<UsersPage />} />
+            <Route path="/users/:id" element={<UserDetailsPage />} />
+          </Route>
+          {/* Person 4 — REQ-11 */}
+          <Route element={<ProtectedRoute roles={[ROLES.COORDINATOR]} />}>
+            <Route path="/advisors" element={<AdvisorsPage />} />
+          </Route>
+          {/* Person 4 — REQ-13 */}
+          <Route element={<ProtectedRoute roles={[ROLES.ADVISOR]} />}>
+            <Route path="/inbox" element={<AdvisorInboxPage />} />
+            <Route path="/inbox/:id" element={<AdvisorEmailDetailsPage />} />
+          </Route>
           {/* Person 5 — REQ-16 */}
           <Route element={<ProtectedRoute roles={[ROLES.ADMIN]} />}>
             <Route path="/academic-terms" element={<AcademicTermsPage />} />

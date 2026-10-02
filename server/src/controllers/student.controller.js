@@ -1,4 +1,14 @@
 import * as studentService from '../services/student.service.js';
+import * as advisorAssignmentService from '../services/advisorAssignment.service.js';
+
+// REQ-14
+export async function assignAdvisor(req, res) {
+  const student = await advisorAssignmentService.assignAdvisor(
+    req.valid.params.id,
+    req.body.advisorId,
+  );
+  res.json({ data: student, message: 'Advisor assigned' });
+}
 
 export async function listAdvisors(_req, res) {
   const advisors = await studentService.listAdvisors();

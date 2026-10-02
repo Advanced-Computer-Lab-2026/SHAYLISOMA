@@ -24,6 +24,460 @@
   ],
   "item": [
     {
+      "name": "Advisor membership emails (REQ-13)",
+      "description": "Run against your own demo database. Configure SMTP and EMAIL_OVERRIDE_TO, then verify actual receipt in the override inbox. This folder changes advisor4 membership and may send real emails. A no-SMTP preview is not proof of delivery.",
+      "item": [
+        {
+          "name": "Login as Coordinator",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/auth/login",
+            "body": { "mode": "raw", "raw": "{\"email\":\"coordinator.demo@guc.edu.eg\",\"password\":\"{{password}}\"}" }
+          },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "pm.test('Coordinator logged in', () => pm.response.to.have.status(200));"
+          ] } }]
+        },
+        {
+          "name": "Find demo advisor",
+          "request": { "method": "GET", "url": "{{baseUrl}}/advisors/lookup?email=advisor4.demo%40guc.edu.eg" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "pm.test('Advisor found', () => {",
+            "  pm.response.to.have.status(200);",
+            "  pm.collectionVariables.set('req13AdvisorId', pm.response.json().data._id);",
+            "});"
+          ] } }]
+        },
+        {
+          "name": "Add advisor and check email outcome",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/advisors/{{req13AdvisorId}}/add",
+            "body": { "mode": "raw", "raw": "{}" }
+          },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "pm.test('Add reports delivery or duplicate membership', () => {",
+            "  pm.expect(pm.response.code).to.be.oneOf([200, 409]);",
+            "  if (pm.response.code === 200) {",
+            "    pm.expect(pm.response.json().data.advisorProfile.isInAdvisingSystem).to.eql(true);",
+            "    pm.expect(pm.response.json().message.toLowerCase()).to.include('email');",
+            "  }",
+            "});"
+          ] } }]
+        },
+        {
+          "name": "Remove advisor and check removal email outcome",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/advisors/{{req13AdvisorId}}/remove",
+            "body": { "mode": "raw", "raw": "{}" }
+          },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "pm.test('Removal reports email outcome', () => {",
+            "  pm.response.to.have.status(200);",
+            "  pm.expect(pm.response.json().data.advisorProfile.isInAdvisingSystem).to.eql(false);",
+            "  pm.expect(pm.response.json().message.toLowerCase()).to.include('email');",
+            "});"
+          ] } }]
+        },
+        {
+          "name": "Add back and check added email outcome",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/advisors/{{req13AdvisorId}}/add",
+            "body": { "mode": "raw", "raw": "{}" }
+          },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "pm.test('Add back reports email outcome', () => {",
+            "  pm.response.to.have.status(200);",
+            "  pm.expect(pm.response.json().data.advisorProfile.isInAdvisingSystem).to.eql(true);",
+            "  pm.expect(pm.response.json().message.toLowerCase()).to.include('email');",
+            "});"
+          ] } }]
+        }
+      ]
+    },
+    {
+      "name": "Remove advisor (REQ-12)",
+      "description": "Run in order on your own demo database. Ensures advisor4 is a member, removes it, verifies preservation, then adds it back. Changes membership timestamps; never deletes the account or assignments.",
+      "item": [
+        {
+          "name": "Login as Coordinator",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/auth/login",
+            "body": { "mode": "raw", "raw": "{\"email\":\"coordinator.demo@guc.edu.eg\",\"password\":\"{{password}}\"}" }
+          },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "pm.test('Coordinator logged in', () => pm.response.to.have.status(200));"
+          ] } }]
+        },
+        {
+          "name": "Find existing advisor by email",
+          "request": { "method": "GET", "url": "{{baseUrl}}/advisors/lookup?email=advisor4.demo%40guc.edu.eg" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "pm.test('Advisor found by email', () => {",
+            "  pm.response.to.have.status(200);",
+            "  const advisor = pm.response.json().data;",
+            "  pm.expect(advisor.fullName).to.eql('Youssef Ibrahim');",
+            "  pm.collectionVariables.set('req12AdvisorId', advisor._id);",
+            "  pm.collectionVariables.set('req12IsActive', advisor.isActive);",
+            "});"
+          ] } }]
+        },
+        {
+          "name": "Ensure advisor is a member before removal",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/advisors/{{req12AdvisorId}}/add",
+            "body": { "mode": "raw", "raw": "{}" }
+          },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "pm.test('Advisor added or already a member', () => pm.expect(pm.response.code).to.be.oneOf([200, 409]));"
+          ] } }]
+        },
+        {
+          "name": "Record membership date before removal",
+          "request": { "method": "GET", "url": "{{baseUrl}}/advisors/lookup?email=advisor4.demo%40guc.edu.eg" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "pm.test('Membership confirmed', () => {",
+            "  pm.response.to.have.status(200);",
+            "  const advisor = pm.response.json().data;",
+            "  pm.expect(advisor.advisorProfile.isInAdvisingSystem).to.eql(true);",
+            "  pm.collectionVariables.set('req12AddedAt', advisor.advisorProfile.addedAt);",
+            "});"
+          ] } }]
+        },
+        {
+          "name": "Remove advisor membership",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/advisors/{{req12AdvisorId}}/remove",
+            "body": { "mode": "raw", "raw": "{}" }
+          },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "pm.test('Membership removed without deleting the account', () => {",
+            "  pm.response.to.have.status(200);",
+            "  const advisor = pm.response.json().data;",
+            "  pm.expect(advisor._id).to.eql(pm.collectionVariables.get('req12AdvisorId'));",
+            "  pm.expect(advisor.advisorProfile.isInAdvisingSystem).to.eql(false);",
+            "  pm.expect(advisor.advisorProfile.removedAt).to.be.a('string');",
+            "  pm.expect(advisor.advisorProfile.addedAt).to.eql(pm.collectionVariables.get('req12AddedAt'));",
+            "  pm.expect(advisor.isActive).to.eql(pm.collectionVariables.get('req12IsActive'));",
+            "  pm.expect(advisor).not.to.have.property('passwordHash');",
+            "});"
+          ] } }]
+        },
+        {
+          "name": "Verify removal persisted and account still exists",
+          "request": { "method": "GET", "url": "{{baseUrl}}/advisors/lookup?email=advisor4.demo%40guc.edu.eg" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "pm.test('Removed advisor remains available for lookup', () => {",
+            "  pm.response.to.have.status(200);",
+            "  pm.expect(pm.response.json().data.advisorProfile.isInAdvisingSystem).to.eql(false);",
+            "});"
+          ] } }]
+        },
+        {
+          "name": "Repeat removal is rejected",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/advisors/{{req12AdvisorId}}/remove",
+            "body": { "mode": "raw", "raw": "{}" }
+          },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "pm.test('Repeat removal rejected', () => pm.response.to.have.status(409));"
+          ] } }]
+        },
+        {
+          "name": "REQ-11 can add the advisor back",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/advisors/{{req12AdvisorId}}/add",
+            "body": { "mode": "raw", "raw": "{}" }
+          },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "pm.test('Existing account added back', () => {",
+            "  pm.response.to.have.status(200);",
+            "  pm.expect(pm.response.json().data.advisorProfile.isInAdvisingSystem).to.eql(true);",
+            "});"
+          ] } }]
+        }
+      ]
+    },
+    {
+      "name": "Add advisor (REQ-11)",
+      "description": "Run in order against your own demo database. Looks up and adds seeded advisor4. Repeated runs may return 409 because membership already exists. No account is created or activated.",
+      "item": [
+        {
+          "name": "Login as Coordinator",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/auth/login",
+            "body": { "mode": "raw", "raw": "{\"email\":\"coordinator.demo@guc.edu.eg\",\"password\":\"{{password}}\"}" }
+          },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "pm.test('Coordinator logged in', () => pm.response.to.have.status(200));"
+          ] } }]
+        },
+        {
+          "name": "Lookup advisor and display name",
+          "request": { "method": "GET", "url": "{{baseUrl}}/advisors/lookup?email=advisor4.demo%40guc.edu.eg" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "pm.test('Existing advisor name displayed without secrets', () => {",
+            "  pm.response.to.have.status(200);",
+            "  const advisor = pm.response.json().data;",
+            "  pm.expect(advisor.fullName).to.eql('Youssef Ibrahim');",
+            "  pm.expect(advisor.email).to.eql('advisor4.demo@guc.edu.eg');",
+            "  pm.expect(advisor).not.to.have.property('passwordHash');",
+            "  pm.expect(advisor).not.to.have.property('resetOtpHash');",
+            "  pm.collectionVariables.set('req11AdvisorId', advisor._id);",
+            "});"
+          ] } }]
+        },
+        {
+          "name": "Add advisor to advising system",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/advisors/{{req11AdvisorId}}/add",
+            "body": { "mode": "raw", "raw": "{}" }
+          },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "pm.test('Advisor added or already in system', () => {",
+            "  pm.expect(pm.response.code).to.be.oneOf([200, 409]);",
+            "  if (pm.response.code === 200) {",
+            "    pm.expect(pm.response.json().data.advisorProfile.isInAdvisingSystem).to.eql(true);",
+            "    pm.expect(pm.response.json().data.advisorProfile.addedAt).to.be.a('string');",
+            "  }",
+            "});"
+          ] } }]
+        },
+        {
+          "name": "Verify membership after reload",
+          "request": { "method": "GET", "url": "{{baseUrl}}/advisors/lookup?email=advisor4.demo%40guc.edu.eg" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "pm.test('Membership persisted', () => {",
+            "  pm.response.to.have.status(200);",
+            "  pm.expect(pm.response.json().data.advisorProfile.isInAdvisingSystem).to.eql(true);",
+            "});"
+          ] } }]
+        },
+        {
+          "name": "List advisors in the system",
+          "request": { "method": "GET", "url": "{{baseUrl}}/advisors?page=1&limit=20" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "pm.test('Membership list loaded', () => pm.response.to.have.status(200));"
+          ] } }]
+        },
+        {
+          "name": "Duplicate add is rejected",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/advisors/{{req11AdvisorId}}/add",
+            "body": { "mode": "raw", "raw": "{}" }
+          },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "pm.test('Duplicate membership rejected', () => pm.response.to.have.status(409));"
+          ] } }]
+        },
+        {
+          "name": "Student email is rejected",
+          "request": { "method": "GET", "url": "{{baseUrl}}/advisors/lookup?email=advising.student.demo%40student.guc.edu.eg" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "pm.test('Student email rejected', () => pm.response.to.have.status(400));"
+          ] } }]
+        },
+        {
+          "name": "Wrong-role staff account is rejected",
+          "request": { "method": "GET", "url": "{{baseUrl}}/advisors/lookup?email=admin.demo%40guc.edu.eg" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+            "pm.test('Non-Advisor account rejected', () => pm.response.to.have.status(404));"
+          ] } }]
+        }
+      ]
+    },
+    {
+      "name": "Account activation (REQ-10)",
+      "description": "Run in order against your own demo database. Activates and then deactivates inactive.student.demo@student.guc.edu.eg. Requires seeded users and the collection password variable. Existing account history is preserved.",
+      "item": [
+        {
+          "name": "Login as Administrator",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\":\"admin.demo@guc.edu.eg\",\"password\":\"{{password}}\"}"
+            }
+          },
+          "event": [{
+            "listen": "test",
+            "script": { "type": "text/javascript", "exec": [
+              "pm.test('Administrator logged in', () => pm.response.to.have.status(200));"
+            ] }
+          }]
+        },
+        {
+          "name": "Find seeded inactive student account",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/users?search=inactive.student.demo%40student.guc.edu.eg&role=STUDENT&page=1&limit=20"
+          },
+          "event": [{
+            "listen": "test",
+            "script": { "type": "text/javascript", "exec": [
+              "pm.test('Account found without secrets', () => {",
+              "  pm.response.to.have.status(200);",
+              "  const account = pm.response.json().data.find(user => user.email === 'inactive.student.demo@student.guc.edu.eg');",
+              "  pm.expect(account).to.be.an('object');",
+              "  pm.expect(account).not.to.have.property('passwordHash');",
+              "  pm.expect(account).not.to.have.property('resetOtpHash');",
+              "  pm.collectionVariables.set('req10UserId', account._id);",
+              "});"
+            ] }
+          }]
+        },
+        {
+          "name": "Read account details",
+          "request": { "method": "GET", "url": "{{baseUrl}}/users/{{req10UserId}}" },
+          "event": [{
+            "listen": "test",
+            "script": { "type": "text/javascript", "exec": [
+              "pm.test('Account details loaded', () => pm.response.to.have.status(200));"
+            ] }
+          }]
+        },
+        {
+          "name": "Activate account",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/users/{{req10UserId}}/activate",
+            "body": { "mode": "raw", "raw": "{}" }
+          },
+          "event": [{
+            "listen": "test",
+            "script": { "type": "text/javascript", "exec": [
+              "pm.test('Account activated', () => {",
+              "  pm.response.to.have.status(200);",
+              "  pm.expect(pm.response.json().data.isActive).to.eql(true);",
+              "});"
+            ] }
+          }]
+        },
+        {
+          "name": "Reject extra body fields",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/users/{{req10UserId}}/deactivate",
+            "body": { "mode": "raw", "raw": "{\"role\":\"ADMIN\"}" }
+          },
+          "event": [{
+            "listen": "test",
+            "script": { "type": "text/javascript", "exec": [
+              "pm.test('Extra fields rejected', () => pm.response.to.have.status(400));"
+            ] }
+          }]
+        },
+        {
+          "name": "Deactivate account",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/users/{{req10UserId}}/deactivate",
+            "body": { "mode": "raw", "raw": "{}" }
+          },
+          "event": [{
+            "listen": "test",
+            "script": { "type": "text/javascript", "exec": [
+              "pm.test('Account deactivated', () => {",
+              "  pm.response.to.have.status(200);",
+              "  pm.expect(pm.response.json().data.isActive).to.eql(false);",
+              "});"
+            ] }
+          }]
+        },
+        {
+          "name": "Verify deactivation persisted",
+          "request": { "method": "GET", "url": "{{baseUrl}}/users/{{req10UserId}}" },
+          "event": [{
+            "listen": "test",
+            "script": { "type": "text/javascript", "exec": [
+              "pm.test('Account remains inactive', () => {",
+              "  pm.response.to.have.status(200);",
+              "  pm.expect(pm.response.json().data.isActive).to.eql(false);",
+              "});"
+            ] }
+          }]
+        },
+        {
+          "name": "Inactive account cannot log in",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\":\"inactive.student.demo@student.guc.edu.eg\",\"password\":\"{{password}}\"}"
+            }
+          },
+          "event": [{
+            "listen": "test",
+            "script": { "type": "text/javascript", "exec": [
+              "pm.test('Inactive login rejected', () => pm.response.to.have.status(403));"
+            ] }
+          }]
+        },
+        {
+          "name": "Login as Coordinator",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\":\"coordinator.demo@guc.edu.eg\",\"password\":\"{{password}}\"}"
+            }
+          },
+          "event": [{
+            "listen": "test",
+            "script": { "type": "text/javascript", "exec": [
+              "pm.test('Coordinator logged in', () => pm.response.to.have.status(200));"
+            ] }
+          }]
+        },
+        {
+          "name": "Coordinator cannot activate account",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/users/{{req10UserId}}/activate",
+            "body": { "mode": "raw", "raw": "{}" }
+          },
+          "event": [{
+            "listen": "test",
+            "script": { "type": "text/javascript", "exec": [
+              "pm.test('Wrong role rejected', () => pm.response.to.have.status(403));"
+            ] }
+          }]
+        }
+      ]
+    },
+    {
       "name": "Profile (REQ-4)",
       "item": [
         {

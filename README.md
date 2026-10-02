@@ -72,6 +72,123 @@ To send real emails, use one team Gmail account:
 | `npm run format` | Prettier on the whole repo |
 | `npm run build` | Production build of the client |
 
+## Account activation (REQ-10)
+
+Log in as `admin.demo@guc.edu.eg`, open **Users**, and select an account. Confirm
+**Activate account** or **Deactivate account**, then reload to verify its saved status.
+Users includes every role, with search by name, email or student ID and role/status filters.
+The same control appears on `/students/:id` for Administrators; Coordinators retain their
+existing read-only student details. `/api/users/me` remains available to every logged-in role.
+
+| Method | Route | Access | Result |
+|---|---|---|---|
+| GET | `/api/users?search=&role=&accountStatus=&page=1&limit=20` | Administrator | `{ data, meta }` |
+| GET | `/api/users/:id` | Administrator | `{ data }` |
+| POST | `/api/users/:id/activate` | Administrator | `{ data, message }` |
+| POST | `/api/users/:id/deactivate` | Administrator | `{ data, message }` |
+
+Both actions accept an empty JSON body `{}`. They update only `User.isActive`, preserving
+credentials, profile fields, academic records, schedules, and existing history. Deactivated
+accounts cannot log in; an existing session is rejected on its next protected API request.
+Self-deactivation is permitted and signs the Administrator out after confirmation.
+
+Manual checks: deactivate the seeded inactive student's account after first activating it;
+confirm login fails while inactive and succeeds after reactivation. With two browser sessions,
+deactivate a logged-in student and verify their next protected request signs them out. Check
+that non-Administrator requests return 403, logged-out requests return 401, malformed IDs or
+extra body fields return 400, and missing accounts return 404. Check profile, directory,
+notifications, wallet, and course/term pages still work with active accounts. The Postman
+**Account activation (REQ-10)** folder changes the seeded inactive student, then returns it
+to inactive; run it against your own evaluation/demo database.
+
+Run the isolated tests with
+`node --test server/src/validators/user.validators.test.js server/src/services/user.service.test.js server/src/routes/user.routes.test.js`.
+The HTTP tests use in-memory accounts and mock Mongoose operations; they never connect to MongoDB.
+
+## Add advisor (REQ-11)
+
+Log in as `coordinator.demo@guc.edu.eg`, open **Advisors**, and choose **Add advisor**.
+Enter `advisor4.demo@guc.edu.eg` and select **Find advisor**. The dialog displays
+**Youssef Ibrahim**, the name on the existing account. Select **Add advisor** to confirm,
+then reload the page to verify membership persists. `advisor5.demo@guc.edu.eg` is another
+seeded advisor initially outside the system. An already-added advisor is shown with an
+informational message and cannot be added again.
+
+| Method | Route | Access | Result |
+|---|---|---|---|
+| GET | `/api/advisors?page=1&limit=20` | Coordinator | `{ data, meta }` |
+| GET | `/api/advisors/lookup?email=advisor4.demo%40guc.edu.eg` | Coordinator | `{ data }` |
+| POST | `/api/advisors/:id/add` | Coordinator | `{ data, message }` |
+
+The add action accepts `{}` and changes only `advisorProfile.isInAdvisingSystem` and
+`advisorProfile.addedAt`. It uses an existing Advisor account, preserves previous removal
+dates and credentials, and does not change `isActive`. Account activation remains REQ-10.
+Advisor membership changes now trigger the REQ-13 notification email.
+
+Manual checks: try a malformed or student email (400), an unknown email or an existing
+non-Advisor staff account (404), an already-added advisor (409), and an Administrator or
+Student session (403). Lookup alone must not change membership. The Postman **Add advisor
+(REQ-11)** folder adds advisor4 on its first run; later runs may report existing membership.
+Do not reseed to undo this unless you intend to rebuild your demo database.
+
+Run the isolated tests with
+`node --test server/src/validators/advisor.validators.test.js server/src/services/advisor.service.test.js server/src/routes/advisor.routes.test.js`.
+These tests use mocked Mongoose operations and do not connect to MongoDB or send email.
+
+## Remove advisor (REQ-12)
+
+Log in as `coordinator.demo@guc.edu.eg`, open **Advisors**, and choose **Remove advisor**.
+Enter an advisor's GUC email, select **Find advisor**, verify the full name, then choose
+**Remove advisor** and confirm. Canceling the confirmation makes no database change.
+Reload the list to verify the advisor is no longer in the advising system. You can still
+look up the same email, and REQ-11 can add the existing account back.
+
+`POST /api/advisors/:id/remove` is Coordinator-only, accepts `{}`, and returns
+`{ data, message }`. It updates only `advisorProfile.isInAdvisingSystem` to `false` and
+`advisorProfile.removedAt`. It preserves `addedAt`, account activation, credentials,
+existing student assignments, and previous records. It does not delete or rewrite schedule
+activity history. The actual `ScheduleActivity` model remains separate Sprint 2 work.
+Membership removal now triggers the REQ-13 notification email.
+
+Manual checks: cancel removal, remove an enrolled advisor, refresh, repeat the lookup,
+attempt repeat removal (409), try invalid IDs or extra body fields (400), missing or
+non-Advisor accounts (404), and a non-Coordinator session (403). Compare the advisor's
+account and assigned students before/after: only membership and removal time should change.
+The **Remove advisor (REQ-12)** Postman folder uses advisor4 and adds it back at the end;
+membership dates change when running this folder against your own demo database.
+
+Run removal HTTP tests with
+`node --test server/src/routes/advisor.remove.routes.test.js`; the existing advisor service
+and validator test files cover removal as well as addition. These tests use in-memory
+accounts with mocked database operations and never connect to MongoDB or send email.
+
+## Advisor membership emails (REQ-13)
+
+Adding or removing an advisor sends the corresponding email to the advisor's existing
+GUC address through the shared `sendEmail` utility. The email includes their full name,
+the membership change, and advice to contact the Coordinator with questions. It contains
+no passwords, OTPs, or student records. Rejected or duplicate membership actions send no email.
+
+The add/remove API responses keep `{ data: advisor, message }`. The message reports both
+the saved membership change and the email outcome. The Coordinator sees it in a toast and
+a dismissible notice on the Advisors page. If SMTP is unavailable or sending fails, membership
+remains saved and the message explicitly states that the email was not sent. Sending an email
+and updating MongoDB are separate operations; this feature has no persistent retry queue.
+
+To test actual receipt, configure the existing SMTP settings and `EMAIL_OVERRIDE_TO` in
+your local environment, then restart the server. Log in as the Coordinator, add advisor4
+(or remove and add back if already enrolled), and inspect the override inbox. The subject
+contains the intended GUC recipient. Remove the same advisor and verify the second email
+describes removal. With no SMTP configured, the shared utility prints a development preview
+and the page says the email was not sent; that preview does not prove inbox delivery.
+
+Run isolated email tests with
+`node --test server/src/emails/advisorMembershipEmail.test.js server/src/services/advisorMembership.service.test.js server/src/services/advisorEmailDelivery.test.js`.
+They cover both changes, escaped names, delivery success/failure, duplicate suppression,
+and override routing using a fake transport. They never contact SMTP or MongoDB.
+The **Advisor membership emails (REQ-13)** Postman folder triggers real add/remove actions
+and may send emails when your local SMTP is configured. Verify receipt separately in the inbox.
+
 ## Academic terms (REQ-16, REQ-17)
 
 Log in as `admin.demo@guc.edu.eg`, open **Academic terms**, and select **Create term**.
@@ -240,3 +357,28 @@ client/src   theme · motion · components (layout, common) · features/<slice> 
 ```
 
 In development, the **Design system** page (`/design-system`, in the sidebar) shows every shared component with copy-paste examples.
+
+## Advisor assignment — REQ-14 and REQ-15
+
+REQ-13 also provides an independent [Advisor email Inbox](docs/REQ-13-inbox.md): automatic
+received emails for Coordinator add/remove actions, stored in MongoDB and accessible through
+the Advisor sidebar. Existing SMTP and REQ-5 Notifications remain separate.
+
+The Coordinator can open **Students**, select an Advising Student, and choose **Assign Advisor**
+or **Reassign Advisor**. The dialog lists existing Advisors in the advising system with their
+names and GUC emails. `POST /api/students/:id/assign-advisor` accepts only `{ "advisorId": "..." }`.
+Only Coordinators can perform this action; Normal Students and Advisors outside the advising
+system are rejected. Assignment changes only `studentProfile.assignedAdvisor`, preserving
+existing schedules, requests, plans, academic records and previous activity records.
+
+For REQ-15, log in as that Advising Student and open **My Profile** from the avatar menu.
+The existing own-profile page and `GET /api/users/me` show the assigned Advisor's full name
+and GUC email. Reassign as Coordinator, then reload the student's profile to verify the change.
+Normal Students' profile behavior is unchanged. No new model, field, dependency or seed is needed.
+This feature does not create a new historical assignment timeline; existing activity records
+remain untouched.
+
+Automated checks: `node --test server/src/routes/advisorAssignment.routes.test.js` tests role
+restrictions, input validation, assignment eligibility, reassignment, preservation of other
+stored user fields, and the student's own-profile response without a live database or SMTP.
+Postman requests are in `docs/postman/REQ-14-15.postman_collection.json`.

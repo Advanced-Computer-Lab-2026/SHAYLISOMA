@@ -1,0 +1,25 @@
+{
+  "info": {
+    "name": "Advisa REQ-13 Advisor Inbox",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Use existing authentication and advisor add/remove requests first. Then log in as the recipient Advisor. Inbox requires an active Advisor account, including after removal from the advising system."
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5000/api" },
+    { "key": "emailId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "REQ-13 List own received emails",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/advisor-emails?page=1&limit=20"
+      }
+    },
+    {
+      "name": "REQ-13 Read own email",
+      "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/advisor-emails/{{emailId}}" }
+    }
+  ]
+}

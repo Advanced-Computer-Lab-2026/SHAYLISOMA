@@ -5,6 +5,7 @@ import { notificationsSeeder } from './data/notifications.js';
 import { usersSeeder } from './data/users.js';
 import { academicTermsSeeder } from './data/academicTerms.js';
 import { walletTransactionsSeeder } from './data/walletTransactions.js';
+import { advisorEmailsSeeder } from './data/advisorEmails.js';
 
 export const seeders = [
   usersSeeder, // Person 1 — staff accounts + demo students
@@ -16,4 +17,5 @@ export const seeders = [
   // courseResultsSeeder,   // Person 10
   notificationsSeeder, // Person 2 — Req 5
   walletTransactionsSeeder, // Person 2 — Req 89
+  advisorEmailsSeeder, // Person 4 — REQ-13
 ];

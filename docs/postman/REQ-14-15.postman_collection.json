@@ -1,0 +1,27 @@
+{
+  "info": {
+    "name": "Advisa REQ-14 and REQ-15",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Log in through the existing auth collection first. Assign as Coordinator, then log in as the selected Advising Student to read their own profile. Set studentId and advisorId to existing MongoDB IDs."
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5000/api" },
+    { "key": "studentId", "value": "" },
+    { "key": "advisorId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "REQ-14 Assign or reassign Advisor (Coordinator)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseUrl}}/students/{{studentId}}/assign-advisor",
+        "body": { "mode": "raw", "raw": "{\n  \"advisorId\": \"{{advisorId}}\"\n}" }
+      }
+    },
+    {
+      "name": "REQ-15 View my assigned Advisor (Advising Student)",
+      "request": { "method": "GET", "header": [], "url": "{{baseUrl}}/users/me" }
+    }
+  ]
+}
