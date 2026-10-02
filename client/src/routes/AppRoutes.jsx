@@ -7,6 +7,11 @@ import ForgotPasswordPage from '../features/auth/pages/ForgotPasswordPage';
 import LoginPage from '../features/auth/pages/LoginPage';
 import ResetPasswordPage from '../features/auth/pages/ResetPasswordPage';
 import HomePage from '../features/home/pages/HomePage';
+import AcademicTermsPage from '../features/academicTerms/pages/AcademicTermsPage';
+import CreateCoursePage from '../features/courses/pages/CreateCoursePage';
+import CourseCatalogPage from '../features/courses/pages/CourseCatalogPage';
+import CourseDetailsPage from '../features/courses/pages/CourseDetailsPage';
+import EditCoursePage from '../features/courses/pages/EditCoursePage';
 import NotificationsPage from '../features/notifications/pages/NotificationsPage';
 import ProfilePage from '../features/profile/pages/ProfilePage';
 import StudentsPage from '../features/students/pages/StudentsPage';
@@ -55,6 +60,14 @@ export default function AppRoutes() {
           </Route>
 
           {/* Persons 4–10: add your block here */}
+          {/* Person 5 — REQ-16 */}
+          <Route element={<ProtectedRoute roles={[ROLES.ADMIN]} />}>
+            <Route path="/academic-terms" element={<AcademicTermsPage />} />
+            <Route path="/courses/new" element={<CreateCoursePage />} />
+            <Route path="/courses" element={<CourseCatalogPage />} />
+            <Route path="/courses/:id" element={<CourseDetailsPage />} />
+            <Route path="/courses/:id/edit" element={<EditCoursePage />} />
+          </Route>
 
           {import.meta.env.DEV && <Route path="/design-system" element={<DesignSystemPage />} />}
           <Route path="*" element={<NotFoundPage />} />

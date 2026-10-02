@@ -2,6 +2,8 @@
 // Icons: @mui/icons-material "Rounded" variants only, imported by path (faster dev server).
 import AccountBalanceWalletRounded from '@mui/icons-material/AccountBalanceWalletRounded';
 import HomeRounded from '@mui/icons-material/HomeRounded';
+import EventRounded from '@mui/icons-material/EventRounded';
+import MenuBookRounded from '@mui/icons-material/MenuBookRounded';
 import PaletteRounded from '@mui/icons-material/PaletteRounded';
 import { ROLES, STUDENT_TYPES } from './enums';
 
@@ -13,8 +15,8 @@ export const NAVIGATION = {
   [ROLES.ADMIN]: [
     { label: 'Home', path: '/', icon: HomeRounded },
     // { label: 'Students', path: '/students', icon: GroupsRounded },            // Person 3
-    // { label: 'Academic terms', path: '/academic-terms', icon: EventRounded },  // Person 5
-    // { label: 'Course catalogue', path: '/courses', icon: MenuBookRounded },    // Person 5
+    { label: 'Academic terms', path: '/academic-terms', icon: EventRounded }, // Person 5 — REQ-16
+    { label: 'Course catalogue', path: '/courses', icon: MenuBookRounded }, // Person 5 — REQ-19
     // { label: 'Course offerings', path: '/course-offerings', icon: ViewModuleRounded }, // Person 6
   ],
   [ROLES.COORDINATOR]: [

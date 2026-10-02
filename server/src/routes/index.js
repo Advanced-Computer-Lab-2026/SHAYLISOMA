@@ -3,6 +3,8 @@
 import { Router } from 'express';
 import mongoose from 'mongoose';
 import authRoutes from './auth.routes.js';
+import academicTermRoutes from './academicTerm.routes.js';
+import courseRoutes from './course.routes.js';
 import notificationRoutes from './notification.routes.js';
 import studentRoutes from './student.routes.js';
 import userRoutes from './user.routes.js';
@@ -20,8 +22,8 @@ router.use('/students', studentRoutes); // Person 3 — Reqs 6–9
 router.use('/users', userRoutes); // Persons 2, 3, 4
 router.use('/notifications', notificationRoutes); // Person 2 — Req 5
 router.use('/wallet', walletRoutes); // Person 2 — Req 89
-// router.use('/academic-terms', academicTermRoutes);      // Person 5
-// router.use('/courses', courseRoutes);                   // Person 5
+router.use('/academic-terms', academicTermRoutes); // Person 5 — REQ-16
+router.use('/courses', courseRoutes); // Person 5 — REQ-18
 // router.use('/course-offerings', courseOfferingRoutes);  // Person 6
 // router.use('/schedule-templates', scheduleTemplateRoutes); // Person 7
 // router.use('/schedules', scheduleRoutes);               // Persons 7, 8
