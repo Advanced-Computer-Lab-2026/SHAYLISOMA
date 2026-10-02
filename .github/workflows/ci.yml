@@ -1,0 +1,51 @@
+# Runs on every pull request (and on main after a merge). A red ❌ on a PR means: don't merge yet.
+# Same commands you can run locally from the repo root before opening a PR.
+name: PR checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# A newer push to the same PR cancels the older, now-outdated run
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Lint, build, server loads
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Lint (npm run lint)
+        run: npm run lint
+
+      - name: Build the client (npm run build)
+        run: npm run build
+
+      # Imports every route, controller, service and model, so a broken import or typo in
+      # server code fails here instead of crashing a teammate's `npm run dev`.
+      # Fake env values: nothing connects to a database.
+      - name: Server code loads
+        working-directory: server
+        env:
+          MONGO_URI: mongodb://127.0.0.1:1/ci
+          JWT_SECRET: ci-only-secret-that-is-at-least-32-chars
+        run: |
+          node --input-type=module -e "
+            const { createApp } = await import('./src/app.js');
+            createApp();
+            await import('./src/seed/seeders.js');
+            console.log('server code loads');
+          "
