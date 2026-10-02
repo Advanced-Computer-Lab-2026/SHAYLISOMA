@@ -1,6 +1,4 @@
-import MailOutlineRounded from '@mui/icons-material/MailOutlineRounded';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
 import Card from '@mui/material/Card';
 import Typography from '@mui/material/Typography';
 import { motion } from 'motion/react';
@@ -75,7 +73,7 @@ function studentItems(student) {
 /** Card of label / value rows that tint white and nudge right on hover. */
 function RowsCard({ title, items, delay }) {
   return (
-    <FadeIn variant="word" delay={delay} sx={{ display: 'flex' }}>
+    <FadeIn variant="word" delay={delay} sx={{ display: 'flex', height: '100%' }}>
       <Card sx={{ p: 1, flex: 1 }}>
         <Typography variant="h6" component="h2" sx={{ px: 1.75, pt: 1.5, pb: 1 }}>
           {title}
@@ -133,7 +131,6 @@ export default function ProfilePage() {
         ['Role', roleLabel],
         ['Faculty', 'MET'],
       ];
-  const advisor = student?.studentType === STUDENT_TYPES.ADVISING ? student.assignedAdvisor : null;
 
   return (
     <PageLayout
@@ -256,65 +253,15 @@ export default function ProfilePage() {
               alignItems: 'stretch',
             }}
           >
-            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2.5, minWidth: 0 }}>
-              <RowsCard
-                title="Account"
-                delay={0.2}
-                items={[
-                  { label: 'Full name', value: profile.fullName },
-                  { label: 'GUC email', value: mono(profile.email) },
-                  { label: 'Role', value: labelFor(profile.role) },
-                ]}
-              />
-              <FadeIn variant="word" delay={0.35} sx={{ display: 'flex', flex: 1 }}>
-                <Card
-                  sx={{
-                    flex: 1,
-                    p: 2.75,
-                    display: 'flex',
-                    // Centred in the card even when it stretches to match Student details
-                    alignItems: 'center',
-                  }}
-                >
-                  <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.75 }}>
-                    <Box
-                      sx={{
-                        width: 40,
-                        height: 40,
-                        flex: 'none',
-                        borderRadius: '12px',
-                        display: 'grid',
-                        placeItems: 'center',
-                        color: 'accent.600',
-                        background:
-                          'linear-gradient(140deg, rgba(10,132,255,.18), rgba(125,92,246,.14))',
-                      }}
-                    >
-                      <MailOutlineRounded sx={{ fontSize: 20 }} />
-                    </Box>
-                    <Box sx={{ minWidth: 0 }}>
-                      <Typography variant="h6" component="h2">
-                        Something not right?
-                      </Typography>
-                      <Typography sx={{ fontSize: 13, color: 'text.secondary', mt: 0.5 }}>
-                        Your details come from university records. The administrator can correct
-                        them.
-                      </Typography>
-                      {advisor?.email && (
-                        <Button
-                          variant="outlined"
-                          href={`mailto:${advisor.email}`}
-                          startIcon={<MailOutlineRounded sx={{ fontSize: 16 }} />}
-                          sx={{ mt: 2 }}
-                        >
-                          Email my advisor
-                        </Button>
-                      )}
-                    </Box>
-                  </Box>
-                </Card>
-              </FadeIn>
-            </Box>
+            <RowsCard
+              title="Account"
+              delay={0.2}
+              items={[
+                { label: 'Full name', value: profile.fullName },
+                { label: 'GUC email', value: mono(profile.email) },
+                { label: 'Role', value: labelFor(profile.role) },
+              ]}
+            />
             {student && (
               <RowsCard title="Student details" delay={0.32} items={studentItems(student)} />
             )}
