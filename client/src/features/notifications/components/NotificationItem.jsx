@@ -21,8 +21,8 @@ export default function NotificationItem({ notification, onOpen, onMarkAsRead, b
         gap: 1.5,
         px: compact ? 2 : 2.5,
         py: compact ? 1.5 : 2,
-        bgcolor: isRead ? 'transparent' : 'accent.50',
         transition: 'background-color 200ms',
+        '&:hover': { bgcolor: 'rgba(255,255,255,.6)' },
       }}
     >
       {/* A div, not a <button>: a button may not contain paragraphs */}
@@ -49,11 +49,11 @@ export default function NotificationItem({ notification, onOpen, onMarkAsRead, b
             mt: 0.9,
             borderRadius: '50%',
             flexShrink: 0,
-            bgcolor: isRead ? 'transparent' : 'accent.main',
+            bgcolor: isRead ? 'transparent' : 'accent.500',
           }}
         />
         <Box sx={{ minWidth: 0 }}>
-          <Typography variant="body2" sx={{ fontWeight: isRead ? 500 : 700 }}>
+          <Typography sx={{ fontSize: 14, fontWeight: isRead ? 400 : 600 }}>
             {!isRead && (
               <Box component="span" sx={visuallyHidden}>
                 Unread:{' '}

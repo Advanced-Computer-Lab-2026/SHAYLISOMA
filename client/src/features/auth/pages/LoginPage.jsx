@@ -1,24 +1,22 @@
 import CheckRounded from '@mui/icons-material/CheckRounded';
-import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import CircularProgress from '@mui/material/CircularProgress';
-import Collapse from '@mui/material/Collapse';
 import Link from '@mui/material/Link';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { AnimatePresence, motion } from 'motion/react';
 import { useRef, useState } from 'react';
 import { Navigate, Link as RouterLink, useLocation, useNavigate } from 'react-router-dom';
-import GradientText from '../../../components/common/GradientText';
 import AuthLayout from '../../../components/layout/AuthLayout';
 import { isGucEmail } from '../../../constants/app';
 import { useAuth } from '../../../hooks/useAuth';
 import { useDocumentTitle } from '../../../hooks/useDocumentTitle';
 import { useToast } from '../../../hooks/useToast';
-import { FadeIn, RevealText, duration, useShake } from '../../../motion';
-import { labelAbove } from '../../../theme/fieldProps';
+import { duration, ease, useShake } from '../../../motion';
+import { palette } from '../../../theme/tokens';
 import DemoAccounts from '../components/DemoAccounts';
+import LoginShowcase from '../components/LoginShowcase';
 import PasswordField from '../components/PasswordField';
 
 function validate({ email, password }) {
@@ -29,6 +27,39 @@ function validate({ email, password }) {
   if (!password) errors.password = 'Enter your password';
   return errors;
 }
+
+const word = (delay) => ({
+  initial: { opacity: 0, y: 18, filter: 'blur(8px)' },
+  animate: { opacity: 1, y: 0, filter: 'blur(0px)', transitionEnd: { filter: 'none' } },
+  transition: { duration: 0.8, ease: ease.standard, delay },
+});
+
+// "Advising," then "simplified." rising out of a blur, one after the other
+const headline = (
+  <Typography
+    component="h1"
+    sx={{
+      fontSize: 28,
+      fontWeight: 600,
+      letterSpacing: '-0.03em',
+      lineHeight: 1.1,
+      display: 'flex',
+      gap: 1,
+      justifyContent: 'center',
+    }}
+  >
+    <Box component={motion.span} {...word(0.2)} sx={{ display: 'inline-block' }}>
+      Advising,
+    </Box>
+    <Box
+      component={motion.span}
+      {...word(0.35)}
+      sx={{ display: 'inline-block', color: palette.text.muted }}
+    >
+      simplified.
+    </Box>
+  </Typography>
+);
 
 // REQ-1: log in with GUC email and password (no sign-up; inactive accounts are refused)
 export default function LoginPage() {
@@ -45,6 +76,8 @@ export default function LoginPage() {
   const [fieldErrors, setFieldErrors] = useState({});
   const [formError, setFormError] = useState('');
   const [phase, setPhase] = useState('idle'); // idle | submitting | success
+  const [exiting, setExiting] = useState(false);
+  const [firstName, setFirstName] = useState('');
 
   const redirectTo = location.state?.from?.pathname ?? '/';
 
@@ -54,10 +87,12 @@ export default function LoginPage() {
   const handleChange = (field) => (event) => {
     setValues((prev) => ({ ...prev, [field]: event.target.value }));
     if (fieldErrors[field]) setFieldErrors((prev) => ({ ...prev, [field]: undefined }));
+    if (formError) setFormError('');
   };
 
   const handleSubmit = async (event) => {
     event.preventDefault();
+    if (phase !== 'idle') return;
     const errors = validate(values);
     setFieldErrors(errors);
     setFormError('');
@@ -69,9 +104,12 @@ export default function LoginPage() {
     setPhase('submitting');
     try {
       const user = await login(values.email.trim(), values.password);
+      setFirstName(user.firstName ?? user.fullName?.split(' ')[0] ?? '');
       setPhase('success');
       toast.success(`Welcome back, ${user.firstName ?? user.fullName}`);
-      setTimeout(() => navigate(redirectTo, { replace: true }), 650); // let the ✓ and the logo land
+      // Let the ✓, the logo and the timetable land, then fade the page out and go
+      setTimeout(() => setExiting(true), 1300);
+      setTimeout(() => navigate(redirectTo, { replace: true }), 1900);
     } catch (error) {
       setPhase('idle');
       setFieldErrors(error.fieldErrors ?? {});
@@ -81,66 +119,101 @@ export default function LoginPage() {
   };
 
   const busy = phase !== 'idle';
+  const typed = values.email.length + values.password.length;
+  const label =
+    phase === 'submitting'
+      ? 'Logging in…'
+      : phase === 'success'
+        ? `Welcome, ${firstName}`
+        : 'Log in';
 
   return (
     <AuthLayout
-      corner={
+      headline={headline}
+      exiting={exiting}
+      // The logo reacts: a cell lights per keystroke, it turns while logging in and fills on success
+      mark={{
+        pulse: typed,
+        state: phase === 'success' ? 'done' : phase === 'submitting' ? 'busy' : 'idle',
+      }}
+      aside={<LoginShowcase typed={typed} solved={busy} />}
+      below={
         import.meta.env.DEV && (
           <DemoAccounts
             onPick={(email, password) => {
               setValues({ email, password });
               setFieldErrors({});
               setFormError('');
-              requestAnimationFrame(() => submitRef.current?.focus()); // after the menu closes
+              submitRef.current?.focus();
             }}
           />
         )
       }
-      // The logo reacts: a cell flashes on every keystroke, all cells light up on success
-      mark={{
-        pulse: values.email.length + values.password.length,
-        celebrate: phase === 'success',
-      }}
     >
-      <FadeIn>
-        <Typography variant="h4" component="h1">
-          <RevealText delay={0.2}>
-            Advising, <GradientText>simplified.</GradientText>
-          </RevealText>
-        </Typography>
-        <Typography sx={{ color: 'text.secondary', mt: 1, mb: 3 }}>
-          Log in with your GUC email to see your schedule, requests and advising status.
-        </Typography>
-      </FadeIn>
+      <Box
+        ref={scope}
+        component="form"
+        onSubmit={handleSubmit}
+        noValidate
+        sx={{ display: 'flex', flexDirection: 'column', gap: 1.75 }}
+      >
+        <Box sx={{ mb: 0.75 }}>
+          <Typography sx={{ fontSize: 20, fontWeight: 600, letterSpacing: '-0.02em' }}>
+            Log in
+          </Typography>
+          <Typography sx={{ color: 'text.secondary', mt: 0.5 }}>
+            Use your GUC email. Accounts come from the university.
+          </Typography>
+        </Box>
 
-      <FadeIn delay={0.08}>
-        <Box ref={scope} component="form" onSubmit={handleSubmit} noValidate>
-          <Collapse in={Boolean(formError)} unmountOnExit>
-            <Alert severity="error" role="alert" sx={{ mb: 2.5 }}>
-              {formError}
-            </Alert>
-          </Collapse>
+        <TextField
+          label="GUC email"
+          type="email"
+          name="email"
+          autoComplete="username"
+          autoFocus={!values.email}
+          fullWidth
+          value={values.email}
+          onChange={handleChange('email')}
+          error={Boolean(fieldErrors.email)}
+          helperText={fieldErrors.email}
+          disabled={busy}
+          placeholder="name@student.guc.edu.eg"
+          slotProps={{ formHelperText: { sx: { minHeight: 0 } } }}
+        />
 
-          <TextField
-            {...labelAbove}
-            label="GUC email"
-            type="email"
-            name="email"
-            autoComplete="username"
-            autoFocus={!values.email}
-            fullWidth
-            value={values.email}
-            onChange={handleChange('email')}
-            error={Boolean(fieldErrors.email)}
-            helperText={fieldErrors.email}
-            disabled={busy}
-            placeholder="name@student.guc.edu.eg"
-            sx={{ mb: 2.25 }}
-          />
-
+        <Box>
+          <Box
+            sx={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'baseline',
+              mb: 0.75,
+            }}
+          >
+            <Typography
+              component="label"
+              htmlFor="login-password"
+              sx={{
+                fontSize: 12,
+                fontWeight: 500,
+                color: fieldErrors.password ? 'error.main' : 'text.secondary',
+              }}
+            >
+              Password
+            </Typography>
+            {/* REQ-2 */}
+            <Link
+              component={RouterLink}
+              to="/forgot-password"
+              state={{ email: values.email.trim() }}
+              sx={{ fontSize: 12 }}
+            >
+              Forgot?
+            </Link>
+          </Box>
           <PasswordField
-            {...labelAbove}
-            label="Password"
+            id="login-password"
             name="password"
             autoComplete="current-password"
             autoFocus={Boolean(values.email)}
@@ -150,59 +223,69 @@ export default function LoginPage() {
             error={Boolean(fieldErrors.password)}
             helperText={fieldErrors.password}
             disabled={busy}
+            slotProps={{ formHelperText: { sx: { minHeight: 0 } } }}
           />
-          {/* REQ-2 */}
-          <Box sx={{ display: 'flex', justifyContent: 'flex-end', mt: 1.25 }}>
-            <Link
-              component={RouterLink}
-              to="/forgot-password"
-              state={{ email: values.email.trim() }}
-              variant="body2"
-            >
-              Forgot password?
-            </Link>
-          </Box>
-
-          <Button
-            ref={submitRef}
-            type="submit"
-            variant="contained"
-            size="large"
-            fullWidth
-            disabled={phase === 'submitting'}
-            color={phase === 'success' ? 'success' : 'primary'}
-            sx={{ mt: 2.25, pointerEvents: busy ? 'none' : 'auto' }}
-          >
-            <AnimatePresence mode="wait" initial={false}>
-              <Box
-                key={phase}
-                component={motion.span}
-                initial={{ opacity: 0, y: 6 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -6 }}
-                transition={{ duration: duration.fast }}
-                sx={{ display: 'inline-flex', alignItems: 'center', gap: 1 }}
-              >
-                {phase === 'submitting' && <CircularProgress size={18} color="inherit" />}
-                {phase === 'success' && <CheckRounded fontSize="small" />}
-                {phase === 'idle' && 'Log in'}
-                {phase === 'submitting' && 'Logging in…'}
-                {phase === 'success' && 'Welcome!'}
-              </Box>
-            </AnimatePresence>
-          </Button>
         </Box>
-      </FadeIn>
 
-      <FadeIn delay={0.16}>
-        <Typography
-          variant="overline"
-          component="p"
-          sx={{ color: 'text.secondary', mt: 2.75, textAlign: 'center', lineHeight: 1.4 }}
+        <AnimatePresence initial={false}>
+          {formError && (
+            <Typography
+              component={motion.p}
+              role="alert"
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: 'auto' }}
+              exit={{ opacity: 0, height: 0 }}
+              transition={{ duration: duration.fast }}
+              sx={{ m: 0, fontSize: 13, color: 'error.main' }}
+            >
+              {formError}
+            </Typography>
+          )}
+        </AnimatePresence>
+
+        <Button
+          ref={submitRef}
+          type="submit"
+          variant="contained"
+          size="large"
+          fullWidth
+          color={phase === 'success' ? 'success' : 'primary'}
+          aria-busy={phase === 'submitting'}
+          sx={{
+            mt: 0.5,
+            minHeight: 46,
+            fontSize: 15,
+            pointerEvents: busy ? 'none' : 'auto',
+            transition: 'transform .15s, background-color .35s, box-shadow .35s',
+          }}
         >
-          No sign-up · Accounts come from the university
-        </Typography>
-      </FadeIn>
+          <AnimatePresence mode="wait" initial={false}>
+            <Box
+              key={phase}
+              component={motion.span}
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: duration.fast }}
+              sx={{ display: 'inline-flex', alignItems: 'center', gap: 1.25 }}
+            >
+              {phase === 'submitting' && <CircularProgress size={16} color="inherit" />}
+              {phase === 'success' && (
+                <Box
+                  component={motion.span}
+                  initial={{ scale: 0.4 }}
+                  animate={{ scale: 1 }}
+                  transition={{ duration: 0.4, ease: ease.overshoot }}
+                  sx={{ display: 'inline-flex' }}
+                >
+                  <CheckRounded sx={{ fontSize: 18 }} />
+                </Box>
+              )}
+              {label}
+            </Box>
+          </AnimatePresence>
+        </Button>
+      </Box>
     </AuthLayout>
   );
 }

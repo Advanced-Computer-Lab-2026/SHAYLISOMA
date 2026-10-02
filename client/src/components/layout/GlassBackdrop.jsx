@@ -53,8 +53,40 @@ const BLOBS = [
   },
 ];
 
-/** Fixed, behind everything (z-index 0). Put page content in a sibling with z-index 1. */
-export default function GlassBackdrop({ blobs = BLOBS }) {
+// The login page: three softer blobs
+const LOGIN_BLOBS = [
+  {
+    size: 420,
+    color: '80,140,255',
+    alpha: 0.45,
+    pos: { left: '8%', top: '6%' },
+    anim: drift1,
+    secs: 24,
+  },
+  {
+    size: 380,
+    color: '180,110,255',
+    alpha: 0.38,
+    pos: { right: '6%', top: '30%' },
+    anim: drift2,
+    secs: 28,
+  },
+  {
+    size: 360,
+    color: '40,200,180',
+    alpha: 0.32,
+    pos: { left: '42%', bottom: '-6%' },
+    anim: drift3,
+    secs: 32,
+  },
+];
+
+/**
+ * Fixed, behind everything (z-index 0). Put page content in a sibling with z-index 1.
+ * `variant`: "app" (four blobs) or "login" (three).
+ */
+export default function GlassBackdrop({ variant = 'app' }) {
+  const blobs = variant === 'login' ? LOGIN_BLOBS : BLOBS;
   return (
     <Box
       aria-hidden
