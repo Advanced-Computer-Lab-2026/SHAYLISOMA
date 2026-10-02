@@ -19,3 +19,8 @@ Thumbs.db
 .vscode/*
 !.vscode/extensions.json
 .idea/
+
+# Claude Design sync tooling (local only)
+.design-sync/
+.ds-sync/
+ds-bundle/

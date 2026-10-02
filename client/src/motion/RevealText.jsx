@@ -4,11 +4,12 @@ import { Children, isValidElement } from 'react';
 import { duration, ease } from './tokens';
 
 const word = {
-  hidden: { opacity: 0, y: '0.35em', filter: 'blur(6px)' },
+  hidden: { opacity: 0, y: '0.45em', filter: 'blur(8px)' },
   visible: (index) => ({
     opacity: 1,
     y: 0,
     filter: 'blur(0px)',
+    transitionEnd: { filter: 'none' },
     transition: { duration: duration.slow + 0.1, ease: ease.standard, delay: index * 0.06 },
   }),
 };

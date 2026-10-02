@@ -9,6 +9,7 @@ import PaletteRounded from '@mui/icons-material/PaletteRounded';
 import ManageAccountsRounded from '@mui/icons-material/ManageAccountsRounded';
 import SupervisorAccountRounded from '@mui/icons-material/SupervisorAccountRounded';
 import MailOutlineRounded from '@mui/icons-material/MailOutlineRounded';
+import NotificationsNoneRounded from '@mui/icons-material/NotificationsNoneRounded';
 import { ROLES, STUDENT_TYPES } from './enums';
 
 /**
@@ -48,6 +49,16 @@ export const NAVIGATION = {
   ],
 };
 
+// Every role: REQ-5 notifications (the rail shows the live unread count on it)
+const COMMON_ITEMS = [
+  {
+    label: 'Notifications',
+    path: '/notifications',
+    icon: NotificationsNoneRounded,
+    badge: 'unread',
+  },
+];
+
 // Dev-only living style guide (never shown in a production build)
 const DEV_ITEMS = import.meta.env.DEV
   ? [{ label: 'Design system', path: '/design-system', icon: PaletteRounded, dev: true }]
@@ -59,6 +70,7 @@ export function getNavigation(user) {
   const studentType = user.studentProfile?.studentType;
   return [
     ...items.filter((item) => !item.studentTypes || item.studentTypes.includes(studentType)),
+    ...COMMON_ITEMS,
     ...DEV_ITEMS,
   ];
 }

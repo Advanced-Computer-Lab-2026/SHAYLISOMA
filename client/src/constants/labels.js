@@ -52,3 +52,9 @@ export function labelFor(value) {
 export function optionsFor(enumObject) {
   return Object.values(enumObject).map((value) => ({ value, label: labelFor(value) }));
 }
+
+/** How a user's role is shown: students as "Advising Student" / "Normal Student". */
+export function roleLabelOf(user) {
+  if (!user) return '—';
+  return user.role === 'STUDENT' ? labelFor(user.studentProfile?.studentType) : labelFor(user.role);
+}
