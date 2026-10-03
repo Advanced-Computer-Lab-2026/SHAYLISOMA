@@ -116,8 +116,11 @@ const CURRICULUM = {
 // A course listed under one semester but taken by another major in a different semester
 export const SEMESTER_OVERRIDES = { 'DMET 502': { [MAJORS.CS]: 7 } };
 
+// Req 60: "Humanities are German courses, Seminar, Introduction to Management and Project Management."
+const HUMANITIES = ['SEM 1001', 'MNGT 601', 'HUMA 1001'];
+
 // English and German, "usually assigned from semesters 1–4". The sheet gives total hours only.
-const LANGUAGES = [
+export const LANGUAGES = [
   ['SM 101', 'Scientific Methods', 2, 1],
   ['AS 102', 'English for Academic Purposes', 2, 1],
   ['CPS 402', 'Communication and Presentation Skills', 2, 4],
@@ -153,7 +156,7 @@ export const COURSES = [
       lectureHours,
       tutorialHours,
       labHours,
-      type: code.startsWith('HUMA') ? COURSE_TYPES.HUMA : COURSE_TYPES.CORE,
+      type: HUMANITIES.includes(code) ? COURSE_TYPES.HUMA : COURSE_TYPES.CORE,
       majors,
       recommendedSemester: Number(semester),
       offeringSeasons: BOTH_SEASONS,
@@ -167,7 +170,7 @@ export const COURSES = [
     lectureHours: hours,
     tutorialHours: 0,
     labHours: 0,
-    type: COURSE_TYPES.HUMA,
+    type: code.startsWith('DE ') ? COURSE_TYPES.HUMA : COURSE_TYPES.CORE, // German only (Req 60)
     majors: BOTH,
     recommendedSemester: semester,
     offeringSeasons: BOTH_SEASONS,

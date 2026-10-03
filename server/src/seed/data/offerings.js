@@ -11,7 +11,7 @@ import { Course } from '../../models/Course.js';
 import { Slot } from '../../models/Slot.js';
 import { COURSE_TYPES, DAYS, MAJORS, SLOT_TYPES } from '../../constants/enums.js';
 import { createOfferingSchema } from '../../validators/courseOffering.validators.js';
-import { COURSES, SEMESTER_OVERRIDES } from './courses.js';
+import { COURSES, LANGUAGES, SEMESTER_OVERRIDES } from './courses.js';
 
 export const GROUPS_PER_COHORT = 3; // study groups per major + semester
 const GROUP_SIZE = 25;
@@ -65,7 +65,8 @@ const ASSISTANTS = [
 ];
 
 const meetingsFor = (hours) => Math.ceil(hours / 2);
-const isLanguage = (course) => course.type === COURSE_TYPES.HUMA && !course.code.startsWith('HUMA');
+const LANGUAGE_CODES = new Set(LANGUAGES.map(([code]) => code));
+const isLanguage = (course) => LANGUAGE_CODES.has(course.code); // taught in small per-group classes
 const semesterFor = (course, major) =>
   SEMESTER_OVERRIDES[course.code]?.[major] ?? course.recommendedSemester;
 const groupKey = (major, semester, group) => `${major}${semester}-${group}`;

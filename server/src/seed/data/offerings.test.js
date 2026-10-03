@@ -31,6 +31,20 @@ test('Evaluation DB: every curriculum course, 10 electives and the language cour
     );
   }
   assert.equal(parsed.find((c) => c.code === 'DMET 502').creditHours, 6); // AGENTS.md §12
+  // Req 60: humanities are German courses, Seminar, Introduction to Management and Project Management
+  const humanities = parsed
+    .filter((c) => c.type === 'HUMA')
+    .map((c) => c.code)
+    .sort();
+  assert.deepEqual(humanities, [
+    'DE 101',
+    'DE 202',
+    'DE 303',
+    'DE 404',
+    'HUMA 1001',
+    'MNGT 601',
+    'SEM 1001',
+  ]);
   const codes = new Set(parsed.map((c) => c.code));
   for (const course of parsed) {
     for (const prerequisite of course.prerequisites)
