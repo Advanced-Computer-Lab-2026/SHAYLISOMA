@@ -21,6 +21,7 @@ test('Evaluation DB: every curriculum course, 10 electives and the language cour
     'DMET 502',
     'CSEN 1003',
     'DMET 1003',
+    'SEM 1001',
     'DE 404',
     'AS 102',
   ]) {

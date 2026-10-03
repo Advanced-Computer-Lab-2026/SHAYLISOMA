@@ -6,8 +6,8 @@
 // Sheet conventions used here:
 // - creditHours = the sheet's "Total Hours" (DMET 502 shows 0 in one place; 6 is correct, §12).
 // - "CHEMp/CHEMt 102" and "PHYSp/PHYSt 301" become CHEMP/CHEMT and PHYSP/PHYST (codes are upper case).
-// - Rows whose code is "xxxx" are placeholders, not courses: the 10 electives fill the
-//   "Elective I / II" rows, and the semester 10 "Seminar" has no course of its own.
+// - The sheet gives no code where it says "xxxx". The 10 electives (our own) fill the "Elective I / II"
+//   rows. The Seminar is a real course, so it gets the plain code SEM 1001 (the app needs one).
 // - Semester 8 is the bachelor project, so it has no courses.
 import { COURSE_TYPES, FACULTY, MAJORS, SEASONS } from '../../constants/enums.js';
 import { importCourses } from '../../services/courseImport.service.js';
@@ -103,6 +103,7 @@ const CURRICULUM = {
   ],
   10: [
     ['HUMA 1001', 'Project Management', 2, 2, 0, [], BOTH],
+    ['SEM 1001', 'Seminar', 2, 0, 0, [], BOTH],
     ['CSEN 1001', 'Computer and Network Security', 2, 2, 0, [], CS],
     ['CSEN 1002', 'Advanced Computer Lab', 0, 0, 4, [], CS],
     ['CSEN 1003', 'Compiler', 2, 2, 0, ['CSEN 502'], CS],
