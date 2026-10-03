@@ -11,6 +11,8 @@ import userRoutes from './user.routes.js';
 import walletRoutes from './wallet.routes.js';
 import advisorRoutes from './advisor.routes.js';
 import advisorEmailRoutes from './advisorEmail.routes.js';
+import courseOfferingRoutes from './courseOffering.routes.js';
+
 
 const router = Router();
 
@@ -28,7 +30,8 @@ router.use('/academic-terms', academicTermRoutes); // Person 5 — REQ-16
 router.use('/courses', courseRoutes); // Person 5 — REQ-18
 router.use('/advisors', advisorRoutes); // Person 4 — REQ-11
 router.use('/advisor-emails', advisorEmailRoutes); // Person 4 — REQ-13
-// router.use('/course-offerings', courseOfferingRoutes);  // Person 6
+
+router.use('/course-offerings', courseOfferingRoutes); // Person 6
 // router.use('/schedule-templates', scheduleTemplateRoutes); // Person 7
 // router.use('/schedules', scheduleRoutes);               // Persons 7, 8
 
