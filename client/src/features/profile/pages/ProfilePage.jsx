@@ -1,6 +1,4 @@
-import MailOutlineRounded from '@mui/icons-material/MailOutlineRounded';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
 import Card from '@mui/material/Card';
 import Typography from '@mui/material/Typography';
 import { motion } from 'motion/react';
@@ -73,44 +71,102 @@ function studentItems(student) {
 }
 
 /** Card of label / value rows that tint white and nudge right on hover. */
-function RowsCard({ title, items, delay }) {
+function RowsCard({ title, items, delay, columns = 1 }) {
   return (
-    <FadeIn variant="word" delay={delay} sx={{ display: 'flex' }}>
-      <Card sx={{ p: 1, flex: 1 }}>
+    <FadeIn variant="word" delay={delay}>
+      <Card sx={{ p: 1 }}>
         <Typography variant="h6" component="h2" sx={{ px: 1.75, pt: 1.5, pb: 1 }}>
           {title}
         </Typography>
-        {items.map((item, index) => (
-          <Box
-            key={item.label}
-            component={motion.div}
-            initial={{ opacity: 0, y: 6 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{
-              duration: duration.slow,
-              ease: ease.standard,
-              delay: delay + 0.12 + index * 0.045,
-            }}
-            sx={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              gap: 2,
-              px: 1.75,
-              py: 1.5,
-              borderRadius: '14px',
-              transition: 'background-color .2s, transform .2s',
-              '&:hover': { bgcolor: 'rgba(255,255,255,.75)', transform: 'translateX(2px)' },
-            }}
-          >
-            <Box component="span" sx={{ color: 'text.secondary' }}>
-              {item.label}
+        <Box
+          sx={{
+            display: 'grid',
+            gridTemplateColumns: { xs: '1fr', md: `repeat(${columns}, minmax(0, 1fr))` },
+            columnGap: 3,
+          }}
+        >
+          {items.map((item, index) => (
+            <Box
+              key={item.label}
+              component={motion.div}
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{
+                duration: duration.slow,
+                ease: ease.standard,
+                delay: delay + 0.12 + index * 0.045,
+              }}
+              sx={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                gap: 2,
+                px: 1.75,
+                py: 1.5,
+                borderRadius: '14px',
+                transition: 'background-color .2s, transform .2s',
+                '&:hover': { bgcolor: 'rgba(255,255,255,.75)', transform: 'translateX(2px)' },
+              }}
+            >
+              <Box component="span" sx={{ color: 'text.secondary' }}>
+                {item.label}
+              </Box>
+              <Box component="span" sx={{ fontWeight: 500, textAlign: 'right' }}>
+                {item.value ?? '—'}
+              </Box>
             </Box>
-            <Box component="span" sx={{ fontWeight: 500, textAlign: 'right' }}>
-              {item.value ?? '—'}
+          ))}
+        </Box>
+      </Card>
+    </FadeIn>
+  );
+}
+
+/** Account: name, GUC email and role side by side in one compact strip. */
+function AccountStrip({ items, delay }) {
+  return (
+    <FadeIn variant="word" delay={delay}>
+      <Card sx={{ p: 2.5, px: { xs: 2.5, md: 2.75 } }}>
+        <Typography variant="h6" component="h2" sx={{ mb: 1.75 }}>
+          Account
+        </Typography>
+        <Box
+          sx={{
+            display: 'grid',
+            gridTemplateColumns: { xs: '1fr', md: 'repeat(3, minmax(0, 1fr))' },
+            gap: { xs: 2, md: 3 },
+          }}
+        >
+          {items.map((item, index) => (
+            <Box
+              key={item.label}
+              component={motion.div}
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{
+                duration: duration.slow,
+                ease: ease.standard,
+                delay: delay + 0.12 + index * 0.06,
+              }}
+              sx={{ minWidth: 0 }}
+            >
+              <Typography sx={{ fontSize: 12, fontWeight: 500, color: 'text.disabled' }}>
+                {item.label}
+              </Typography>
+              <Box
+                sx={{
+                  mt: 0.5,
+                  fontWeight: 500,
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {item.value ?? '—'}
+              </Box>
             </Box>
-          </Box>
-        ))}
+          ))}
+        </Box>
       </Card>
     </FadeIn>
   );
@@ -133,7 +189,6 @@ export default function ProfilePage() {
         ['Role', roleLabel],
         ['Faculty', 'MET'],
       ];
-  const advisor = student?.studentType === STUDENT_TYPES.ADVISING ? student.assignedAdvisor : null;
 
   return (
     <PageLayout
@@ -248,70 +303,22 @@ export default function ProfilePage() {
             </Card>
           </FadeIn>
 
-          <Box
-            sx={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 360px), 1fr))',
-              gap: 2.5,
-              alignItems: 'stretch',
-            }}
-          >
-            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2.5, minWidth: 0 }}>
-              <RowsCard
-                title="Account"
-                delay={0.2}
-                items={[
-                  { label: 'Full name', value: profile.fullName },
-                  { label: 'GUC email', value: mono(profile.email) },
-                  { label: 'Role', value: labelFor(profile.role) },
-                ]}
-              />
-              <FadeIn variant="word" delay={0.35} sx={{ display: 'flex', flex: 1 }}>
-                <Card
-                  sx={{ flex: 1, p: 2.75, display: 'flex', flexDirection: 'column', gap: 1.75 }}
-                >
-                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-                    <Box
-                      sx={{
-                        width: 36,
-                        height: 36,
-                        flex: 'none',
-                        borderRadius: '12px',
-                        display: 'grid',
-                        placeItems: 'center',
-                        color: 'accent.600',
-                        background:
-                          'linear-gradient(140deg, rgba(10,132,255,.18), rgba(125,92,246,.14))',
-                      }}
-                    >
-                      <MailOutlineRounded sx={{ fontSize: 18 }} />
-                    </Box>
-                    <Box>
-                      <Typography variant="h6" component="h2">
-                        Something not right?
-                      </Typography>
-                      <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
-                        Your details come from university records. The administrator can correct
-                        them.
-                      </Typography>
-                    </Box>
-                  </Box>
-                  {advisor?.email && (
-                    <Button
-                      variant="outlined"
-                      href={`mailto:${advisor.email}`}
-                      sx={{ alignSelf: 'flex-start', mt: 'auto' }}
-                    >
-                      Email my advisor
-                    </Button>
-                  )}
-                </Card>
-              </FadeIn>
-            </Box>
-            {student && (
-              <RowsCard title="Student details" delay={0.32} items={studentItems(student)} />
-            )}
-          </Box>
+          <AccountStrip
+            delay={0.2}
+            items={[
+              { label: 'Full name', value: profile.fullName },
+              { label: 'GUC email', value: mono(profile.email) },
+              { label: 'Role', value: labelFor(profile.role) },
+            ]}
+          />
+          {student && (
+            <RowsCard
+              title="Student details"
+              delay={0.32}
+              columns={2}
+              items={studentItems(student)}
+            />
+          )}
         </Box>
       )}
     </PageLayout>

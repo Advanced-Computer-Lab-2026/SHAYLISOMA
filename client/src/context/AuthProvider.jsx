@@ -1,29 +1,42 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { setUnauthorizedHandler } from '../api/http';
+import { clearTabToken, getTabToken } from '../api/tabSession';
 import { authApi } from '../features/auth/api';
 import { useToast } from '../hooks/useToast';
 import { AuthContext } from './authContext';
 
 export default function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
-  const [status, setStatus] = useState('loading');
+  // Development: every tab is its own session, so a tab that hasn't logged in starts logged out
+  // instead of borrowing the shared cookie (see api/tabSession.js)
+  const [status, setStatus] = useState(() =>
+    import.meta.env.DEV && !getTabToken() ? 'anonymous' : 'loading',
+  );
+  // true after the user pressed Log out (vs. a session that ended by itself)
+  const [signedOut, setSignedOut] = useState(false);
   const statusRef = useRef(status);
   const toast = useToast();
 
-  const applyUser = useCallback((nextUser) => {
+  const applyUser = useCallback((nextUser, { byLogout = false } = {}) => {
     const nextStatus = nextUser ? 'authenticated' : 'anonymous';
     statusRef.current = nextStatus;
     setUser(nextUser);
     setStatus(nextStatus);
+    setSignedOut(byLogout);
   }, []);
 
   // Restore the session from the httpOnly cookie on first load
   useEffect(() => {
+    if (statusRef.current !== 'loading') return undefined; // nothing to restore in this tab
     let active = true;
     authApi
       .me()
       .then((me) => active && applyUser(me))
-      .catch(() => active && applyUser(null));
+      .catch(() => {
+        if (!active) return;
+        clearTabToken(); // a rejected tab session (expired, password changed) is useless now
+        applyUser(null);
+      });
     return () => {
       active = false;
     };
@@ -35,6 +48,7 @@ export default function AuthProvider({ children }) {
       if (statusRef.current === 'authenticated') {
         toast.info('Your session has ended. Please log in again.');
       }
+      clearTabToken();
       applyUser(null);
     });
     return () => setUnauthorizedHandler(null);
@@ -53,7 +67,8 @@ export default function AuthProvider({ children }) {
     try {
       await authApi.logout();
     } finally {
-      applyUser(null);
+      clearTabToken();
+      applyUser(null, { byLogout: true });
     }
   }, [applyUser]);
 
@@ -67,12 +82,13 @@ export default function AuthProvider({ children }) {
     () => ({
       user,
       status,
+      signedOut,
       isAuthenticated: status === 'authenticated',
       login,
       logout,
       refreshUser,
     }),
-    [user, status, login, logout, refreshUser],
+    [user, status, signedOut, login, logout, refreshUser],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

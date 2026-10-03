@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { getTabToken } from './tabSession';
 
 /** Every failed request becomes an ApiError: { status, message, errors: [{ field, message }] } */
 export class ApiError extends Error {
@@ -19,6 +20,13 @@ const http = axios.create({
   baseURL: '/api',
   withCredentials: true,
   timeout: 20000,
+});
+
+// Development: send this tab's own session (see tabSession.js); the cookie still goes along
+http.interceptors.request.use((config) => {
+  const token = getTabToken();
+  if (token) config.headers.Authorization = `Bearer ${token}`;
+  return config;
 });
 
 let handleUnauthorized = null;
