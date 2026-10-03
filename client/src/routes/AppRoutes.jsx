@@ -7,6 +7,8 @@ import ForgotPasswordPage from '../features/auth/pages/ForgotPasswordPage';
 import LoginPage from '../features/auth/pages/LoginPage';
 import ResetPasswordPage from '../features/auth/pages/ResetPasswordPage';
 import HomePage from '../features/home/pages/HomePage';
+import OfferingsPage from '../features/offerings/pages/OfferingsPage';
+import OfferingDetailsPage from '../features/offerings/pages/OfferingDetailsPage';
 import AcademicTermsPage from '../features/academicTerms/pages/AcademicTermsPage';
 import CreateCoursePage from '../features/courses/pages/CreateCoursePage';
 import CourseCatalogPage from '../features/courses/pages/CourseCatalogPage';
@@ -64,8 +66,12 @@ export default function AppRoutes() {
             <Route path="/students/:id" element={<StudentDetailsPage />} />
           </Route>
 
-          {/* Persons 4–10: add your block here */}
-          {/* Person 4 — REQ-10 */}
+          {/* Person 6 — Course offerings (REQ-23) */}
+          <Route element={<ProtectedRoute roles={[ROLES.ADMIN]} />}>
+            <Route path="/course-offerings" element={<OfferingsPage />} />
+            <Route path="/course-offerings/:id" element={<OfferingDetailsPage />} />
+          </Route>
+          {/* Person 5 — REQ-16 */}
           <Route element={<ProtectedRoute roles={[ROLES.ADMIN]} />}>
             <Route path="/users" element={<UsersPage />} />
             <Route path="/users/:id" element={<UserDetailsPage />} />
