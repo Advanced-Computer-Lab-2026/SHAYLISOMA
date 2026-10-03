@@ -1,11 +1,15 @@
+import { env } from '../config/env.js';
 import * as authService from '../services/auth.service.js';
 import { clearAuthCookie, setAuthCookie, signToken } from '../utils/token.js';
 
 // REQ-1
 export async function login(req, res) {
   const user = await authService.login(req.body);
-  setAuthCookie(res, signToken(user));
-  res.json({ data: { user }, message: `Welcome back, ${user.firstName}` });
+  const token = signToken(user);
+  setAuthCookie(res, token);
+  // Development only: the client keeps this per tab so each tab can hold its own account
+  const tabSession = env.isProduction ? {} : { tabToken: token };
+  res.json({ data: { user, ...tabSession }, message: `Welcome back, ${user.firstName}` });
 }
 
 // REQ-3

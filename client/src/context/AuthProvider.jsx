@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { setUnauthorizedHandler } from '../api/http';
+import { clearTabToken, getTabToken } from '../api/tabSession';
 import { authApi } from '../features/auth/api';
 import { useToast } from '../hooks/useToast';
 import { AuthContext } from './authContext';
@@ -22,11 +23,21 @@ export default function AuthProvider({ children }) {
 
   // Restore the session from the httpOnly cookie on first load
   useEffect(() => {
+    // Development: every tab is its own session, so a tab that hasn't logged in starts logged out
+    // instead of borrowing the shared cookie (see api/tabSession.js)
+    if (import.meta.env.DEV && !getTabToken()) {
+      applyUser(null);
+      return undefined;
+    }
     let active = true;
     authApi
       .me()
       .then((me) => active && applyUser(me))
-      .catch(() => active && applyUser(null));
+      .catch(() => {
+        if (!active) return;
+        clearTabToken(); // a rejected tab session (expired, password changed) is useless now
+        applyUser(null);
+      });
     return () => {
       active = false;
     };
@@ -38,6 +49,7 @@ export default function AuthProvider({ children }) {
       if (statusRef.current === 'authenticated') {
         toast.info('Your session has ended. Please log in again.');
       }
+      clearTabToken();
       applyUser(null);
     });
     return () => setUnauthorizedHandler(null);
@@ -56,6 +68,7 @@ export default function AuthProvider({ children }) {
     try {
       await authApi.logout();
     } finally {
+      clearTabToken();
       applyUser(null, { byLogout: true });
     }
   }, [applyUser]);

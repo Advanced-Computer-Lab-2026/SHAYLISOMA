@@ -3,31 +3,44 @@ import { AppError } from '../utils/AppError.js';
 import { clearAuthCookie, verifyToken } from '../utils/token.js';
 import { AUTH_COOKIE_NAME } from '../constants/rules.js';
 import { ROLES } from '../constants/enums.js';
+import { env } from '../config/env.js';
+
+// Development only: a browser tab can send its own session as `Authorization: Bearer <token>`,
+// so several accounts can be open in different tabs while testing. Production uses ONLY the
+// httpOnly cookie (a token readable by page scripts would be easier to steal).
+const tabToken = (req) => {
+  if (env.isProduction) return null;
+  const header = req.get('authorization') ?? '';
+  return header.startsWith('Bearer ') ? header.slice(7) : null;
+};
 
 /**
- * Requires a valid session cookie and loads the user into `req.user`.
+ * Requires a valid session (cookie, or a tab token in development) and loads `req.user`.
  * Deactivated accounts are rejected on EVERY request, not only at login (Req 1, Req 10).
  */
 export async function requireAuth(req, res, next) {
-  const token = req.cookies?.[AUTH_COOKIE_NAME];
+  const fromTab = tabToken(req);
+  const token = fromTab ?? req.cookies?.[AUTH_COOKIE_NAME];
   if (!token) throw new AppError(401, 'Please log in to continue');
+  // A bad tab token must not clear the shared cookie that other tabs may be using
+  const endSession = () => !fromTab && clearAuthCookie(res);
 
   let payload;
   try {
     payload = verifyToken(token);
   } catch {
-    clearAuthCookie(res);
+    endSession();
     throw new AppError(401, 'Your session has expired. Please log in again');
   }
 
   const user = await User.findById(payload.sub);
   if (!user || !user.isActive) {
-    clearAuthCookie(res);
+    endSession();
     throw new AppError(401, 'Your account is no longer active');
   }
   // REQ-2: a password reset bumps sessionVersion, which ends every session opened before it
   if ((payload.v ?? 0) !== (user.sessionVersion ?? 0)) {
-    clearAuthCookie(res);
+    endSession();
     throw new AppError(401, 'Your password was changed. Please log in again');
   }
 
