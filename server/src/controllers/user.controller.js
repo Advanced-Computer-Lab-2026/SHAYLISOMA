@@ -1,5 +1,4 @@
 import * as userService from '../services/user.service.js';
-import { clearAuthCookie } from '../utils/token.js';
 
 export async function listUsers(req, res) {
   res.json(await userService.listUsers(req.valid.query));
@@ -15,8 +14,6 @@ export async function activateUser(req, res) {
 }
 
 export async function deactivateUser(req, res) {
-  const user = await userService.setAccountActive(req.valid.params.id, false);
-  // REQ-10: self-deactivation ends this browser's session immediately.
-  if (String(user._id) === String(req.user._id)) clearAuthCookie(res);
+  const user = await userService.setAccountActive(req.valid.params.id, false, req.user._id);
   res.json({ data: user, message: 'User account deactivated' });
 }

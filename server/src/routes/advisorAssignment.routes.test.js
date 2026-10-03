@@ -52,12 +52,21 @@ test('REQ-14/15 assignment and own-profile HTTP flow without a live database', a
   const write = t.mock.method(User, 'findOneAndUpdate', (filter, update) => ({
     select: async (projection) => {
       assert.equal(projection, '_id');
-      assert.deepEqual(update, {
-        $set: { 'studentProfile.assignedAdvisor': update.$set['studentProfile.assignedAdvisor'] },
-      });
       const target = byId(filter._id);
       assert.equal(filter['studentProfile.assignedAdvisor'], target.studentProfile.assignedAdvisor);
+      if (target.studentProfile.advisorHistory?.length) {
+        assert.deepEqual(
+          filter['studentProfile.advisorHistory'],
+          target.studentProfile.advisorHistory,
+        );
+      } else {
+        assert.deepEqual(filter.$or, [
+          { 'studentProfile.advisorHistory': { $exists: false } },
+          { 'studentProfile.advisorHistory': [] },
+        ]);
+      }
       target.studentProfile.assignedAdvisor = update.$set['studentProfile.assignedAdvisor'];
+      target.studentProfile.advisorHistory = update.$set['studentProfile.advisorHistory'];
       return { _id: target._id };
     },
   }));
@@ -121,7 +130,7 @@ test('REQ-14/15 assignment and own-profile HTTP flow without a live database', a
     },
   );
   await t.test(
-    'assign and reassign update only the reference and appear in the student own profile',
+    'assign and reassign preserve history and appear in the student own profile',
     async () => {
       const original = structuredClone(accounts);
       for (const chosen of [advisor, replacement]) {
@@ -139,6 +148,7 @@ test('REQ-14/15 assignment and own-profile HTTP flow without a live database', a
       }
       const expected = structuredClone(original);
       expected[4].studentProfile.assignedAdvisor = replacement._id;
+      expected[4].studentProfile.advisorHistory = student.studentProfile.advisorHistory;
       assert.deepEqual(accounts, expected);
       assert.deepEqual(write.mock.calls[0].arguments[2], {
         returnDocument: 'after',

@@ -135,22 +135,50 @@ test('REQ-10 HTTP permissions, history preservation, and existing auth/profile r
     },
   );
 
-  await t.test(
-    'all role accounts can be changed; self-deactivation clears the cookie',
-    async () => {
-      for (const account of [coordinator, advisor]) {
-        assert.equal(
-          (await request(`/users/${account._id}/deactivate`, admin, 'POST', {})).status,
-          200,
-        );
-        assert.equal(
-          (await request(`/users/${account._id}/activate`, admin, 'POST', {})).status,
-          200,
-        );
-      }
-      const response = await request(`/users/${admin._id}/deactivate`, admin, 'POST', {});
-      assert.equal(response.status, 200);
-      assert.match(response.headers.get('set-cookie'), /token=;/);
-    },
-  );
+  await t.test('Coordinator and Advisor accounts can be deactivated and activated', async () => {
+    for (const account of [coordinator, advisor]) {
+      assert.equal(
+        (await request(`/users/${account._id}/deactivate`, admin, 'POST', {})).status,
+        200,
+      );
+      assert.equal(
+        (await request(`/users/${account._id}/activate`, admin, 'POST', {})).status,
+        200,
+      );
+    }
+  });
+
+  // REQ-10: another Administrator remains a valid target for Admin A.
+  await t.test('Admin A can deactivate a separate Admin B', async (t) => {
+    const adminB = User.hydrate({
+      _id: '000000000000000000000005',
+      fullName: 'Admin B',
+      email: 'admin-b@guc.edu.eg',
+      role: 'ADMIN',
+      isActive: true,
+      sessionVersion: 0,
+    });
+    accounts.set(String(adminB._id), adminB);
+    t.after(() => accounts.delete(String(adminB._id)));
+
+    const response = await request(`/users/${adminB._id}/deactivate`, admin, 'POST', {});
+    const result = await response.json();
+    assert.equal(response.status, 200);
+    assert.equal(result.message, 'User account deactivated');
+    assert.equal(result.data._id, String(adminB._id));
+    assert.equal(result.data.isActive, false);
+    assert.equal((await User.findById(adminB._id)).isActive, false);
+    assert.equal((await User.findById(admin._id)).isActive, true);
+  });
+
+  // REQ-10: the protection must reject only the authenticated Administrator's own account.
+  await t.test('Admin A cannot deactivate their own account', async () => {
+    const writesBefore = write.mock.callCount();
+    const response = await request(`/users/${admin._id}/deactivate`, admin, 'POST', {});
+    const result = await response.json();
+    assert.equal(response.status, 409);
+    assert.equal(result.message, "You can't deactivate your own account");
+    assert.equal((await User.findById(admin._id)).isActive, true);
+    assert.equal(write.mock.callCount(), writesBefore);
+  });
 });

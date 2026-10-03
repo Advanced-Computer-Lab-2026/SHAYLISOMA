@@ -19,7 +19,11 @@ export async function getUser(id) {
 }
 
 // REQ-10: a targeted atomic update preserves all profiles, schedules, and history.
-export async function setAccountActive(id, isActive) {
+export async function setAccountActive(id, isActive, actorId) {
+  // REQ-10: reject self-deactivation before any account data is changed.
+  if (!isActive && actorId && String(id) === String(actorId)) {
+    throw new AppError(409, "You can't deactivate your own account");
+  }
   const user = await User.findOneAndUpdate(
     { _id: id },
     { $set: { isActive } },
