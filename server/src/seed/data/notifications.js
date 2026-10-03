@@ -1,114 +1,470 @@
-// Owner: Person 2 (Req 5). Notifications for every seeded role so "view and mark as read" can be
-// demoed from any account. Links only point at pages that exist in Sprint 1.
+// Owner: Person 2 (Req 5). Notifications for every seeded account, written from each person's real
+// seeded state (student type, standing, workflow status, advisor, wallet), so "view and mark as
+// read" can be demoed from any account. Links only point at pages each role can open.
+import { STUDENT_TYPES } from '../../constants/enums.js';
 import { Notification } from '../../models/Notification.js';
+import { WALLET_HISTORIES } from './walletTransactions.js';
 
-const hoursAgo = (hours) => new Date(Date.now() - hours * 3600 * 1000);
+const HOUR = 3600 * 1000;
+const hoursAgo = (hours) => new Date(Date.now() - hours * HOUR);
+const money = (amount) => `EGP ${amount.toLocaleString('en-US')}`;
 
-// [title, message, type, link, hoursAgo, isRead]
-const forAdvisingStudent = (advisorName) => [
-  [
-    'Advisor assigned',
-    `${advisorName} is now your Advisor for Winter 2026/2027. You can see their contact details on your profile.`,
-    'ADVISOR_ASSIGNED',
-    '/profile',
-    2,
-    false,
-  ],
-  [
-    'Refund credited to your wallet',
-    'EGP 1,000 was refunded to your wallet for a cancelled extra hour.',
-    'WALLET_REFUND',
-    '/wallet',
-    26,
-    false,
-  ],
-  [
-    'Payment received',
-    'Your wallet payment of EGP 1,600 for 2 extra credit hours was successful.',
-    'PAYMENT_SUCCEEDED',
-    '/wallet',
-    288,
+// Row: { title, message, type, link?, hours (ago), read? }
+const row = (title, message, type, hours, { link = null, read = false } = {}) => ({
+  title,
+  message,
+  type,
+  link,
+  hours,
+  read,
+});
+
+// What a student hears about their workflow status (newer, still-relevant ones are unread)
+const ADVISING_STATUS = {
+  DRAFT: [
+    'Your Advisor started your schedule',
+    "Your Advisor is building your Winter 2026/2027 schedule. You'll be notified when it's ready to review.",
+    48,
     true,
   ],
-  [
-    'Welcome to Advisa',
-    'Your advising account is ready. Check your profile to confirm your details.',
-    'WELCOME',
-    '/profile',
-    600,
-    true,
-  ],
-];
-
-const forNormalStudent = () => [
-  [
-    'Schedule status updated',
-    'Your schedule status changed. Open your profile to see the latest status.',
-    'SCHEDULE_STATUS',
-    '/profile',
-    3,
+  READY_FOR_STUDENT_REVIEW: [
+    'Your schedule is ready for review',
+    'Your Advisor marked your schedule Ready for Student Review. Accept it or request a change.',
+    5,
     false,
   ],
-  [
-    'Swap window opens soon',
-    'Group-based schedule swaps for Winter 2026/2027 open next week.',
-    'SWAP_WINDOW',
-    null,
+  CHANGE_REQUEST_PENDING: [
+    'Change request sent',
+    "Your change request was sent to your Advisor. You'll be notified when they reply.",
+    14,
+    true,
+  ],
+  PENDING_APPROVAL: [
+    'Sent for coordinator approval',
+    "Your schedule needs the coordinator's approval. Nothing to do for now.",
+    8,
+    false,
+  ],
+  AWAITING_PAYMENT_CHOICE: [
+    'Choose how to pay for extra hours',
+    'Your schedule includes extra credit hours. Pay from your wallet or defer to the next installment.',
+    4,
+    false,
+  ],
+  DEFERRED_TO_NEXT_INSTALLMENT: [
+    'Payment deferred',
+    'Your extra credit hours will be charged with your next installment.',
     30,
+    true,
+  ],
+  READY_TO_PROCESS: [
+    'Your schedule was approved',
+    'Your schedule is approved and will be processed soon.',
+    10,
     false,
   ],
-  [
-    'Welcome to Advisa',
-    'Your student account is ready. Check your profile to confirm your details.',
-    'WELCOME',
-    '/profile',
-    120,
+  PROCESSED: [
+    'Your schedule is final',
+    'Your Winter 2026/2027 schedule was processed. You can view and download it.',
+    72,
     true,
   ],
+  REOPENED: [
+    'Your schedule was reopened',
+    'The coordinator reopened your schedule for rework. Your Advisor will update it.',
+    6,
+    false,
+  ],
+};
+const NORMAL_STATUS = {
+  NOT_STARTED: [
+    'Schedule groups coming soon',
+    'Your schedule group for Winter 2026/2027 will be published before teaching starts.',
+    36,
+    false,
+  ],
+  SCHEDULE_ASSIGNED: [
+    'Your schedule group is assigned',
+    'Your standard Winter 2026/2027 schedule is ready. Your profile shows the latest status.',
+    50,
+    true,
+  ],
+  SWAP_REQUEST_OPEN: [
+    'Swap request submitted',
+    "Your whole-schedule swap request is open. You'll be notified if a matching student accepts.",
+    12,
+    false,
+  ],
+  SWAP_COMPLETED: [
+    'Swap completed',
+    'Your schedule swap went through. Your new schedule group is now active.',
+    40,
+    true,
+  ],
+  SWAP_WITHDRAWN: [
+    'Swap request withdrawn',
+    'You withdrew your swap request. Your original schedule group stays.',
+    26,
+    true,
+  ],
+  SWAP_EXPIRED: [
+    'Swap request expired',
+    'No one accepted your swap request before the deadline. Your original schedule group stays.',
+    8,
+    false,
+  ],
+};
+const STILL_ADVISING = [
+  'NOT_STARTED',
+  'DRAFT',
+  'READY_FOR_STUDENT_REVIEW',
+  'CHANGE_REQUEST_PENDING',
+  'REOPENED',
 ];
+const CAN_STILL_SWAP = ['NOT_STARTED', 'SCHEDULE_ASSIGNED', 'SWAP_REQUEST_OPEN'];
 
-const forStaff = (roleNote) => [
-  ['Winter 2026/2027 is being set up', roleNote, 'TERM_SETUP', null, 5, false],
-  [
-    'Welcome to Advisa',
-    'Your staff account is ready. Check your profile to confirm your details.',
-    'WELCOME',
-    '/profile',
-    96,
-    true,
+function studentRows(student, advisor) {
+  const profile = student.studentProfile;
+  const advising = profile.studentType === STUDENT_TYPES.ADVISING;
+  const rows = [
+    row(
+      'Welcome to Advisa',
+      `Your ${advising ? 'advising' : 'student'} account is ready. Check your profile to confirm your details.`,
+      'WELCOME',
+      24 * 30,
+      { link: '/profile', read: true },
+    ),
+  ];
+  if (!student.isActive) return rows; // deactivated accounts can't log in to read more
+
+  if (advising && advisor) {
+    rows.push(
+      row(
+        'Advisor assigned',
+        `${advisor.fullName} is now your Advisor for Winter 2026/2027. Their name and GUC email are on your profile.`,
+        'ADVISOR_ASSIGNED',
+        24 * 6,
+        { link: '/profile', read: true },
+      ),
+    );
+  } else if (advising) {
+    rows.push(
+      row(
+        'Advisor not assigned yet',
+        "The coordinator will assign your Advisor soon. You'll get a notification when it happens.",
+        'ADVISOR_PENDING',
+        24 * 3,
+        { link: '/profile' },
+      ),
+    );
+  }
+
+  if (profile.academicStanding === 'PROBATION') {
+    rows.push(
+      row(
+        'Academic standing: Probation',
+        advising
+          ? 'You are on academic probation this term, so your credit-hour limit is lower. Your Advisor will plan your schedule with you.'
+          : 'You are on academic probation this term. Keep your credit-hour limit in mind when you request a swap.',
+        'ACADEMIC_STANDING',
+        24 * 10,
+        { link: '/profile', read: true },
+      ),
+    );
+  }
+
+  const status = (advising ? ADVISING_STATUS : NORMAL_STATUS)[profile.workflowStatus];
+  if (status) {
+    const [title, message, hours, read] = status;
+    rows.push(row(title, message, 'SCHEDULE_STATUS', hours, { link: '/profile', read }));
+  }
+
+  if (advising && STILL_ADVISING.includes(profile.workflowStatus)) {
+    rows.push(
+      row(
+        'Advising deadline: 12 Oct',
+        'Your schedule must be finalised by 12 Oct, 23:59. After that, changes go through the coordinator.',
+        'DEADLINE',
+        20,
+      ),
+    );
+  }
+  if (!advising && CAN_STILL_SWAP.includes(profile.workflowStatus)) {
+    rows.push(
+      row(
+        'Swap window open until 15 Oct',
+        'You can request a whole-schedule swap with a student taking the same courses until 15 Oct, 23:59.',
+        'SWAP_WINDOW',
+        30,
+      ),
+    );
+  }
+
+  // The latest two wallet movements (Advising Students with a wallet history)
+  const history = WALLET_HISTORIES[student.email] ?? [];
+  for (const [type, amount, reason, , days] of history.slice(-2)) {
+    const credit = type === 'CREDIT';
+    rows.push(
+      row(
+        credit ? 'Refund credited to your wallet' : 'Wallet payment successful',
+        `${money(amount)} was ${credit ? 'refunded to' : 'paid from'} your wallet: ${reason.charAt(0).toLowerCase()}${reason.slice(1)}.`,
+        credit ? 'WALLET_REFUND' : 'PAYMENT_SUCCEEDED',
+        days * 24,
+        { link: '/wallet', read: days > 2 },
+      ),
+    );
+  }
+  return rows;
+}
+
+// What an Advisor hears about each of their students' status
+const ADVISOR_NEWS = {
+  READY_FOR_STUDENT_REVIEW: (name) => [
+    `${name} is reviewing the schedule`,
+    `You marked ${name}'s schedule Ready for Student Review.`,
+    5,
   ],
-];
+  CHANGE_REQUEST_PENDING: (name) => [
+    `${name} requested a schedule change`,
+    `${name} asked for a change to the proposed schedule. Review it before the advising deadline.`,
+    14,
+  ],
+  PENDING_APPROVAL: (name) => [
+    `${name}'s schedule is waiting for approval`,
+    `The coordinator is reviewing ${name}'s schedule.`,
+    8,
+  ],
+  AWAITING_PAYMENT_CHOICE: (name) => [
+    `${name} needs to choose a payment option`,
+    `${name}'s schedule has extra credit hours. It can be processed once a payment option is chosen.`,
+    4,
+  ],
+  READY_TO_PROCESS: (name) => [
+    `${name}'s schedule was approved`,
+    `${name}'s schedule is ready to process.`,
+    10,
+  ],
+  PROCESSED: (name) => [
+    `${name}'s schedule was processed`,
+    `${name}'s Winter 2026/2027 schedule is final.`,
+    72,
+  ],
+  REOPENED: (name) => [
+    `${name}'s schedule was reopened`,
+    `The coordinator reopened ${name}'s schedule for rework.`,
+    6,
+  ],
+};
+
+function advisorRows(advisor, students) {
+  const rows = [
+    row(
+      'Welcome to Advisa',
+      'Your staff account is ready. Check your profile to confirm your details.',
+      'WELCOME',
+      24 * 30,
+      { link: '/profile', read: true },
+    ),
+  ];
+  if (!advisor.advisorProfile?.isInAdvisingSystem) {
+    rows.push(
+      row(
+        'Removed from the advising system',
+        'You were removed from the advising system. Your earlier actions stay in the history. The email is in your Inbox.',
+        'ADVISOR_MEMBERSHIP',
+        24,
+        { link: '/inbox' },
+      ),
+    );
+    return rows;
+  }
+  rows.push(
+    row(
+      'Added to the advising system',
+      'You were added to the advising system for Winter 2026/2027. The email is in your Inbox.',
+      'ADVISOR_MEMBERSHIP',
+      24 * 8,
+      { link: '/inbox', read: true },
+    ),
+  );
+  const mine = students.filter(
+    (s) => String(s.studentProfile.assignedAdvisor) === String(advisor._id) && s.isActive,
+  );
+  for (const student of mine) {
+    rows.push(
+      row(
+        `New advising student: ${student.fullName}`,
+        `${student.fullName} (${student.studentProfile.studentId}) was assigned to you.`,
+        'ADVISOR_ASSIGNED',
+        24 * 6,
+        { read: true },
+      ),
+    );
+    const news = ADVISOR_NEWS[student.studentProfile.workflowStatus];
+    if (news) {
+      const [title, message, hours] = news(student.fullName);
+      rows.push(row(title, message, 'STUDENT_UPDATE', hours, { read: hours > 24 }));
+    }
+  }
+  if (mine.length) {
+    rows.push(
+      row(
+        'Advising deadline: 12 Oct',
+        `${mine.length} of your advising students must be finalised by 12 Oct, 23:59.`,
+        'DEADLINE',
+        20,
+      ),
+    );
+  }
+  return rows;
+}
+
+function coordinatorRows(students, advisors) {
+  const advising = students.filter(
+    (s) => s.studentProfile.studentType === STUDENT_TYPES.ADVISING && s.isActive,
+  );
+  const rows = [
+    row(
+      'Welcome to Advisa',
+      'Your staff account is ready. Check your profile to confirm your details.',
+      'WELCOME',
+      24 * 30,
+      { link: '/profile', read: true },
+    ),
+    row(
+      'Winter 2026/2027 is being set up',
+      'Review schedule groups before they are published.',
+      'TERM_SETUP',
+      24 * 4,
+      { read: true },
+    ),
+  ];
+  const unassigned = advising.filter((s) => !s.studentProfile.assignedAdvisor);
+  if (unassigned.length) {
+    rows.push(
+      row(
+        `${unassigned.length} advising ${unassigned.length === 1 ? 'student has' : 'students have'} no Advisor`,
+        `Assign an Advisor to ${unassigned.map((s) => s.fullName).join(', ')} before the advising deadline.`,
+        'ADVISOR_PENDING',
+        3,
+        { link: '/students' },
+      ),
+    );
+  }
+  const asks = {
+    CHANGE_REQUEST_PENDING: ['Change request', 'sent a change request to their Advisor', 14],
+    PENDING_APPROVAL: ['Approval needed', "'s schedule is waiting for your approval", 7],
+    AWAITING_PAYMENT_CHOICE: [
+      'Waiting on a payment choice',
+      ' must choose how to pay for extra credit hours',
+      4,
+    ],
+  };
+  for (const student of advising) {
+    const ask = asks[student.studentProfile.workflowStatus];
+    if (!ask) continue;
+    const [label, what, hours] = ask;
+    const joiner = what.startsWith("'") ? '' : ' ';
+    rows.push(
+      row(
+        `${label}: ${student.fullName}`,
+        `${student.fullName}${joiner}${what}.`,
+        'STUDENT_UPDATE',
+        hours,
+        {
+          link: `/students?selected=${student._id}`,
+          read: hours > 10,
+        },
+      ),
+    );
+  }
+  for (const advisor of advisors.filter((a) => !a.advisorProfile?.isInAdvisingSystem)) {
+    rows.push(
+      row(
+        `Advisor not in the advising system: ${advisor.fullName}`,
+        `${advisor.fullName} can't be assigned students until you add them again.`,
+        'ADVISOR_MEMBERSHIP',
+        24 * 2,
+        { link: '/advisors', read: true },
+      ),
+    );
+  }
+  return rows;
+}
+
+function adminRows(students) {
+  const inactive = students.filter((s) => !s.isActive).length;
+  return [
+    row(
+      'Welcome to Advisa',
+      'Your staff account is ready. Check your profile to confirm your details.',
+      'WELCOME',
+      24 * 30,
+      { link: '/profile', read: true },
+    ),
+    row(
+      'Academic term created',
+      'Winter 2026/2027 was created with its advising (12 Oct) and swap (15 Oct) deadlines.',
+      'TERM_SETUP',
+      72,
+      { link: '/academic-terms', read: true },
+    ),
+    row(
+      'Import the course catalogue',
+      'Upload the MET and DMET curriculum CSV to fill the course catalogue.',
+      'TERM_SETUP',
+      20,
+      { link: '/courses' },
+    ),
+    row(
+      'Set up course offerings',
+      'Create the Winter 2026/2027 course offerings with their lecture, tutorial and lab slots.',
+      'TERM_SETUP',
+      6,
+      { link: '/course-offerings' },
+    ),
+    row(
+      `${inactive} student ${inactive === 1 ? 'account is' : 'accounts are'} deactivated`,
+      "Deactivated accounts can't log in. Their academic and scheduling history is kept.",
+      'ACCOUNTS',
+      30,
+      { link: '/users', read: true },
+    ),
+  ];
+}
 
 const toDocs = (user, rows) =>
-  rows.map(([title, message, type, link, hours, isRead]) => ({
+  rows.map(({ title, message, type, link, hours, read }) => ({
     user: user._id,
     title,
     message,
     type,
     link,
-    isRead,
-    readAt: isRead ? hoursAgo(hours - 1) : null,
+    isRead: read,
+    readAt: read ? hoursAgo(Math.max(hours - 1, 0)) : null,
     createdAt: hoursAgo(hours),
   }));
 
 export const notificationsSeeder = {
   name: 'Notifications',
   async run({ users }) {
-    const [normalStudent, advisingStudent] = users.demoStudents;
-    const advisor = users.advisors[0];
+    const { demoStudents: students, advisors, coordinator, admin } = users;
+    const advisorById = new Map(advisors.map((a) => [String(a._id), a]));
 
     const docs = [
-      ...toDocs(normalStudent, forNormalStudent()),
-      ...toDocs(advisingStudent, forAdvisingStudent(advisor.fullName)),
-      ...toDocs(
-        advisor,
-        forStaff('Your advising student list will be ready before the advising deadline.'),
+      ...students.flatMap((student) =>
+        toDocs(
+          student,
+          studentRows(student, advisorById.get(String(student.studentProfile.assignedAdvisor))),
+        ),
       ),
-      ...toDocs(users.coordinator, forStaff('Review schedule groups before they are published.')),
-      ...toDocs(users.admin, forStaff('Add the new academic term and course offerings.')),
+      ...advisors.flatMap((advisor) => toDocs(advisor, advisorRows(advisor, students))),
+      ...toDocs(coordinator, coordinatorRows(students, advisors)),
+      ...toDocs(admin, adminRows(students)),
     ];
 
     await Notification.create(docs);
-    return `${docs.length} notifications for students and staff`;
+    const unread = docs.filter((d) => !d.isRead).length;
+    return `${docs.length} notifications for ${students.length + advisors.length + 2} accounts (${unread} unread)`;
   },
 };
