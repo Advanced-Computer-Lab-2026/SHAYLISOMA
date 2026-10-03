@@ -12,6 +12,9 @@ import { academicTermsApi } from '../../academicTerms/api';
 import { coursesApi } from '../../courses/api';
 import OfferingForm from '../components/OfferingForm';
 
+// The server's maximum page size: the seeded catalogue has 77 courses (labels + the course dropdown)
+const WHOLE_CATALOGUE = 100;
+
 const columns = [
   {
     field: 'course',
@@ -55,7 +58,7 @@ export default function OfferingsPage() {
 
   // useFetch unwraps the API response: it returns { data: result.data, meta: result.meta }
   const { data: terms } = useFetch(() => academicTermsApi.list(), []);
-  const { data: courses } = useFetch(() => coursesApi.list(), []);
+  const { data: courses } = useFetch(() => coursesApi.list(1, WHOLE_CATALOGUE), []);
 
   const { data, meta, loading, error, reload } = useFetch(
     () => offeringsApi.list({ ...filters, page }),
@@ -68,7 +71,7 @@ export default function OfferingsPage() {
     async function resolve() {
       try {
         // Fetch all courses to build a map (matching the known-good Stage 2 logic)
-        const coursesRes = await coursesApi.list();
+        const coursesRes = await coursesApi.list(1, WHOLE_CATALOGUE);
         const courseMap = {};
         coursesRes.data?.forEach(c => {
           courseMap[c._id] = c.code;
