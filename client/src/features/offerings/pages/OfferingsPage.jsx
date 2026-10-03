@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Typography from '@mui/material/Typography';
+import Button from '@mui/material/Button';
+import AddRounded from '@mui/icons-material/AddRounded';
 import PageLayout from '../../../components/layout/PageLayout';
 import DataTable from '../../../components/common/DataTable';
 import FilterBar from '../../../components/common/FilterBar';
@@ -8,17 +10,18 @@ import { useFetch } from '../../../hooks/useFetch';
 import { offeringsApi } from '../api';
 import { academicTermsApi } from '../../academicTerms/api';
 import { coursesApi } from '../../courses/api';
+import OfferingForm from '../components/OfferingForm';
 
 const columns = [
   {
     field: 'course',
     headerName: 'Course',
-    render: (offering) => <Typography variant="mono">{offering.courseCode || offering.course || '—'}</Typography>,
+    render: (offering) => <Typography variant="mono">{offering.courseCode || '—'}</Typography>,
   },
   {
     field: 'term',
     headerName: 'Academic term',
-    render: (offering) => offering.termName || offering.term || '—',
+    render: (offering) => offering.termName || '—',
   },
   {
     field: 'instructors',
@@ -47,7 +50,12 @@ export default function OfferingsPage() {
   const [filters, setFilters] = useState({ search: '', term: '' });
   const [resolvedData, setResolvedData] = useState([]);
 
+  const [isCreating, setIsCreating] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  // useFetch unwraps the API response: it returns { data: result.data, meta: result.meta }
   const { data: terms } = useFetch(() => academicTermsApi.list(), []);
+  const { data: courses } = useFetch(() => coursesApi.list(), []);
 
   const { data, meta, loading, error, reload } = useFetch(
     () => offeringsApi.list({ ...filters, page }),
@@ -59,14 +67,14 @@ export default function OfferingsPage() {
 
     async function resolve() {
       try {
-        // Fetch all courses once to build a map
+        // Fetch all courses to build a map (matching the known-good Stage 2 logic)
         const coursesRes = await coursesApi.list();
         const courseMap = {};
         coursesRes.data?.forEach(c => {
           courseMap[c._id] = c.code;
         });
 
-        // Fetch terms once to build a map
+        // Fetch terms to build a map
         const termsRes = await academicTermsApi.list();
         const termMap = {};
         termsRes.data?.forEach(t => {
@@ -89,6 +97,16 @@ export default function OfferingsPage() {
     resolve();
   }, [data]);
 
+  const handleCreate = async (payload) => {
+    setSaving(true);
+    try {
+      await offeringsApi.create(payload);
+      reload();
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const termFilters = [
     {
       name: 'term',
@@ -102,6 +120,7 @@ export default function OfferingsPage() {
       title="Course offerings"
       subtitle="Manage course delivery for academic terms."
       breadcrumbs={[{ label: 'Home', to: '/' }, { label: 'Course offerings' }]}
+      actions={<Button variant="contained" startIcon={<AddRounded />} onClick={() => setIsCreating(true)}>Add offering</Button>}
     >
       <FilterBar
         values={filters}
@@ -123,6 +142,16 @@ export default function OfferingsPage() {
         emptyTitle="No offerings found"
         emptyDescription="No course offerings available for the selected term."
       />
+      {isCreating && (
+        <OfferingForm
+          open={isCreating}
+          onClose={() => setIsCreating(false)}
+          onSubmit={handleCreate}
+          loading={saving}
+          courses={courses ?? []}
+          terms={terms ?? []}
+        />
+      )}
     </PageLayout>
   );
 }
