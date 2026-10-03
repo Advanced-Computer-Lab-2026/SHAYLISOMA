@@ -226,6 +226,24 @@ default to `isCurrent: false`; creating or editing dates does not switch the cur
 Enforcing deadlines in future scheduling actions remains separate integration work.
 Seeding wipes the configured database, so do not run it against data you need to preserve.
 
+## Seeded courses and offerings
+
+`npm run seed` also loads the whole catalogue from the requirements sheet's *MET and DMET
+Curriculum* tab: 77 courses, including the 10 electives and the English and German courses.
+It loads them through the REQ-128 CSV import (`server/src/seed/data/courses.js`).
+Credit hours are the sheet's "Total Hours".
+
+It then creates the Winter 2026/2027 offerings (`server/src/seed/data/offerings.js`):
+
+- One offering per course: 77 in all, 75 published. DMET 911 and DMET 913 stay drafts so REQ-27 can be demonstrated.
+- Each major and semester has 3 study groups of 25 students.
+- The study groups of a course share one lecture; each group has its own tutorial and lab.
+- 2 curriculum hours make 1 weekly meeting of 1.5 hours.
+- No room is booked twice, and every study group has a week without clashes.
+- Semester 8 has no courses, because it is the bachelor project.
+
+To check these rules, run `node --test server/src/seed/data/offerings.test.js`.
+
 ## Course creation (REQ-18)
 
 Log in as `admin.demo@guc.edu.eg`, open **Course catalogue**, and choose **Create course** (`/courses/new`).

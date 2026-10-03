@@ -4,16 +4,17 @@
 import { notificationsSeeder } from './data/notifications.js';
 import { usersSeeder } from './data/users.js';
 import { academicTermsSeeder } from './data/academicTerms.js';
+import { coursesSeeder } from './data/courses.js';
+import { offeringsSeeder } from './data/offerings.js';
 import { walletTransactionsSeeder } from './data/walletTransactions.js';
 import { advisorEmailsSeeder } from './data/advisorEmails.js';
 
 export const seeders = [
   usersSeeder, // Person 1 — staff accounts + demo students
   academicTermsSeeder, // Person 5 — REQ-16
-  // coursesSeeder,         // Person 5 (reuse the CSV import, Req 128)
-  // offeringsSeeder,       // Person 6
+  coursesSeeder, // Person 5 — all CS/DMET courses + 10 electives, via the Req 128 import
+  offeringsSeeder, // Person 6 — Winter 2026/2027 offerings and slots (needs terms + courses)
   // templatesSeeder,       // Person 7
-  // studentsSeeder,        // Person 3 — 10 advising + ≥10 normal students
   // courseResultsSeeder,   // Person 10
   notificationsSeeder, // Person 2 — Req 5
   walletTransactionsSeeder, // Person 2 — Req 89
