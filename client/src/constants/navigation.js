@@ -10,6 +10,7 @@ import ManageAccountsRounded from '@mui/icons-material/ManageAccountsRounded';
 import SupervisorAccountRounded from '@mui/icons-material/SupervisorAccountRounded';
 import MailOutlineRounded from '@mui/icons-material/MailOutlineRounded';
 import NotificationsNoneRounded from '@mui/icons-material/NotificationsNoneRounded';
+import ViewModuleRounded from '@mui/icons-material/ViewModuleRounded';
 import { ROLES, STUDENT_TYPES } from './enums';
 
 /**
@@ -23,7 +24,7 @@ export const NAVIGATION = {
     { label: 'Students', path: '/students', icon: GroupsRounded }, // REQ-6, REQ-14
     { label: 'Academic terms', path: '/academic-terms', icon: EventRounded }, // Person 5 — REQ-16
     { label: 'Course catalogue', path: '/courses', icon: MenuBookRounded }, // Person 5 — REQ-19
-    // { label: 'Course offerings', path: '/course-offerings', icon: ViewModuleRounded }, // Person 6
+    { label: 'Course offerings', path: '/course-offerings', icon: ViewModuleRounded }, // Person 6
   ],
   [ROLES.COORDINATOR]: [
     { label: 'Home', path: '/', icon: HomeRounded },
