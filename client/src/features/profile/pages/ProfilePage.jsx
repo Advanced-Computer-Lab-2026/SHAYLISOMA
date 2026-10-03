@@ -71,44 +71,102 @@ function studentItems(student) {
 }
 
 /** Card of label / value rows that tint white and nudge right on hover. */
-function RowsCard({ title, items, delay }) {
+function RowsCard({ title, items, delay, columns = 1 }) {
   return (
-    <FadeIn variant="word" delay={delay} sx={{ display: 'flex', height: '100%' }}>
-      <Card sx={{ p: 1, flex: 1 }}>
+    <FadeIn variant="word" delay={delay}>
+      <Card sx={{ p: 1 }}>
         <Typography variant="h6" component="h2" sx={{ px: 1.75, pt: 1.5, pb: 1 }}>
           {title}
         </Typography>
-        {items.map((item, index) => (
-          <Box
-            key={item.label}
-            component={motion.div}
-            initial={{ opacity: 0, y: 6 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{
-              duration: duration.slow,
-              ease: ease.standard,
-              delay: delay + 0.12 + index * 0.045,
-            }}
-            sx={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              gap: 2,
-              px: 1.75,
-              py: 1.5,
-              borderRadius: '14px',
-              transition: 'background-color .2s, transform .2s',
-              '&:hover': { bgcolor: 'rgba(255,255,255,.75)', transform: 'translateX(2px)' },
-            }}
-          >
-            <Box component="span" sx={{ color: 'text.secondary' }}>
-              {item.label}
+        <Box
+          sx={{
+            display: 'grid',
+            gridTemplateColumns: { xs: '1fr', md: `repeat(${columns}, minmax(0, 1fr))` },
+            columnGap: 3,
+          }}
+        >
+          {items.map((item, index) => (
+            <Box
+              key={item.label}
+              component={motion.div}
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{
+                duration: duration.slow,
+                ease: ease.standard,
+                delay: delay + 0.12 + index * 0.045,
+              }}
+              sx={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                gap: 2,
+                px: 1.75,
+                py: 1.5,
+                borderRadius: '14px',
+                transition: 'background-color .2s, transform .2s',
+                '&:hover': { bgcolor: 'rgba(255,255,255,.75)', transform: 'translateX(2px)' },
+              }}
+            >
+              <Box component="span" sx={{ color: 'text.secondary' }}>
+                {item.label}
+              </Box>
+              <Box component="span" sx={{ fontWeight: 500, textAlign: 'right' }}>
+                {item.value ?? '—'}
+              </Box>
             </Box>
-            <Box component="span" sx={{ fontWeight: 500, textAlign: 'right' }}>
-              {item.value ?? '—'}
+          ))}
+        </Box>
+      </Card>
+    </FadeIn>
+  );
+}
+
+/** Account: name, GUC email and role side by side in one compact strip. */
+function AccountStrip({ items, delay }) {
+  return (
+    <FadeIn variant="word" delay={delay}>
+      <Card sx={{ p: 2.5, px: { xs: 2.5, md: 2.75 } }}>
+        <Typography variant="h6" component="h2" sx={{ mb: 1.75 }}>
+          Account
+        </Typography>
+        <Box
+          sx={{
+            display: 'grid',
+            gridTemplateColumns: { xs: '1fr', md: 'repeat(3, minmax(0, 1fr))' },
+            gap: { xs: 2, md: 3 },
+          }}
+        >
+          {items.map((item, index) => (
+            <Box
+              key={item.label}
+              component={motion.div}
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{
+                duration: duration.slow,
+                ease: ease.standard,
+                delay: delay + 0.12 + index * 0.06,
+              }}
+              sx={{ minWidth: 0 }}
+            >
+              <Typography sx={{ fontSize: 12, fontWeight: 500, color: 'text.disabled' }}>
+                {item.label}
+              </Typography>
+              <Box
+                sx={{
+                  mt: 0.5,
+                  fontWeight: 500,
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {item.value ?? '—'}
+              </Box>
             </Box>
-          </Box>
-        ))}
+          ))}
+        </Box>
       </Card>
     </FadeIn>
   );
@@ -245,27 +303,22 @@ export default function ProfilePage() {
             </Card>
           </FadeIn>
 
-          <Box
-            sx={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 360px), 1fr))',
-              gap: 2.5,
-              alignItems: 'stretch',
-            }}
-          >
+          <AccountStrip
+            delay={0.2}
+            items={[
+              { label: 'Full name', value: profile.fullName },
+              { label: 'GUC email', value: mono(profile.email) },
+              { label: 'Role', value: labelFor(profile.role) },
+            ]}
+          />
+          {student && (
             <RowsCard
-              title="Account"
-              delay={0.2}
-              items={[
-                { label: 'Full name', value: profile.fullName },
-                { label: 'GUC email', value: mono(profile.email) },
-                { label: 'Role', value: labelFor(profile.role) },
-              ]}
+              title="Student details"
+              delay={0.32}
+              columns={2}
+              items={studentItems(student)}
             />
-            {student && (
-              <RowsCard title="Student details" delay={0.32} items={studentItems(student)} />
-            )}
-          </Box>
+          )}
         </Box>
       )}
     </PageLayout>
