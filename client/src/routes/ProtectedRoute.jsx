@@ -11,11 +11,15 @@ import { useAuth } from '../hooks/useAuth';
  *   <Route element={<ProtectedRoute roles={[ROLES.STUDENT]} studentTypes={[STUDENT_TYPES.ADVISING]} />}>…</Route>
  */
 export default function ProtectedRoute({ roles, studentTypes, children }) {
-  const { status, user } = useAuth();
+  const { status, user, signedOut } = useAuth();
   const location = useLocation();
 
   if (status === 'loading') return <FullPageLoader />;
-  if (!user) return <Navigate to="/login" replace state={{ from: location }} />;
+  // Session ended by itself → come back here after logging in. Pressed Log out → start at Home,
+  // so the next person on this browser never lands on a page that was open for someone else.
+  if (!user) {
+    return <Navigate to="/login" replace state={signedOut ? undefined : { from: location }} />;
+  }
   if (roles && !roles.includes(user.role)) return <ForbiddenPage />;
   if (studentTypes && !studentTypes.includes(user.studentProfile?.studentType)) {
     return <ForbiddenPage />;

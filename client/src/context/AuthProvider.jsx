@@ -7,14 +7,17 @@ import { AuthContext } from './authContext';
 export default function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [status, setStatus] = useState('loading');
+  // true after the user pressed Log out (vs. a session that ended by itself)
+  const [signedOut, setSignedOut] = useState(false);
   const statusRef = useRef(status);
   const toast = useToast();
 
-  const applyUser = useCallback((nextUser) => {
+  const applyUser = useCallback((nextUser, { byLogout = false } = {}) => {
     const nextStatus = nextUser ? 'authenticated' : 'anonymous';
     statusRef.current = nextStatus;
     setUser(nextUser);
     setStatus(nextStatus);
+    setSignedOut(byLogout);
   }, []);
 
   // Restore the session from the httpOnly cookie on first load
@@ -53,7 +56,7 @@ export default function AuthProvider({ children }) {
     try {
       await authApi.logout();
     } finally {
-      applyUser(null);
+      applyUser(null, { byLogout: true });
     }
   }, [applyUser]);
 
@@ -67,12 +70,13 @@ export default function AuthProvider({ children }) {
     () => ({
       user,
       status,
+      signedOut,
       isAuthenticated: status === 'authenticated',
       login,
       logout,
       refreshUser,
     }),
-    [user, status, login, logout, refreshUser],
+    [user, status, signedOut, login, logout, refreshUser],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
