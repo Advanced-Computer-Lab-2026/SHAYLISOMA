@@ -1,0 +1,877 @@
+{
+  "info": {
+    "name": "REQ-28–31 Schedule templates and student schedule view",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Run in order against your own seeded development database. Set seedPassword. This creates a unique CS semester 5 template, assigns schedule.student1 to its group-2 selections, and leaves that processed schedule in place after unpublishing the copy. Login uses cookies; in development it also captures the per-tab bearer token. Negative responses do not use the success envelope."
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5000/api",
+      "type": "string"
+    },
+    {
+      "key": "seedPassword",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "coordinatorEmail",
+      "value": "coordinator.demo@guc.edu.eg",
+      "type": "string"
+    },
+    {
+      "key": "studentEmail",
+      "value": "schedule.student1.demo@student.guc.edu.eg",
+      "type": "string"
+    },
+    {
+      "key": "advisorEmail",
+      "value": "advisor1.demo@guc.edu.eg",
+      "type": "string"
+    },
+    {
+      "key": "adminEmail",
+      "value": "admin.demo@guc.edu.eg",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Log in as COORDINATOR",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!pm.collectionVariables.get(\"seedPassword\")) throw new Error(\"Set seedPassword to your local SEED_PASSWORD first\");"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Expected HTTP status\", () => pm.response.to.have.status(200));",
+              "pm.test(\"API envelope\", () => pm.expect(pm.response.json()).to.have.property(\"data\"));",
+              "const result = pm.response.json().data;",
+              "pm.test(\"Expected role\", () => pm.expect(result.user.role).to.eql(\"COORDINATOR\"));",
+              "pm.collectionVariables.set(\"token\", result.tabToken || \"\");"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\":\"{{coordinatorEmail}}\",\"password\":\"{{seedPassword}}\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "Get current term and selection options",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Expected HTTP status\", () => pm.response.to.have.status(200));",
+              "pm.test(\"API envelope\", () => pm.expect(pm.response.json()).to.have.property(\"data\"));",
+              "const term = pm.response.json().data.terms.find(t => t.isCurrent);",
+              "pm.test(\"Current term exists\", () => pm.expect(term).to.be.an(\"object\"));",
+              "pm.collectionVariables.set(\"termId\", term._id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [],
+        "url": "{{baseUrl}}/schedule-templates/options"
+      }
+    },
+    {
+      "name": "List seeded CS semester 5 templates",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Expected HTTP status\", () => pm.response.to.have.status(200));",
+              "pm.test(\"API envelope\", () => pm.expect(pm.response.json()).to.have.property(\"data\"));",
+              "const result = pm.response.json();",
+              "pm.test(\"Pagination metadata\", () => pm.expect(result.meta.total).to.be.at.least(3));",
+              "const template = result.data.find(t => t.groupNumber === 2 && t.isPublished);",
+              "pm.test(\"Published group 2 exists\", () => pm.expect(template).to.be.an(\"object\"));",
+              "pm.collectionVariables.set(\"sourceTemplateId\", template._id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [],
+        "url": "{{baseUrl}}/schedule-templates?term={{termId}}&major=CS&semester=5&limit=100"
+      }
+    },
+    {
+      "name": "Read template and its meeting groups",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Expected HTTP status\", () => pm.response.to.have.status(200));",
+              "pm.test(\"API envelope\", () => pm.expect(pm.response.json()).to.have.property(\"data\"));",
+              "const template = pm.response.json().data;",
+              "pm.test(\"Slots include meetings and course names\", () => { pm.expect(template.slots.length).to.be.above(0); template.slots.forEach(s => { pm.expect(s.meetings.length).to.be.above(0); pm.expect(s.course).to.include.keys(\"code\",\"name\"); }); });",
+              "pm.collectionVariables.set(\"slotIds\", JSON.stringify(template.slots.map(s => s._id)));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [],
+        "url": "{{baseUrl}}/schedule-templates/{{sourceTemplateId}}"
+      }
+    },
+    {
+      "name": "Create a uniquely numbered draft copy",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.collectionVariables.set(\"newGroup\", Date.now());"]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Expected HTTP status\", () => pm.response.to.have.status(201));",
+              "pm.test(\"API envelope\", () => pm.expect(pm.response.json()).to.have.property(\"data\"));",
+              "pm.collectionVariables.set(\"templateId\", pm.response.json().data._id);",
+              "pm.test(\"Created unpublished\", () => pm.expect(pm.response.json().data.isPublished).to.eql(false));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/schedule-templates",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"term\":\"{{termId}}\",\"major\":\"CS\",\"semester\":5,\"groupNumber\":{{newGroup}},\"slots\":{{slotIds}}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "Update the copied selections",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Expected HTTP status\", () => pm.response.to.have.status(200));",
+              "pm.test(\"API envelope\", () => pm.expect(pm.response.json()).to.have.property(\"data\"));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/schedule-templates/{{templateId}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"slots\":{{slotIds}}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "Publish the complete template",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Expected HTTP status\", () => pm.response.to.have.status(200));",
+              "pm.test(\"API envelope\", () => pm.expect(pm.response.json()).to.have.property(\"data\"));",
+              "pm.test(\"Published\", () => pm.expect(pm.response.json().data.isPublished).to.eql(true));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/schedule-templates/{{templateId}}/publish",
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "Find the seeded student",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Expected HTTP status\", () => pm.response.to.have.status(200));",
+              "pm.test(\"API envelope\", () => pm.expect(pm.response.json()).to.have.property(\"data\"));",
+              "const student = pm.response.json().data.find(s => s.email === pm.collectionVariables.get(\"studentEmail\"));",
+              "pm.test(\"Correct student\", () => pm.expect(student).to.be.an(\"object\"));",
+              "pm.collectionVariables.set(\"studentId\", student._id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [],
+        "url": "{{baseUrl}}/schedules/students?search=schedule.student1.demo&studentType=NORMAL"
+      }
+    },
+    {
+      "name": "Assign the published copy",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Expected HTTP status\", () => pm.response.to.have.status(200));",
+              "pm.test(\"API envelope\", () => pm.expect(pm.response.json()).to.have.property(\"data\"));",
+              "pm.test(\"Processed immediately\", () => pm.expect(pm.response.json().data.processedAt).to.be.a(\"string\"));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/schedules/assign",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"studentId\":\"{{studentId}}\",\"templateId\":\"{{templateId}}\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "Read assigned schedule as Coordinator",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Expected HTTP status\", () => pm.response.to.have.status(200));",
+              "pm.test(\"API envelope\", () => pm.expect(pm.response.json()).to.have.property(\"data\"));",
+              "pm.test(\"Copied template assigned\", () => pm.expect(pm.response.json().data.schedule.template._id).to.eql(pm.collectionVariables.get(\"templateId\")));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [],
+        "url": "{{baseUrl}}/schedules/students/{{studentId}}"
+      }
+    },
+    {
+      "name": "Unpublish copy, preserve assigned schedule",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Expected HTTP status\", () => pm.response.to.have.status(200));",
+              "pm.test(\"API envelope\", () => pm.expect(pm.response.json()).to.have.property(\"data\"));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/schedule-templates/{{templateId}}/unpublish",
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "Log in as STUDENT",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!pm.collectionVariables.get(\"seedPassword\")) throw new Error(\"Set seedPassword to your local SEED_PASSWORD first\");"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Expected HTTP status\", () => pm.response.to.have.status(200));",
+              "pm.test(\"API envelope\", () => pm.expect(pm.response.json()).to.have.property(\"data\"));",
+              "const result = pm.response.json().data;",
+              "pm.test(\"Expected role\", () => pm.expect(result.user.role).to.eql(\"STUDENT\"));",
+              "pm.collectionVariables.set(\"token\", result.tabToken || \"\");"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\":\"{{studentEmail}}\",\"password\":\"{{seedPassword}}\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "Read own persisted weekly schedule",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Expected HTTP status\", () => pm.response.to.have.status(200));",
+              "pm.test(\"API envelope\", () => pm.expect(pm.response.json()).to.have.property(\"data\"));",
+              "const data = pm.response.json().data;",
+              "pm.test(\"Own processed selections preserved\", () => { pm.expect(data.student._id).to.eql(pm.collectionVariables.get(\"studentId\")); pm.expect(data.schedule.processedAt).to.be.a(\"string\"); pm.expect(data.schedule.items.length).to.be.above(0); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [],
+        "url": "{{baseUrl}}/schedules/mine"
+      }
+    },
+    {
+      "name": "Student cannot assign schedules",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Expected HTTP status\", () => pm.response.to.have.status(403));",
+              "pm.test(\"Clear error message\", () => pm.expect(pm.response.json().message).to.be.a(\"string\"));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/schedules/assign",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"studentId\":\"{{studentId}}\",\"templateId\":\"{{templateId}}\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "Log in as ADVISOR",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!pm.collectionVariables.get(\"seedPassword\")) throw new Error(\"Set seedPassword to your local SEED_PASSWORD first\");"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Expected HTTP status\", () => pm.response.to.have.status(200));",
+              "pm.test(\"API envelope\", () => pm.expect(pm.response.json()).to.have.property(\"data\"));",
+              "const result = pm.response.json().data;",
+              "pm.test(\"Expected role\", () => pm.expect(result.user.role).to.eql(\"ADVISOR\"));",
+              "pm.collectionVariables.set(\"token\", result.tabToken || \"\");"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\":\"{{advisorEmail}}\",\"password\":\"{{seedPassword}}\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "Advisor roster contains Advising Students only",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Expected HTTP status\", () => pm.response.to.have.status(200));",
+              "pm.test(\"API envelope\", () => pm.expect(pm.response.json()).to.have.property(\"data\"));",
+              "pm.test(\"Advising scope\", () => pm.response.json().data.forEach(s => pm.expect(s.studentProfile.studentType).to.eql(\"ADVISING\")));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [],
+        "url": "{{baseUrl}}/schedules/students?limit=100"
+      }
+    },
+    {
+      "name": "Advisor cannot read a Normal Student",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Expected HTTP status\", () => pm.response.to.have.status(403));",
+              "pm.test(\"Clear error message\", () => pm.expect(pm.response.json().message).to.be.a(\"string\"));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [],
+        "url": "{{baseUrl}}/schedules/students/{{studentId}}"
+      }
+    },
+    {
+      "name": "Log in as ADMIN",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!pm.collectionVariables.get(\"seedPassword\")) throw new Error(\"Set seedPassword to your local SEED_PASSWORD first\");"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Expected HTTP status\", () => pm.response.to.have.status(200));",
+              "pm.test(\"API envelope\", () => pm.expect(pm.response.json()).to.have.property(\"data\"));",
+              "const result = pm.response.json().data;",
+              "pm.test(\"Expected role\", () => pm.expect(result.user.role).to.eql(\"ADMIN\"));",
+              "pm.collectionVariables.set(\"token\", result.tabToken || \"\");"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\":\"{{adminEmail}}\",\"password\":\"{{seedPassword}}\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "Administrator can read the assigned schedule",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Expected HTTP status\", () => pm.response.to.have.status(200));",
+              "pm.test(\"API envelope\", () => pm.expect(pm.response.json()).to.have.property(\"data\"));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [],
+        "url": "{{baseUrl}}/schedules/students/{{studentId}}"
+      }
+    },
+    {
+      "name": "Administrator cannot change templates",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Expected HTTP status\", () => pm.response.to.have.status(403));",
+              "pm.test(\"Clear error message\", () => pm.expect(pm.response.json().message).to.be.a(\"string\"));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/schedule-templates/{{templateId}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"groupNumber\":7}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    }
+  ]
+}

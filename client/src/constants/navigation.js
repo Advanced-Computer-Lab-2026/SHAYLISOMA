@@ -26,21 +26,24 @@ export const NAVIGATION = {
     { label: 'Academic terms', path: '/academic-terms', icon: EventRounded }, // Person 5 — REQ-16
     { label: 'Course catalogue', path: '/courses', icon: MenuBookRounded }, // Person 5 — REQ-19
     { label: 'Course offerings', path: '/course-offerings', icon: ViewModuleRounded }, // Person 6
+    { label: 'Student schedules', path: '/student-schedules', icon: CalendarViewWeekRounded }, // REQ-31
   ],
   [ROLES.COORDINATOR]: [
     { label: 'Home', path: '/', icon: HomeRounded },
     { label: 'Students', path: '/students', icon: GroupsRounded }, // REQ-6, REQ-14
     { label: 'Advisors', path: '/advisors', icon: SupervisorAccountRounded }, // Person 4 — REQ-11
     { label: 'Schedule groups', path: '/schedule-templates', icon: CalendarViewWeekRounded }, // Person 7 — REQ-28–30
+    { label: 'Student schedules', path: '/student-schedules', icon: CalendarViewWeekRounded }, // REQ-31
   ],
   [ROLES.ADVISOR]: [
     { label: 'Home', path: '/', icon: HomeRounded },
     { label: 'Inbox', path: '/inbox', icon: MailOutlineRounded }, // REQ-13
+    { label: 'Student schedules', path: '/student-schedules', icon: CalendarViewWeekRounded }, // REQ-31
     // { label: 'Advising students', path: '/advising-students', icon: SchoolRounded }, // Person 9
   ],
   [ROLES.STUDENT]: [
     { label: 'Home', path: '/', icon: HomeRounded },
-    // { label: 'My schedule', path: '/my-schedule', icon: CalendarMonthRounded },        // Person 7
+    { label: 'My schedule', path: '/my-schedule', icon: CalendarViewWeekRounded }, // Person 7 — REQ-31
     // { label: 'Transcript', path: '/transcript', icon: HistoryEduRounded, studentTypes: [STUDENT_TYPES.ADVISING] }, // Person 10
     {
       label: 'Wallet',

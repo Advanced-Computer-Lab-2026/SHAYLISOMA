@@ -25,7 +25,7 @@ import JourneyStepper from '../components/JourneyStepper';
 import Pipeline from '../components/Pipeline';
 import UpdatesCard from '../components/UpdatesCard';
 import WalletCard from '../components/WalletCard';
-import WeekTimetable from '../components/WeekTimetable';
+import SchedulePreview from '../../schedules/components/SchedulePreview';
 import { ATTENTION_STATUSES, DONE_STATUSES, JOURNEYS, ROLE_LINE, STUDENT_HERO } from '../homeData';
 
 const rise = (delay) => ({
@@ -132,7 +132,7 @@ function StudentHome({ user }) {
         <Typography variant="h6" component="h2">
           This week
         </Typography>
-        <WeekTimetable emptyText="Your weekly timetable will appear here once your schedule is published." />
+        <SchedulePreview />
       </HomeCard>
 
       {type === 'ADVISING' ? (
