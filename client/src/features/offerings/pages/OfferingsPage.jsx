@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Typography from '@mui/material/Typography';
 import Button from '@mui/material/Button';
@@ -51,7 +51,6 @@ export default function OfferingsPage() {
   const navigate = useNavigate();
   const [page, setPage] = useState(1);
   const [filters, setFilters] = useState({ search: '', term: '' });
-  const [resolvedData, setResolvedData] = useState([]);
 
   const [isCreating, setIsCreating] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -65,40 +64,16 @@ export default function OfferingsPage() {
     [page, filters]
   );
 
-  useEffect(() => {
-    if (!data) return;
-
-    async function resolve() {
-      try {
-        // Fetch all courses to build a map (matching the known-good Stage 2 logic)
-        const coursesRes = await coursesApi.list(1, WHOLE_CATALOGUE);
-        const courseMap = {};
-        coursesRes.data?.forEach(c => {
-          courseMap[c._id] = c.code;
-        });
-
-        // Fetch terms to build a map
-        const termsRes = await academicTermsApi.list();
-        const termMap = {};
-        termsRes.data?.forEach(t => {
-          termMap[t._id] = t.name;
-        });
-
-        const resolved = data.map(offering => ({
-          ...offering,
-          courseCode: courseMap[offering.course] || '',
-          termName: termMap[offering.term] || '',
-        }));
-
-        setResolvedData(resolved);
-      } catch (e) {
-        console.error('Failed to resolve offering labels', e);
-        setResolvedData(data);
-      }
-    }
-
-    resolve();
-  }, [data]);
+  // Course codes and term names come from the two lists above (no second round of requests)
+  const resolvedData = useMemo(() => {
+    const courseCodes = Object.fromEntries((courses ?? []).map((c) => [c._id, c.code]));
+    const termNames = Object.fromEntries((terms ?? []).map((t) => [t._id, t.name]));
+    return (data ?? []).map((offering) => ({
+      ...offering,
+      courseCode: courseCodes[offering.course] || '',
+      termName: termNames[offering.term] || '',
+    }));
+  }, [data, courses, terms]);
 
   const handleCreate = async (payload) => {
     setSaving(true);
@@ -135,7 +110,7 @@ export default function OfferingsPage() {
       <DataTable
         columns={columns}
         rows={resolvedData}
-        loading={loading}
+        loading={loading || !courses || !terms}
         error={error}
         onRetry={reload}
         page={page}
