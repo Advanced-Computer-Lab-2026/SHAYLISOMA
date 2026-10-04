@@ -27,6 +27,7 @@ import AdvisorInboxPage from '../features/advisorEmails/pages/AdvisorInboxPage';
 import AdvisorEmailDetailsPage from '../features/advisorEmails/pages/AdvisorEmailDetailsPage';
 import { ROLES, STUDENT_TYPES } from '../constants/enums';
 import ProtectedRoute from './ProtectedRoute';
+import WelcomeAtRoot from './WelcomeAtRoot';
 
 const DesignSystemPage = lazy(() => import('../features/system/pages/DesignSystemPage'));
 
@@ -39,12 +40,15 @@ export default function AppRoutes() {
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/reset-password" element={<ResetPasswordPage />} />
 
-        {/* Logged in: every page below renders inside the AppShell */}
+        {/* Logged in: every page below renders inside the AppShell.
+            "/" shows the public Welcome page to visitors who aren't logged in (Person 1). */}
         <Route
           element={
-            <ProtectedRoute>
-              <AppShell />
-            </ProtectedRoute>
+            <WelcomeAtRoot>
+              <ProtectedRoute>
+                <AppShell />
+              </ProtectedRoute>
+            </WelcomeAtRoot>
           }
         >
           <Route index element={<HomePage />} />
