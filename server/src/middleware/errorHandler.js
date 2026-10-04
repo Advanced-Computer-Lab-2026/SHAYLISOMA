@@ -14,11 +14,19 @@ export function notFoundHandler(req, _res, next) {
 export function errorHandler(err, req, res, _next) {
   const { status, message, errors } = normalize(err);
 
-  if (status >= 500) {
+  if (status === 503) {
+    console.warn(`⚠️  ${req.method} ${req.originalUrl}: database unreachable (${err.name})`);
+  } else if (status >= 500) {
     console.error(`💥 ${req.method} ${req.originalUrl}`, err);
   }
 
   res.status(status).json(errors ? { message, errors } : { message });
+}
+
+// The connection to MongoDB is lost (Wi-Fi drop, sleep, Atlas maintenance): not a bug in the request
+const DB_UNREACHABLE = /^Mongo(ose)?(ServerSelection|Network|NetworkTimeout|NotConnected)Error$/;
+function isDatabaseUnreachable(err) {
+  return DB_UNREACHABLE.test(err?.name ?? '') || /buffering timed out/.test(err?.message ?? '');
 }
 
 function normalize(err) {
@@ -42,6 +50,13 @@ function normalize(err) {
       status: 409,
       message: `A record with this ${field} already exists`,
       errors: [{ field, message: `"${value}" is already used` }],
+    };
+  }
+
+  if (isDatabaseUnreachable(err)) {
+    return {
+      status: 503,
+      message: "Can't reach the database right now. Check your internet connection and try again",
     };
   }
 
