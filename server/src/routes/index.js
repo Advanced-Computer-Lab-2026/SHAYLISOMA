@@ -15,6 +15,7 @@ import courseOfferingRoutes from './courseOffering.routes.js';
 import publicRoutes from './public.routes.js';
 import scheduleTemplateRoutes from './scheduleTemplate.routes.js';
 import scheduleRoutes from './schedule.routes.js';
+import registrationRoutes from './registration.routes.js';
 
 const router = Router();
 
@@ -37,5 +38,6 @@ router.use('/advisor-emails', advisorEmailRoutes); // Person 4 — REQ-13
 router.use('/course-offerings', courseOfferingRoutes); // Person 6
 router.use('/schedule-templates', scheduleTemplateRoutes); // Person 7 — REQ-28–30
 router.use('/schedules', scheduleRoutes); // Persons 7, 8 — REQ-30, REQ-31
+router.use('/registrations', registrationRoutes); // Person 8 — REQ-32
 
 export default router;

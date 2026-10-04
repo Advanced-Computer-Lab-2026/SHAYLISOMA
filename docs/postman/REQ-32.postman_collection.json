@@ -1,0 +1,38 @@
+{
+  "info": {
+    "name": "REQ-32 Registered courses",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5000/api" },
+    { "key": "email", "value": "normal.student.demo@student.guc.edu.eg" },
+    { "key": "password", "value": "" },
+    { "key": "otherStudentId", "value": "000000000000000000000002" }
+  ],
+  "item": [
+    {
+      "name": "Log in",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseUrl}}/auth/login",
+        "body": { "mode": "raw", "raw": "{\"email\":\"{{email}}\",\"password\":\"{{password}}\"}" }
+      }
+    },
+    {
+      "name": "My registered courses",
+      "request": { "method": "GET", "url": "{{baseUrl}}/registrations/mine" }
+    },
+    {
+      "name": "Ignore injected ID",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/registrations/mine?studentId={{otherStudentId}}"
+      }
+    },
+    {
+      "name": "Reject ID path",
+      "request": { "method": "GET", "url": "{{baseUrl}}/registrations/mine/{{otherStudentId}}" }
+    }
+  ]
+}

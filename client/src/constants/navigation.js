@@ -43,6 +43,12 @@ export const NAVIGATION = {
   ],
   [ROLES.STUDENT]: [
     { label: 'Home', path: '/', icon: HomeRounded },
+    {
+      label: 'Registered courses',
+      path: '/registered-courses',
+      icon: MenuBookRounded,
+      studentTypes: [STUDENT_TYPES.NORMAL, STUDENT_TYPES.ADVISING],
+    }, // REQ-32
     { label: 'My schedule', path: '/my-schedule', icon: CalendarViewWeekRounded }, // Person 7 — REQ-31
     // { label: 'Transcript', path: '/transcript', icon: HistoryEduRounded, studentTypes: [STUDENT_TYPES.ADVISING] }, // Person 10
     {
