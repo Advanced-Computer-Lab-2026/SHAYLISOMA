@@ -162,11 +162,19 @@ export async function updateSlot(slotId, input) {
     }
   }
 
-  return Slot.findOneAndUpdate(
-    { _id: slotId },
+  // REQ-25 / REQ-30: recheck reserved seats atomically; assignment may finish after our read.
+  const updated = await Slot.findOneAndUpdate(
+    {
+      _id: slotId,
+      ...(input.capacity !== undefined && { assignedCount: { $lte: input.capacity } }),
+    },
     { $set: input },
-    { returnDocument: 'after', runValidators: true }
+    { returnDocument: 'after', runValidators: true },
   );
+  if (!updated) {
+    throw new AppError(409, 'This slot changed. Reload before changing its capacity');
+  }
+  return updated;
 }
 
 export async function deleteOffering(id) {
