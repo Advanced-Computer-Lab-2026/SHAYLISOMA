@@ -38,6 +38,20 @@ const studentProfileSchema = new Schema(
     consecutiveProbationSemesters: { type: Number, min: 0, default: 0 }, // Req 118
     advisingReason: { type: String, enum: [...values(ADVISING_REASONS), null], default: null },
     assignedAdvisor: { type: Schema.Types.ObjectId, ref: 'User', default: null },
+    // REQ-14: team-approved history includes the current open assignment.
+    advisorHistory: {
+      type: [
+        new Schema(
+          {
+            advisor: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+            from: { type: Date, default: null },
+            to: { type: Date, default: null },
+          },
+          noId,
+        ),
+      ],
+      default: [],
+    },
     // Written ONLY by services/workflow.service.js (Reqs 6, 59, 122)
     workflowStatus: {
       type: String,

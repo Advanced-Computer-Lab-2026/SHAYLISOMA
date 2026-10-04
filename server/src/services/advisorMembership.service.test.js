@@ -2,7 +2,15 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { User } from '../models/User.js';
 import { AdvisorEmail } from '../models/AdvisorEmail.js';
-import { addAdvisorWithEmail, removeAdvisorWithEmail } from './advisorMembership.service.js';
+
+process.env.NODE_ENV = 'test';
+process.env.MONGO_URI = 'mongodb://127.0.0.1/req13-tests-unused';
+process.env.JWT_SECRET = 'req13-test-only-secret-with-at-least-32-characters';
+process.env.SMTP_HOST = '';
+process.env.EMAIL_OVERRIDE_TO = '';
+
+const { addAdvisorWithEmail, removeAdvisorWithEmail } =
+  await import('./advisorMembership.service.js');
 
 const id = '000000000000000000000013';
 

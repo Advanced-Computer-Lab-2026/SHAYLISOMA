@@ -17,6 +17,8 @@ export default function AccountStatusAction({ account, onUpdated }) {
 
   const isDeactivating = account.isActive;
   const isOwnAccount = account._id === user._id;
+  // REQ-10: hide self-deactivation to match the server protection.
+  if (isDeactivating && isOwnAccount) return null;
   const actionLabel = isDeactivating ? 'Deactivate account' : 'Activate account';
 
   async function submit() {
