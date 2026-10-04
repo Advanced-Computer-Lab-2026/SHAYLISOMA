@@ -13,6 +13,7 @@ import { formatDateTime } from '../../../utils/format';
 import { studentsApi } from '../api';
 import AccountStatusAction from '../../users/components/AccountStatusAction';
 import AssignAdvisorAction from '../../advisors/components/AssignAdvisorAction';
+import AssignScheduleAction from '../../schedules/components/AssignScheduleAction';
 
 // REQ-9, REQ-10
 export default function StudentDetailsPage() {
@@ -30,6 +31,7 @@ export default function StudentDetailsPage() {
           <Stack direction="row" spacing={1}>
             <AccountStatusAction account={student} onUpdated={reload} />
             <AssignAdvisorAction student={student} onUpdated={reload} />
+            <AssignScheduleAction student={student} onUpdated={reload} />
           </Stack>
         )
       }

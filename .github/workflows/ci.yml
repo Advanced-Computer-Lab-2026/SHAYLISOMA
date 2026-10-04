@@ -34,6 +34,34 @@ jobs:
       - name: Build the client (npm run build)
         run: npm run build
 
+      # Transactions need a replica set. This database is disposable and uses no Atlas secrets.
+      - name: Start MongoDB for integration tests
+        run: |
+          docker run --detach --name schedule-test-mongo --publish 127.0.0.1:27017:27017 mongo:8.0 --replSet schedule-tests --bind_ip_all
+          for attempt in $(seq 1 30); do
+            if docker exec schedule-test-mongo mongosh --quiet --eval 'db.adminCommand({ ping: 1 })' > /dev/null 2>&1; then
+              break
+            fi
+            sleep 1
+          done
+          docker exec schedule-test-mongo mongosh --quiet --eval 'rs.initiate({ _id: "schedule-tests", members: [{ _id: 0, host: "127.0.0.1:27017" }] })'
+          for attempt in $(seq 1 30); do
+            if docker exec schedule-test-mongo mongosh --quiet --eval 'if (!db.hello().isWritablePrimary) quit(1)' > /dev/null 2>&1; then
+              exit 0
+            fi
+            sleep 1
+          done
+          echo 'MongoDB replica set did not become writable' >&2
+          exit 1
+
+      - name: Server, calendar and live module integration tests
+        env:
+          SCHEDULE_TEST_MONGO_URI: mongodb://127.0.0.1:27017/?replicaSet=schedule-tests
+          MONGO_URI: mongodb://127.0.0.1:1/unused
+          JWT_SECRET: ci-only-secret-that-is-at-least-32-chars
+          SMTP_HOST: ''
+        run: node server/src/integration-tests/run-team-tests.js --live
+
       # Imports every route, controller, service and model, so a broken import or typo in
       # server code fails here instead of crashing a teammate's `npm run dev`.
       # Fake env values: nothing connects to a database.

@@ -2,6 +2,7 @@
 import { CourseOffering } from '../models/CourseOffering.js';
 import { Slot } from '../models/Slot.js';
 import { Course } from '../models/Course.js';
+import { StudentSchedule } from '../models/StudentSchedule.js';
 import { AcademicTerm } from '../models/AcademicTerm.js';
 import { AppError } from '../utils/AppError.js';
 import { paginate } from '../utils/query.js';
@@ -32,10 +33,20 @@ async function checkRoomConflict(slotId, meeting, termId, session = null) {
   }
 }
 
-async function validatePublicationChange(_offeringId, _nextState) {
-  // REQ-27: Place for future active/processed schedule checks.
-  // Currently, no schedules exist yet, so we allow any state change.
-  return true;
+async function validatePublicationChange(offeringId, nextState, session) {
+  // REQ-27 / REQ-30: schedules now exist; unpublishing must not invalidate them.
+  if (nextState) return;
+  const slots = await Slot.find({ offering: offeringId }).select('_id').session(session);
+  if (
+    await StudentSchedule.exists({ 'items.slots': { $in: slots.map((slot) => slot._id) } }).session(
+      session,
+    )
+  ) {
+    throw new AppError(
+      409,
+      'Move or remove the student schedule assignments before unpublishing this offering',
+    );
+  }
 }
 
 export async function createOffering(input) {
@@ -101,7 +112,7 @@ export async function updateOffering(id, input) {
     if (!offering) throw new AppError(404, 'Course offering not found');
 
     if (input.isPublished !== undefined) {
-      await validatePublicationChange(id, input.isPublished);
+      await validatePublicationChange(id, input.isPublished, session);
     }
 
     // Verify referenced entities if they are being changed
@@ -151,11 +162,19 @@ export async function updateSlot(slotId, input) {
     }
   }
 
-  return Slot.findOneAndUpdate(
-    { _id: slotId },
+  // REQ-25 / REQ-30: recheck reserved seats atomically; assignment may finish after our read.
+  const updated = await Slot.findOneAndUpdate(
+    {
+      _id: slotId,
+      ...(input.capacity !== undefined && { assignedCount: { $lte: input.capacity } }),
+    },
     { $set: input },
-    { returnDocument: 'after', runValidators: true }
+    { returnDocument: 'after', runValidators: true },
   );
+  if (!updated) {
+    throw new AppError(409, 'This slot changed. Reload before changing its capacity');
+  }
+  return updated;
 }
 
 export async function deleteOffering(id) {

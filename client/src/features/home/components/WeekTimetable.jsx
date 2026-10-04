@@ -5,12 +5,12 @@ import { ease } from '../../../motion';
 import { subjectFor } from '../../../theme/tokens';
 
 const DAYS = ['Sat', 'Sun', 'Mon', 'Tue', 'Wed', 'Thu'];
-const SLOT_TIMES = ['08:15', '10:00', '11:45', '13:45', '15:30'];
+const SLOT_TIMES = ['08:15', '10:00', '11:45', '13:45', '15:45'];
 const KIND_SHORT = { LECTURE: 'Lec', TUTORIAL: 'Tut', LAB: 'Lab' };
 
 /**
  * The GUC week (Sat–Thu × 5 slots). `blocks`: [{ code: 'CSEN 301', type: 'LECTURE', day: 0–5,
- * slot: 0–4 }]. With no blocks it shows the empty grid and `emptyText` (schedules arrive in Sprint 2).
+ * slot: 0–4 }]. With no blocks it shows the empty grid and `emptyText`.
  */
 export default function WeekTimetable({ blocks = [], highlightDay = 0, emptyText }) {
   const empty = blocks.length === 0;

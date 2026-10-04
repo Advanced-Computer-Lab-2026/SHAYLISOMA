@@ -45,6 +45,90 @@ Open http://localhost:5173. In development the login page lists the demo account
 | Advising Student | `advising.student.demo@student.guc.edu.eg` |
 | Deactivated (can't log in) | `inactive.student.demo@student.guc.edu.eg` |
 
+## Schedule templates and student schedule view (REQ-28–31)
+
+Coordinators open **Schedule groups** to create or edit templates by academic term,
+major, semester and study group. Select groups from published Course Offerings, then
+publish the template. A selected lecture/tutorial/lab group includes **all its meetings**;
+shared lectures do not need the same group number as tutorials. Publication checks the
+required components and weekly meeting count of each selected course, and rejects clashes.
+
+Open **Students**, search `schedule.student1.demo`, open **Full page**, and choose
+**Assign / reassign schedule**. Only active Normal Students can receive a published,
+matching template for the current term. Assignment creates a processed StudentSchedule.
+Reassignment replaces its course/slot selections and moves seats in one MongoDB transaction;
+a full group leaves the previous schedule and all seat counts intact. Use Atlas or a local
+replica set: standalone MongoDB does not support these transactions.
+
+Students open **My schedule** or **Open weekly schedule** on Home. The Saturday–Thursday
+calendar shows every meeting's course code/name, component, group, start/end time and room,
+plus days off (including Friday). It uses actual meeting times and scrolls horizontally on
+phones. Home's compact preview uses the same authorized data; nonstandard meeting times
+link to the full calendar instead of being placed in an incorrect time cell.
+
+Normal Students see their own processed assignment. Advising Students see their own complete
+schedule from **Ready for Student Review** through processing; incomplete, Draft and Reopened
+records remain hidden. Advisors can read any Advising Student's schedule; Coordinators and
+Administrators can read both types through **Student schedules**. This feature does not add
+the Sprint 2 advising editor, approval/payment actions, swaps, or academic eligibility rules.
+
+| Method | Route | Access |
+|---|---|---|
+| GET | `/api/schedule-templates?term=&major=&semester=&page=1&limit=20` | Coordinator |
+| GET | `/api/schedule-templates/options?term=&major=&semester=` | Coordinator |
+| GET | `/api/schedule-templates/:id` | Coordinator |
+| POST | `/api/schedule-templates` | Coordinator |
+| PATCH | `/api/schedule-templates/:id` | Coordinator |
+| POST | `/api/schedule-templates/:id/publish` or `/:id/unpublish` | Coordinator |
+| POST | `/api/schedules/assign` | Coordinator |
+| GET | `/api/schedules/mine` | Student, own record |
+| GET | `/api/schedules/students?search=&studentType=&major=&page=1&limit=20` | Advisor / Coordinator / Administrator |
+| GET | `/api/schedules/students/:id` | Same staff roles, or the owning Student |
+
+Create body: `{ "term": "<termId>", "major": "CS", "semester": 5,
+"groupNumber": 4, "slots": ["<slotId>"] }`. PATCH accepts these fields partially.
+Publication actions accept `{}`; assignment accepts
+`{ "studentId": "<userId>", "templateId": "<templateId>" }`.
+Responses use `{ data, message? }`, with `meta` for paginated lists. Extra fields are rejected.
+See [implementation decisions and checks](docs/REQ-28-31-schedules.md) and the
+[Postman collection](docs/postman/REQ-28-31.postman_collection.json).
+
+The seed adds 54 published templates and ten CS semester 5 Normal Students with identical
+courses across groups 1 and 2: `schedule.student1.demo@student.guc.edu.eg` through
+`schedule.student10.demo@student.guc.edu.eg`. Password: your `SEED_PASSWORD`.
+`mostafa.adel.demo@student.guc.edu.eg` demonstrates an Advising Student's review-ready view;
+`mariam.tarek.demo@student.guc.edu.eg` demonstrates a processed advising schedule;
+`hadeer.sameh.demo@student.guc.edu.eg` demonstrates a hidden Draft. Semester 8 has no taught
+course template. Seed fixtures demonstrate view states and do not perform advising approvals.
+
+Tests (PowerShell, from the root):
+
+```powershell
+# Validation, visibility, and the existing server suite; the live test skips without a URI.
+$testFiles = rg --files server/src -g '*.test.js'
+node --test @testFiles
+
+# Enable real transactions against an owned replica set or Atlas cluster.
+# Tests create and drop only their uniquely named req28_schedule_tests_<uuid> database.
+$env:SCHEDULE_TEST_MONGO_URI = '<your replica-set or Atlas URI>'
+node --test @testFiles
+npm run lint
+npm run build
+```
+
+Automated checks include strict inputs and roles, duplicate groups, incomplete publication,
+same-template seat reuse, shared lectures during reassignment, simultaneous final-seat requests,
+failed reassignment rollback, template edits preserving saved selections, hidden advising drafts,
+inactive sessions, and blocked Course Offering unpublication while schedules reference its slots.
+
+For the whole server suite, the calendar tests, and module integration checks, run
+`node server/src/integration-tests/run-team-tests.js`. Add `--live` after setting
+`SCHEDULE_TEST_MONGO_URI` to run real MongoDB transactions. The new tests are in
+`server/src/integration-tests/`, beside the existing routes/services tests, with clear names
+such as `course-offerings-and-schedules.test.js`. See the
+[team testing guide](server/src/integration-tests/README.md) for each file's purpose,
+disposable database setup and reusable fixtures. PR checks run the complete live suite.
+
 ## Email (password reset codes, advisor notifications)
 
 With `SMTP_HOST` empty (the default), emails are **printed in the server terminal** instead of sent. That's enough to test "Forgot password?": copy the 6-digit code from the terminal.
