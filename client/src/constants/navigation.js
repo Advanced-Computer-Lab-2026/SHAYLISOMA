@@ -44,6 +44,12 @@ export const NAVIGATION = {
   [ROLES.STUDENT]: [
     { label: 'Home', path: '/', icon: HomeRounded },
     {
+      label: 'Eligible schedule groups',
+      path: '/eligible-swap-groups',
+      icon: CalendarViewWeekRounded,
+      studentTypes: [STUDENT_TYPES.NORMAL],
+    }, // REQ-34
+    {
       label: 'Registered courses',
       path: '/registered-courses',
       icon: MenuBookRounded,

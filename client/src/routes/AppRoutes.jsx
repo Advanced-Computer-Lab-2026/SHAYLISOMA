@@ -33,6 +33,7 @@ import SchedulePage from '../features/schedules/pages/SchedulePage';
 import StudentSchedulesPage from '../features/schedules/pages/StudentSchedulesPage';
 import RegisteredCoursesPage from '../features/registration/pages/RegisteredCoursesPage';
 import RegisteredCourseDetailsPage from '../features/registration/pages/RegisteredCourseDetailsPage';
+import EligibleSwapGroupsPage from '../features/registration/pages/EligibleSwapGroupsPage';
 
 const DesignSystemPage = lazy(() => import('../features/system/pages/DesignSystemPage'));
 
@@ -57,6 +58,14 @@ export default function AppRoutes() {
           }
         >
           <Route index element={<HomePage />} />
+          {/* REQ-34 */}
+          <Route
+            element={
+              <ProtectedRoute roles={[ROLES.STUDENT]} studentTypes={[STUDENT_TYPES.NORMAL]} />
+            }
+          >
+            <Route path="/eligible-swap-groups" element={<EligibleSwapGroupsPage />} />
+          </Route>
           {/* Person 8 — REQ-32 */}
           <Route
             element={

@@ -5,6 +5,7 @@ import { mine } from '../controllers/registration.controller.js';
 import { details } from '../controllers/registrationDetails.controller.js';
 import { validate } from '../middleware/validate.js';
 import { idParamsSchema } from '../validators/common.validators.js';
+import { eligibleGroups } from '../controllers/eligibleSwapGroups.controller.js';
 
 const router = Router();
 // REQ-32: no caller-supplied student ID is accepted.
@@ -21,5 +22,12 @@ router.get(
   requireStudentType(STUDENT_TYPES.NORMAL, STUDENT_TYPES.ADVISING),
   validate(idParamsSchema, 'params'),
   details,
+);
+// REQ-34: only the authenticated Normal Student's registration is used.
+router.get(
+  '/mine/eligible-swap-groups',
+  requireAuth,
+  requireStudentType(STUDENT_TYPES.NORMAL),
+  eligibleGroups,
 );
 export default router;

@@ -1,0 +1,14 @@
+{
+  "info": {
+    "name": "REQ-34 Eligible destination groups",
+    "description": "Log in as a Normal Student using the existing auth endpoint. This GET is read-only; the session determines the student.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [{ "key": "baseUrl", "value": "http://localhost:5000/api" }],
+  "item": [
+    {
+      "name": "Eligible destination groups",
+      "request": { "method": "GET", "url": "{{baseUrl}}/registrations/mine/eligible-swap-groups" }
+    }
+  ]
+}
