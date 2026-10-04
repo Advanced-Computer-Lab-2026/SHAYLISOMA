@@ -12,7 +12,7 @@ import walletRoutes from './wallet.routes.js';
 import advisorRoutes from './advisor.routes.js';
 import advisorEmailRoutes from './advisorEmail.routes.js';
 import courseOfferingRoutes from './courseOffering.routes.js';
-
+import publicRoutes from './public.routes.js';
 
 const router = Router();
 
@@ -22,6 +22,7 @@ router.get('/health', (_req, res) => {
 });
 
 router.use('/auth', authRoutes); // Person 1 — Reqs 1–3
+router.use('/public', publicRoutes); // Person 1 — Welcome page (no login)
 router.use('/students', studentRoutes); // Person 3 — Reqs 6–9
 router.use('/users', userRoutes); // Persons 2, 3, 4
 router.use('/notifications', notificationRoutes); // Person 2 — Req 5

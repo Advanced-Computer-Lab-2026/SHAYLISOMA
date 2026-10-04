@@ -13,13 +13,27 @@ const SRV_HELP = `
    copy that "mongodb://…" string (replace <db_password>, add your database name after the
    last "/"), and put it in MONGO_URI in server/.env. Or try another network / mobile hotspot.`;
 
+// How long a request waits for a lost database before it fails with a clear 503 (see
+// errorHandler). The browser gives up at 20s, so this must stay well below that.
+const DB_WAIT_MS = 8000;
+
+// Atlas is ~200ms away from Egypt and opening a connection costs several round trips (TLS).
+// Keeping a few connections open means requests that arrive together don't each pay for one.
+const CONNECTION_OPTIONS = { minPoolSize: 10, serverSelectionTimeoutMS: DB_WAIT_MS };
+mongoose.set('bufferTimeoutMS', DB_WAIT_MS);
+
 export async function connectDB() {
   mongoose.connection.on('disconnected', () => {
-    if (wasConnected && !closingOnPurpose) console.warn('⚠️  MongoDB disconnected');
+    if (wasConnected && !closingOnPurpose) {
+      console.warn(
+        '⚠️  MongoDB disconnected. Retrying by itself; check your internet if it lasts.',
+      );
+    }
   });
+  mongoose.connection.on('reconnected', () => console.info('✅ MongoDB reconnected'));
 
   try {
-    await mongoose.connect(env.MONGO_URI);
+    await mongoose.connect(env.MONGO_URI, CONNECTION_OPTIONS);
   } catch (error) {
     if (SRV_DNS_ERROR.test(error.message)) error.message += `\n${SRV_HELP}`;
     throw error;

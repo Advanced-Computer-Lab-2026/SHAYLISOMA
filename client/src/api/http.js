@@ -42,19 +42,60 @@ http.interceptors.response.use(
   (error) => {
     const status = error.response?.status ?? 0;
     const body = error.response?.data ?? {};
+    const timedOut = error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT';
     const message =
       body.message ??
-      (status === 0
-        ? 'Cannot reach the server. Check your connection and that the API is running.'
-        : 'Something went wrong. Please try again.');
+      (timedOut
+        ? 'The server is taking too long to answer. Please try again.'
+        : status === 0
+          ? 'Cannot reach the server. Check your connection and that the API is running.'
+          : 'Something went wrong. Please try again.');
 
     // Pass { skipAuthRedirect: true } in the request config to opt out (login, /me)
     if (status === 401 && handleUnauthorized && !error.config?.skipAuthRedirect) {
       handleUnauthorized();
     }
 
-    return Promise.reject(new ApiError(status, message, body.errors ?? []));
+    const apiError = new ApiError(status, message, body.errors ?? []);
+    apiError.timedOut = timedOut;
+    return Promise.reject(apiError);
   },
 );
+
+// GET requests are safe to share and to repeat:
+// - identical GETs made at the same moment share one network call (React's StrictMode runs every
+//   page's effects twice in development, and some pages load the same list from two places);
+// - a GET that never reached the server (connection blip, API restarting) is retried once.
+const inFlight = new Map();
+const plainGet = http.get.bind(http);
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function getWithOneRetry(url, config) {
+  try {
+    return await plainGet(url, config);
+  } catch (error) {
+    if (error.status !== 0 || error.timedOut) throw error;
+    await wait(800);
+    return plainGet(url, config);
+  }
+}
+
+// After any change (POST/PATCH/DELETE), later GETs must not join a request that started before it
+http.interceptors.request.use((config) => {
+  if (config.method !== 'get') inFlight.clear();
+  return config;
+});
+
+http.get = (url, config = {}) => {
+  if (config.signal || config.responseType) return plainGet(url, config); // downloads, cancellable
+  const key = JSON.stringify([getTabToken(), url, config.params ?? null]);
+  if (!inFlight.has(key)) {
+    inFlight.set(
+      key,
+      getWithOneRetry(url, config).finally(() => inFlight.delete(key)),
+    );
+  }
+  return inFlight.get(key);
+};
 
 export default http;

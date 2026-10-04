@@ -74,7 +74,7 @@ export function RailUser({ onNavigate }) {
     onNavigate?.();
     await logout();
     toast.success('You have been logged out');
-    navigate('/login', { replace: true });
+    navigate('/', { replace: true }); // the Welcome page
   };
 
   return (
