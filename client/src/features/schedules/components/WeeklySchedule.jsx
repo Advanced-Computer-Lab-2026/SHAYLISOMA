@@ -1,30 +1,23 @@
 import Box from '@mui/material/Box';
 import Card from '@mui/material/Card';
 import Typography from '@mui/material/Typography';
-import { DAYS } from '../../../constants/enums';
 import { labelFor } from '../../../constants/labels';
 import { glass, subjectFor } from '../../../theme/tokens';
+import {
+  weeklyMeetings,
+  calendarBounds,
+  daysWithoutMeetings,
+  scheduleDays as days,
+  minutesFromTime as minutes,
+} from '../scheduleCalendar';
 
 // REQ-31: render all meetings, including several meetings in a lecture/tutorial group.
 // Real start/end times drive position; the miniature homepage grid is not the data source.
 export default function WeeklySchedule({ items }) {
-  const minutes = (time) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
-  const meetings = items.flatMap((item) =>
-    item.slots.filter(Boolean).flatMap((slot) =>
-      slot.meetings.map((meeting, index) => ({
-        ...meeting,
-        course: item.course,
-        type: slot.type,
-        groupNumber: slot.groupNumber,
-        key: `${slot._id}-${index}`,
-      })),
-    ),
-  );
-  const first = Math.min(8 * 60, ...meetings.map((m) => minutes(m.startTime)));
-  const last = Math.max(18 * 60, ...meetings.map((m) => minutes(m.endTime)));
+  const meetings = weeklyMeetings(items);
+  const { first, last } = calendarBounds(meetings);
   const scale = 1.6;
-  const days = Object.values(DAYS);
-  const daysOff = days.filter((day) => !meetings.some((m) => m.day === day));
+  const daysOff = daysWithoutMeetings(meetings);
   return (
     <Card sx={{ p: 2 }}>
       <Typography variant="body2" sx={{ mb: 2, color: 'text.secondary' }}>
