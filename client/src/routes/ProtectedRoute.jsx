@@ -15,11 +15,10 @@ export default function ProtectedRoute({ roles, studentTypes, children }) {
   const location = useLocation();
 
   if (status === 'loading') return <FullPageLoader />;
-  // Session ended by itself → come back here after logging in. Pressed Log out → start at Home,
-  // so the next person on this browser never lands on a page that was open for someone else.
-  if (!user) {
-    return <Navigate to="/login" replace state={signedOut ? undefined : { from: location }} />;
-  }
+  // Pressed Log out → the Welcome page, so the next person on this browser never lands on a page
+  // that was open for someone else. Session ended by itself → log in, then come back here.
+  if (!user && signedOut) return <Navigate to="/" replace />;
+  if (!user) return <Navigate to="/login" replace state={{ from: location }} />;
   if (roles && !roles.includes(user.role)) return <ForbiddenPage />;
   if (studentTypes && !studentTypes.includes(user.studentProfile?.studentType)) {
     return <ForbiddenPage />;
