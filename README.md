@@ -121,6 +121,14 @@ same-template seat reuse, shared lectures during reassignment, simultaneous fina
 failed reassignment rollback, template edits preserving saved selections, hidden advising drafts,
 inactive sessions, and blocked Course Offering unpublication while schedules reference its slots.
 
+For the whole server suite, the calendar tests, and module integration checks, run
+`node server/src/integration-tests/run-team-tests.js`. Add `--live` after setting
+`SCHEDULE_TEST_MONGO_URI` to run real MongoDB transactions. The new tests are in
+`server/src/integration-tests/`, beside the existing routes/services tests, with clear names
+such as `course-offerings-and-schedules.test.js`. See the
+[team testing guide](server/src/integration-tests/README.md) for each file's purpose,
+disposable database setup and reusable fixtures. PR checks run the complete live suite.
+
 ## Email (password reset codes, advisor notifications)
 
 With `SMTP_HOST` empty (the default), emails are **printed in the server terminal** instead of sent. That's enough to test "Forgot password?": copy the 6-digit code from the terminal.

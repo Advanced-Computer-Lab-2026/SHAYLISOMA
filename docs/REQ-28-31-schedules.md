@@ -94,6 +94,14 @@ The automated live HTTP test creates its own uniquely named database and drops o
 database. It verifies capacity races and rollback with real MongoDB transactions. Pure
 validation/visibility tests run without MongoDB. Full test commands and routes are in README.
 
+Additional cross-module checks live in `server/src/integration-tests/`, alongside the existing
+source test folders. The [team testing guide](../server/src/integration-tests/README.md)
+maps readable filenames to their module owners and explains safe disposable database runs.
+These tests reproduce a capacity-edit/assignment race and verify the atomic capacity guard
+in the offering service. They also cover catalogue/account/advisor interactions, registration
+data, seed consistency, and the calendar calculations used by both student views. Today's
+preview highlight now compares short Cairo weekdays with the existing day enum.
+
 Browser evidence: [templates](screenshots/req-28-31/template-groups.jpg),
 [assignment](screenshots/req-28-31/assign-schedule.jpg),
 [student calendar](screenshots/req-28-31/student-calendar.jpg),
