@@ -1,5 +1,7 @@
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
+import Button from '@mui/material/Button';
+import { Link as RouterLink } from 'react-router-dom';
 import PageLayout from '../../../components/layout/PageLayout';
 import DataTable from '../../../components/common/DataTable';
 import LoadingState from '../../../components/common/LoadingState';
@@ -15,6 +17,19 @@ const columns = [
     render: (course) => course.name || 'Name unavailable',
   },
   { field: 'creditHours', headerName: 'Credit hours' },
+  {
+    field: 'details',
+    headerName: 'Assigned slots',
+    render: (course) => (
+      <Button
+        component={RouterLink}
+        to={`/registered-courses/${course._id}`}
+        aria-label={`View details for ${course.code}`}
+      >
+        View details
+      </Button>
+    ),
+  }, // REQ-33
 ];
 
 // REQ-32

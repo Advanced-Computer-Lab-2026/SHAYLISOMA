@@ -1,0 +1,21 @@
+{
+  "info": {
+    "name": "REQ-33 Assigned course details",
+    "description": "Log in using the existing auth endpoint first. Use a course _id from GET /registrations/mine. The session determines the student; no student ID is accepted.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5000/api" },
+    { "key": "courseId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "My registered courses (REQ-32)",
+      "request": { "method": "GET", "url": "{{baseUrl}}/registrations/mine" }
+    },
+    {
+      "name": "Assigned course details (REQ-33)",
+      "request": { "method": "GET", "url": "{{baseUrl}}/registrations/mine/courses/{{courseId}}" }
+    }
+  ]
+}

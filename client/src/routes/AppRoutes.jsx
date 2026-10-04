@@ -32,6 +32,7 @@ import ScheduleTemplatesPage from '../features/scheduleTemplates/pages/ScheduleT
 import SchedulePage from '../features/schedules/pages/SchedulePage';
 import StudentSchedulesPage from '../features/schedules/pages/StudentSchedulesPage';
 import RegisteredCoursesPage from '../features/registration/pages/RegisteredCoursesPage';
+import RegisteredCourseDetailsPage from '../features/registration/pages/RegisteredCourseDetailsPage';
 
 const DesignSystemPage = lazy(() => import('../features/system/pages/DesignSystemPage'));
 
@@ -66,6 +67,7 @@ export default function AppRoutes() {
             }
           >
             <Route path="/registered-courses" element={<RegisteredCoursesPage />} />
+            <Route path="/registered-courses/:id" element={<RegisteredCourseDetailsPage />} />
           </Route>
           {/* Person 7 — REQ-31 */}
           <Route element={<ProtectedRoute roles={[ROLES.STUDENT]} />}>
