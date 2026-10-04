@@ -1,4 +1,5 @@
 import Box from '@mui/material/Box';
+import { useEffect, useState } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import BrandMark from '../../../components/common/BrandMark';
 import { palette } from '../../../theme/tokens';
@@ -9,8 +10,30 @@ const LINKS = [
   ['help', 'Help'],
 ];
 
-/** Sticky glass pill: brand, section links (hidden on phones) and Log in. */
+/** Which section is under the top bar right now (null above the first one) */
+function useCurrentSection(ids) {
+  const [current, setCurrent] = useState(null);
+  useEffect(() => {
+    const update = () => {
+      const line = 120; // just below the sticky bar
+      const passed = ids.filter((id) => {
+        const el = document.getElementById(id);
+        return el && el.getBoundingClientRect().top <= line;
+      });
+      setCurrent(passed.at(-1) ?? null);
+    };
+    update();
+    window.addEventListener('scroll', update, { passive: true });
+    return () => window.removeEventListener('scroll', update);
+  }, [ids]);
+  return current;
+}
+
+const SECTION_IDS = LINKS.map(([id]) => id);
+
+/** Sticky glass pill: brand, section buttons (hidden on phones) and Log in. */
 export default function WelcomeTopBar({ narrow, onJump }) {
+  const current = useCurrentSection(SECTION_IDS);
   return (
     <Box
       component="header"
@@ -39,31 +62,59 @@ export default function WelcomeTopBar({ narrow, onJump }) {
           <Box
             component="nav"
             aria-label="Sections"
-            sx={{ flex: 1, display: 'flex', justifyContent: 'center', gap: 0.5 }}
+            sx={{ flex: 1, display: 'flex', justifyContent: 'center' }}
           >
-            {LINKS.map(([id, label]) => (
-              <Box
-                key={id}
-                component="a"
-                href={`#${id}`}
-                onClick={(event) => {
-                  event.preventDefault();
-                  onJump(id);
-                }}
-                sx={{
-                  px: '14px',
-                  py: 1,
-                  borderRadius: 999,
-                  color: palette.ink[700],
-                  fontSize: 13,
-                  textDecoration: 'none',
-                  transition: 'background .2s, color .2s',
-                  '&:hover': { bgcolor: 'rgba(255,255,255,.7)', color: palette.ink[900] },
-                }}
-              >
-                {label}
-              </Box>
-            ))}
+            {/* A segmented track, like the app's other segmented controls: each section is a pill */}
+            <Box
+              sx={{
+                display: 'flex',
+                gap: 0.5,
+                p: '4px',
+                borderRadius: 999,
+                bgcolor: 'rgba(118,118,128,.10)',
+                boxShadow: 'inset 0 1px 2px rgba(30,40,80,.06)',
+              }}
+            >
+              {LINKS.map(([id, label]) => {
+                const active = current === id;
+                return (
+                  <Box
+                    key={id}
+                    component="a"
+                    href={`#${id}`}
+                    aria-current={active ? 'location' : undefined}
+                    onClick={(event) => {
+                      event.preventDefault();
+                      onJump(id);
+                    }}
+                    sx={{
+                      height: 32,
+                      px: 2,
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      borderRadius: 999,
+                      fontSize: 13,
+                      fontWeight: active ? 600 : 500,
+                      color: active ? palette.ink[900] : palette.ink[700],
+                      textDecoration: 'none',
+                      bgcolor: active ? '#fff' : 'transparent',
+                      boxShadow: active ? '0 1px 4px rgba(0,0,0,.10)' : 'none',
+                      transition: 'background .2s, color .2s, box-shadow .2s, transform .2s',
+                      '&:hover': {
+                        bgcolor: '#fff',
+                        color: palette.ink[900],
+                        boxShadow: '0 1px 4px rgba(0,0,0,.10)',
+                        textDecoration: 'none',
+                      },
+                      '&:active': { transform: 'scale(.97)' },
+                      '&:focus-visible': { outline: '2px solid #0a84ff', outlineOffset: 2 },
+                    }}
+                  >
+                    {label}
+                  </Box>
+                );
+              })}
+            </Box>
           </Box>
         )}
         <Box
