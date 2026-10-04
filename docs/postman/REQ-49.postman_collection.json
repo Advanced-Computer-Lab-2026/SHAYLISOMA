@@ -1,0 +1,14 @@
+{
+  "info": {
+    "name": "REQ-49 Processed schedule printing",
+    "description": "Log in using the existing auth endpoint first. Processed students receive a schedule; unfinished or missing schedules return data: null. No student ID is accepted.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [{ "key": "baseUrl", "value": "http://localhost:5000/api" }],
+  "item": [
+    {
+      "name": "My processed schedule",
+      "request": { "method": "GET", "url": "{{baseUrl}}/registrations/mine/processed-schedule" }
+    }
+  ]
+}

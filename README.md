@@ -5,6 +5,13 @@
 > The full graded README (motivation, screenshots, API references, tests …) is written in Sprint 2.
 > Team rules and conventions live in [`AGENTS.md`](AGENTS.md). Read it before your first commit.
 
+## Registered courses (REQ-32)
+
+Normal and Advising Students can open **Registered courses** (`/registered-courses`) to view
+their current schedule's course codes, names, credit hours, and total credit hours.
+`GET /api/registrations/mine` uses the authenticated student identity and existing schedule
+visibility rules. See [setup, API contract, automated tests and manual checks](docs/REQ-32-registration.md).
+
 ## Getting started
 
 **Requirements:** Node.js 22.12+ and your own MongoDB Atlas database.
