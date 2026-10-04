@@ -6,6 +6,7 @@ import { details } from '../controllers/registrationDetails.controller.js';
 import { validate } from '../middleware/validate.js';
 import { idParamsSchema } from '../validators/common.validators.js';
 import { eligibleGroups } from '../controllers/eligibleSwapGroups.controller.js';
+import { processedSchedule } from '../controllers/processedSchedule.controller.js';
 
 const router = Router();
 // REQ-32: no caller-supplied student ID is accepted.
@@ -29,5 +30,12 @@ router.get(
   requireAuth,
   requireStudentType(STUDENT_TYPES.NORMAL),
   eligibleGroups,
+);
+// REQ-49: identity comes exclusively from the authenticated session.
+router.get(
+  '/mine/processed-schedule',
+  requireAuth,
+  requireStudentType(STUDENT_TYPES.NORMAL, STUDENT_TYPES.ADVISING),
+  processedSchedule,
 );
 export default router;

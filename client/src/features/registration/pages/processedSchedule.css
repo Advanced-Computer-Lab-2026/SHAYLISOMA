@@ -1,0 +1,41 @@
+.processed-schedule {
+  margin: 24px auto;
+  padding: 16px;
+  max-width: 1200px;
+}
+.processed-schedule table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.processed-schedule th,
+.processed-schedule td {
+  padding: 8px;
+  border: 1px solid currentColor;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.processed-schedule thead {
+  display: table-header-group;
+}
+.processed-schedule tr {
+  break-inside: avoid;
+}
+@media print {
+  @page {
+    size: A4 landscape;
+    margin: 12mm;
+  }
+  body {
+    background: white !important;
+    color: black !important;
+  }
+  .processed-schedule {
+    margin: 0;
+    padding: 0;
+    max-width: none;
+    font-size: 10pt;
+  }
+  .schedule-print-controls {
+    display: none !important;
+  }
+}

@@ -23,6 +23,13 @@ export default function SchedulePage() {
     <PageLayout
       title={id ? 'Student schedule' : 'My schedule'}
       subtitle="Current weekly schedule, shown in Cairo time."
+      actions={
+        !id && (
+          <Button component={RouterLink} to="/processed-schedule">
+            Print processed schedule
+          </Button>
+        )
+      }
       breadcrumbs={[
         { label: 'Home', to: '/' },
         ...(id ? [{ label: 'Student schedules', to: '/student-schedules' }] : []),

@@ -34,6 +34,7 @@ import StudentSchedulesPage from '../features/schedules/pages/StudentSchedulesPa
 import RegisteredCoursesPage from '../features/registration/pages/RegisteredCoursesPage';
 import RegisteredCourseDetailsPage from '../features/registration/pages/RegisteredCourseDetailsPage';
 import EligibleSwapGroupsPage from '../features/registration/pages/EligibleSwapGroupsPage';
+import ProcessedSchedulePage from '../features/registration/pages/ProcessedSchedulePage';
 
 const DesignSystemPage = lazy(() => import('../features/system/pages/DesignSystemPage'));
 
@@ -45,6 +46,18 @@ export default function AppRoutes() {
         <Route path="/login" element={<LoginPage />} />
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/reset-password" element={<ResetPasswordPage />} />
+        {/* REQ-49: no navigation shell in the printable document. */}
+        <Route
+          path="/processed-schedule"
+          element={
+            <ProtectedRoute
+              roles={[ROLES.STUDENT]}
+              studentTypes={[STUDENT_TYPES.NORMAL, STUDENT_TYPES.ADVISING]}
+            >
+              <ProcessedSchedulePage />
+            </ProtectedRoute>
+          }
+        />
 
         {/* Logged in: every page below renders inside the AppShell.
             "/" shows the public Welcome page to visitors who aren't logged in (Person 1). */}
