@@ -28,6 +28,7 @@ import AdvisorEmailDetailsPage from '../features/advisorEmails/pages/AdvisorEmai
 import { ROLES, STUDENT_TYPES } from '../constants/enums';
 import ProtectedRoute from './ProtectedRoute';
 import WelcomeAtRoot from './WelcomeAtRoot';
+import ScheduleTemplatesPage from '../features/scheduleTemplates/pages/ScheduleTemplatesPage';
 
 const DesignSystemPage = lazy(() => import('../features/system/pages/DesignSystemPage'));
 
@@ -83,6 +84,7 @@ export default function AppRoutes() {
           {/* Person 4 — REQ-11 */}
           <Route element={<ProtectedRoute roles={[ROLES.COORDINATOR]} />}>
             <Route path="/advisors" element={<AdvisorsPage />} />
+            <Route path="/schedule-templates" element={<ScheduleTemplatesPage />} />
           </Route>
           {/* Person 4 — REQ-13 */}
           <Route element={<ProtectedRoute roles={[ROLES.ADVISOR]} />}>

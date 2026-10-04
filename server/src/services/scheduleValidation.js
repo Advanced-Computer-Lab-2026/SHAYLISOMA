@@ -1,0 +1,81 @@
+import { AppError } from '../utils/AppError.js';
+import { SLOT_TYPES } from '../constants/enums.js';
+
+const HOURS = {
+  [SLOT_TYPES.LECTURE]: 'lectureHours',
+  [SLOT_TYPES.TUTORIAL]: 'tutorialHours',
+  [SLOT_TYPES.LAB]: 'labHours',
+};
+
+// REQ-28–31: a group can contain multiple weekly meetings. Never match group numbers
+// across different offerings: a shared lecture and a tutorial may have different numbers.
+export function validateScheduleSlots(slots, { term, major, semester, complete = false }) {
+  if (complete && slots.length === 0)
+    throw new AppError(409, 'Select courses and their slots first');
+  const components = new Map();
+  const meetings = [];
+  for (const slot of slots) {
+    const course = slot.course;
+    const offering = slot.offering;
+    if (
+      !course ||
+      !offering ||
+      String(slot.term) !== String(term) ||
+      String(offering.term) !== String(term) ||
+      String(offering.course) !== String(course._id)
+    ) {
+      throw new AppError(409, 'Every slot must belong to a course offering in the selected term');
+    }
+    if (!offering.isPublished)
+      throw new AppError(409, 'Only published course offerings can be scheduled');
+    if (
+      major &&
+      !offering.eligibleGroups.some((g) => g.major === major && g.semester === semester)
+    ) {
+      throw new AppError(409, `${course.code} is not offered for this major and semester`);
+    }
+    const key = `${course._id}:${slot.type}`;
+    if (components.has(key))
+      throw new AppError(409, `Choose one ${slot.type.toLowerCase()} group for ${course.code}`);
+    components.set(key, slot);
+    for (const meeting of slot.meetings) {
+      if (meeting.startTime >= meeting.endTime)
+        throw new AppError(409, 'A meeting has invalid times');
+      if (
+        meetings.some(
+          (m) =>
+            m.day === meeting.day && m.startTime < meeting.endTime && meeting.startTime < m.endTime,
+        )
+      ) {
+        throw new AppError(409, `Timetable clash on ${meeting.day} at ${meeting.startTime}`);
+      }
+      meetings.push(meeting);
+    }
+  }
+  if (complete) {
+    const courses = new Map(slots.map((s) => [String(s.course._id), s.course]));
+    for (const [id, course] of courses) {
+      for (const [type, field] of Object.entries(HOURS)) {
+        const hours = course[field] ?? 0;
+        // Matches the existing offerings seeder's rounding for odd curriculum hours.
+        if (
+          hours > 0 &&
+          (components.get(`${id}:${type}`)?.meetings.length ?? 0) < Math.ceil(hours / 2)
+        ) {
+          throw new AppError(409, `${course.code} needs all its ${type.toLowerCase()} meetings`);
+        }
+      }
+    }
+  }
+  return slots;
+}
+
+export function scheduleItems(slots) {
+  const items = new Map();
+  for (const slot of slots) {
+    const course = String(slot.course._id ?? slot.course);
+    if (!items.has(course)) items.set(course, { course, slots: [] });
+    items.get(course).slots.push(slot._id);
+  }
+  return [...items.values()];
+}
