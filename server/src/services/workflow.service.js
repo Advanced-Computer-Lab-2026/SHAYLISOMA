@@ -1,0 +1,33 @@
+import { AcademicTerm } from '../models/AcademicTerm.js';
+import { StudentSchedule } from '../models/StudentSchedule.js';
+import { User } from '../models/User.js';
+import { NORMAL_WORKFLOW_STATUSES, ROLES, STUDENT_TYPES } from '../constants/enums.js';
+
+// REQ-6, REQ-30: this is the sole runtime writer of workflow fields. Sprint 2's
+// swap/advising modules must extend this derivation when their models are introduced.
+export async function recomputeWorkflowStatus(studentId, session = null) {
+  const student = await User.findById(studentId).session(session);
+  if (
+    student?.role !== ROLES.STUDENT ||
+    student.studentProfile.studentType !== STUDENT_TYPES.NORMAL
+  )
+    return;
+  const term = await AcademicTerm.findOne({ isCurrent: true }).session(session);
+  const schedule = term
+    ? await StudentSchedule.findOne({ student: studentId, term: term._id }).session(session)
+    : null;
+  const assigned = Boolean(schedule?.processedAt);
+  await User.updateOne(
+    { _id: studentId },
+    {
+      $set: {
+        'studentProfile.workflowStatus': assigned
+          ? NORMAL_WORKFLOW_STATUSES.SCHEDULE_ASSIGNED
+          : NORMAL_WORKFLOW_STATUSES.NOT_STARTED,
+        'studentProfile.blockingStep': assigned ? null : 'SCHEDULE_ASSIGNMENT',
+        'studentProfile.workflowUpdatedAt': new Date(),
+      },
+    },
+    { session },
+  );
+}

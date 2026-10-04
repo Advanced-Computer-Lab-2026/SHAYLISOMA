@@ -1,0 +1,27 @@
+import { Router } from 'express';
+import { requireAuth, requireRole } from '../middleware/auth.js';
+import { validate } from '../middleware/validate.js';
+import { ROLES } from '../constants/enums.js';
+import { assignTemplateSchema, scheduleStudentsQuery } from '../validators/schedule.validators.js';
+import { idParamsSchema } from '../validators/common.validators.js';
+import * as controller from '../controllers/schedule.controller.js';
+
+const router = Router();
+router.use(requireAuth);
+// REQ-31
+router.get('/mine', requireRole(ROLES.STUDENT), controller.mine);
+router.get(
+  '/students',
+  requireRole(ROLES.ADVISOR, ROLES.COORDINATOR, ROLES.ADMIN),
+  validate(scheduleStudentsQuery, 'query'),
+  controller.students,
+);
+router.get('/students/:id', validate(idParamsSchema, 'params'), controller.get);
+// REQ-30
+router.post(
+  '/assign',
+  requireRole(ROLES.COORDINATOR),
+  validate(assignTemplateSchema),
+  controller.assign,
+);
+export default router;

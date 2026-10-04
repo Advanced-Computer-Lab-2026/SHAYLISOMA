@@ -1,0 +1,142 @@
+import { useState } from 'react';
+import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import MenuItem from '@mui/material/MenuItem';
+import TextField from '@mui/material/TextField';
+import FormDialog from '../../../components/common/FormDialog';
+import ErrorState from '../../../components/common/ErrorState';
+import LoadingState from '../../../components/common/LoadingState';
+import { useAuth } from '../../../hooks/useAuth';
+import { useFetch } from '../../../hooks/useFetch';
+import { useToast } from '../../../hooks/useToast';
+import { useShake } from '../../../motion';
+import { labelAbove } from '../../../theme/fieldProps';
+import { ROLES, STUDENT_TYPES } from '../../../constants/enums';
+import { templatesApi } from '../../scheduleTemplates/api';
+import { schedulesApi } from '../api';
+
+// REQ-30
+function AssignmentDialog({ student, onClose, onUpdated }) {
+  const [choice, setChoice] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState('');
+  const toast = useToast();
+  const [scope, shake] = useShake();
+  const options = useFetch(() => templatesApi.options(), []);
+  const currentTerm = options.data?.terms.find((t) => t.isCurrent);
+  const templates = useFetch(async () => {
+    if (!currentTerm) return { data: [] };
+    // Fetch every page so valid groups never disappear behind the first page.
+    const query = {
+      term: currentTerm._id,
+      major: student.studentProfile.major,
+      semester: student.studentProfile.currentSemester,
+      limit: 100,
+    };
+    const first = await templatesApi.list(query);
+    const rest = await Promise.all(
+      Array.from({ length: Math.max(0, Math.ceil(first.meta.total / 100) - 1) }, (_, i) =>
+        templatesApi.list({ ...query, page: i + 2 }),
+      ),
+    );
+    return { data: [...first.data, ...rest.flatMap((r) => r.data)].filter((t) => t.isPublished) };
+  }, [currentTerm?._id, student._id]);
+  async function submit() {
+    if (loading || error) return;
+    if (!choice) {
+      setMessage('Choose a published schedule group');
+      shake();
+      return;
+    }
+    setSaving(true);
+    try {
+      const result = await schedulesApi.assign({ studentId: student._id, templateId: choice });
+      toast.success(result.message);
+      onUpdated?.();
+      onClose();
+    } catch (failure) {
+      setMessage(failure.message);
+      toast.error(failure);
+      shake();
+    } finally {
+      setSaving(false);
+    }
+  }
+  const loading = options.loading || templates.loading;
+  const error = options.error || templates.error;
+  return (
+    <FormDialog
+      open
+      title="Assign standard schedule"
+      description={`Choose a group for ${student.fullName}. Reassignment replaces the current term’s course and slot assignments atomically.`}
+      submitLabel="Assign schedule"
+      loading={saving}
+      onClose={onClose}
+      onSubmit={submit}
+    >
+      <Box ref={scope} sx={{ display: 'grid', gap: 1 }}>
+        {message && <Alert severity="error">{message}</Alert>}
+        {loading ? (
+          <LoadingState rows={3} />
+        ) : error ? (
+          <ErrorState
+            error={error}
+            onRetry={() => {
+              options.reload();
+              templates.reload();
+            }}
+          />
+        ) : (
+          <>
+            {!templates.data?.length && (
+              <Alert severity="info">
+                No published groups match this student’s major and semester in the current term.
+                Create and publish a matching template first.
+              </Alert>
+            )}
+            <TextField
+              {...labelAbove}
+              select
+              label="Schedule group"
+              error={Boolean(message)}
+              helperText={message}
+              value={choice}
+              disabled={saving}
+              onChange={(e) => {
+                setChoice(e.target.value);
+                setMessage('');
+              }}
+            >
+              {(templates.data ?? []).map((t) => (
+                <MenuItem key={t._id} value={t._id}>
+                  {t.term.name} · {t.major} · Semester {t.semester} · Group {t.groupNumber}
+                </MenuItem>
+              ))}
+            </TextField>
+          </>
+        )}
+      </Box>
+    </FormDialog>
+  );
+}
+
+export default function AssignScheduleAction({ student, onUpdated }) {
+  const { user } = useAuth();
+  const [open, setOpen] = useState(false);
+  if (
+    user.role !== ROLES.COORDINATOR ||
+    student?.studentProfile?.studentType !== STUDENT_TYPES.NORMAL
+  )
+    return null;
+  return (
+    <>
+      <Button variant="outlined" disabled={!student.isActive} onClick={() => setOpen(true)}>
+        Assign / reassign schedule
+      </Button>
+      {open && (
+        <AssignmentDialog student={student} onClose={() => setOpen(false)} onUpdated={onUpdated} />
+      )}
+    </>
+  );
+}

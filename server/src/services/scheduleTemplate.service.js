@@ -1,6 +1,7 @@
 import { AcademicTerm } from '../models/AcademicTerm.js';
 import { CourseOffering } from '../models/CourseOffering.js';
 import { ScheduleTemplate } from '../models/ScheduleTemplate.js';
+import { StudentSchedule } from '../models/StudentSchedule.js';
 import { Slot } from '../models/Slot.js';
 import { AppError } from '../utils/AppError.js';
 import { paginate } from '../utils/query.js';
@@ -83,13 +84,26 @@ async function saveTemplate(id, input, publication) {
       const existing = id ? await ScheduleTemplate.findById(id).session(session) : null;
       if (id && !existing) throw new AppError(404, 'Schedule template not found');
       const next = { ...(existing?.toObject() ?? { isPublished: false }), ...input };
+      // Keep the identity of groups referenced by processed schedules stable.
+      if (
+        existing &&
+        ['term', 'major', 'semester', 'groupNumber'].some(
+          (key) => String(next[key]) !== String(existing[key]),
+        ) &&
+        (await StudentSchedule.exists({ template: id }).session(session))
+      ) {
+        throw new AppError(
+          409,
+          'This group has student assignments. Create a new group instead of changing its identity',
+        );
+      }
       if (publication !== undefined) next.isPublished = publication;
       if (!(await AcademicTerm.exists({ _id: next.term }).session(session)))
         throw new AppError(404, 'Academic term not found');
       const slots = await loadTemplateSlots(next, session);
       await lockSlotSources(slots, session);
       if (!id) return (await ScheduleTemplate.create([next], { session }))[0];
-      return ScheduleTemplate.findOneAndUpdate(
+      const updated = await ScheduleTemplate.findOneAndUpdate(
         { _id: id, __v: existing.__v },
         {
           $set: { ...input, ...(publication !== undefined && { isPublished: publication }) },
@@ -97,6 +111,8 @@ async function saveTemplate(id, input, publication) {
         },
         { returnDocument: 'after', runValidators: true, session },
       );
+      if (!updated) throw new AppError(409, 'The template changed. Reload it and try again');
+      return updated;
     });
   } catch (error) {
     if (error.code === 11000)

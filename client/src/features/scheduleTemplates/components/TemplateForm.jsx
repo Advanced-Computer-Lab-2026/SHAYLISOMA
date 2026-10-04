@@ -46,6 +46,7 @@ export default function TemplateForm({ template, terms, onClose, onSaved }) {
     setMessage('');
   };
   async function submit() {
+    if (loading || error) return;
     const issues = {};
     if (!values.term) issues.term = 'Choose an academic term';
     if (!Number.isInteger(values.semester) || values.semester < 1 || values.semester > 10)
@@ -78,7 +79,7 @@ export default function TemplateForm({ template, terms, onClose, onSaved }) {
       open
       title={template ? 'Edit schedule template' : 'Create schedule template'}
       submitLabel={template ? 'Save changes' : 'Create template'}
-      loading={saving || loading || Boolean(error)}
+      loading={saving}
       onSubmit={submit}
       onClose={onClose}
       maxWidth="md"

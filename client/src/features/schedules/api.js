@@ -1,0 +1,13 @@
+import http from '../../api/http';
+
+export const schedulesApi = {
+  mine: () => http.get('/schedules/mine'),
+  get: (id) => http.get(`/schedules/students/${id}`),
+  students: (query) =>
+    http.get('/schedules/students', {
+      params: Object.fromEntries(
+        Object.entries(query).filter(([, v]) => v !== '' && v !== undefined),
+      ),
+    }),
+  assign: (input) => http.post('/schedules/assign', input),
+};
