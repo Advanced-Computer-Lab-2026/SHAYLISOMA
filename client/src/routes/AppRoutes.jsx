@@ -35,6 +35,8 @@ import RegisteredCoursesPage from '../features/registration/pages/RegisteredCour
 import RegisteredCourseDetailsPage from '../features/registration/pages/RegisteredCourseDetailsPage';
 import EligibleSwapGroupsPage from '../features/registration/pages/EligibleSwapGroupsPage';
 import ProcessedSchedulePage from '../features/registration/pages/ProcessedSchedulePage';
+import AdvisorStudentsPage from '../features/advisorStudents/pages/AdvisorStudentsPage';
+import AdvisorStudentDetailsPage from '../features/advisorStudents/pages/AdvisorStudentDetailsPage';
 
 const DesignSystemPage = lazy(() => import('../features/system/pages/DesignSystemPage'));
 
@@ -138,6 +140,11 @@ export default function AppRoutes() {
           <Route element={<ProtectedRoute roles={[ROLES.ADVISOR]} />}>
             <Route path="/inbox" element={<AdvisorInboxPage />} />
             <Route path="/inbox/:id" element={<AdvisorEmailDetailsPage />} />
+          </Route>
+          {/* Person 9 — REQ-50–53 */}
+          <Route element={<ProtectedRoute roles={[ROLES.ADVISOR]} />}>
+            <Route path="/advising-students" element={<AdvisorStudentsPage />} />
+            <Route path="/advising-students/:id" element={<AdvisorStudentDetailsPage />} />
           </Route>
           {/* Person 5 — REQ-16 */}
           <Route element={<ProtectedRoute roles={[ROLES.ADMIN]} />}>
