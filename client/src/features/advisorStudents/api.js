@@ -7,4 +7,5 @@ export const advisorStudentsApi = {
         Object.entries(query).filter(([, v]) => v !== '' && v !== undefined),
       ),
     }),
+  advisors: () => http.get('/advisor/students/advisors'),
 };

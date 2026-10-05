@@ -10,7 +10,10 @@ const router = Router();
 // Advisors only (Reqs 50-53)
 router.use(requireAuth, requireRole(ROLES.ADVISOR));
 
-// REQ-50 (search and filters are added to this same route in commit 2)
+// REQ-52: Advisor filter options (keep this above any '/:id' route added later)
+router.get('/advisors', advisorStudentsController.listAdvisorOptions);
+
+// REQ-50, REQ-51, REQ-52
 router.get(
   '/',
   validate(listAdvisingStudentsQuery, 'query'),
