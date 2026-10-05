@@ -1,25 +1,37 @@
-import { useState } from 'react';
+import Card from '@mui/material/Card';
 import Typography from '@mui/material/Typography';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import PageLayout from '../../../components/layout/PageLayout';
 import DataTable from '../../../components/common/DataTable';
+import ErrorState from '../../../components/common/ErrorState';
 import FilterBar from '../../../components/common/FilterBar';
 import { ADVISING_REASONS, ADVISING_WORKFLOW_STATUSES, MAJORS } from '../../../constants/enums';
 import { labelFor, optionsFor } from '../../../constants/labels';
 import { useFetch } from '../../../hooks/useFetch';
+import { formatDateTime } from '../../../utils/format';
 import { advisorStudentsApi } from '../api';
 import { EMPTY_FILTERS, PENDING_REQUEST_OPTIONS } from '../filters';
 
-const formatDateTime = (value) =>
-  value
-    ? new Date(value).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })
-    : '—';
+const FILTER_KEYS = Object.keys(EMPTY_FILTERS);
 
 // REQ-50: every advising student, including those assigned to other advisors.
 // REQ-51: search by student ID, name or GUC email. REQ-52: combinable filters.
-// Opening a student (REQ-53) comes in the next commit.
+// REQ-53: click a row to open the student's details.
+// Search, filters and page live in the URL, so coming back from a student keeps the results.
 export default function AdvisorStudentsPage() {
-  const [filters, setFilters] = useState(EMPTY_FILTERS);
-  const [page, setPage] = useState(1);
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  const filters = Object.fromEntries(FILTER_KEYS.map((key) => [key, searchParams.get(key) ?? '']));
+  const page = Math.max(1, Number(searchParams.get('page')) || 1);
+
+  const updateQuery = (nextFilters, nextPage = 1) => {
+    const params = {};
+    for (const key of FILTER_KEYS) if (nextFilters[key]) params[key] = nextFilters[key];
+    if (nextPage > 1) params.page = String(nextPage);
+    setSearchParams(params, { replace: true });
+  };
 
   const advisors = useFetch(() => advisorStudentsApi.advisors(), []);
   const { data, meta, loading, error, reload } = useFetch(
@@ -45,7 +57,12 @@ export default function AdvisorStudentsPage() {
   const filterDefinitions = [
     { name: 'advisor', label: 'Advisor', options: advisorOptions, minWidth: 190 },
     { name: 'major', label: 'Major', options: optionsFor(MAJORS) },
-    { name: 'advisingReason', label: 'Advising reason', options: optionsFor(ADVISING_REASONS), minWidth: 190 },
+    {
+      name: 'advisingReason',
+      label: 'Advising reason',
+      options: optionsFor(ADVISING_REASONS),
+      minWidth: 190,
+    },
     {
       name: 'scheduleStatus',
       label: 'Schedule status',
@@ -67,23 +84,34 @@ export default function AdvisorStudentsPage() {
     >
       <FilterBar
         values={filters}
-        onChange={(next) => {
-          setFilters(next);
-          setPage(1);
-        }}
+        onChange={(next) => updateQuery(next, 1)}
         searchPlaceholder="Search by student ID, name or GUC email"
         filters={filterDefinitions}
         resultCount={meta?.total}
         resultLabel="students"
       />
+      {advisors.error && (
+        <Card sx={{ mb: 2 }}>
+          <ErrorState
+            title="We couldn't load the advisor list"
+            error={advisors.error}
+            onRetry={advisors.reload}
+          />
+        </Card>
+      )}
       <DataTable
         rows={data}
         loading={loading}
         error={error}
         onRetry={reload}
+        onRowClick={(student) =>
+          navigate(`/advising-students/${student._id}`, {
+            state: { backSearch: location.search },
+          })
+        }
         page={meta?.page ?? page}
         total={meta?.total}
-        onPageChange={setPage}
+        onPageChange={(nextPage) => updateQuery(filters, nextPage)}
         pageSize={meta?.limit}
         emptyTitle="No students found"
         emptyDescription="Try a different search or clear the filters."

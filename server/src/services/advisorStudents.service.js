@@ -2,6 +2,7 @@
 import { ROLES, STUDENT_TYPES } from '../constants/enums.js';
 import { PENDING_REQUEST_TYPES } from '../constants/advisorStudents.js';
 import { User } from '../models/User.js';
+import { AppError } from '../utils/AppError.js';
 import { paginate, searchFilter } from '../utils/query.js';
 
 const LIST_FIELDS = [
@@ -63,4 +64,34 @@ export async function listAdvisorOptions(currentUserId) {
     fullName: advisor.fullName,
     isMe: advisor._id.equals(currentUserId),
   }));
+}
+
+const DETAILS_FIELDS = [
+  'fullName',
+  'email',
+  'isActive',
+  'studentProfile.studentId',
+  'studentProfile.studentType',
+  'studentProfile.major',
+  'studentProfile.currentSemester',
+  'studentProfile.academicStanding',
+  'studentProfile.advisingReason',
+  'studentProfile.assignedAdvisor',
+  'studentProfile.workflowStatus',
+  'studentProfile.blockingStep',
+  'studentProfile.workflowUpdatedAt',
+].join(' ');
+
+// REQ-53: any Advisor may open any advising student, including other advisors' students.
+export async function getAdvisingStudent(id) {
+  const student = await User.findOne({
+    _id: id,
+    role: ROLES.STUDENT,
+    'studentProfile.studentType': STUDENT_TYPES.ADVISING,
+  })
+    .select(DETAILS_FIELDS)
+    .populate({ path: 'studentProfile.assignedAdvisor', select: 'fullName email' });
+
+  if (!student) throw new AppError(404, 'Student not found');
+  return student;
 }

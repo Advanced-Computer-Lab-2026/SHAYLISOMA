@@ -1,0 +1,103 @@
+import Button from '@mui/material/Button';
+import Stack from '@mui/material/Stack';
+import { Link as RouterLink, useLocation, useParams } from 'react-router-dom';
+import DetailsCard from '../../../components/common/DetailsCard';
+import EmptyState from '../../../components/common/EmptyState';
+import ErrorState from '../../../components/common/ErrorState';
+import LoadingState from '../../../components/common/LoadingState';
+import StatusChip from '../../../components/common/StatusChip';
+import PageLayout from '../../../components/layout/PageLayout';
+import { labelFor } from '../../../constants/labels';
+import { useFetch } from '../../../hooks/useFetch';
+import { formatDateTime } from '../../../utils/format';
+import { advisorStudentsApi } from '../api';
+
+// REQ-53: the advising details of a student opened from the list. Read only.
+export default function AdvisorStudentDetailsPage() {
+  const { id } = useParams();
+  const { state } = useLocation();
+  // The list passes its search/filters along, so "Back" returns to the same results.
+  const listPath = `/advising-students${state?.backSearch ?? ''}`;
+
+  const {
+    data: student,
+    loading,
+    error,
+    reload,
+  } = useFetch(() => advisorStudentsApi.getById(id), [id]);
+  const profile = student?.studentProfile;
+  const advisor = profile?.assignedAdvisor;
+  const notFound = error?.status === 404 || error?.status === 400;
+
+  return (
+    <PageLayout
+      title="Student details"
+      subtitle="Advising information for this student."
+      breadcrumbs={[
+        { label: 'Home', to: '/' },
+        { label: 'Advising students', to: listPath },
+        { label: 'Student details' },
+      ]}
+      actions={
+        <Button variant="outlined" component={RouterLink} to={listPath}>
+          Back to list
+        </Button>
+      }
+    >
+      {loading ? (
+        <LoadingState variant="details" rows={6} />
+      ) : notFound ? (
+        <EmptyState
+          title="Student not found"
+          description="This advising student may no longer exist or the link may be invalid."
+          action={
+            <Button variant="contained" component={RouterLink} to={listPath}>
+              Return to Advising students
+            </Button>
+          }
+        />
+      ) : error ? (
+        <ErrorState error={error} onRetry={reload} />
+      ) : (
+        <Stack spacing={2}>
+          <DetailsCard
+            title="Student information"
+            columns={2}
+            items={[
+              { label: 'Full name', value: student?.fullName },
+              { label: 'GUC email', value: student?.email },
+              { label: 'Student ID', value: profile?.studentId },
+              { label: 'Student type', value: labelFor(profile?.studentType) },
+              { label: 'Major', value: labelFor(profile?.major) },
+              { label: 'Current semester', value: profile?.currentSemester },
+              {
+                label: 'Academic standing',
+                value: <StatusChip status={profile?.academicStanding} />,
+              },
+              { label: 'Advising reason', value: labelFor(profile?.advisingReason) },
+              {
+                label: 'Assigned Advisor',
+                value: advisor
+                  ? `${advisor.fullName}${advisor.email ? ` · ${advisor.email}` : ''}`
+                  : 'Unassigned',
+              },
+              {
+                label: 'Account status',
+                value: <StatusChip status={student?.isActive ? 'ACTIVE' : 'INACTIVE'} />,
+              },
+            ]}
+          />
+          <DetailsCard
+            title="Advising workflow"
+            columns={2}
+            items={[
+              { label: 'Workflow status', value: <StatusChip status={profile?.workflowStatus} /> },
+              { label: 'Blocking step', value: profile?.blockingStep ?? '—' },
+              { label: 'Last update', value: formatDateTime(profile?.workflowUpdatedAt) },
+            ]}
+          />
+        </Stack>
+      )}
+    </PageLayout>
+  );
+}

@@ -8,4 +8,5 @@ export const advisorStudentsApi = {
       ),
     }),
   advisors: () => http.get('/advisor/students/advisors'),
+  getById: (id) => http.get(`/advisor/students/${id}`),
 };
