@@ -1,0 +1,10 @@
+import http from '../../api/http';
+
+export const advisorStudentsApi = {
+  list: (query) =>
+    http.get('/advisor/students', {
+      params: Object.fromEntries(
+        Object.entries(query).filter(([, v]) => v !== '' && v !== undefined),
+      ),
+    }),
+};

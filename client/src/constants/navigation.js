@@ -12,6 +12,7 @@ import MailOutlineRounded from '@mui/icons-material/MailOutlineRounded';
 import NotificationsNoneRounded from '@mui/icons-material/NotificationsNoneRounded';
 import ViewModuleRounded from '@mui/icons-material/ViewModuleRounded';
 import CalendarViewWeekRounded from '@mui/icons-material/CalendarViewWeekRounded';
+import SchoolRounded from '@mui/icons-material/SchoolRounded';
 import { ROLES, STUDENT_TYPES } from './enums';
 
 /**
@@ -39,7 +40,7 @@ export const NAVIGATION = {
     { label: 'Home', path: '/', icon: HomeRounded },
     { label: 'Inbox', path: '/inbox', icon: MailOutlineRounded }, // REQ-13
     { label: 'Student schedules', path: '/student-schedules', icon: CalendarViewWeekRounded }, // REQ-31
-    // { label: 'Advising students', path: '/advising-students', icon: SchoolRounded }, // Person 9
+    { label: 'Advising students', path: '/advising-students', icon: SchoolRounded }, // Person 9 — REQ-50–53
   ],
   [ROLES.STUDENT]: [
     { label: 'Home', path: '/', icon: HomeRounded },
