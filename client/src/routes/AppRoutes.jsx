@@ -37,6 +37,8 @@ import EligibleSwapGroupsPage from '../features/registration/pages/EligibleSwapG
 import ProcessedSchedulePage from '../features/registration/pages/ProcessedSchedulePage';
 import AdvisorStudentsPage from '../features/advisorStudents/pages/AdvisorStudentsPage';
 import AdvisorStudentDetailsPage from '../features/advisorStudents/pages/AdvisorStudentDetailsPage';
+import TranscriptPage from '../features/transcript/pages/TranscriptPage';
+import StudentTranscriptPage from '../features/transcript/pages/StudentTranscriptPage';
 
 const DesignSystemPage = lazy(() => import('../features/system/pages/DesignSystemPage'));
 
@@ -104,6 +106,18 @@ export default function AppRoutes() {
             <Route path="/student-schedules/:id" element={<SchedulePage />} />
           </Route>
 
+          {/* Person 10 — REQ-54–56, 61 */}
+          <Route
+           element={
+            <ProtectedRoute
+            roles={[ROLES.STUDENT]}
+            studentTypes={[STUDENT_TYPES.ADVISING]}
+            />
+           }
+           >
+            <Route path="/transcript" element={<TranscriptPage />} />
+           </Route>
+
           {/* Person 2 — profile (REQ-4), notifications (REQ-5), wallet (REQ-89) */}
           <Route path="/profile" element={<ProfilePage />} />
           <Route path="/notifications" element={<NotificationsPage />} />
@@ -146,6 +160,21 @@ export default function AppRoutes() {
             <Route path="/advising-students" element={<AdvisorStudentsPage />} />
             <Route path="/advising-students/:id" element={<AdvisorStudentDetailsPage />} />
           </Route>
+
+          {/* Person 10 — REQ-54–56, 61 */}
+          <Route
+          element={
+            <ProtectedRoute
+            roles={[ROLES.ADVISOR, ROLES.COORDINATOR, ROLES.ADMIN]}
+            />
+          }
+          >
+            <Route
+            path="/student-transcript/:id"
+            element={<StudentTranscriptPage />}
+            />
+          </Route>
+
           {/* Person 5 — REQ-16 */}
           <Route element={<ProtectedRoute roles={[ROLES.ADMIN]} />}>
             <Route path="/academic-terms" element={<AcademicTermsPage />} />

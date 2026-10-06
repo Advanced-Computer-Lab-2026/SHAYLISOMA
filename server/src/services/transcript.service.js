@@ -32,29 +32,41 @@ function assertCanViewTranscript(viewer, studentId, student) {
   // REQ-54: students may only view their own academic history.
   if (viewer.role === ROLES.STUDENT) {
     if (String(viewer._id) !== String(studentId)) {
-      throw new AppError(403, 'You may view only your own academic history');
+      throw new AppError(
+        403,
+        'You may view only your own academic history',
+      );
     }
 
     return;
   }
 
   // REQ-54/55: Advisors work with Advising Students.
-  // Person 9's REQ-53 explicitly allows an Advisor to open any Advising Student,
-  // including another advisor's assigned students.
   if (viewer.role === ROLES.ADVISOR) {
-    if (student.studentProfile?.studentType !== STUDENT_TYPES.ADVISING) {
-      throw new AppError(403, 'Advisors may view only Advising Students');
+    if (
+      student.studentProfile?.studentType !==
+      STUDENT_TYPES.ADVISING
+    ) {
+      throw new AppError(
+        403,
+        'Advisors may view only Advising Students',
+      );
     }
 
     return;
   }
 
-  // Coordinators and Administrators may view student academic information.
-  if (viewer.role === ROLES.COORDINATOR || viewer.role === ROLES.ADMIN) {
+  if (
+    viewer.role === ROLES.COORDINATOR ||
+    viewer.role === ROLES.ADMIN
+  ) {
     return;
   }
 
-  throw new AppError(403, 'You are not allowed to view academic history');
+  throw new AppError(
+    403,
+    'You are not allowed to view academic history',
+  );
 }
 
 function serializeCourse(course) {
@@ -75,8 +87,6 @@ function serializeCourse(course) {
 }
 
 function serializeResult(result) {
-  const course = serializeCourse(result.course);
-
   return {
     _id: result._id,
     academicYear: result.academicYear,
@@ -84,44 +94,35 @@ function serializeResult(result) {
     grade: result.grade,
     status: result.status,
     creditHours: result.creditHours,
-    course,
+    course: serializeCourse(result.course),
   };
 }
 
 function sortResults(results) {
   return [...results].sort((a, b) => {
-    const yearComparison = String(a.academicYear).localeCompare(String(b.academicYear));
+    const yearComparison = String(a.academicYear).localeCompare(
+      String(b.academicYear),
+    );
 
-    if (yearComparison !== 0) return yearComparison;
+    if (yearComparison !== 0) {
+      return yearComparison;
+    }
 
     const periodComparison =
-      PERIOD_ORDER.indexOf(a.period) - PERIOD_ORDER.indexOf(b.period);
+      PERIOD_ORDER.indexOf(a.period) -
+      PERIOD_ORDER.indexOf(b.period);
 
-    if (periodComparison !== 0) return periodComparison;
+    if (periodComparison !== 0) {
+      return periodComparison;
+    }
 
-    return String(a.course?.code ?? '').localeCompare(String(b.course?.code ?? ''));
+    return String(a.course?.code ?? '').localeCompare(
+      String(b.course?.code ?? ''),
+    );
   });
 }
 
 function groupResultsByYearAndPeriod(results) {
-  const grouped = {};
-
-  for (const period of PERIOD_ORDER) {
-    grouped[period] = [];
-  }
-
-  for (const result of results) {
-    if (!grouped[result.period]) {
-      grouped[result.period] = [];
-    }
-
-    grouped[result.period].push(result);
-  }
-
-  return grouped;
-}
-
-function groupResultsByAcademicYear(results) {
   const grouped = {};
 
   for (const result of results) {
@@ -137,8 +138,108 @@ function groupResultsByAcademicYear(results) {
   return grouped;
 }
 
-// REQ-54 + REQ-55
-export async function getTranscript(studentId, viewer, academicYear = null) {
+function groupResultsByPeriod(results) {
+  const grouped = Object.fromEntries(
+    PERIOD_ORDER.map((period) => [period, []]),
+  );
+
+  for (const result of results) {
+    if (!grouped[result.period]) {
+      grouped[result.period] = [];
+    }
+
+    grouped[result.period].push(result);
+  }
+
+  return grouped;
+}
+
+function buildTranscriptData(
+  student,
+  results,
+  curriculumCourses,
+  academicYear,
+) {
+  const unsuccessfulCourses = results.filter(
+    (result) =>
+      result.status === RESULT_STATUSES.FAILED ||
+      result.status === RESULT_STATUSES.UNATTENDED,
+  );
+
+  // REQ-61:
+  // Every failed or unattended course becomes a mandatory-course candidate.
+  const mandatoryCourseCandidates = unsuccessfulCourses;
+
+  const completedCourses = results.filter(
+    (result) => result.status === RESULT_STATUSES.PASSED,
+  );
+
+  const currentCourses = results.filter(
+    (result) => result.status === RESULT_STATUSES.IN_PROGRESS,
+  );
+
+  const studentData = {
+    _id: student._id,
+    fullName: student.fullName,
+    email: student.email,
+    studentProfile: {
+      studentId: student.studentProfile?.studentId,
+      studentType: student.studentProfile?.studentType,
+      major: student.studentProfile?.major,
+      currentSemester:
+        student.studentProfile?.currentSemester,
+      gpa: student.studentProfile?.gpa ?? null,
+      completedHours:
+        student.studentProfile?.completedHours ?? 0,
+      academicStanding:
+        student.studentProfile?.academicStanding ?? null,
+      assignedAdvisor:
+        student.studentProfile?.assignedAdvisor ?? null,
+    },
+  };
+
+  const remainingCourses = curriculumCourses.map(
+    serializeCourse,
+  );
+
+  return {
+    student: studentData,
+
+    academicSummary: {
+      gpa: student.studentProfile?.gpa ?? null,
+      completedHours:
+        student.studentProfile?.completedHours ?? 0,
+      currentSemester:
+        student.studentProfile?.currentSemester ?? null,
+      academicStanding:
+        student.studentProfile?.academicStanding ?? null,
+    },
+
+    completedCourses,
+    currentCourses,
+    unsuccessfulCourses,
+
+    // REQ-61
+    mandatoryCourseCandidates,
+
+    remainingCourses,
+
+    results,
+
+    transcript: academicYear
+      ? groupResultsByPeriod(results)
+      : groupResultsByYearAndPeriod(results),
+
+    academicYear: academicYear ?? null,
+  };
+}
+
+// REQ-54 + REQ-55 + REQ-61
+export async function getTranscript(
+  studentId,
+  viewer,
+  academicYear = null,
+) {
   const student = await User.findOne({
     _id: studentId,
     role: ROLES.STUDENT,
@@ -171,103 +272,84 @@ export async function getTranscript(studentId, viewer, academicYear = null) {
     )
     .lean();
 
-  const results = sortResults(rawResults.map(serializeResult));
+  const results = sortResults(
+    rawResults.map(serializeResult),
+  );
 
-  // PASSED courses are the courses already completed.
-  const passedCourseIds = new Set(
-    rawResults
-      .filter((result) => result.status === RESULT_STATUSES.PASSED && result.course?._id)
+  /*
+   * We need the complete academic history when calculating
+   * remaining courses.
+   *
+   * Example:
+   * A student passed CSEN 201 in 2025/2026.
+   * The user selects 2026/2027.
+   * CSEN 201 must STILL be excluded from remaining courses.
+   */
+  const allResults = academicYear
+    ? await CourseResult.find({
+        student: studentId,
+      })
+        .populate(
+          'course',
+          'code name creditHours type faculty majors recommendedSemester offeringSeasons prerequisites',
+        )
+        .lean()
+    : rawResults;
+
+  const allPassedCourseIds = new Set(
+    allResults
+      .filter(
+        (result) =>
+          result.status === RESULT_STATUSES.PASSED &&
+          result.course?._id,
+      )
       .map((result) => String(result.course._id)),
   );
 
-  // REQ-54: current courses are represented by IN_PROGRESS results.
-  const currentCourses = results.filter(
-    (result) => result.status === RESULT_STATUSES.IN_PROGRESS,
-  );
-
-  // REQ-54: completed courses are represented by PASSED results.
-  const completedCourses = results.filter(
-    (result) => result.status === RESULT_STATUSES.PASSED,
-  );
-
-  // Failed and unattended results remain part of the academic history.
-  const unsuccessfulCourses = results.filter(
-    (result) =>
-      result.status === RESULT_STATUSES.FAILED ||
-      result.status === RESULT_STATUSES.UNATTENDED,
-  );
-
-  // The project's model contract says remaining courses are computed from
-  // the curriculum and are never stored in MongoDB.
   const curriculumCourses = await Course.find({
     majors: student.studentProfile.major,
   })
     .select(
       'code name creditHours type faculty majors recommendedSemester offeringSeasons prerequisites',
     )
-    .sort({ recommendedSemester: 1, code: 1 })
+    .sort({
+      recommendedSemester: 1,
+      code: 1,
+    })
     .lean();
 
-  const remainingCourses = curriculumCourses
-    .filter((course) => !passedCourseIds.has(String(course._id)))
-    .map(serializeCourse);
+  const remainingCurriculum = curriculumCourses.filter(
+    (course) =>
+      !allPassedCourseIds.has(String(course._id)),
+  );
 
-  const studentData = {
-    _id: student._id,
-    fullName: student.fullName,
-    email: student.email,
-    studentProfile: {
-      studentId: student.studentProfile?.studentId,
-      studentType: student.studentProfile?.studentType,
-      major: student.studentProfile?.major,
-      currentSemester: student.studentProfile?.currentSemester,
-      gpa: student.studentProfile?.gpa ?? null,
-      completedHours: student.studentProfile?.completedHours ?? 0,
-      academicStanding: student.studentProfile?.academicStanding,
-      assignedAdvisor: student.studentProfile?.assignedAdvisor ?? null,
-    },
-  };
-
-  const data = {
-    student: studentData,
-
-    // REQ-54
-    academicSummary: {
-      gpa: student.studentProfile?.gpa ?? null,
-      completedHours: student.studentProfile?.completedHours ?? 0,
-      currentSemester: student.studentProfile?.currentSemester ?? null,
-    },
-
-    completedCourses,
-    currentCourses,
-    unsuccessfulCourses,
-    remainingCourses,
-
-    // REQ-54/55: all result records in chronological/period order.
+  return buildTranscriptData(
+    student,
     results,
-
-    // REQ-55:
-    // When an academicYear was supplied, this contains only that year's
-    // Winter/Spring/Summer/First Makeup/Second Makeup buckets.
-    transcript: academicYear
-      ? groupResultsByYearAndPeriod(results)
-      : groupResultsByAcademicYear(results),
-
-    academicYear: academicYear ?? null,
-  };
-
-  return data;
+    remainingCurriculum,
+    academicYear,
+  );
 }
 
 // Convenience endpoint for the logged-in student.
-export async function getMyTranscript(viewer, academicYear = null) {
+export async function getMyTranscript(
+  viewer,
+  academicYear = null,
+) {
   if (!viewer) {
     throw new AppError(401, 'Please log in to continue');
   }
 
   if (viewer.role !== ROLES.STUDENT) {
-    throw new AppError(403, 'This endpoint is available only to students');
+    throw new AppError(
+      403,
+      'This endpoint is available only to students',
+    );
   }
 
-  return getTranscript(viewer._id, viewer, academicYear);
+  return getTranscript(
+    viewer._id,
+    viewer,
+    academicYear,
+  );
 }

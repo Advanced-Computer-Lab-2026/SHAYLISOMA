@@ -66,6 +66,32 @@ const remainingCourse = {
   prerequisites: ['CSEN 301'],
 };
 
+const failedCourse = {
+  _id: '000000000000000000000013',
+  code: 'CSEN 402',
+  name: 'Failed Course',
+  creditHours: 6,
+  type: 'CORE',
+  faculty: 'MET',
+  majors: ['CS'],
+  recommendedSemester: 5,
+  offeringSeasons: ['WINTER'],
+  prerequisites: [],
+};
+
+const unattendedCourse = {
+  _id: '000000000000000000000014',
+  code: 'CSEN 403',
+  name: 'Unattended Course',
+  creditHours: 6,
+  type: 'CORE',
+  faculty: 'MET',
+  majors: ['CS'],
+  recommendedSemester: 5,
+  offeringSeasons: ['SPRING'],
+  prerequisites: [],
+};
+
 function chain(value) {
   return {
     select() {
@@ -81,133 +107,253 @@ function chain(value) {
   };
 }
 
-test('REQ-54 returns academic history and computed remaining courses', async (t) => {
-  t.mock.method(User, 'findOne', () => chain(student));
+test(
+  'REQ-54 returns academic history and computed remaining courses',
+  async (t) => {
+    t.mock.method(User, 'findOne', () => chain(student));
 
-  t.mock.method(CourseResult, 'find', () =>
-    chain([
+    t.mock.method(CourseResult, 'find', () =>
+      chain([
+        {
+          _id: '000000000000000000000100',
+          academicYear: '2025/2026',
+          period: 'SPRING',
+          grade: 'B',
+          status: 'PASSED',
+          creditHours: 6,
+          course: passedCourse,
+        },
+        {
+          _id: '000000000000000000000101',
+          academicYear: '2026/2027',
+          period: 'WINTER',
+          grade: null,
+          status: 'IN_PROGRESS',
+          creditHours: 6,
+          course: currentCourse,
+        },
+      ]),
+    );
+
+    t.mock.method(Course, 'find', () =>
+      chain([passedCourse, currentCourse, remainingCourse]),
+    );
+
+    const advisor = {
+      _id: '000000000000000000000099',
+      role: 'ADVISOR',
+    };
+
+    const result = await getTranscript(studentId, advisor);
+
+    assert.equal(result.student.fullName, 'Test Advising Student');
+    assert.equal(result.completedCourses.length, 1);
+    assert.equal(result.currentCourses.length, 1);
+    assert.equal(result.results.length, 2);
+
+    assert.equal(result.remainingCourses.length, 2);
+    assert.equal(result.remainingCourses[0].code, 'CSEN 301');
+    assert.equal(result.remainingCourses[1].code, 'CSEN 401');
+  },
+);
+
+test(
+  'REQ-55 filters results by academic year and keeps remaining-course calculation based on full history',
+  async (t) => {
+    t.mock.method(User, 'findOne', () => chain(student));
+
+    const selectedYearResults = [
       {
         _id: '000000000000000000000100',
-        academicYear: '2025/2026',
-        period: 'SPRING',
+        academicYear: '2026/2027',
+        period: 'WINTER',
         grade: 'B',
         status: 'PASSED',
         creditHours: 6,
         course: passedCourse,
       },
+    ];
+
+    const fullHistoryResults = [
+      ...selectedYearResults,
       {
-        _id: '000000000000000000000101',
-        academicYear: '2026/2027',
-        period: 'WINTER',
-        grade: null,
-        status: 'IN_PROGRESS',
+        _id: '000000000000000000000099',
+        academicYear: '2025/2026',
+        period: 'SPRING',
+        grade: 'A',
+        status: 'PASSED',
         creditHours: 6,
         course: currentCourse,
       },
-    ]),
-  );
+    ];
 
-  t.mock.method(Course, 'find', () =>
-    chain([passedCourse, currentCourse, remainingCourse]),
-  );
+    const capturedFilters = [];
 
-  const advisor = {
-    _id: '000000000000000000000099',
-    role: 'ADVISOR',
-  };
+    t.mock.method(CourseResult, 'find', (filter) => {
+      capturedFilters.push(filter);
 
-  const result = await getTranscript(studentId, advisor);
+      if (filter.academicYear) {
+        return chain(selectedYearResults);
+      }
 
-  assert.equal(result.student.fullName, 'Test Advising Student');
-  assert.equal(result.completedCourses.length, 1);
-  assert.equal(result.currentCourses.length, 1);
-  assert.equal(result.results.length, 2);
+      return chain(fullHistoryResults);
+    });
 
-  assert.equal(result.remainingCourses.length, 2);
-  assert.equal(result.remainingCourses[0].code, 'CSEN 301');
-  assert.equal(result.remainingCourses[1].code, 'CSEN 401');
-});
+    t.mock.method(Course, 'find', () =>
+      chain([passedCourse, currentCourse, remainingCourse]),
+    );
 
-test('REQ-55 filters results by academic year', async (t) => {
-  t.mock.method(User, 'findOne', () => chain(student));
+    const coordinator = {
+      _id: '000000000000000000000098',
+      role: 'COORDINATOR',
+    };
 
-  let capturedFilter;
+    const result = await getTranscript(
+      studentId,
+      coordinator,
+      '2026/2027',
+    );
 
-  t.mock.method(CourseResult, 'find', (filter) => {
-    capturedFilter = filter;
+    assert.equal(capturedFilters.length, 2);
 
-    return chain([
-      {
-        _id: '000000000000000000000100',
-        academicYear: '2026/2027',
-        period: 'WINTER',
-        grade: 'B',
-        status: 'PASSED',
-        creditHours: 6,
-        course: passedCourse,
-      },
+    assert.deepEqual(capturedFilters[0], {
+      student: studentId,
+      academicYear: '2026/2027',
+    });
+
+    assert.deepEqual(capturedFilters[1], {
+      student: studentId,
+    });
+
+    assert.equal(result.academicYear, '2026/2027');
+
+    assert.equal(result.results.length, 1);
+    assert.equal(result.results[0].academicYear, '2026/2027');
+
+    assert.deepEqual(Object.keys(result.transcript), [
+      'WINTER',
+      'SPRING',
+      'SUMMER',
+      'FIRST_MAKEUP',
+      'SECOND_MAKEUP',
     ]);
-  });
 
-  t.mock.method(Course, 'find', () => chain([passedCourse, remainingCourse]));
+    // CSEN 201 and CSEN 301 were passed somewhere in the
+    // student's full history, so only CSEN 401 remains.
+    assert.equal(result.remainingCourses.length, 1);
+    assert.equal(result.remainingCourses[0].code, 'CSEN 401');
+  },
+);
 
-  const coordinator = {
-    _id: '000000000000000000000098',
-    role: 'COORDINATOR',
-  };
+test(
+  'REQ-54 prevents an Advisor from viewing a Normal Student',
+  async (t) => {
+    const normalStudent = {
+      ...student,
+      studentProfile: {
+        ...student.studentProfile,
+        studentType: 'NORMAL',
+      },
+    };
 
-  const result = await getTranscript(studentId, coordinator, '2026/2027');
+    t.mock.method(User, 'findOne', () => chain(normalStudent));
 
-  assert.equal(capturedFilter.academicYear, '2026/2027');
-  assert.equal(result.academicYear, '2026/2027');
+    const advisor = {
+      _id: '000000000000000000000099',
+      role: 'ADVISOR',
+    };
 
-  assert.deepEqual(Object.keys(result.transcript), [
-    'WINTER',
-    'SPRING',
-    'SUMMER',
-    'FIRST_MAKEUP',
-    'SECOND_MAKEUP',
-  ]);
-});
+    await assert.rejects(
+      () => getTranscript(studentId, advisor),
+      (error) => {
+        assert.equal(error.statusCode ?? error.status, 403);
+        return true;
+      },
+    );
+  },
+);
 
-test('REQ-54 prevents an Advisor from viewing a Normal Student', async (t) => {
-  const normalStudent = {
-    ...student,
-    studentProfile: {
-      ...student.studentProfile,
-      studentType: 'NORMAL',
-    },
-  };
+test(
+  'REQ-54 prevents a student from viewing another student',
+  async (t) => {
+    t.mock.method(User, 'findOne', () => chain(student));
 
-  t.mock.method(User, 'findOne', () => chain(normalStudent));
+    const otherStudent = {
+      _id: '000000000000000000000002',
+      role: 'STUDENT',
+    };
 
-  const advisor = {
-    _id: '000000000000000000000099',
-    role: 'ADVISOR',
-  };
+    await assert.rejects(
+      () => getTranscript(studentId, otherStudent),
+      (error) => {
+        assert.equal(error.statusCode ?? error.status, 403);
+        return true;
+      },
+    );
+  },
+);
 
-  await assert.rejects(
-    () => getTranscript(studentId, advisor),
-    (error) => {
-      assert.equal(error.statusCode ?? error.status, 403);
-      return true;
-    },
-  );
-});
+test(
+  'REQ-61 marks failed and unattended courses as mandatory-course candidates',
+  async (t) => {
+    t.mock.method(User, 'findOne', () => chain(student));
 
-test('REQ-54 prevents a student from viewing another student', async (t) => {
-  t.mock.method(User, 'findOne', () => chain(student));
+    t.mock.method(CourseResult, 'find', () =>
+      chain([
+        {
+          _id: '000000000000000000000103',
+          academicYear: '2026/2027',
+          period: 'WINTER',
+          grade: 'F',
+          status: 'FAILED',
+          creditHours: 6,
+          course: failedCourse,
+        },
+        {
+          _id: '000000000000000000000104',
+          academicYear: '2026/2027',
+          period: 'SPRING',
+          grade: null,
+          status: 'UNATTENDED',
+          creditHours: 6,
+          course: unattendedCourse,
+        },
+        {
+          _id: '000000000000000000000105',
+          academicYear: '2026/2027',
+          period: 'SUMMER',
+          grade: 'B',
+          status: 'PASSED',
+          creditHours: 6,
+          course: passedCourse,
+        },
+      ]),
+    );
 
-  const otherStudent = {
-    _id: '000000000000000000000002',
-    role: 'STUDENT',
-  };
+    t.mock.method(Course, 'find', () =>
+      chain([failedCourse, unattendedCourse, passedCourse]),
+    );
 
-  await assert.rejects(
-    () => getTranscript(studentId, otherStudent),
-    (error) => {
-      assert.equal(error.statusCode ?? error.status, 403);
-      return true;
-    },
-  );
-});
+    const advisor = {
+      _id: '000000000000000000000099',
+      role: 'ADVISOR',
+    };
+
+    const result = await getTranscript(studentId, advisor);
+
+    assert.equal(result.unsuccessfulCourses.length, 2);
+    assert.equal(result.mandatoryCourseCandidates.length, 2);
+
+    assert.deepEqual(
+      result.mandatoryCourseCandidates.map((course) => course.status),
+      ['FAILED', 'UNATTENDED'],
+    );
+
+    assert.deepEqual(
+      result.mandatoryCourseCandidates.map(
+        (course) => course.course.code,
+      ),
+      ['CSEN 402', 'CSEN 403'],
+    );
+  },
+);

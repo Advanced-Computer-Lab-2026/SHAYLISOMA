@@ -31,19 +31,33 @@ export default function AdvisorStudentDetailsPage() {
 
   return (
     <PageLayout
-      title="Student details"
-      subtitle="Advising information for this student."
-      breadcrumbs={[
-        { label: 'Home', to: '/' },
-        { label: 'Advising students', to: listPath },
-        { label: 'Student details' },
-      ]}
-      actions={
-        <Button variant="outlined" component={RouterLink} to={listPath}>
-          Back to list
-        </Button>
-      }
-    >
+  title="Student details"
+  subtitle="Advising information for this student."
+  breadcrumbs={[
+    { label: 'Home', to: '/' },
+    { label: 'Advising students', to: listPath },
+    { label: 'Student details' },
+  ]}
+  actions={
+    <Stack direction="row" spacing={1}>
+      <Button
+        variant="outlined"
+        component={RouterLink}
+        to={`/student-transcript/${id}`}
+      >
+        View Transcript
+      </Button>
+
+      <Button
+        variant="outlined"
+        component={RouterLink}
+        to={listPath}
+      >
+        Back to list
+      </Button>
+    </Stack>
+  }
+>
       {loading ? (
         <LoadingState variant="details" rows={6} />
       ) : notFound ? (

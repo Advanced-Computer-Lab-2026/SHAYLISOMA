@@ -14,6 +14,7 @@ import ViewModuleRounded from '@mui/icons-material/ViewModuleRounded';
 import CalendarViewWeekRounded from '@mui/icons-material/CalendarViewWeekRounded';
 import SchoolRounded from '@mui/icons-material/SchoolRounded';
 import { ROLES, STUDENT_TYPES } from './enums';
+import HistoryEduRounded from '@mui/icons-material/HistoryEduRounded';
 
 /**
  * { label, path, icon, studentTypes? }
@@ -57,7 +58,7 @@ export const NAVIGATION = {
       studentTypes: [STUDENT_TYPES.NORMAL, STUDENT_TYPES.ADVISING],
     }, // REQ-32
     { label: 'My schedule', path: '/my-schedule', icon: CalendarViewWeekRounded }, // Person 7 — REQ-31
-    // { label: 'Transcript', path: '/transcript', icon: HistoryEduRounded, studentTypes: [STUDENT_TYPES.ADVISING] }, // Person 10
+     { label: 'Transcript', path: '/transcript', icon: HistoryEduRounded, studentTypes: [STUDENT_TYPES.ADVISING] }, // Person 10
     {
       label: 'Wallet',
       path: '/wallet',

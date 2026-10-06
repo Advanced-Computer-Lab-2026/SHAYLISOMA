@@ -19,15 +19,42 @@ router.get(
   transcriptController.mine,
 );
 
+// REQ-56
+// Download the logged-in student's transcript as a PDF.
+router.get(
+  '/mine/pdf',
+  requireRole(ROLES.STUDENT),
+  validate(transcriptQuerySchema, 'query'),
+  transcriptController.minePdf,
+);
+
 // REQ-54 + REQ-55
 // Advisors can open Advising Students; Coordinators/Admins can open students
 // through the student ID selected in the UI.
 router.get(
   '/:id',
-  requireRole(ROLES.ADVISOR, ROLES.COORDINATOR, ROLES.ADMIN),
+  requireRole(
+    ROLES.ADVISOR,
+    ROLES.COORDINATOR,
+    ROLES.ADMIN,
+  ),
   validate(idParamsSchema, 'params'),
   validate(transcriptQuerySchema, 'query'),
   transcriptController.get,
+);
+
+// REQ-56
+// Download a selected student's transcript as a PDF.
+router.get(
+  '/:id/pdf',
+  requireRole(
+    ROLES.ADVISOR,
+    ROLES.COORDINATOR,
+    ROLES.ADMIN,
+  ),
+  validate(idParamsSchema, 'params'),
+  validate(transcriptQuerySchema, 'query'),
+  transcriptController.getPdf,
 );
 
 export default router;
