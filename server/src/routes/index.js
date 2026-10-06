@@ -18,7 +18,8 @@ import scheduleRoutes from './schedule.routes.js';
 import registrationRoutes from './registration.routes.js';
 import advisorStudentsRoutes from './advisorStudents.routes.js';
 import transcriptRoutes from './transcript.routes.js';
-
+import schedulingPreferenceRoutes from './schedulingPreference.routes.js';
+import advisingScheduleRoutes from './advisingSchedule.routes.js';
 
 const router = Router();
 
@@ -41,8 +42,10 @@ router.use('/advisor-emails', advisorEmailRoutes); // Person 4 — REQ-13
 router.use('/course-offerings', courseOfferingRoutes); // Person 6
 router.use('/schedule-templates', scheduleTemplateRoutes); // Person 7 — REQ-28–30
 router.use('/schedules', scheduleRoutes); // Persons 7, 8 — REQ-30, REQ-31
+router.use('/preferences', schedulingPreferenceRoutes); // Person 10 REQ-57, REQ-58
 router.use('/registrations', registrationRoutes); // Person 8 — REQ-32
 router.use('/advisor/students', advisorStudentsRoutes); // Person 9 — REQ-50–53
 router.use('/transcripts', transcriptRoutes);
+router.use('/advising-schedules', advisingScheduleRoutes);
 
 export default router;

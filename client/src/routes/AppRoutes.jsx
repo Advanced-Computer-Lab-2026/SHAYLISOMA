@@ -30,6 +30,7 @@ import ProtectedRoute from './ProtectedRoute';
 import WelcomeAtRoot from './WelcomeAtRoot';
 import ScheduleTemplatesPage from '../features/scheduleTemplates/pages/ScheduleTemplatesPage';
 import SchedulePage from '../features/schedules/pages/SchedulePage';
+import AdvisingSchedulePage from '../features/schedules/pages/AdvisingSchedulePage';
 import StudentSchedulesPage from '../features/schedules/pages/StudentSchedulesPage';
 import RegisteredCoursesPage from '../features/registration/pages/RegisteredCoursesPage';
 import RegisteredCourseDetailsPage from '../features/registration/pages/RegisteredCourseDetailsPage';
@@ -39,6 +40,7 @@ import AdvisorStudentsPage from '../features/advisorStudents/pages/AdvisorStuden
 import AdvisorStudentDetailsPage from '../features/advisorStudents/pages/AdvisorStudentDetailsPage';
 import TranscriptPage from '../features/transcript/pages/TranscriptPage';
 import StudentTranscriptPage from '../features/transcript/pages/StudentTranscriptPage';
+import SchedulingPreferencesPage from '../features/preferences/pages/SchedulingPreferencesPage.jsx';
 
 const DesignSystemPage = lazy(() => import('../features/system/pages/DesignSystemPage'));
 
@@ -108,15 +110,27 @@ export default function AppRoutes() {
 
           {/* Person 10 — REQ-54–56, 61 */}
           <Route
-           element={
-            <ProtectedRoute
-            roles={[ROLES.STUDENT]}
-            studentTypes={[STUDENT_TYPES.ADVISING]}
-            />
-           }
-           >
+            element={
+              <ProtectedRoute
+                roles={[ROLES.STUDENT]}
+                studentTypes={[STUDENT_TYPES.ADVISING]}
+              />
+            }
+          >
             <Route path="/transcript" element={<TranscriptPage />} />
-           </Route>
+          </Route>
+
+          {/* Person 10 — REQ-57 */}
+          <Route
+            element={
+              <ProtectedRoute
+                roles={[ROLES.STUDENT]}
+                studentTypes={[STUDENT_TYPES.ADVISING]}
+              />
+            }
+          >
+            <Route path="/preferences" element={<SchedulingPreferencesPage />} />
+          </Route>
 
           {/* Person 2 — profile (REQ-4), notifications (REQ-5), wallet (REQ-89) */}
           <Route path="/profile" element={<ProfilePage />} />
@@ -161,17 +175,31 @@ export default function AppRoutes() {
             <Route path="/advising-students/:id" element={<AdvisorStudentDetailsPage />} />
           </Route>
 
-          {/* Person 10 — REQ-54–56, 61 */}
+          {/* Person 10 — REQ-58 */}
           <Route
           element={
             <ProtectedRoute
-            roles={[ROLES.ADVISOR, ROLES.COORDINATOR, ROLES.ADMIN]}
+            roles={[ROLES.ADVISOR, ROLES.COORDINATOR]}
             />
           }
           >
             <Route
-            path="/student-transcript/:id"
-            element={<StudentTranscriptPage />}
+            path="/advising-schedules/:id"
+            element={<AdvisingSchedulePage />}
+            />
+          </Route>
+
+          {/* Person 10 — REQ-54–56, 61 */}
+          <Route
+            element={
+              <ProtectedRoute
+                roles={[ROLES.ADVISOR, ROLES.COORDINATOR, ROLES.ADMIN]}
+              />
+            }
+          >
+            <Route
+              path="/student-transcript/:id"
+              element={<StudentTranscriptPage />}
             />
           </Route>
 

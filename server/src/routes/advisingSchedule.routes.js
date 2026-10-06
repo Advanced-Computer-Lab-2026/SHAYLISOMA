@@ -1,0 +1,39 @@
+// REQ-58
+import { Router } from 'express';
+import * as controller from '../controllers/advisingSchedule.controller.js';
+import { ROLES } from '../constants/enums.js';
+import { requireAuth, requireRole } from '../middleware/auth.js';
+import { validate } from '../middleware/validate.js';
+import {
+  advisingScheduleBody,
+  advisingScheduleStudentParams,
+} from '../validators/advisingSchedule.validators.js';
+const router = Router();
+
+router.use(
+  requireAuth,
+  requireRole(ROLES.ADVISOR, ROLES.COORDINATOR),
+);
+
+// REQ-58: available published slots for an advising student
+router.get(
+  '/:id/options',
+  validate(advisingScheduleStudentParams, 'params'),
+  controller.options,
+);
+
+// REQ-58: view an advising student's draft schedule
+router.get(
+  '/:id',
+  validate(advisingScheduleStudentParams, 'params'),
+  controller.get,
+);
+
+// REQ-58: create/update an advising student's draft schedule
+router.put(
+  '/:id',
+  validate(advisingScheduleStudentParams, 'params'),
+  validate(advisingScheduleBody),
+  controller.save,
+);
+export default router;

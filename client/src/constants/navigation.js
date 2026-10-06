@@ -59,6 +59,7 @@ export const NAVIGATION = {
     }, // REQ-32
     { label: 'My schedule', path: '/my-schedule', icon: CalendarViewWeekRounded }, // Person 7 — REQ-31
      { label: 'Transcript', path: '/transcript', icon: HistoryEduRounded, studentTypes: [STUDENT_TYPES.ADVISING] }, // Person 10
+     { label: 'Scheduling Preferences', path: '/preferences', icon: CalendarViewWeekRounded, studentTypes: [STUDENT_TYPES.ADVISING] }, // Person 10 — REQ-57
     {
       label: 'Wallet',
       path: '/wallet',
