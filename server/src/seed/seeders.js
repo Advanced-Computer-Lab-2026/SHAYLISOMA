@@ -10,6 +10,8 @@ import { walletTransactionsSeeder } from './data/walletTransactions.js';
 import { advisorEmailsSeeder } from './data/advisorEmails.js';
 import { scheduleTemplatesSeeder } from './data/scheduleTemplates.js';
 import { eligibleSwapGroupsSeeder } from './data/eligibleSwapGroups.js';
+import { courseResultsSeeder } from './data/courseResults.js';
+import { schedulingPreferencesSeeder } from './data/schedulingPreferences.js';
 
 export const seeders = [
   usersSeeder, // Person 1 — staff accounts + demo students
@@ -18,8 +20,9 @@ export const seeders = [
   offeringsSeeder, // Person 6 — Winter 2026/2027 offerings and slots (needs terms + courses)
   scheduleTemplatesSeeder, // Person 7 — REQ-28–31 (uses offerings' studyGroups)
   eligibleSwapGroupsSeeder, // Person 8 — REQ-34 additive eligibility examples
-  // courseResultsSeeder,   // Person 10
+  courseResultsSeeder, // Person 10 — REQ-54–56, 61
   notificationsSeeder, // Person 2 — Req 5
+  schedulingPreferencesSeeder, // Person 10 — REQ-57–58
   walletTransactionsSeeder, // Person 2 — Req 89
   advisorEmailsSeeder, // Person 4 — REQ-13
 ];

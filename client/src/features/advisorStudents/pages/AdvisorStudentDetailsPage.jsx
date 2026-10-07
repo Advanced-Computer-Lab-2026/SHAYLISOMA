@@ -11,6 +11,7 @@ import { labelFor } from '../../../constants/labels';
 import { useFetch } from '../../../hooks/useFetch';
 import { formatDateTime } from '../../../utils/format';
 import { advisorStudentsApi } from '../api';
+import { getStudentSchedulingPreferences } from '../../preferences/api.js';
 
 // REQ-53: the advising details of a student opened from the list. Read only.
 export default function AdvisorStudentDetailsPage() {
@@ -25,25 +26,53 @@ export default function AdvisorStudentDetailsPage() {
     error,
     reload,
   } = useFetch(() => advisorStudentsApi.getById(id), [id]);
+  const {
+  data: preferenceResult,
+  loading: preferencesLoading,
+  error: preferencesError,
+} = useFetch(() => getStudentSchedulingPreferences(id), [id]);
+  const schedulingPreference = preferenceResult?.preference;
   const profile = student?.studentProfile;
   const advisor = profile?.assignedAdvisor;
   const notFound = error?.status === 404 || error?.status === 400;
 
   return (
     <PageLayout
-      title="Student details"
-      subtitle="Advising information for this student."
-      breadcrumbs={[
-        { label: 'Home', to: '/' },
-        { label: 'Advising students', to: listPath },
-        { label: 'Student details' },
-      ]}
-      actions={
-        <Button variant="outlined" component={RouterLink} to={listPath}>
-          Back to list
-        </Button>
-      }
+  title="Student details"
+  subtitle="Advising information for this student."
+  breadcrumbs={[
+    { label: 'Home', to: '/' },
+    { label: 'Advising students', to: listPath },
+    { label: 'Student details' },
+  ]}
+  actions={
+  <Stack direction="row" spacing={1}>
+    <Button
+      variant="contained"
+      component={RouterLink}
+      to={`/advising-schedules/${id}`}
     >
+      Create / Edit Advising Schedule
+    </Button>
+
+    <Button
+      variant="outlined"
+      component={RouterLink}
+      to={`/student-transcript/${id}`}
+    >
+      View Transcript
+    </Button>
+
+    <Button
+      variant="outlined"
+      component={RouterLink}
+      to={listPath}
+    >
+      Back to list
+    </Button>
+  </Stack>
+}
+>
       {loading ? (
         <LoadingState variant="details" rows={6} />
       ) : notFound ? (
@@ -96,6 +125,39 @@ export default function AdvisorStudentDetailsPage() {
               { label: 'Last update', value: formatDateTime(profile?.workflowUpdatedAt) },
             ]}
           />
+          <DetailsCard
+            title="Scheduling preferences"
+            columns={2}
+            items={[
+              {
+                label: 'Last updated',
+                value: preferencesLoading
+                  ? 'Loading...'
+                  : schedulingPreference?.updatedAt
+                    ? formatDateTime(schedulingPreference.updatedAt)
+                    : preferencesError
+                      ? 'Unable to load preferences'
+                      : 'No preferences submitted',
+              },
+              {
+                label: 'Note',
+                value: schedulingPreference?.note || '—',
+              },
+            ]}
+          />
+          {schedulingPreference?.items?.length > 0 && (
+            <DetailsCard
+              title="Preference priority"
+              columns={1}
+              items={schedulingPreference.items
+                .slice()
+                .sort((a, b) => a.priority - b.priority)
+                .map((item) => ({
+                  label: `Priority ${item.priority}`,
+                  value: `${labelFor(item.kind)}: ${item.value}`,
+                }))}
+            />
+          )}
         </Stack>
       )}
     </PageLayout>
