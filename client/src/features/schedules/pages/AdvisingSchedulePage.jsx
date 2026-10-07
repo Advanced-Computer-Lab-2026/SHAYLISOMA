@@ -13,7 +13,6 @@ import {
   Paper,
   Select,
   Stack,
-  TextField,
   Typography,
 } from '@mui/material';
 import { useParams } from 'react-router-dom';
@@ -23,10 +22,9 @@ import { schedulesApi } from '../api.js';
 import WeeklySchedule from '../components/WeeklySchedule.jsx';
 import { useToast } from '../../../hooks/useToast.js';
 import { labelFor } from '../../../constants/labels.js';
-import { PREFERENCE_KINDS } from '../../../constants/enums.js';
 
 function formatPreferenceValue(item) {
-  return `${labelFor(PREFERENCE_KINDS, item.kind)}: ${item.value}`;
+  return `${labelFor(item.kind)}: ${item.value}`;
 }
 
 function sortPreferences(items = []) {
@@ -47,6 +45,38 @@ function getSlotScheduleItem(slot) {
   };
 }
 
+function componentLabel(type) {
+  switch (type) {
+    case 'LECTURE':
+      return 'Lecture';
+
+    case 'TUTORIAL':
+      return 'Tutorial';
+
+    case 'LAB':
+      return 'Lab';
+
+    default:
+      return labelFor(type);
+  }
+}
+
+function componentOrder(type) {
+  switch (type) {
+    case 'LECTURE':
+      return 1;
+
+    case 'TUTORIAL':
+      return 2;
+
+    case 'LAB':
+      return 3;
+
+    default:
+      return 99;
+  }
+}
+
 export default function AdvisingSchedulePage() {
   const { id } = useParams();
   const { toast } = useToast();
@@ -64,13 +94,14 @@ export default function AdvisingSchedulePage() {
     setError('');
 
     try {
-      const [scheduleResponse, optionsResponse] = await Promise.all([
-        schedulesApi.advising(id),
-        schedulesApi.advisingOptions(id),
-      ]);
+      const [scheduleResponse, optionsResponse] =
+        await Promise.all([
+          schedulesApi.advising(id),
+          schedulesApi.advisingOptions(id),
+        ]);
 
-      const scheduleResult = scheduleResponse.data;
-      const optionsResult = optionsResponse.data;
+      const scheduleResult = scheduleResponse;
+      const optionsResult = optionsResponse;
 
       setData(scheduleResult.data);
       setOptions(optionsResult.data?.slots ?? []);
@@ -86,6 +117,7 @@ export default function AdvisingSchedulePage() {
       );
 
       setSelectedSlotIds(existingSlotIds);
+
       setVersion(
         scheduleResult.data?.schedule?.version,
       );
@@ -121,7 +153,10 @@ export default function AdvisingSchedulePage() {
 
     selectedSlots.forEach((slot) => {
       if (slot.course?._id) {
-        map.set(String(slot.course._id), slot.course);
+        map.set(
+          String(slot.course._id),
+          slot.course,
+        );
       }
     });
 
@@ -155,24 +190,60 @@ export default function AdvisingSchedulePage() {
     return [...groups.values()];
   }, [options]);
 
-  function handleCourseSlotChange(courseId, slotId) {
-    setSelectedSlotIds((current) => {
-      const withoutCourse = current.filter((selectedId) => {
-        const selectedSlot = options.find(
-          (slot) => String(slot._id) === String(selectedId),
-        );
+  function getSlotsForComponent(slots, type) {
+    return slots
+      .filter((slot) => slot.type === type)
+      .sort(
+        (a, b) =>
+          Number(a.groupNumber ?? 0) -
+          Number(b.groupNumber ?? 0),
+      );
+  }
 
-        return (
-          String(selectedSlot?.course?._id) !==
-          String(courseId)
-        );
-      });
+  function getComponentTypes(slots) {
+    return [
+      ...new Set(
+        slots
+          .map((slot) => slot.type)
+          .filter(Boolean),
+      ),
+    ].sort(
+      (a, b) =>
+        componentOrder(a) -
+        componentOrder(b),
+    );
+  }
+
+  function handleComponentSlotChange(
+    courseId,
+    componentType,
+    slotId,
+  ) {
+    setSelectedSlotIds((current) => {
+      const withoutComponent = current.filter(
+        (selectedId) => {
+          const selectedSlot = options.find(
+            (slot) =>
+              String(slot._id) ===
+              String(selectedId),
+          );
+
+          return !(
+            String(selectedSlot?.course?._id) ===
+              String(courseId) &&
+            selectedSlot?.type === componentType
+          );
+        },
+      );
 
       if (!slotId) {
-        return withoutCourse;
+        return withoutComponent;
       }
 
-      return [...withoutCourse, slotId];
+      return [
+        ...withoutComponent,
+        String(slotId),
+      ];
     });
   }
 
@@ -180,17 +251,22 @@ export default function AdvisingSchedulePage() {
     setSaving(true);
 
     try {
-      const response = await schedulesApi.saveAdvising(id, {
-        slotIds: selectedSlotIds,
-        ...(version !== undefined ? { version } : {}),
-      });
+      const response =
+        await schedulesApi.saveAdvising(id, {
+          slotIds: selectedSlotIds,
+          ...(version !== undefined
+            ? { version }
+            : {}),
+        });
 
-      const result = response.data?.data;
+      const result = response.data;
 
       setData(result);
       setVersion(result?.schedule?.version);
 
-      toast.success('Advising schedule saved successfully');
+      toast.success(
+        'Advising schedule saved successfully',
+      );
     } catch (requestError) {
       const message =
         requestError.response?.data?.message ??
@@ -205,11 +281,11 @@ export default function AdvisingSchedulePage() {
   if (loading) {
     return (
       <Box
-      sx={{
-        display: 'flex',
-        justifyContent: 'center',
-        py: 6,
-      }}
+        sx={{
+          display: 'flex',
+          justifyContent: 'center',
+          py: 6,
+        }}
       >
         <CircularProgress />
       </Box>
@@ -227,11 +303,16 @@ export default function AdvisingSchedulePage() {
   return (
     <Stack spacing={3}>
       <Box>
-        <Typography variant="h4" sx={{ fontWeight: 700 }}>
+        <Typography
+          variant="h4"
+          sx={{ fontWeight: 700 }}
+        >
           Advising Schedule
         </Typography>
 
-        <Typography sx={{ color: 'text.secondary' }}>
+        <Typography
+          sx={{ color: 'text.secondary' }}
+        >
           Create or update the draft schedule for{' '}
           {student?.fullName ?? 'this student'}.
         </Typography>
@@ -250,7 +331,10 @@ export default function AdvisingSchedulePage() {
 
       <Paper sx={{ p: 3 }}>
         <Stack spacing={2}>
-          <Typography variant="h6" sx={{ fontWeight: 700 }}>
+          <Typography
+            variant="h6"
+            sx={{ fontWeight: 700 }}
+          >
             Student
           </Typography>
 
@@ -261,7 +345,8 @@ export default function AdvisingSchedulePage() {
 
           <Typography>
             <strong>Student ID:</strong>{' '}
-            {student?.studentProfile?.studentId ?? '—'}
+            {student?.studentProfile?.studentId ??
+              '—'}
           </Typography>
 
           <Typography>
@@ -271,25 +356,32 @@ export default function AdvisingSchedulePage() {
 
           <Typography>
             <strong>Semester:</strong>{' '}
-            {student?.studentProfile?.currentSemester ?? '—'}
+            {student?.studentProfile
+              ?.currentSemester ?? '—'}
           </Typography>
         </Stack>
       </Paper>
 
       <Paper sx={{ p: 3 }}>
         <Stack spacing={2}>
-          <Typography variant="h6" sx={{ fontWeight: 700 }}>
+          <Typography
+            variant="h6"
+            sx={{ fontWeight: 700 }}
+          >
             Latest Scheduling Preferences
           </Typography>
 
           {!preference ? (
             <Alert severity="info">
-              This student has not submitted any scheduling
-              preferences. You can still create a schedule.
+              This student has not submitted any
+              scheduling preferences. You can still
+              create a schedule.
             </Alert>
           ) : (
             <>
-              <Typography sx={{ color: 'text.secondary' }}>
+              <Typography
+                sx={{ color: 'text.secondary' }}
+              >
                 Last updated:{' '}
                 {preference.updatedAt
                   ? new Date(
@@ -324,11 +416,11 @@ export default function AdvisingSchedulePage() {
               </Stack>
 
               <Alert severity="warning">
-                Student preferences are preferences only.
-                They do not override mandatory courses,
-                prerequisites, offerings, capacity, clashes,
-                credit-hour limits, or approved extra-hour
-                rules.
+                Student preferences are preferences
+                only. They do not override mandatory
+                courses, prerequisites, offerings,
+                capacity, clashes, credit-hour limits,
+                or approved extra-hour rules.
               </Alert>
             </>
           )}
@@ -338,13 +430,18 @@ export default function AdvisingSchedulePage() {
       <Paper sx={{ p: 3 }}>
         <Stack spacing={3}>
           <Box>
-            <Typography variant="h6" sx={{ fontWeight: 700 }}>
+            <Typography
+              variant="h6"
+              sx={{ fontWeight: 700 }}
+            >
               Draft Schedule
             </Typography>
 
-            <Typography sx={{ color: 'text.secondary' }}>
-              Select one available slot for each course you
-              want in the advising draft.
+            <Typography
+              sx={{ color: 'text.secondary' }}
+            >
+              Select the required lecture, tutorial,
+              and lab group for each course.
             </Typography>
           </Box>
 
@@ -361,50 +458,108 @@ export default function AdvisingSchedulePage() {
           ) : (
             groupedOptions.map(
               ({ course, slots }) => {
-                const selectedSlot = selectedSlots.find(
-                  (slot) =>
-                    String(slot.course?._id) ===
-                    String(course?._id),
-                );
+                const componentTypes =
+                  getComponentTypes(slots);
 
                 return (
-                  <FormControl
+                  <Paper
                     key={String(course?._id)}
-                    fullWidth
+                    variant="outlined"
+                    sx={{ p: 2 }}
                   >
-                    <InputLabel>
-                      {course?.code} —{' '}
-                      {course?.name}
-                    </InputLabel>
+                    <Stack spacing={2}>
+                      <Typography
+                        variant="subtitle1"
+                        sx={{ fontWeight: 700 }}
+                      >
+                        {course?.code} —{' '}
+                        {course?.name}
+                      </Typography>
 
-                    <Select
-                      label={`${course?.code} — ${course?.name}`}
-                      value={
-                        selectedSlot
-                          ? String(selectedSlot._id)
-                          : ''
-                      }
-                      onChange={(event) =>
-                        handleCourseSlotChange(
-                          course?._id,
-                          event.target.value,
-                        )
-                      }
-                    >
-                      <MenuItem value="">
-                        <em>Do not include</em>
-                      </MenuItem>
+                      {componentTypes.map(
+                        (componentType) => {
+                          const componentSlots =
+                            getSlotsForComponent(
+                              slots,
+                              componentType,
+                            );
 
-                      {slots.map((slot) => (
-                        <MenuItem
-                          key={String(slot._id)}
-                          value={String(slot._id)}
-                        >
-                          {getSlotLabel(slot)}
-                        </MenuItem>
-                      ))}
-                    </Select>
-                  </FormControl>
+                          const selectedSlot =
+                            selectedSlots.find(
+                              (slot) =>
+                                String(
+                                  slot.course?._id,
+                                ) ===
+                                  String(
+                                    course?._id,
+                                  ) &&
+                                slot.type ===
+                                  componentType,
+                            );
+
+                          return (
+                            <FormControl
+                              key={`${course?._id}-${componentType}`}
+                              fullWidth
+                            >
+                              <InputLabel>
+                                {componentLabel(
+                                  componentType,
+                                )}
+                              </InputLabel>
+
+                              <Select
+                                label={componentLabel(
+                                  componentType,
+                                )}
+                                value={
+                                  selectedSlot
+                                    ? String(
+                                        selectedSlot._id,
+                                      )
+                                    : ''
+                                }
+                                onChange={(
+                                  event,
+                                ) =>
+                                  handleComponentSlotChange(
+                                    course?._id,
+                                    componentType,
+                                    event
+                                      .target
+                                      .value,
+                                  )
+                                }
+                              >
+                                <MenuItem value="">
+                                  <em>
+                                    Do not include
+                                  </em>
+                                </MenuItem>
+
+                                {componentSlots.map(
+                                  (slot) => (
+                                    <MenuItem
+                                      key={String(
+                                        slot._id,
+                                      )}
+                                      value={String(
+                                        slot._id,
+                                      )}
+                                    >
+                                      {getSlotLabel(
+                                        slot,
+                                      )}
+                                    </MenuItem>
+                                  ),
+                                )}
+                              </Select>
+                            </FormControl>
+                          );
+                        },
+                      )}
+                    </Stack>
+                  </Paper>
                 );
               },
             )
@@ -413,16 +568,24 @@ export default function AdvisingSchedulePage() {
           <Divider />
 
           <Box>
-            <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
+            <Typography
+              variant="subtitle1"
+              sx={{ fontWeight: 700 }}
+            >
               Selected slots
             </Typography>
 
             {selectedSlots.length === 0 ? (
-              <Typography sx={{ color: 'text.secondary' }}>
+              <Typography
+                sx={{ color: 'text.secondary' }}
+              >
                 No slots selected.
               </Typography>
             ) : (
-              <Stack spacing={1} sx={{ mt: 1 }}>
+              <Stack
+                spacing={1}
+                sx={{ mt: 1 }}
+              >
                 {selectedSlots.map((slot) => (
                   <Chip
                     key={String(slot._id)}
@@ -453,8 +616,8 @@ export default function AdvisingSchedulePage() {
           <Typography
             variant="h6"
             sx={{
-                fontWeight: 700,
-                mb: 2,
+              fontWeight: 700,
+              mb: 2,
             }}
           >
             Schedule Preview
