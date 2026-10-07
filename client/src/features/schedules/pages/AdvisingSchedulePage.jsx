@@ -1,5 +1,5 @@
 // REQ-58
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback,useEffect, useMemo, useState } from 'react';
 import {
   Alert,
   Box,
@@ -89,10 +89,9 @@ export default function AdvisingSchedulePage() {
   const [selectedSlotIds, setSelectedSlotIds] = useState([]);
   const [version, setVersion] = useState(undefined);
 
-  async function loadPage() {
-    setLoading(true);
-    setError('');
-
+const loadPage = useCallback(async () => {
+  setLoading(true);
+  setError('');
     try {
       const [scheduleResponse, optionsResponse] =
         await Promise.all([
@@ -126,16 +125,18 @@ export default function AdvisingSchedulePage() {
         requestError.response?.data?.message ??
         'Failed to load the advising schedule';
 
-      setError(message);
-    } finally {
-      setLoading(false);
-    }
+setError(message);
+  } finally {
+    setLoading(false);
   }
+}, [id]);
+useEffect(() => {
+  const timeoutId = setTimeout(() => {
+    void loadPage();
+  }, 0);
 
-  useEffect(() => {
-    loadPage();
-  }, [id]);
-
+  return () => clearTimeout(timeoutId);
+}, [loadPage]);
   const preference = data?.preference ?? null;
   const student = data?.student;
   const term = data?.term;

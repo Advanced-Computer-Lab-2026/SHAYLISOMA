@@ -176,7 +176,7 @@ function validateCreditHours(student, courses) {
     isOnProbation,
   );
 
-  if (allowance == null) {
+  if (allowance === null) {
     throw new AppError(
       409,
       'A credit-hour allowance is not defined for this student semester',
