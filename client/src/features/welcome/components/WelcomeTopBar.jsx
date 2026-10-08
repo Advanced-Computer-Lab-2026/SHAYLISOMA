@@ -1,5 +1,4 @@
 import Box from '@mui/material/Box';
-import { useEffect, useState } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import BrandMark from '../../../components/common/BrandMark';
 import { palette } from '../../../theme/tokens';
@@ -10,34 +9,22 @@ const LINKS = [
   ['help', 'Help'],
 ];
 
-/** Which section is under the top bar right now (null above the first one) */
-function useCurrentSection(ids) {
-  const [current, setCurrent] = useState(null);
-  useEffect(() => {
-    const update = () => {
-      const line = 120; // just below the sticky bar
-      const passed = ids.filter((id) => {
-        const el = document.getElementById(id);
-        return el && el.getBoundingClientRect().top <= line;
-      });
-      setCurrent(passed.at(-1) ?? null);
-    };
-    update();
-    window.addEventListener('scroll', update, { passive: true });
-    return () => window.removeEventListener('scroll', update);
-  }, [ids]);
-  return current;
-}
-
-const SECTION_IDS = LINKS.map(([id]) => id);
-
 /** Sticky glass pill: brand, section buttons (hidden on phones) and Log in. */
-export default function WelcomeTopBar({ narrow, onJump }) {
-  const current = useCurrentSection(SECTION_IDS);
+export default function WelcomeTopBar({ narrow, onJump, current }) {
   return (
     <Box
       component="header"
-      sx={{ position: 'sticky', top: 12, zIndex: 5, maxWidth: 1120, mx: 'auto', mt: '12px', px: 2 }}
+      sx={{
+        position: 'relative',
+        zIndex: 5,
+        width: '100%',
+        boxSizing: 'border-box',
+        flexShrink: 0,
+        maxWidth: 1120,
+        mx: 'auto',
+        mt: '12px',
+        px: 2,
+      }}
     >
       <Box
         sx={{
@@ -80,15 +67,15 @@ export default function WelcomeTopBar({ narrow, onJump }) {
                 return (
                   <Box
                     key={id}
-                    component="a"
-                    href={`#${id}`}
-                    aria-current={active ? 'location' : undefined}
-                    onClick={(event) => {
-                      event.preventDefault();
-                      onJump(id);
-                    }}
+                    component="button"
+                    type="button"
+                    aria-haspopup="dialog"
+                    onClick={() => onJump(id)}
                     sx={{
                       height: 32,
+                      border: 0,
+                      fontFamily: 'inherit',
+                      cursor: 'pointer',
                       px: 2,
                       display: 'inline-flex',
                       alignItems: 'center',

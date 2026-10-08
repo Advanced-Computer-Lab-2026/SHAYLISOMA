@@ -88,8 +88,8 @@ export default function WelcomeHero({ wide, status, onJump }) {
         maxWidth: 1120,
         mx: 'auto',
         px: 2,
-        py: 5,
-        minHeight: 'calc(100vh - 200px)',
+        py: 3,
+        width: '100%',
         boxSizing: 'border-box',
         display: 'flex',
         flexDirection: 'column',
@@ -98,6 +98,7 @@ export default function WelcomeHero({ wide, status, onJump }) {
         textAlign: 'center',
         gap: '22px',
         overflow: 'hidden',
+        '@media (max-height: 700px)': { py: 2, gap: 2 },
       }}
     >
       {wide &&
@@ -143,6 +144,7 @@ export default function WelcomeHero({ wide, status, onJump }) {
           zIndex: 2,
           m: 0,
           fontSize: 'clamp(44px, 7vw, 80px)',
+          '@media (max-height: 700px)': { fontSize: 'clamp(36px, 9vh, 64px)' },
           fontWeight: 600,
           letterSpacing: '-0.045em',
           lineHeight: 1.02,

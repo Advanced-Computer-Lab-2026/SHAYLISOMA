@@ -626,10 +626,12 @@ export default function HomePage() {
   const firstName = user.firstName ?? user.fullName?.split(' ')[0];
 
   return (
-    <PageLayout title="Home" subtitle={`${greeting()}, ${firstName}. ${ROLE_LINE[roleKey] ?? ''}`}>
-      {isStudent && <StudentHome user={user} />}
-      {(user.role === ROLES.COORDINATOR || user.role === ROLES.ADMIN) && <StaffHome user={user} />}
-      {user.role === ROLES.ADVISOR && <AdvisorHome />}
-    </PageLayout>
+    <Box sx={{ zoom: { xs: 1, md: 0.85 } }}>
+      <PageLayout title="Home" subtitle={`${greeting()}, ${firstName}. ${ROLE_LINE[roleKey] ?? ''}`}>
+        {isStudent && <StudentHome user={user} />}
+        {(user.role === ROLES.COORDINATOR || user.role === ROLES.ADMIN) && <StaffHome user={user} />}
+        {user.role === ROLES.ADVISOR && <AdvisorHome />}
+      </PageLayout>
+    </Box>
   );
 }
