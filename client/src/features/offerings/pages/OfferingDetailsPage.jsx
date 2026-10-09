@@ -13,6 +13,8 @@ import PageLayout from '../../../components/layout/PageLayout';
 import DetailsCard from '../../../components/common/DetailsCard';
 import StatusChip from '../../../components/common/StatusChip';
 import ConfirmDialog from '../../../components/common/ConfirmDialog';
+import ErrorState from '../../../components/common/ErrorState';
+import LoadingState from '../../../components/common/LoadingState';
 import { offeringsApi } from '../api';
 import { coursesApi } from '../../courses/api';
 import { academicTermsApi } from '../../academicTerms/api';
@@ -128,9 +130,16 @@ export default function OfferingDetailsPage() {
     }
   };
 
-  if (loading) return null;
-  if (error) return null;
-  if (!offering) return null;
+  if (loading || error || !offering) {
+    return (
+      <PageLayout
+        title="Offering details"
+        breadcrumbs={[{ label: 'Home', to: '/' }, { label: 'Course offerings', to: '/course-offerings' }, { label: 'Details' }]}
+      >
+        {error ? <ErrorState error={error} onRetry={reload} /> : <LoadingState variant="details" rows={6} />}
+      </PageLayout>
+    );
+  }
 
   return (
     <PageLayout
@@ -171,8 +180,11 @@ export default function OfferingDetailsPage() {
             {
               label: 'Publication Status',
               value: (
-                <Stack direction="row" spacing={2} alignItems="center">
-                  <StatusChip status={offering.isPublished ? 'Published' : 'Draft'} />
+                <Stack direction="row" spacing={2} sx={{ alignItems: 'center' }}>
+                  <StatusChip
+                    status={offering.isPublished ? 'PUBLISHED' : 'UNPUBLISHED'}
+                    label={offering.isPublished ? 'Published' : 'Draft'}
+                  />
                   <Button
                     size="small"
                     onClick={handleTogglePublish}
@@ -195,7 +207,7 @@ export default function OfferingDetailsPage() {
             </Typography>
             <Grid container spacing={2}>
               {offering.slots?.filter(s => s.type === type).map(slot => (
-                <Grid item xs={12} sm={6} md={4} key={slot._id}>
+                <Grid size={{ xs: 12, sm: 6, md: 4 }} key={slot._id}>
                   <Card variant="outlined" sx={{ p: 2, bgcolor: 'background.paper', position: 'relative' }}>
                     <IconButton
                       size="small"
@@ -222,7 +234,7 @@ export default function OfferingDetailsPage() {
                         </Typography>
                       ))}
                       <Divider sx={{ my: 1 }} />
-                      <Stack direction="row" spacing={2} justifyContent="space-between">
+                      <Stack direction="row" spacing={2} sx={{ justifyContent: 'space-between' }}>
                         <Typography variant="body2" color="text.secondary">
                           Cap: {slot.capacity}
                         </Typography>

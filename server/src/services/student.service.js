@@ -28,13 +28,16 @@ const STUDENT_DETAILS_FIELDS = [
   'studentProfile.workflowStatus',
   'studentProfile.blockingStep',
   'studentProfile.workflowUpdatedAt',
+  'studentProfile.advisorHistory',
   'isActive',
 ].join(' ');
 
 export async function getStudent(id) {
   const student = await User.findOne({ _id: id, role: ROLES.STUDENT })
     .select(STUDENT_DETAILS_FIELDS)
-    .populate({ path: 'studentProfile.assignedAdvisor', select: 'fullName email -_id' });
+    .populate({ path: 'studentProfile.assignedAdvisor', select: 'fullName email -_id' })
+    // REQ-14: reassignment keeps the advisor history, so show it with the details
+    .populate({ path: 'studentProfile.advisorHistory.advisor', select: 'fullName email' });
 
   if (!student) throw new AppError(404, 'Student not found');
   return student;

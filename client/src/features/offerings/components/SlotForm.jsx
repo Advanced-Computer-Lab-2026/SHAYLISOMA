@@ -149,13 +149,13 @@ export default function SlotForm({
         </Box>
 
         <Box>
-          <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 1 }}>
+          <Stack direction="row" sx={{ mb: 1, justifyContent: 'space-between', alignItems: 'center' }}>
             <Typography variant="subtitle2">Meetings</Typography>
             <Button startIcon={<AddRounded />} size="small" onClick={addMeeting}>Add meeting</Button>
           </Stack>
           <Stack spacing={1}>
             {formData.meetings?.map((meeting, index) => (
-              <Stack key={index} direction="row" spacing={1} alignItems="center">
+              <Stack key={index} direction="row" spacing={1} sx={{ alignItems: 'center' }}>
                 <TextField
                   label="Day"
                   select

@@ -343,9 +343,11 @@ export default function SchedulingPreferencesPage() {
                                   md: 'row',
                                 }}
                                 spacing={2}
-                                alignItems={{
-                                  xs: 'stretch',
-                                  md: 'center',
+                                sx={{
+                                  alignItems: {
+                                    xs: 'stretch',
+                                    md: 'center',
+                                  },
                                 }}
                               >
                                 <FormControl
@@ -387,9 +389,8 @@ export default function SchedulingPreferencesPage() {
                                   size="small"
                                   value={item.priority}
                                   disabled={deadlinePassed}
-                                  inputProps={{
-                                    min: 1,
-                                    max: 100,
+                                  slotProps={{
+                                    htmlInput: { min: 1, max: 100 },
                                   }}
                                   onChange={(event) =>
                                     updatePreference(
@@ -481,8 +482,8 @@ export default function SchedulingPreferencesPage() {
                                   disabled={deadlinePassed}
                                   fullWidth
                                   size="small"
-                                  inputProps={{
-                                    inputMode: 'numeric',
+                                  slotProps={{
+                                    htmlInput: { inputMode: 'numeric' },
                                   }}
                                   onChange={(event) =>
                                     updatePreference(

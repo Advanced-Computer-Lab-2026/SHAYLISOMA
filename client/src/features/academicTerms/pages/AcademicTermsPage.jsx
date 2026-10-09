@@ -17,7 +17,7 @@ const columns = [
     field: 'name',
     headerName: 'Term',
     render: (row) => (
-      <Stack direction="row" spacing={1} alignItems="center">
+      <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
         <span>{row.name}</span>
         {row.isCurrent && <Chip label="Current" color="success" size="small" />}
       </Stack>

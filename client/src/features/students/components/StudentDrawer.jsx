@@ -17,6 +17,7 @@ import { formatDateTime } from '../../../utils/format';
 import AccountStatusAction from '../../users/components/AccountStatusAction';
 import AssignAdvisorAction from '../../advisors/components/AssignAdvisorAction';
 import { studentsApi } from '../api';
+import AdvisingRecordLinks from './AdvisingRecordLinks';
 
 /**
  * REQ-9: the selected student's details in a glass sheet that slides in from the right.
@@ -190,6 +191,7 @@ function DrawerBody({ studentId, position, onClose, onUpdated }) {
           <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
             <AssignAdvisorAction student={student} onUpdated={updated} />
             <AccountStatusAction account={student} onUpdated={updated} />
+            <AdvisingRecordLinks student={student} />
             <Button
               variant="outlined"
               component={RouterLink}

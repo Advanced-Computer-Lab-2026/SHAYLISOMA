@@ -1,6 +1,7 @@
 import { parse } from 'csv-parse/sync';
 import { Course } from '../models/Course.js';
 import { AppError } from '../utils/AppError.js';
+import { prerequisiteErrors } from './course.service.js';
 import { createCourseSchema } from '../validators/course.validators.js';
 
 const requiredColumns = [
@@ -92,6 +93,16 @@ export function parseCourseCsv(buffer) {
 // REQ-128: upsert by normalized code; roll back the whole file on any write failure.
 export async function importCourses(buffer) {
   const courses = parseCourseCsv(buffer);
+  // REQ-128: a prerequisite must be in the catalogue already or elsewhere in this file
+  const errors = await prerequisiteErrors(
+    courses.map(({ code, prerequisites }) => ({
+      code,
+      prerequisites,
+      field: `${code}.prerequisites`,
+    })),
+  );
+  if (errors.length)
+    throw new AppError(400, 'Fix all CSV errors. No courses were imported', errors);
   try {
     return await Course.db.transaction(async (session) => {
       const result = await Course.bulkWrite(
