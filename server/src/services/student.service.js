@@ -1,7 +1,7 @@
 import { ROLES } from '../constants/enums.js';
 import { User } from '../models/User.js';
 import { AppError } from '../utils/AppError.js';
-import { paginate, searchFilter } from '../utils/query.js';
+import { escapeRegex, paginate, searchFilter } from '../utils/query.js';
 
 const STUDENT_DIRECTORY_FIELDS = [
   'fullName',
@@ -65,7 +65,10 @@ export async function listStudents(query) {
     filter['studentProfile.academicStanding'] = query.academicStanding;
   }
   if (query.workflowStatus) filter['studentProfile.workflowStatus'] = query.workflowStatus;
-  if (query.blockingStep) filter['studentProfile.blockingStep'] = query.blockingStep;
+  // REQ-8: blocking steps are short phrases, so match any part of one, ignoring case
+  if (query.blockingStep) {
+    filter['studentProfile.blockingStep'] = new RegExp(escapeRegex(query.blockingStep), 'i');
+  }
   if (query.accountStatus) filter.isActive = query.accountStatus === 'ACTIVE';
 
   return paginate(

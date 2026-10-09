@@ -1,143 +1,205 @@
 // Owner: Person 10 — Transcript / REQ-54–56, 61
+// Every Advising Student gets a believable history built from the real curriculum: one GUC term
+// per past semester, with the failed / unattended / makeup results their advising reason implies.
+// GPA and completed hours on the profile are then calculated from these results (Evaluation DB:
+// "advising students with GPA").
 import { CourseResult } from '../../models/CourseResult.js';
 import { Course } from '../../models/Course.js';
 import { User } from '../../models/User.js';
 import {
+  ACADEMIC_STANDING,
+  ADVISING_REASONS,
+  ADVISING_WORKFLOW_STATUSES,
+  COURSE_TYPES,
   RESULT_PERIODS,
   RESULT_STATUSES,
   ROLES,
+  STUDENT_TYPES,
 } from '../../constants/enums.js';
+import { SEMESTER_OVERRIDES } from './courses.js';
 
-const findStudent = async (studentId) =>
-  User.findOne({
-    role: ROLES.STUDENT,
-    'studentProfile.studentId': studentId,
+const { PASSED, FAILED, UNATTENDED, IN_PROGRESS } = RESULT_STATUSES;
+
+// GUC grading: 0.7 is the best grade point, 5.0 is a fail
+const GRADE_POINTS = {
+  'A+': 0.7,
+  A: 1.0,
+  'A-': 1.3,
+  'B+': 1.7,
+  B: 2.0,
+  'B-': 2.3,
+  'C+': 2.7,
+  C: 3.0,
+  'C-': 3.3,
+  'D+': 3.7,
+  D: 4.0,
+  F: 5.0,
+};
+const GOOD_GRADES = ['A', 'A-', 'B+', 'B', 'B-', 'C+', 'A+', 'B'];
+const WEAK_GRADES = ['C', 'C-', 'D+', 'C+', 'D', 'C-'];
+
+// The term a student took semester `k` in, counting back from Spring 2025/2026 (the term before
+// the current Winter 2026/2027). Winter and Spring of one academic year share its name.
+function termOf(stepsBack) {
+  const startYear = 2025 - Math.floor(stepsBack / 2);
+  return {
+    academicYear: `${startYear}/${startYear + 1}`,
+    period: stepsBack % 2 === 0 ? RESULT_PERIODS.SPRING : RESULT_PERIODS.WINTER,
+  };
+}
+
+// A stable "random" pick, so every seed run gives the same transcripts
+function pick(list, ...keys) {
+  let hash = 0;
+  for (const char of keys.join('|')) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+  return list[hash % list.length];
+}
+
+function semesterOf(course, major) {
+  return SEMESTER_OVERRIDES[course.code]?.[major] ?? course.recommendedSemester;
+}
+
+// What each advising reason looks like in the latest term: [failed, unattended] course counts,
+// plus one earlier failure or absence that was cleared later (REQ-61: no longer mandatory).
+const STORY = {
+  [ADVISING_REASONS.MORE_THAN_TWO_FAILED]: { failed: 3, unattended: 0, cleared: FAILED },
+  [ADVISING_REASONS.UNATTENDED_COURSES]: { failed: 0, unattended: 2, cleared: UNATTENDED },
+  [ADVISING_REASONS.PROBATION]: { failed: 1, unattended: 0, cleared: FAILED },
+  [ADVISING_REASONS.TRANSFER]: { failed: 1, unattended: 0, cleared: null },
+  [ADVISING_REASONS.UNDECLARED_MAJOR]: { failed: 0, unattended: 1, cleared: null },
+};
+
+function historyFor(student, coursesBySemester) {
+  const { _id, studentProfile: profile } = student;
+  const story = STORY[profile.advisingReason] ?? { failed: 0, unattended: 0, cleared: null };
+  const grades =
+    profile.academicStanding === ACADEMIC_STANDING.PROBATION ? WEAK_GRADES : GOOD_GRADES;
+  // A first-semester student is repeating semester 1, so their history is semester 1 itself
+  let past = Array.from(
+    { length: profile.currentSemester - 1 },
+    (_, i) => profile.currentSemester - 1 - i,
+  );
+  if (!past.length) past = [1];
+  past = past.filter((semester) => coursesBySemester[semester]?.length);
+  // A transfer student studied only their last two semesters at GUC: earlier courses were
+  // credited from the old university (grade "TR": completed, but not part of the GPA)
+  const transferred = profile.advisingReason === ADVISING_REASONS.TRANSFER;
+
+  const results = [];
+
+  past.forEach((semester, stepsBack) => {
+    const { academicYear, period } = termOf(stepsBack);
+    const courses = coursesBySemester[semester];
+    courses.forEach((course, index) => {
+      const base = {
+        student: _id,
+        course: course._id,
+        academicYear,
+        creditHours: course.creditHours,
+      };
+      const latest = stepsBack === 0;
+      const failedHere = latest && index < story.failed;
+      const unattendedHere = latest && !failedHere && index < story.failed + story.unattended;
+      // The earliest term holds one failure/absence that a makeup or summer term cleared
+      const clearedHere =
+        story.cleared &&
+        stepsBack === past.length - 1 &&
+        index === courses.length - 1 &&
+        past.length > 1;
+
+      if (transferred && stepsBack >= 2)
+        results.push({ ...base, period, grade: 'TR', status: PASSED });
+      else if (failedHere) results.push({ ...base, period, grade: 'F', status: FAILED });
+      else if (unattendedHere) results.push({ ...base, period, grade: null, status: UNATTENDED });
+      else if (clearedHere) {
+        results.push({
+          ...base,
+          period,
+          grade: story.cleared === FAILED ? 'F' : null,
+          status: story.cleared,
+        });
+        results.push({
+          ...base,
+          period: story.cleared === FAILED ? RESULT_PERIODS.FIRST_MAKEUP : RESULT_PERIODS.SUMMER,
+          grade: pick(['C', 'C+', 'B-'], _id, course.code, 'retake'),
+          status: PASSED,
+        });
+      } else
+        results.push({ ...base, period, grade: pick(grades, _id, course.code), status: PASSED });
+    });
   });
 
-const findCourse = async (code) =>
-  Course.findOne({ code });
+  // A processed schedule means the student is taking this semester's courses right now
+  if (profile.workflowStatus === ADVISING_WORKFLOW_STATUSES.PROCESSED) {
+    for (const course of coursesBySemester[profile.currentSemester] ?? [])
+      results.push({
+        student: _id,
+        course: course._id,
+        academicYear: '2026/2027',
+        period: RESULT_PERIODS.WINTER,
+        grade: null,
+        status: IN_PROGRESS,
+        creditHours: course.creditHours,
+      });
+  }
+  return results;
+}
+
+// Credit-weighted average of each course's latest graded attempt; completed = passed courses
+function summarize(results) {
+  const latestGraded = new Map();
+  for (const result of results)
+    if (result.grade && GRADE_POINTS[result.grade] !== undefined)
+      latestGraded.set(String(result.course), result);
+  let points = 0;
+  let hours = 0;
+  for (const { grade, creditHours } of latestGraded.values()) {
+    points += GRADE_POINTS[grade] * creditHours;
+    hours += creditHours;
+  }
+  const passed = new Map(
+    results
+      .filter(({ status }) => status === PASSED)
+      .map((result) => [String(result.course), result.creditHours]),
+  );
+  return {
+    gpa: hours ? Math.round((points / hours) * 100) / 100 : null,
+    completedHours: [...passed.values()].reduce((sum, creditHours) => sum + creditHours, 0),
+  };
+}
 
 export const courseResultsSeeder = {
   name: 'Course results',
 
   async run() {
-    // REQ-61: failed and unattended courses must exist in seed data
-    // so mandatory-course candidates can be demonstrated immediately.
-
-    const farida = await findStudent('55-2001');
-    const hadeer = await findStudent('55-2002');
-    const mostafa = await findStudent('55-2003');
-    const rana = await findStudent('55-2004');
-
-    const csen202 = await findCourse('CSEN 202');
-    const csen301 = await findCourse('CSEN 301');
-    const dmet501 = await findCourse('DMET 501');
-    const dmet502 = await findCourse('DMET 502');
-
-    const missing = [
-      ['Farida', farida],
-      ['Hadeer', hadeer],
-      ['Mostafa', mostafa],
-      ['Rana', rana],
-      ['CSEN 202', csen202],
-      ['CSEN 301', csen301],
-      ['DMET 501', dmet501],
-      ['DMET 502', dmet502],
-    ].filter(([, value]) => !value);
-
-    if (missing.length > 0) {
-      throw new Error(
-        `CourseResult seed data is missing: ${missing
-          .map(([name]) => name)
-          .join(', ')}`,
-      );
-    }
-
-    const results = [
-      // Farida — Advising DMET student
-      {
-        student: farida._id,
-        course: dmet501._id,
-        academicYear: '2025/2026',
-        period: RESULT_PERIODS.SPRING,
-        grade: 'A',
-        status: RESULT_STATUSES.PASSED,
-        creditHours: dmet501.creditHours,
-      },
-      {
-        student: farida._id,
-        course: dmet502._id,
-        academicYear: '2026/2027',
-        period: RESULT_PERIODS.WINTER,
-        grade: 'F',
-        status: RESULT_STATUSES.FAILED,
-        creditHours: dmet502.creditHours,
-      },
-
-      // Hadeer — Advising CS student with a failed course
-      {
-        student: hadeer._id,
-        course: csen301._id,
-        academicYear: '2025/2026',
-        period: RESULT_PERIODS.SPRING,
-        grade: 'F',
-        status: RESULT_STATUSES.FAILED,
-        creditHours: csen301.creditHours,
-      },
-      {
-        student: hadeer._id,
-        course: csen202._id,
-        academicYear: '2026/2027',
-        period: RESULT_PERIODS.WINTER,
-        grade: null,
-        status: RESULT_STATUSES.IN_PROGRESS,
-        creditHours: csen202.creditHours,
-      },
-
-      // Mostafa — Advising DMET student with an unattended course
-      {
-        student: mostafa._id,
-        course: dmet501._id,
-        academicYear: '2025/2026',
-        period: RESULT_PERIODS.SPRING,
-        grade: null,
-        status: RESULT_STATUSES.UNATTENDED,
-        creditHours: dmet501.creditHours,
-      },
-      {
-        student: mostafa._id,
-        course: dmet502._id,
-        academicYear: '2026/2027',
-        period: RESULT_PERIODS.WINTER,
-        grade: null,
-        status: RESULT_STATUSES.IN_PROGRESS,
-        creditHours: dmet502.creditHours,
-      },
-
-      // Rana — Advising CS student with both failed and unattended history
-      {
-        student: rana._id,
-        course: csen202._id,
-        academicYear: '2025/2026',
-        period: RESULT_PERIODS.SPRING,
-        grade: 'F',
-        status: RESULT_STATUSES.FAILED,
-        creditHours: csen202.creditHours,
-      },
-      {
-        student: rana._id,
-        course: csen301._id,
-        academicYear: '2026/2027',
-        period: RESULT_PERIODS.WINTER,
-        grade: null,
-        status: RESULT_STATUSES.UNATTENDED,
-        creditHours: csen301.creditHours,
-      },
-    ];
+    const [students, courses] = await Promise.all([
+      User.find({ role: ROLES.STUDENT, 'studentProfile.studentType': STUDENT_TYPES.ADVISING }),
+      Course.find({ type: { $ne: COURSE_TYPES.ELECTIVE } }).select(
+        'code creditHours majors recommendedSemester',
+      ),
+    ]);
 
     await CourseResult.deleteMany({});
-    await CourseResult.insertMany(results);
+    let total = 0;
+    for (const student of students) {
+      const { major } = student.studentProfile;
+      const coursesBySemester = {};
+      for (const course of courses.filter((c) => c.majors.includes(major))) {
+        const semester = semesterOf(course, major);
+        (coursesBySemester[semester] ??= []).push(course);
+      }
+      for (const list of Object.values(coursesBySemester))
+        list.sort((a, b) => a.code.localeCompare(b.code));
 
-    return `${results.length} course results`;
+      const results = historyFor(student, coursesBySemester);
+      await CourseResult.insertMany(results);
+      const { gpa, completedHours } = summarize(results);
+      await User.updateOne(
+        { _id: student._id },
+        { $set: { 'studentProfile.gpa': gpa, 'studentProfile.completedHours': completedHours } },
+      );
+      total += results.length;
+    }
+    return `${total} course results for ${students.length} advising students`;
   },
 };

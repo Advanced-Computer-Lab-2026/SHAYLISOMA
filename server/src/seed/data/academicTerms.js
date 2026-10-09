@@ -12,8 +12,8 @@ export const academicTermsSeeder = {
       endDate: '2027-02-11T23:59:00+02:00',
       teachingStartDate: '2026-09-19T08:15:00+03:00',
       teachingEndDate: '2027-01-14T17:15:00+02:00',
-      advisingDeadline: '2026-10-12T23:59:00+03:00',
-      swapDeadline: '2026-10-15T23:59:00+03:00',
+      advisingDeadline: '2026-11-30T23:59:00+02:00',
+      swapDeadline: '2026-12-03T23:59:00+02:00',
       isCurrent: true,
     });
     return 'Winter 2026/2027';

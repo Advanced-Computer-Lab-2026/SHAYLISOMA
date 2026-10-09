@@ -71,8 +71,12 @@ function getValueOptions(kind) {
 }
 
 function getKindLabel(kind) {
-  return labelFor(PREFERENCE_KINDS, kind);
+  return labelFor(kind);
 }
+
+// Kept in priority order in state, so the list index is always the item being edited
+const byPriority = (list = []) =>
+  [...list].sort((a, b) => Number(a.priority) - Number(b.priority));
 
 function isDayKind(kind) {
   return [
@@ -129,7 +133,7 @@ function validateItems(items) {
 }
 
 export default function SchedulingPreferencesPage() {
-  const { toast } = useToast();
+  const toast = useToast();
 
   const [items, setItems] = useState([]);
   const [note, setNote] = useState('');
@@ -150,11 +154,11 @@ export default function SchedulingPreferencesPage() {
         setLoading(true);
         setError('');
 
-        const result = await getMySchedulingPreferences();
+        const { data } = await getMySchedulingPreferences();
 
-        setTerm(result.term);
-        setItems(result.preference?.items ?? []);
-        setNote(result.preference?.note ?? '');
+        setTerm(data?.term ?? null);
+        setItems(byPriority(data?.preference?.items));
+        setNote(data?.preference?.note ?? '');
       } catch (err) {
         const message =
           err?.response?.data?.message ||
@@ -226,13 +230,13 @@ export default function SchedulingPreferencesPage() {
     try {
       setSaving(true);
 
-      const result = await saveMySchedulingPreferences({
-        items,
+      const { data } = await saveMySchedulingPreferences({
+        items: items.map(({ kind, value, priority }) => ({ kind, value, priority })),
         note,
       });
 
-      setItems(result.preference?.items ?? []);
-      setNote(result.preference?.note ?? '');
+      setItems(byPriority(data?.items));
+      setNote(data?.note ?? '');
 
       toast.success('Scheduling preferences saved successfully.');
     } catch (err) {
@@ -323,18 +327,12 @@ export default function SchedulingPreferencesPage() {
                 </Alert>
               ) : (
                 <Stack spacing={2}>
-                  {items
-                    .slice()
-                    .sort(
-                      (a, b) =>
-                        Number(a.priority) - Number(b.priority),
-                    )
-                    .map((item, index) => {
+                  {items.map((item, index) => {
                       const valueOptions = getValueOptions(item.kind);
 
                       return (
                         <Card
-                          key={`${index}-${item.kind}-${item.priority}`}
+                          key={index}
                           variant="outlined"
                         >
                           <CardContent>

@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import * as advisorStudentsController from '../controllers/advisorStudents.controller.js';
 import { ROLES } from '../constants/enums.js';
-import { requireAuth, requireRole } from '../middleware/auth.js';
+import { requireAdvisingMember, requireAuth, requireRole } from '../middleware/auth.js';
 import { validate } from '../middleware/validate.js';
 import { idParamsSchema } from '../validators/common.validators.js';
 import { listAdvisingStudentsQuery } from '../validators/advisorStudents.validators.js';
@@ -9,7 +9,7 @@ import { listAdvisingStudentsQuery } from '../validators/advisorStudents.validat
 const router = Router();
 
 // Advisors only (Reqs 50-53)
-router.use(requireAuth, requireRole(ROLES.ADVISOR));
+router.use(requireAuth, requireRole(ROLES.ADVISOR), requireAdvisingMember);
 
 // REQ-52: Advisor filter options (keep this above the '/:id' route below)
 router.get('/advisors', advisorStudentsController.listAdvisorOptions);

@@ -154,11 +154,33 @@ function groupResultsByPeriod(results) {
   return grouped;
 }
 
+// REQ-61: failed and unattended courses are mandatory, once per course (latest attempt), and
+// not after the student has passed the course on a later attempt. Takes the WHOLE history.
+export function mandatoryCandidates(allResults) {
+  const passed = new Set(
+    allResults
+      .filter((result) => result.status === RESULT_STATUSES.PASSED && result.course?._id)
+      .map((result) => String(result.course._id)),
+  );
+  const latestByCourse = new Map();
+  for (const result of sortResults(allResults)) {
+    const courseId = result.course?._id && String(result.course._id);
+    if (
+      courseId &&
+      !passed.has(courseId) &&
+      [RESULT_STATUSES.FAILED, RESULT_STATUSES.UNATTENDED].includes(result.status)
+    )
+      latestByCourse.set(courseId, result);
+  }
+  return [...latestByCourse.values()];
+}
+
 function buildTranscriptData(
   student,
   results,
   curriculumCourses,
   academicYear,
+  allResults,
 ) {
   const unsuccessfulCourses = results.filter(
     (result) =>
@@ -166,9 +188,8 @@ function buildTranscriptData(
       result.status === RESULT_STATUSES.UNATTENDED,
   );
 
-  // REQ-61:
-  // Every failed or unattended course becomes a mandatory-course candidate.
-  const mandatoryCourseCandidates = unsuccessfulCourses;
+  // REQ-61: from the whole history, even when one academic year is selected
+  const mandatoryCourseCandidates = mandatoryCandidates(allResults);
 
   const completedCourses = results.filter(
     (result) => result.status === RESULT_STATUSES.PASSED,
@@ -296,11 +317,12 @@ export async function getTranscript(
         .lean()
     : rawResults;
 
-  const allPassedCourseIds = new Set(
+  // REQ-54: remaining = not passed and not being taken right now
+  const doneOrCurrentCourseIds = new Set(
     allResults
       .filter(
         (result) =>
-          result.status === RESULT_STATUSES.PASSED &&
+          [RESULT_STATUSES.PASSED, RESULT_STATUSES.IN_PROGRESS].includes(result.status) &&
           result.course?._id,
       )
       .map((result) => String(result.course._id)),
@@ -320,7 +342,7 @@ export async function getTranscript(
 
   const remainingCurriculum = curriculumCourses.filter(
     (course) =>
-      !allPassedCourseIds.has(String(course._id)),
+      !doneOrCurrentCourseIds.has(String(course._id)),
   );
 
   return buildTranscriptData(
@@ -328,6 +350,7 @@ export async function getTranscript(
     results,
     remainingCurriculum,
     academicYear,
+    academicYear ? allResults.map(serializeResult) : results,
   );
 }
 

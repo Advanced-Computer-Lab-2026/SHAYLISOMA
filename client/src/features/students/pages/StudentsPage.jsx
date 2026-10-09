@@ -282,6 +282,7 @@ export default function StudentsPage() {
         filters={filtersWithAdvisors}
         resultCount={meta?.total}
         resultLabel="students"
+        actionFilterNames={['blockingStep']}
         actions={
           <TextField
             size="small"

@@ -2,7 +2,7 @@
 import { Router } from 'express';
 import * as controller from '../controllers/advisingSchedule.controller.js';
 import { ROLES } from '../constants/enums.js';
-import { requireAuth, requireRole } from '../middleware/auth.js';
+import { requireAdvisingMember, requireAuth, requireRole } from '../middleware/auth.js';
 import { validate } from '../middleware/validate.js';
 import {
   advisingScheduleBody,
@@ -13,6 +13,7 @@ const router = Router();
 router.use(
   requireAuth,
   requireRole(ROLES.ADVISOR, ROLES.COORDINATOR),
+  requireAdvisingMember,
 );
 
 // REQ-58: available published slots for an advising student

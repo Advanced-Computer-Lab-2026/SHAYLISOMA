@@ -42,8 +42,9 @@ function canViewStudentPreferences(viewer, studentId) {
     return true;
   }
 
+  // REQ-12: an advisor removed from the advising system no longer sees advising data
   if (viewer.role === ROLES.ADVISOR) {
-    return true;
+    return Boolean(viewer.advisorProfile?.isInAdvisingSystem);
   }
 
   return (

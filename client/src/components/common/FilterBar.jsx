@@ -30,6 +30,7 @@ import { glass } from '../../theme/tokens';
  *   />
  * `values.search` is updated 300ms after the user stops typing; "/" focuses the search box.
  * `segmented: true` shows a filter as an All / A / B segmented control instead of a select.
+ * `actionFilterNames` lists values edited by your own `actions` fields, so "Clear" resets them too.
  */
 export default function FilterBar({
   values = {},
@@ -40,13 +41,15 @@ export default function FilterBar({
   resultCount,
   resultLabel = 'results',
   actions,
+  actionFilterNames = [],
 }) {
   const [resetKey, setResetKey] = useState(0);
-  const isActive = Boolean(values.search) || filters.some((f) => Boolean(values[f.name]));
+  const names = [...filters.map((f) => f.name), ...actionFilterNames];
+  const isActive = Boolean(values.search) || names.some((name) => Boolean(values[name]));
 
   const clearAll = () => {
     const cleared = { ...values, search: '' };
-    for (const filter of filters) cleared[filter.name] = '';
+    for (const name of names) cleared[name] = '';
     setResetKey((key) => key + 1);
     onChange(cleared);
   };

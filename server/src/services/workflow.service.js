@@ -1,7 +1,12 @@
 import { AcademicTerm } from '../models/AcademicTerm.js';
 import { StudentSchedule } from '../models/StudentSchedule.js';
 import { User } from '../models/User.js';
-import { NORMAL_WORKFLOW_STATUSES, ROLES, STUDENT_TYPES } from '../constants/enums.js';
+import {
+  ADVISING_WORKFLOW_STATUSES,
+  NORMAL_WORKFLOW_STATUSES,
+  ROLES,
+  STUDENT_TYPES,
+} from '../constants/enums.js';
 
 // REQ-6, REQ-30: this is the sole runtime writer of workflow fields. Sprint 2's
 // swap/advising modules must extend this derivation when their models are introduced.
@@ -24,10 +29,29 @@ export async function recomputeWorkflowStatus(studentId, session = null) {
         'studentProfile.workflowStatus': assigned
           ? NORMAL_WORKFLOW_STATUSES.SCHEDULE_ASSIGNED
           : NORMAL_WORKFLOW_STATUSES.NOT_STARTED,
-        'studentProfile.blockingStep': assigned ? null : 'SCHEDULE_ASSIGNMENT',
+        'studentProfile.blockingStep': assigned ? null : 'Schedule assignment',
         'studentProfile.workflowUpdatedAt': new Date(),
       },
     },
     { session },
+  );
+}
+
+// REQ-6, REQ-58: an advisor's first saved draft moves an advising student from Not Started to
+// Draft. Later statuses (review, approval, payment, processing) come from Sprint 2 actions.
+export async function markAdvisingDraftSaved(studentId) {
+  await User.updateOne(
+    {
+      _id: studentId,
+      'studentProfile.studentType': STUDENT_TYPES.ADVISING,
+      'studentProfile.workflowStatus': ADVISING_WORKFLOW_STATUSES.NOT_STARTED,
+    },
+    {
+      $set: {
+        'studentProfile.workflowStatus': ADVISING_WORKFLOW_STATUSES.DRAFT,
+        'studentProfile.blockingStep': 'Advisor draft',
+        'studentProfile.workflowUpdatedAt': new Date(),
+      },
+    },
   );
 }

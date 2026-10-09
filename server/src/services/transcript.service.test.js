@@ -151,9 +151,9 @@ test(
     assert.equal(result.currentCourses.length, 1);
     assert.equal(result.results.length, 2);
 
-    assert.equal(result.remainingCourses.length, 2);
-    assert.equal(result.remainingCourses[0].code, 'CSEN 301');
-    assert.equal(result.remainingCourses[1].code, 'CSEN 401');
+    // The in-progress course is a current course, not a remaining one
+    assert.equal(result.remainingCourses.length, 1);
+    assert.equal(result.remainingCourses[0].code, 'CSEN 401');
   },
 );
 
