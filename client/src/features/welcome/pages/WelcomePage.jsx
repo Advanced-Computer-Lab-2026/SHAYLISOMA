@@ -2,6 +2,7 @@ import Box from '@mui/material/Box';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import GlassBackdrop from '../../../components/layout/GlassBackdrop';
 import { useFetch } from '../../../hooks/useFetch';
+import { layout } from '../../../theme/tokens';
 import { welcomeApi } from '../api';
 import FeatureGrid from '../components/FeatureGrid';
 import HelpSection from '../components/HelpSection';
@@ -33,7 +34,7 @@ export default function WelcomePage() {
     <Box
       sx={{
         position: 'relative',
-        minHeight: '100vh',
+        minHeight: layout.screenHeight,
         fontSize: 14,
         lineHeight: 1.45,
         letterSpacing: '-0.01em',

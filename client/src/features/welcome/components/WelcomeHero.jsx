@@ -1,7 +1,7 @@
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import { Link as RouterLink } from 'react-router-dom';
-import { monoFamily, palette, subjectFor } from '../../../theme/tokens';
+import { layout, monoFamily, palette, subjectFor } from '../../../theme/tokens';
 import { bob, enter, loop } from '../welcomeMotion';
 import { FLOATERS } from '../welcomeData';
 
@@ -89,7 +89,7 @@ export default function WelcomeHero({ wide, status, onJump }) {
         mx: 'auto',
         px: 2,
         py: 5,
-        minHeight: 'calc(100vh - 200px)',
+        minHeight: `calc(${layout.screenHeight} - 200px)`,
         boxSizing: 'border-box',
         display: 'flex',
         flexDirection: 'column',

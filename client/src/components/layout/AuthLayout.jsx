@@ -1,7 +1,7 @@
 import Box from '@mui/material/Box';
 import { motion } from 'motion/react';
 import { ease, wordIn } from '../../motion';
-import { glass, radius } from '../../theme/tokens';
+import { glass, layout, radius } from '../../theme/tokens';
 import BrandMark from '../common/BrandMark';
 import GlassBackdrop from './GlassBackdrop';
 
@@ -26,7 +26,7 @@ export default function AuthLayout({
   exiting = false,
 }) {
   return (
-    <Box sx={{ position: 'relative', minHeight: '100vh', overflow: 'hidden' }}>
+    <Box sx={{ position: 'relative', minHeight: layout.screenHeight, overflow: 'hidden' }}>
       <GlassBackdrop variant="login" />
       <Box
         component={motion.div}
@@ -35,7 +35,7 @@ export default function AuthLayout({
         sx={{
           position: 'relative',
           zIndex: 1,
-          minHeight: '100vh',
+          minHeight: layout.screenHeight,
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',

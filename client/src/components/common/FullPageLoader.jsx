@@ -1,5 +1,6 @@
 import Box from '@mui/material/Box';
 import { motion, useReducedMotion } from 'motion/react';
+import { layout } from '../../theme/tokens';
 import BrandMark from './BrandMark';
 
 /** Shown while the session is being restored on first load. */
@@ -7,7 +8,7 @@ export default function FullPageLoader() {
   const reduceMotion = useReducedMotion();
   return (
     <Box
-      sx={{ minHeight: '100vh', display: 'grid', placeItems: 'center' }}
+      sx={{ minHeight: layout.screenHeight, display: 'grid', placeItems: 'center' }}
       aria-busy="true"
       aria-label="Loading"
     >
