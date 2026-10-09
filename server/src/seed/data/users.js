@@ -198,7 +198,7 @@ const demoStudents = (advisors) => [
       studentId: '55-2002',
       studentType: STUDENT_TYPES.ADVISING,
       major: MAJORS.CS,
-      currentSemester: 1,
+      currentSemester: 3, // advising students are in semesters 3–10 (AGENTS.md §11, Req 59)
       academicStanding: ACADEMIC_STANDING.PROBATION,
       advisingReason: ADVISING_REASONS.MORE_THAN_TWO_FAILED,
       assignedAdvisor: advisors[1]._id,
@@ -214,7 +214,7 @@ const demoStudents = (advisors) => [
       studentId: '55-2003',
       studentType: STUDENT_TYPES.ADVISING,
       major: MAJORS.DMET,
-      currentSemester: 2,
+      currentSemester: 4,
       academicStanding: ACADEMIC_STANDING.GOOD_STANDING,
       advisingReason: ADVISING_REASONS.UNATTENDED_COURSES,
       assignedAdvisor: advisors[2]._id,

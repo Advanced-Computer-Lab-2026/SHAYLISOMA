@@ -122,7 +122,8 @@ const loadPage = useCallback(async () => {
       );
     } catch (requestError) {
       const message =
-        requestError.response?.data?.message ??
+        // the http client rejects with an ApiError whose message is the server's reason
+        requestError?.message ??
         'Failed to load the advising schedule';
 
 setError(message);
@@ -270,7 +271,8 @@ useEffect(() => {
       );
     } catch (requestError) {
       const message =
-        requestError.response?.data?.message ??
+        // the http client rejects with an ApiError whose message is the server's reason
+        requestError?.message ??
         'Failed to save the advising schedule';
 
       toast.error(message);

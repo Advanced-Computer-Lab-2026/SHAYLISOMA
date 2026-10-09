@@ -202,7 +202,7 @@ function validateCreditHours(student, courses) {
   if (allowance === null) {
     throw new AppError(
       409,
-      'A credit-hour allowance is not defined for this student semester',
+      "Advising schedules start from semester 3, which has the first credit-hour allowance. Check this student's current semester",
     );
   }
 
