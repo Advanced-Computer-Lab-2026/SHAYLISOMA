@@ -18,7 +18,7 @@ import TableContainer from '@mui/material/TableContainer';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import Typography from '@mui/material/Typography';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 
 import PageLayout from '../../../components/layout/PageLayout';
 import { labelFor } from '../../../constants/labels';
@@ -37,21 +37,21 @@ export default function TranscriptPage() {
     loading,
     error,
   } = useFetch(
-    () => transcriptApi.mine(academicYear),
+    async () => {
+      const response = await transcriptApi.mine(academicYear);
+      // REQ-55: filtered responses must not remove previously discovered attended years.
+      setAcademicYears((previousYears) => {
+        const years = new Set([
+          ...previousYears,
+          ...(response.data?.results ?? []).map((result) => result.academicYear).filter(Boolean),
+        ]);
+
+        return [...years].sort().reverse();
+      });
+      return response;
+    },
     [academicYear],
   );
-
-  // REQ-55: filtered responses must not remove previously discovered attended years.
-  useEffect(() => {
-    setAcademicYears((previousYears) => {
-      const years = new Set([
-        ...previousYears,
-        ...(data?.results ?? []).map((result) => result.academicYear).filter(Boolean),
-      ]);
-
-      return [...years].sort().reverse();
-    });
-  }, [data?.results]);
 
   const student = data?.student;
   const profile = student?.studentProfile;
