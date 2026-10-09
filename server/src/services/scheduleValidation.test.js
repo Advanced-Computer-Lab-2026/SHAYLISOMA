@@ -40,6 +40,27 @@ const tutorial = {
 };
 const target = { term, major: 'CS', semester: 3, complete: true };
 
+test('REQ-61 repeat exception bypasses only semester eligibility', () => {
+  const repeatTarget = { ...target, semester: 5, mandatoryCourseIds: new Set([course._id]) };
+  assert.doesNotThrow(() => validateScheduleSlots([lecture, tutorial], repeatTarget));
+  for (const mandatoryCourseIds of [undefined, new Set(['another-course'])]) {
+    assert.throws(() => validateScheduleSlots([lecture, tutorial], { ...repeatTarget, mandatoryCourseIds }), /not offered/);
+  }
+  for (const change of [
+    { major: 'DMET' },
+    { term: 'another-term' },
+  ]) {
+    assert.throws(() => validateScheduleSlots([lecture, tutorial], { ...repeatTarget, ...change }));
+  }
+  assert.throws(() => validateScheduleSlots([
+    { ...lecture, offering: { ...offering, isPublished: false } }, tutorial,
+  ], repeatTarget), /published/);
+  assert.throws(() => validateScheduleSlots([lecture], repeatTarget), /tutorial meetings/);
+  assert.throws(() => validateScheduleSlots([
+    lecture, { ...tutorial, meetings: lecture.meetings },
+  ], repeatTarget), /clash/);
+});
+
 test('REQ-28/29 strict input rejects duplicate IDs, injected publication and invalid cohorts', () => {
   const input = { term, major: 'CS', semester: 3, groupNumber: 1, slots: [lecture._id] };
   assert.equal(createTemplateSchema.safeParse(input).success, true);

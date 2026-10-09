@@ -2,6 +2,7 @@
 import { AcademicTerm } from '../models/AcademicTerm.js';
 import { User } from '../models/User.js';
 import { CourseResult } from '../models/CourseResult.js';
+import { Course } from '../models/Course.js';
 import { SchedulingPreference } from '../models/SchedulingPreference.js';
 import { Slot } from '../models/Slot.js';
 import { StudentSchedule } from '../models/StudentSchedule.js';
@@ -129,7 +130,8 @@ async function validatePrerequisites(studentId, courses) {
   }
 }
 
-async function validateMandatoryCourses(studentId, selectedCourses) {
+// REQ-61: only this student's failed/unattended history grants repeat eligibility.
+async function getMandatoryCourseIds(studentId) {
   const unsuccessfulResults = await CourseResult.find({
     student: studentId,
     status: {
@@ -143,20 +145,26 @@ async function validateMandatoryCourses(studentId, selectedCourses) {
     .select('course')
     .lean();
 
+  return new Set(
+    unsuccessfulResults
+      .filter((result) => result.course)
+      .map((result) => String(result.course._id)),
+  );
+}
+
+async function validateMandatoryCourses(mandatoryCourseIds, selectedCourses) {
   const selectedCourseIds = new Set(
     selectedCourses.map((course) => String(course._id)),
   );
 
-  const missingMandatory = unsuccessfulResults.find(
-    (result) =>
-      result.course &&
-      !selectedCourseIds.has(String(result.course._id)),
-  );
+  const missingMandatory = [...mandatoryCourseIds].find((id) => !selectedCourseIds.has(id));
 
   if (missingMandatory) {
+    const course = await Course.findById(missingMandatory).select('code').lean();
+    if (!course) return;
     throw new AppError(
       409,
-      `${missingMandatory.course?.code ?? 'A failed or unattended course'} must be included in the advising schedule`,
+      `${course.code} must be included in the advising schedule`,
     );
   }
 }
@@ -216,16 +224,25 @@ export async function getAdvisingScheduleOptions(studentId, viewer) {
 
   const student = await getAdvisingStudent(studentId);
   const term = await getCurrentTerm();
+  const mandatoryCourseIds = await getMandatoryCourseIds(student._id);
 
   const offerings = await CourseOffering.find({
     term: term._id,
     isPublished: true,
-    eligibleGroups: {
-      $elemMatch: {
-        major: student.studentProfile.major,
-        semester: student.studentProfile.currentSemester,
+    $or: [
+      {
+        eligibleGroups: {
+          $elemMatch: {
+            major: student.studentProfile.major,
+            semester: student.studentProfile.currentSemester,
+          },
+        },
       },
-    },
+      {
+        course: { $in: [...mandatoryCourseIds] },
+        eligibleGroups: { $elemMatch: { major: student.studentProfile.major } },
+      },
+    ],
   })
     .select('_id course')
     .lean();
@@ -354,12 +371,14 @@ export async function saveAdvisingSchedule(
 );
 
   validateCapacity(slots);
+  const mandatoryCourseIds = await getMandatoryCourseIds(student._id);
 
   validateScheduleSlots(slots, {
     term: term._id,
     major: student.studentProfile.major,
     semester: student.studentProfile.currentSemester,
     complete: true,
+    mandatoryCourseIds,
   });
 
   const selectedCourses = [
@@ -377,7 +396,7 @@ export async function saveAdvisingSchedule(
   );
 
   await validateMandatoryCourses(
-    student._id,
+    mandatoryCourseIds,
     selectedCourses,
   );
 

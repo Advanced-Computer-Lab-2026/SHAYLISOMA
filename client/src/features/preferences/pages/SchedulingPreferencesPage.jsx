@@ -71,7 +71,7 @@ function getValueOptions(kind) {
 }
 
 function getKindLabel(kind) {
-  return labelFor(PREFERENCE_KINDS, kind);
+  return labelFor(kind);
 }
 
 function isDayKind(kind) {
@@ -101,6 +101,10 @@ function validateItems(items) {
   }
 
   for (const item of items) {
+    if (!Number.isInteger(item.priority) || item.priority < 1 || item.priority > 100) {
+      return 'Priority must be an integer from 1 to 100.';
+    }
+
     if (!item.value) {
       return 'Every preference must have a value.';
     }
@@ -129,7 +133,7 @@ function validateItems(items) {
 }
 
 export default function SchedulingPreferencesPage() {
-  const { toast } = useToast();
+  const toast = useToast();
 
   const [items, setItems] = useState([]);
   const [note, setNote] = useState('');
@@ -209,7 +213,7 @@ export default function SchedulingPreferencesPage() {
         return {
           ...item,
           [field]:
-            field === 'priority' ? Number(value) : value,
+            field === 'priority' && value !== '' ? Number(value) : value,
         };
       }),
     );
@@ -323,18 +327,12 @@ export default function SchedulingPreferencesPage() {
                 </Alert>
               ) : (
                 <Stack spacing={2}>
-                  {items
-                    .slice()
-                    .sort(
-                      (a, b) =>
-                        Number(a.priority) - Number(b.priority),
-                    )
-                    .map((item, index) => {
+                  {items.map((item, index) => {
                       const valueOptions = getValueOptions(item.kind);
 
                       return (
                         <Card
-                          key={`${index}-${item.kind}-${item.priority}`}
+                          key={`${index}-${item.kind}`}
                           variant="outlined"
                         >
                           <CardContent>
@@ -389,9 +387,8 @@ export default function SchedulingPreferencesPage() {
                                   size="small"
                                   value={item.priority}
                                   disabled={deadlinePassed}
-                                  inputProps={{
-                                    min: 1,
-                                    max: 100,
+                                  slotProps={{
+                                    htmlInput: { min: 1, max: 100, step: 1 },
                                   }}
                                   onChange={(event) =>
                                     updatePreference(

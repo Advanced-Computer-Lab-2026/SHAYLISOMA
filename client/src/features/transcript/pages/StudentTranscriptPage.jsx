@@ -168,6 +168,18 @@ export default function StudentTranscriptPage() {
                   variant="caption"
                   sx={{ color: 'text.secondary' }}
                 >
+                  Assigned Advisor
+                </Typography>
+                <Typography>
+                  {profile?.assignedAdvisor?.fullName ?? '—'}
+                </Typography>
+              </Box>
+
+              <Box>
+                <Typography
+                  variant="caption"
+                  sx={{ color: 'text.secondary' }}
+                >
                   GPA
                 </Typography>
                 <Typography>
@@ -271,6 +283,12 @@ function CourseSection({
                   )}
 
                   <TableCell>Credits</TableCell>
+                  {title === 'Remaining Curriculum' && (
+                    <>
+                      <TableCell>Prerequisites</TableCell>
+                      <TableCell>Offering seasons</TableCell>
+                    </>
+                  )}
                 </TableRow>
               </TableHead>
 
@@ -313,6 +331,14 @@ function CourseSection({
                           course?.creditHours ??
                           '—'}
                       </TableCell>
+                      {title === 'Remaining Curriculum' && (
+                        <>
+                          <TableCell>{course?.prerequisites?.join(', ') || '—'}</TableCell>
+                          <TableCell>
+                            {course?.offeringSeasons?.map(labelFor).join(', ') || '—'}
+                          </TableCell>
+                        </>
+                      )}
                     </TableRow>
                   );
                 })}

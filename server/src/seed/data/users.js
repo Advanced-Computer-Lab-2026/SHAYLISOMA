@@ -331,6 +331,22 @@ const demoStudents = (advisors) => [
       blockingStep: 'Student review',
     },
   },
+  {
+    // REQ-61: a repeat from another semester with satisfiable prerequisites.
+    fullName: 'Reem Sami',
+    email: 'reem.sami.demo@student.guc.edu.eg',
+    role: ROLES.STUDENT,
+    studentProfile: {
+      studentId: '55-2011',
+      studentType: STUDENT_TYPES.ADVISING,
+      major: MAJORS.CS,
+      currentSemester: 5,
+      academicStanding: ACADEMIC_STANDING.GOOD_STANDING,
+      advisingReason: ADVISING_REASONS.UNATTENDED_COURSES,
+      assignedAdvisor: advisors[0]._id,
+      workflowStatus: ADVISING_WORKFLOW_STATUSES.NOT_STARTED,
+    },
+  },
 ];
 
 export const usersSeeder = {

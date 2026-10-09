@@ -28,7 +28,9 @@ export const courseResultsSeeder = {
     const hadeer = await findStudent('55-2002');
     const mostafa = await findStudent('55-2003');
     const rana = await findStudent('55-2004');
+    const reem = await findStudent('55-2011');
 
+    const csen102 = await findCourse('CSEN 102');
     const csen202 = await findCourse('CSEN 202');
     const csen301 = await findCourse('CSEN 301');
     const dmet501 = await findCourse('DMET 501');
@@ -39,6 +41,8 @@ export const courseResultsSeeder = {
       ['Hadeer', hadeer],
       ['Mostafa', mostafa],
       ['Rana', rana],
+      ['Reem', reem],
+      ['CSEN 102', csen102],
       ['CSEN 202', csen202],
       ['CSEN 301', csen301],
       ['DMET 501', dmet501],
@@ -54,6 +58,34 @@ export const courseResultsSeeder = {
     }
 
     const results = [
+      // REQ-61: Reem can repeat CSEN 301 without bypassing prerequisites.
+      {
+        student: reem._id,
+        course: csen102._id,
+        academicYear: '2024/2025',
+        period: RESULT_PERIODS.WINTER,
+        grade: 'A',
+        status: RESULT_STATUSES.PASSED,
+        creditHours: csen102.creditHours,
+      },
+      {
+        student: reem._id,
+        course: csen202._id,
+        academicYear: '2024/2025',
+        period: RESULT_PERIODS.SPRING,
+        grade: 'A',
+        status: RESULT_STATUSES.PASSED,
+        creditHours: csen202.creditHours,
+      },
+      {
+        student: reem._id,
+        course: csen301._id,
+        academicYear: '2025/2026',
+        period: RESULT_PERIODS.SPRING,
+        grade: null,
+        status: RESULT_STATUSES.UNATTENDED,
+        creditHours: csen301.creditHours,
+      },
       // Farida — Advising DMET student
       {
         student: farida._id,

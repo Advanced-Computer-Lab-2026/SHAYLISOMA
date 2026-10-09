@@ -4,13 +4,13 @@ import http from '../../api/http.js';
 // REQ-57
 export async function getMySchedulingPreferences() {
   const response = await http.get('/preferences/mine');
-  return response.data;
+  return response;
 }
 
 // REQ-57
 export async function saveMySchedulingPreferences(payload) {
   const response = await http.put('/preferences/mine', payload);
-  return response.data;
+  return response;
 }
 
 // REQ-58

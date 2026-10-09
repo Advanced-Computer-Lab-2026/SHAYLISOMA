@@ -18,7 +18,7 @@ import TableContainer from '@mui/material/TableContainer';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import Typography from '@mui/material/Typography';
-import { useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import PageLayout from '../../../components/layout/PageLayout';
 import { labelFor } from '../../../constants/labels';
@@ -28,6 +28,7 @@ import { transcriptApi } from '../api';
 // REQ-54 + REQ-55 + REQ-56 + REQ-61
 export default function TranscriptPage() {
   const [academicYear, setAcademicYear] = useState('');
+  const [academicYears, setAcademicYears] = useState([]);
   const [downloadLoading, setDownloadLoading] = useState(false);
   const [downloadError, setDownloadError] = useState('');
 
@@ -40,14 +41,16 @@ export default function TranscriptPage() {
     [academicYear],
   );
 
-  const academicYears = useMemo(() => {
-    const years = new Set(
-      (data?.results ?? [])
-        .map((result) => result.academicYear)
-        .filter(Boolean),
-    );
+  // REQ-55: filtered responses must not remove previously discovered attended years.
+  useEffect(() => {
+    setAcademicYears((previousYears) => {
+      const years = new Set([
+        ...previousYears,
+        ...(data?.results ?? []).map((result) => result.academicYear).filter(Boolean),
+      ]);
 
-    return [...years].sort().reverse();
+      return [...years].sort().reverse();
+    });
   }, [data?.results]);
 
   const student = data?.student;
@@ -176,6 +179,10 @@ export default function TranscriptPage() {
                 direction={{ xs: 'column', sm: 'row' }}
                 spacing={1.5}
               >
+                <SummaryItem
+                  label="Assigned Advisor"
+                  value={profile?.assignedAdvisor?.fullName ?? '—'}
+                />
                 <SummaryItem
                   label="GPA"
                   value={
@@ -444,6 +451,12 @@ function CourseSection({
                   <TableCell>Faculty</TableCell>
                   <TableCell>Recommended semester</TableCell>
                   <TableCell align="right">Credits</TableCell>
+                  {title === 'Remaining curriculum' && (
+                    <>
+                      <TableCell>Prerequisites</TableCell>
+                      <TableCell>Offering seasons</TableCell>
+                    </>
+                  )}
                   {title === 'Mandatory-course candidates' && (
                     <TableCell>Status</TableCell>
                   )}
@@ -487,6 +500,14 @@ function CourseSection({
                           '—'}
                       </TableCell>
 
+                      {title === 'Remaining curriculum' && (
+                        <>
+                          <TableCell>{courseData.prerequisites?.join(', ') || '—'}</TableCell>
+                          <TableCell>
+                            {courseData.offeringSeasons?.map(labelFor).join(', ') || '—'}
+                          </TableCell>
+                        </>
+                      )}
                       {title === 'Mandatory-course candidates' && (
                         <TableCell>
                           {labelFor(course.status)}
