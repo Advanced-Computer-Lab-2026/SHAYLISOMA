@@ -21,15 +21,6 @@ const muiShadows = [
 ];
 
 // Hover lifts 1px, press sinks to 0.97: the app's signature micro-interaction
-// Laptop screens (125-150% Windows scaling) are only ~1300-1700px wide, so the app looked zoomed
-// in there. Shrink everything a little on those widths, like browser zoom; phones and big monitors
-// keep 100%. Media queries still see the real width. --ui-zoom lets 100vh undo it (layout.screenHeight).
-const uiZoom = {
-  '--ui-zoom': 1,
-  '@media (min-width: 900px) and (max-width: 1399.98px)': { zoom: 0.85, '--ui-zoom': 0.85 },
-  '@media (min-width: 1400px) and (max-width: 1799.98px)': { zoom: 0.9, '--ui-zoom': 0.9 },
-};
-
 const press = {
   transition:
     'transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1), background-color 200ms, border-color 200ms, box-shadow 200ms, color 200ms, opacity 200ms',
@@ -124,7 +115,6 @@ export const theme = createTheme({
     MuiCssBaseline: {
       styleOverrides: {
         html: { WebkitFontSmoothing: 'antialiased', MozOsxFontSmoothing: 'grayscale' },
-        ...uiZoom,
         body: {
           backgroundColor: palette.background,
           backgroundImage: gradient.page,
@@ -221,7 +211,8 @@ export const theme = createTheme({
     MuiMenu: {
       styleOverrides: {
         paper: { borderRadius: 16, marginTop: 6 },
-        list: { padding: 6 },
+        // The menu itself is placed unzoomed (theme/uiZoom.js); its items match the zoomed page
+        list: { padding: 6, zoom: 'var(--ui-zoom, 1)' },
       },
     },
     MuiMenuItem: {
@@ -238,7 +229,13 @@ export const theme = createTheme({
         },
       },
     },
-    MuiDialog: { styleOverrides: { paper: { borderRadius: radius.dialog } } },
+    MuiDialog: {
+      styleOverrides: {
+        // Dialogs render outside #root, so they take the laptop zoom themselves (theme/uiZoom.js)
+        root: { zoom: 'var(--ui-zoom, 1)' },
+        paper: { borderRadius: radius.dialog },
+      },
+    },
     MuiBackdrop: {
       styleOverrides: {
         root: { '&:not(.MuiBackdrop-invisible)': { backgroundColor: glass.scrim } },
@@ -387,6 +384,7 @@ export const theme = createTheme({
           fontWeight: 500,
           borderRadius: 8,
           padding: '6px 10px',
+          zoom: 'var(--ui-zoom, 1)',
         },
       },
     },
