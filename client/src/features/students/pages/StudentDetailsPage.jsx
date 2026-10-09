@@ -11,6 +11,7 @@ import { labelFor } from '../../../constants/labels';
 import { useFetch } from '../../../hooks/useFetch';
 import { formatDateTime } from '../../../utils/format';
 import { studentsApi } from '../api';
+import AdvisingRecordLinks from '../components/AdvisingRecordLinks';
 import AccountStatusAction from '../../users/components/AccountStatusAction';
 import AssignAdvisorAction from '../../advisors/components/AssignAdvisorAction';
 import AssignScheduleAction from '../../schedules/components/AssignScheduleAction';
@@ -32,6 +33,7 @@ export default function StudentDetailsPage() {
             <AccountStatusAction account={student} onUpdated={reload} />
             <AssignAdvisorAction student={student} onUpdated={reload} />
             <AssignScheduleAction student={student} onUpdated={reload} />
+            <AdvisingRecordLinks student={student} />
           </Stack>
         )
       }
@@ -92,6 +94,19 @@ export default function StudentDetailsPage() {
               { label: 'Last workflow update', value: formatDateTime(profile?.workflowUpdatedAt) },
             ]}
           />
+          {profile?.advisorHistory?.length > 0 && (
+            // REQ-14: reassignment keeps the history; newest assignment first
+            <DetailsCard
+              title="Advisor history"
+              columns={1}
+              items={[...profile.advisorHistory].reverse().map((entry) => ({
+                label: entry.advisor?.fullName ?? 'Removed account',
+                value: `${entry.from ? formatDateTime(entry.from) : 'Before records'} → ${
+                  entry.to ? formatDateTime(entry.to) : 'now'
+                }`,
+              }))}
+            />
+          )}
         </Stack>
       )}
     </PageLayout>

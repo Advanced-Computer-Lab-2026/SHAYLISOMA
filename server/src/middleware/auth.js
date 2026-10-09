@@ -59,6 +59,20 @@ export function requireRole(...roles) {
   };
 }
 
+/**
+ * REQ-11/12: advising data needs advising-system membership. A removed Advisor keeps the account
+ * and their emails (REQ-13), but not the student lists, transcripts and drafts. Other roles pass.
+ */
+export function requireAdvisingMember(req, _res, next) {
+  if (req.user?.role === ROLES.ADVISOR && !req.user.advisorProfile?.isInAdvisingSystem) {
+    throw new AppError(
+      403,
+      'You are not in the advising system. Ask a coordinator to add you back',
+    );
+  }
+  next();
+}
+
 /** Students only, optionally of a given type: `requireStudentType(STUDENT_TYPES.ADVISING)` */
 export function requireStudentType(...studentTypes) {
   return (req, _res, next) => {

@@ -182,8 +182,8 @@ function studentRows(student, advisor) {
   if (advising && STILL_ADVISING.includes(profile.workflowStatus)) {
     rows.push(
       row(
-        'Advising deadline: 12 Oct',
-        'Your schedule must be finalised by 12 Oct, 23:59. After that, changes go through the coordinator.',
+        'Advising deadline: 30 Nov',
+        'Your schedule must be finalised by 30 Nov, 23:59. After that, changes go through the coordinator.',
         'DEADLINE',
         20,
       ),
@@ -192,8 +192,8 @@ function studentRows(student, advisor) {
   if (!advising && CAN_STILL_SWAP.includes(profile.workflowStatus)) {
     rows.push(
       row(
-        'Swap window open until 15 Oct',
-        'You can request a whole-schedule swap with a student taking the same courses until 15 Oct, 23:59.',
+        'Swap window open until 3 Dec',
+        'You can request a whole-schedule swap with a student taking the same courses until 3 Dec, 23:59.',
         'SWAP_WINDOW',
         30,
       ),
@@ -309,8 +309,8 @@ function advisorRows(advisor, students) {
   if (mine.length) {
     rows.push(
       row(
-        'Advising deadline: 12 Oct',
-        `${mine.length} of your advising students must be finalised by 12 Oct, 23:59.`,
+        'Advising deadline: 30 Nov',
+        `${mine.length} of your advising students must be finalised by 30 Nov, 23:59.`,
         'DEADLINE',
         20,
       ),
@@ -404,7 +404,7 @@ function adminRows(students) {
     ),
     row(
       'Academic term created',
-      'Winter 2026/2027 was created with its advising (12 Oct) and swap (15 Oct) deadlines.',
+      'Winter 2026/2027 was created with its advising (30 Nov) and swap (3 Dec) deadlines.',
       'TERM_SETUP',
       72,
       { link: '/academic-terms', read: true },

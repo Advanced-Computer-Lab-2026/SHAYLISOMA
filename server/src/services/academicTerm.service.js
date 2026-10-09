@@ -21,6 +21,22 @@ export async function createAcademicTerm(input) {
   }
 }
 
+// REQ-16/17: the current term is the one whose deadlines apply. Exactly one term is current,
+// so switching unsets the old one in the same transaction.
+export async function setCurrentAcademicTerm(id) {
+  return AcademicTerm.db.transaction(async (session) => {
+    const term = await AcademicTerm.findById(id).session(session);
+    if (!term) throw new AppError(404, 'Academic term not found');
+    await AcademicTerm.updateMany(
+      { _id: { $ne: term._id }, isCurrent: true },
+      { $set: { isCurrent: false } },
+      { session },
+    );
+    term.isCurrent = true;
+    return term.save({ session });
+  });
+}
+
 // REQ-17
 export async function updateAcademicTerm(id, input) {
   const existing = await AcademicTerm.findById(id);

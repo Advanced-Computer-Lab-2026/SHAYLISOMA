@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { requireAuth, requireRole } from '../middleware/auth.js';
+import { requireAdvisingMember, requireAuth, requireRole } from '../middleware/auth.js';
 import { validate } from '../middleware/validate.js';
 import { ROLES } from '../constants/enums.js';
 import { idParamsSchema } from '../validators/common.validators.js';
@@ -38,6 +38,7 @@ router.get(
     ROLES.COORDINATOR,
     ROLES.ADMIN,
   ),
+  requireAdvisingMember,
   validate(idParamsSchema, 'params'),
   validate(transcriptQuerySchema, 'query'),
   transcriptController.get,
@@ -52,6 +53,7 @@ router.get(
     ROLES.COORDINATOR,
     ROLES.ADMIN,
   ),
+  requireAdvisingMember,
   validate(idParamsSchema, 'params'),
   validate(transcriptQuerySchema, 'query'),
   transcriptController.getPdf,

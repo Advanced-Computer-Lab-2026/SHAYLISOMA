@@ -11,7 +11,7 @@ export async function saveMySchedulingPreferences(req, res) {
 
   res.status(200).json({
     message: 'Scheduling preferences saved successfully',
-    preference,
+    data: preference,
   });
 }
 
@@ -19,15 +19,12 @@ export async function saveMySchedulingPreferences(req, res) {
 export async function getMySchedulingPreferences(req, res) {
   const result = await getMyPreferences(req.user);
 
-  res.status(200).json(result);
+  res.status(200).json({ data: result });
 }
 
 // REQ-58
 export async function getStudentSchedulingPreferences(req, res) {
-  const result = await getStudentPreferences(
-    req.user,
-    req.params.id,
-  );
+  const result = await getStudentPreferences(req.user, req.params.id);
 
-  res.status(200).json(result);
+  res.status(200).json({ data: result });
 }

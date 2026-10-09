@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Course } from '../models/Course.js';
-import { createCourse, getCourse, listCourses, updateCourse } from './course.service.js';
+import {
+  createCourse,
+  getCourse,
+  listCourses,
+  prerequisiteErrors,
+  updateCourse,
+} from './course.service.js';
 
 test('editing a course sends only changed fields and preserves prerequisite references on rename', async (t) => {
   const session = {};
@@ -118,4 +124,22 @@ test('database failures are propagated rather than reported as successful creati
     throw failure;
   });
   await assert.rejects(createCourse({ code: 'CSEN 301' }), (error) => error === failure);
+});
+
+test('REQ-18/128 prerequisites must exist in the catalogue or the same file, and never be the course itself', async (t) => {
+  t.mock.method(Course, 'distinct', () => ({ session: async () => ['CSEN 102'] }));
+  assert.deepEqual(
+    await prerequisiteErrors([
+      { code: 'CSEN 301', prerequisites: ['CSEN 102', 'CSEN 202'] }, // CSEN 202 is in the file
+      { code: 'CSEN 202', prerequisites: ['CSEN 102'] },
+    ]),
+    [],
+  );
+  const errors = await prerequisiteErrors([
+    { code: 'CSEN 999', prerequisites: ['CSEN 999', 'XXXX 1'] },
+  ]);
+  assert.deepEqual(
+    errors.map((error) => error.message),
+    ['CSEN 999 cannot be its own prerequisite', 'XXXX 1 is not in the course catalogue'],
+  );
 });

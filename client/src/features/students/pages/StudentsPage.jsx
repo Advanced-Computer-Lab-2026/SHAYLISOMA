@@ -14,7 +14,9 @@ import PageLayout from '../../../components/layout/PageLayout';
 import StatusChip from '../../../components/common/StatusChip';
 import {
   ACADEMIC_STANDING,
+  ADVISING_WORKFLOW_STATUSES,
   MAJORS,
+  NORMAL_WORKFLOW_STATUSES,
   STUDENT_TYPES,
   WORKFLOW_STATUSES,
 } from '../../../constants/enums';
@@ -32,6 +34,17 @@ const CURRENT_SEMESTERS = Array.from({ length: 10 }, (_, index) => ({
   label: `Semester ${index + 1}`,
 }));
 const ACCOUNT_STATUSES = ['ACTIVE', 'INACTIVE'].map((value) => ({ value, label: labelFor(value) }));
+
+// REQ-8: restrict the workflow filter to the selected student type.
+function workflowOptionsFor(studentType) {
+  if (studentType === STUDENT_TYPES.NORMAL) {
+    return optionsFor(NORMAL_WORKFLOW_STATUSES).filter(
+      ({ value }) => value !== NORMAL_WORKFLOW_STATUSES.NOT_STARTED,
+    );
+  }
+  if (studentType === STUDENT_TYPES.ADVISING) return optionsFor(ADVISING_WORKFLOW_STATUSES);
+  return optionsFor(WORKFLOW_STATUSES);
+}
 
 const studentFilters = [
   {
@@ -184,7 +197,9 @@ export default function StudentsPage() {
             label: `${advisor.fullName} · ${advisor.email}`,
           })),
         }
-      : filter,
+      : filter.name === 'workflowStatus'
+        ? { ...filter, options: workflowOptionsFor(filters.studentType) }
+        : filter,
   );
   const { data, meta, loading, error, reload } = useFetch(
     () =>
@@ -231,7 +246,16 @@ export default function StudentsPage() {
       : null;
 
   const changeFilters = (nextFilters) => {
-    setFilters((current) => ({ ...current, ...nextFilters }));
+    setFilters((current) => {
+      const next = { ...current, ...nextFilters };
+      // Clear an incompatible selection in the same update so the API never gets stale filters.
+      if (
+        !workflowOptionsFor(next.studentType).some(({ value }) => value === next.workflowStatus)
+      ) {
+        next.workflowStatus = '';
+      }
+      return next;
+    });
     setPage(1);
   };
 
@@ -258,6 +282,7 @@ export default function StudentsPage() {
         filters={filtersWithAdvisors}
         resultCount={meta?.total}
         resultLabel="students"
+        actionFilterNames={['blockingStep']}
         actions={
           <TextField
             size="small"

@@ -344,6 +344,35 @@ export const usersSeeder = {
     const advisors = staffDocs.filter((u) => u.role === ROLES.ADVISOR);
     const studentDocs = await User.create(withPassword(demoStudents(advisors)));
 
+    // REQ-14: who advised each advising student and since when. Farida was reassigned to Mona
+    // after Youssef Ibrahim left the advising system, so her history keeps both advisors.
+    const since = new Date('2026-09-01T09:00:00+03:00');
+    const handover = new Date('2026-09-10T12:00:00+03:00');
+    await User.bulkWrite(
+      studentDocs
+        .filter((student) => student.studentProfile?.assignedAdvisor)
+        .map(({ _id, studentProfile: { studentId, assignedAdvisor: advisor } }) => ({
+          updateOne: {
+            filter: { _id },
+            update: {
+              $set: {
+                'studentProfile.advisorHistory':
+                  studentId === '55-2001'
+                    ? [
+                        {
+                          advisor: advisors[3]._id,
+                          from: new Date('2026-08-20T09:00:00+03:00'),
+                          to: handover,
+                        },
+                        { advisor, from: handover, to: null },
+                      ]
+                    : [{ advisor, from: since, to: null }],
+              },
+            },
+          },
+        })),
+    );
+
     context.users = {
       admin: staffDocs.find((u) => u.role === ROLES.ADMIN),
       coordinator: staffDocs.find((u) => u.role === ROLES.COORDINATOR),

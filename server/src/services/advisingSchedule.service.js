@@ -15,6 +15,8 @@ import {
 import { creditHourAllowance } from '../constants/rules.js';
 import { AppError } from '../utils/AppError.js';
 import { scheduleItems, validateScheduleSlots } from './scheduleValidation.js';
+import { mandatoryCandidates } from './transcript.service.js';
+import { markAdvisingDraftSaved } from './workflow.service.js';
 import { CourseOffering } from '../models/CourseOffering.js';
 
 function assertStaffViewer(viewer) {
@@ -129,19 +131,40 @@ async function validatePrerequisites(studentId, courses) {
   }
 }
 
-async function validateMandatoryCourses(studentId, selectedCourses) {
-  const unsuccessfulResults = await CourseResult.find({
-    student: studentId,
-    status: {
-      $in: [
-        RESULT_STATUSES.FAILED,
-        RESULT_STATUSES.UNATTENDED,
-      ],
-    },
-  })
-    .populate('course', 'code')
-    .select('course')
+async function mandatoryCourseIds(studentId) {
+  const results = await CourseResult.find({ student: studentId })
+    .select('course status academicYear period')
     .lean();
+  const candidates = mandatoryCandidates(
+    results.map((result) => ({ ...result, course: { _id: result.course } })),
+  );
+  return new Set(candidates.map((result) => String(result.course._id)));
+}
+
+// An advising schedule holds the student's semester courses plus failed/unattended courses
+// from earlier semesters (REQ-61), so eligibility is checked here instead of per semester.
+function validateAdvisingEligibility(student, slots, retakeIds) {
+  const { major, currentSemester } = student.studentProfile;
+  for (const slot of slots) {
+    const eligible = slot.offering.eligibleGroups.some(
+      (group) => group.major === major && group.semester === currentSemester,
+    );
+    if (!eligible && !retakeIds.has(String(slot.course._id)))
+      throw new AppError(
+        409,
+        `${slot.course.code} is not offered for this student's major and semester`,
+      );
+  }
+}
+
+async function validateMandatoryCourses(studentId, selectedCourses) {
+  // REQ-61: same rule as the transcript (not once passed later, one entry per course)
+  const unsuccessfulResults = mandatoryCandidates(
+    await CourseResult.find({ student: studentId })
+      .populate('course', 'code')
+      .select('course status academicYear period')
+      .lean(),
+  );
 
   const selectedCourseIds = new Set(
     selectedCourses.map((course) => String(course._id)),
@@ -217,15 +240,21 @@ export async function getAdvisingScheduleOptions(studentId, viewer) {
   const student = await getAdvisingStudent(studentId);
   const term = await getCurrentTerm();
 
+  const retakeIds = [...(await mandatoryCourseIds(student._id))];
   const offerings = await CourseOffering.find({
     term: term._id,
     isPublished: true,
-    eligibleGroups: {
-      $elemMatch: {
-        major: student.studentProfile.major,
-        semester: student.studentProfile.currentSemester,
+    $or: [
+      {
+        eligibleGroups: {
+          $elemMatch: {
+            major: student.studentProfile.major,
+            semester: student.studentProfile.currentSemester,
+          },
+        },
       },
-    },
+      { course: { $in: retakeIds } },
+    ],
   })
     .select('_id course')
     .lean();
@@ -355,12 +384,8 @@ export async function saveAdvisingSchedule(
 
   validateCapacity(slots);
 
-  validateScheduleSlots(slots, {
-    term: term._id,
-    major: student.studentProfile.major,
-    semester: student.studentProfile.currentSemester,
-    complete: true,
-  });
+  validateScheduleSlots(slots, { term: term._id, complete: true });
+  validateAdvisingEligibility(student, slots, await mandatoryCourseIds(student._id));
 
   const selectedCourses = [
     ...new Map(
@@ -431,6 +456,8 @@ export async function saveAdvisingSchedule(
       );
     }
   }
+
+  await markAdvisingDraftSaved(student._id);
 
   const preference = await getPreferences(
     student._id,

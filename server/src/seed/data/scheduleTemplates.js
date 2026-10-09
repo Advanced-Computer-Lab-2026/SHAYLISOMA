@@ -67,6 +67,15 @@ export const scheduleTemplatesSeeder = {
       role: ROLES.STUDENT,
       'studentProfile.studentType': STUDENT_TYPES.NORMAL,
     }).sort({ email: 1 });
+    // REQ-6: swap requests arrive in Sprint 2, so nothing can derive the Swap statuses yet.
+    // Assigning a schedule recomputes the status, so remember the seeded Swap examples first.
+    const swapExamples = normal
+      .filter((student) => student.studentProfile.workflowStatus?.startsWith('SWAP_'))
+      .map(({ _id, studentProfile: { workflowStatus, blockingStep } }) => ({
+        _id,
+        workflowStatus,
+        blockingStep,
+      }));
     let assigned = 0;
     for (const student of normal) {
       const matching = templates
@@ -84,6 +93,17 @@ export const scheduleTemplatesSeeder = {
         });
         assigned += 1;
       } else await recomputeWorkflowStatus(student._id);
+    }
+    for (const { _id, workflowStatus, blockingStep } of swapExamples) {
+      await User.updateOne(
+        { _id },
+        {
+          $set: {
+            'studentProfile.workflowStatus': workflowStatus,
+            'studentProfile.blockingStep': blockingStep ?? null,
+          },
+        },
+      );
     }
 
     // Read-only fixtures for REQ-31; draft editing and review actions remain Sprint 2.

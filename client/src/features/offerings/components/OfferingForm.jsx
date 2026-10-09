@@ -44,6 +44,7 @@ export default function OfferingForm({
       return {
         ...initialData,
         instructors: initialData.instructors?.join(', ') || '',
+        slots: [], // REQ-25: only NEW slots; existing ones are edited from the details page
       };
     }
     return defaultState;
@@ -168,7 +169,9 @@ export default function OfferingForm({
     if (isEditing) {
       finalPayload = {};
       Object.keys(payload).forEach(key => {
-        if (JSON.stringify(payload[key]) !== JSON.stringify(initialData[key])) {
+        if (key === 'slots') {
+          if (payload.slots.length) finalPayload.slots = payload.slots;
+        } else if (JSON.stringify(payload[key]) !== JSON.stringify(initialData[key])) {
           finalPayload[key] = payload[key];
         }
       });
@@ -232,13 +235,13 @@ export default function OfferingForm({
         />
 
         <Box>
-          <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 1 }}>
+          <Stack direction="row" sx={{ mb: 1, justifyContent: 'space-between', alignItems: 'center' }}>
             <Typography variant="subtitle2">Eligible Groups</Typography>
             <Button startIcon={<AddRounded />} size="small" onClick={addGroup}>Add group</Button>
           </Stack>
           <Stack spacing={2}>
             {formData.eligibleGroups?.map((group, index) => (
-              <Stack key={index} direction="row" spacing={1} alignItems="center">
+              <Stack key={index} direction="row" spacing={1} sx={{ alignItems: 'center' }}>
                 <TextField
                   label="Major"
                   select
@@ -277,15 +280,17 @@ export default function OfferingForm({
         )}
 
         <Box>
-          <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 1 }}>
-            <Typography variant="subtitle2">Course Slots</Typography>
+          <Stack direction="row" sx={{ mb: 1, justifyContent: 'space-between', alignItems: 'center' }}>
+            <Typography variant="subtitle2">
+              {isEditing ? 'Add new slots' : 'Course Slots'}
+            </Typography>
             <Button startIcon={<AddRounded />} size="small" onClick={addSlot}>Add slot</Button>
           </Stack>
           <Stack spacing={3}>
             {formData.slots?.map((slot, slotIndex) => (
               <Card variant="outlined" key={slotIndex} sx={{ p: 2 }}>
                 <Stack spacing={2}>
-                  <Stack direction="row" spacing={2} alignItems="center">
+                  <Stack direction="row" spacing={2} sx={{ alignItems: 'center' }}>
                     <TextField
                       label="Type"
                       select
@@ -315,13 +320,13 @@ export default function OfferingForm({
                   </Stack>
 
                   <Box sx={{ pl: 2 }}>
-                    <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 1 }}>
+                    <Stack direction="row" sx={{ mb: 1, justifyContent: 'space-between', alignItems: 'center' }}>
                       <Typography variant="caption" sx={{ fontWeight: 600 }}>Meetings</Typography>
                       <Button startIcon={<AddRounded />} size="small" onClick={() => addMeeting(slotIndex)}>Add meeting</Button>
                     </Stack>
                     <Stack spacing={1}>
                       {slot.meetings?.map((meeting, meetingIndex) => (
-                        <Stack key={meetingIndex} direction="row" spacing={1} alignItems="center">
+                        <Stack key={meetingIndex} direction="row" spacing={1} sx={{ alignItems: 'center' }}>
                           <TextField
                             label="Day"
                             select

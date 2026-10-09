@@ -1,7 +1,7 @@
 import { ROLES } from '../constants/enums.js';
 import { User } from '../models/User.js';
 import { AppError } from '../utils/AppError.js';
-import { paginate, searchFilter } from '../utils/query.js';
+import { escapeRegex, paginate, searchFilter } from '../utils/query.js';
 
 const STUDENT_DIRECTORY_FIELDS = [
   'fullName',
@@ -28,13 +28,16 @@ const STUDENT_DETAILS_FIELDS = [
   'studentProfile.workflowStatus',
   'studentProfile.blockingStep',
   'studentProfile.workflowUpdatedAt',
+  'studentProfile.advisorHistory',
   'isActive',
 ].join(' ');
 
 export async function getStudent(id) {
   const student = await User.findOne({ _id: id, role: ROLES.STUDENT })
     .select(STUDENT_DETAILS_FIELDS)
-    .populate({ path: 'studentProfile.assignedAdvisor', select: 'fullName email -_id' });
+    .populate({ path: 'studentProfile.assignedAdvisor', select: 'fullName email -_id' })
+    // REQ-14: reassignment keeps the advisor history, so show it with the details
+    .populate({ path: 'studentProfile.advisorHistory.advisor', select: 'fullName email' });
 
   if (!student) throw new AppError(404, 'Student not found');
   return student;
@@ -65,7 +68,10 @@ export async function listStudents(query) {
     filter['studentProfile.academicStanding'] = query.academicStanding;
   }
   if (query.workflowStatus) filter['studentProfile.workflowStatus'] = query.workflowStatus;
-  if (query.blockingStep) filter['studentProfile.blockingStep'] = query.blockingStep;
+  // REQ-8: blocking steps are short phrases, so match any part of one, ignoring case
+  if (query.blockingStep) {
+    filter['studentProfile.blockingStep'] = new RegExp(escapeRegex(query.blockingStep), 'i');
+  }
   if (query.accountStatus) filter.isActive = query.accountStatus === 'ACTIVE';
 
   return paginate(

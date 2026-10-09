@@ -49,6 +49,7 @@ test(
         email: 'schedule.advisor@guc.edu.eg',
         role: 'ADVISOR',
         passwordHash: 'unused',
+        advisorProfile: { isInAdvisingSystem: true }, // REQ-12: advising data needs membership
       },
       ...['NORMAL', 'NORMAL', 'ADVISING'].map((studentType, i) => ({
         fullName: `Student ${i}`,

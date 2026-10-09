@@ -7,6 +7,7 @@ import PageLayout from '../../../components/layout/PageLayout';
 import DataTable from '../../../components/common/DataTable';
 import FilterBar from '../../../components/common/FilterBar';
 import { useFetch } from '../../../hooks/useFetch';
+import { useToast } from '../../../hooks/useToast';
 import { offeringsApi } from '../api';
 import { academicTermsApi } from '../../academicTerms/api';
 import { coursesApi } from '../../courses/api';
@@ -54,6 +55,7 @@ export default function OfferingsPage() {
 
   const [isCreating, setIsCreating] = useState(false);
   const [saving, setSaving] = useState(false);
+  const toast = useToast();
 
   // useFetch unwraps the API response: it returns { data: result.data, meta: result.meta }
   const { data: terms } = useFetch(() => academicTermsApi.list(), []);
@@ -79,7 +81,11 @@ export default function OfferingsPage() {
     setSaving(true);
     try {
       await offeringsApi.create(payload);
+      toast.success('Offering created');
       reload();
+    } catch (e) {
+      toast.error(e);
+      throw e;
     } finally {
       setSaving(false);
     }

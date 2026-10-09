@@ -116,11 +116,13 @@ function addPageHeader(doc, student) {
 
 function addSummaryTable(doc, data, startY) {
   const summary = data.academicSummary ?? {};
+  const advisor = data.student?.studentProfile?.assignedAdvisor;
 
   autoTable(doc, {
     startY,
     head: [['Academic Summary', 'Value']],
     body: [
+      ['Advisor', valueOrDash(advisor?.fullName)],
       ['GPA', valueOrDash(summary.gpa)],
       [
         'Completed Credit Hours',
@@ -273,7 +275,8 @@ function addRemainingCoursesTable(
     getCourseCode(course),
     getCourseName(course),
     valueOrDash(course.creditHours),
-    valueOrDash(course.type),
+    course.prerequisites?.length ? course.prerequisites.join(', ') : 'None',
+    valueOrDash(course.offeringSeasons?.map(getPeriodLabel).join(', ')),
     valueOrDash(course.recommendedSemester),
   ]);
 
@@ -283,12 +286,13 @@ function addRemainingCoursesTable(
       'Code',
       'Course',
       'Credits',
-      'Type',
-      'Recommended Semester',
+      'Prerequisites',
+      'Offered',
+      'Semester',
     ]],
     body: rows.length > 0
       ? rows
-      : [['-', 'No remaining curriculum courses', '-', '-', '-']],
+      : [['-', 'No remaining curriculum courses', '-', '-', '-', '-']],
     theme: 'grid',
     styles: {
       fontSize: 7.5,

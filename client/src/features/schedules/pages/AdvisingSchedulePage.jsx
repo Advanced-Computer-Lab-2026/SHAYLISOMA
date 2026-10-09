@@ -79,7 +79,7 @@ function componentOrder(type) {
 
 export default function AdvisingSchedulePage() {
   const { id } = useParams();
-  const { toast } = useToast();
+  const toast = useToast();
 
   const [data, setData] = useState(null);
   const [options, setOptions] = useState([]);

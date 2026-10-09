@@ -72,6 +72,8 @@ test('one invalid row prevents the transaction and every database write', async 
 });
 
 test('all normalized code upserts share one session and report created/updated counts', async (t) => {
+  // The row's prerequisites are courses already in the catalogue
+  t.mock.method(Course, 'distinct', (_field, { code }) => ({ session: async () => code.$in }));
   const session = {};
   t.mock.method(Course.db, 'transaction', async (callback) => callback(session));
   const write = t.mock.method(Course, 'bulkWrite', async () => ({
@@ -97,6 +99,8 @@ test('all normalized code upserts share one session and report created/updated c
 });
 
 test('a failed bulk write rejects the transaction; duplicate races return 409', async (t) => {
+  // The row's prerequisites are courses already in the catalogue
+  t.mock.method(Course, 'distinct', (_field, { code }) => ({ session: async () => code.$in }));
   let rejected = false;
   t.mock.method(Course.db, 'transaction', async (callback) => {
     try {
