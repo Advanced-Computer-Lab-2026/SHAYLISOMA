@@ -174,6 +174,11 @@ export default function OfferingForm({
       });
     }
 
+    if (isEditing && Object.keys(finalPayload).length === 0) {
+      onClose();
+      return;
+    }
+
     try {
       await onSubmit(finalPayload);
       onClose();
