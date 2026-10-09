@@ -97,7 +97,7 @@ test('catalogue applies paging and code order and returns total count', async (t
     data: rows,
     meta: { page: 2, limit: 20, total: 21 },
   });
-  assert.deepEqual(calls, { sort: { code: 1 }, skip: 20, limit: 20 });
+  assert.deepEqual(calls, { sort: { code: 1, _id: 1 }, skip: 20, limit: 20 });
 });
 
 test('returns the saved record from MongoDB', async (t) => {
