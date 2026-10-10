@@ -21,6 +21,7 @@ import { useToast } from '../../../hooks/useToast';
 import OfferingForm from '../components/OfferingForm';
 import SlotForm from '../components/SlotForm';
 
+// REQ-26: confirm offering and slot deletions before sending the request.
 export default function OfferingDetailsPage() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -43,7 +44,7 @@ export default function OfferingDetailsPage() {
 
       try {
         const termsRes = await academicTermsApi.list();
-        const term = termsRes.data?.find(t => t._id === offering.term);
+        const term = termsRes.data?.find((t) => t._id === offering.term);
         setTermInfo(term);
       } catch (e) {
         console.error('Failed to resolve term', e);
@@ -57,7 +58,7 @@ export default function OfferingDetailsPage() {
   const [isEditing, setIsEditing] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [slotToEdit, setSlotToEdit] = useState(null);
-  const [isDeletingSlot, setIsDeletingSlot] = useState(null);
+  const [slotToDelete, setSlotToDelete] = useState(null);
   const [saving, setSaving] = useState(false);
 
   const handleUpdateOffering = async (payload) => {
@@ -89,9 +90,11 @@ export default function OfferingDetailsPage() {
   };
 
   const handleDeleteOffering = async () => {
+    if (saving) return;
     setSaving(true);
     try {
       await offeringsApi.deleteOffering(id);
+      setIsDeleting(false);
       toast.success('Offering deleted');
       navigate('/course-offerings');
     } catch (e) {
@@ -115,10 +118,13 @@ export default function OfferingDetailsPage() {
     }
   };
 
-  const handleDeleteSlot = async (slotId) => {
+  const handleDeleteSlot = async () => {
+    if (!slotToDelete || saving) return;
     setSaving(true);
     try {
-      await offeringsApi.deleteSlot(slotId);
+      await offeringsApi.deleteSlot(slotToDelete._id);
+      // Clear the selection before reload temporarily unmounts the dialog.
+      setSlotToDelete(null);
       toast.success('Slot removed');
       reload();
     } catch (e) {
@@ -136,7 +142,11 @@ export default function OfferingDetailsPage() {
     <PageLayout
       title="Offering details"
       subtitle={`Details for ${courseInfo?.code || 'Course'}`}
-      breadcrumbs={[{ label: 'Home', to: '/' }, { label: 'Course offerings', to: '/course-offerings' }, { label: 'Details' }]}
+      breadcrumbs={[
+        { label: 'Home', to: '/' },
+        { label: 'Course offerings', to: '/course-offerings' },
+        { label: 'Details' },
+      ]}
       actions={
         <Stack direction="row" spacing={1}>
           <Button
@@ -144,6 +154,7 @@ export default function OfferingDetailsPage() {
             color="error"
             startIcon={<DeleteRounded />}
             onClick={() => setIsDeleting(true)}
+            disabled={saving}
           >
             Delete offering
           </Button>
@@ -166,18 +177,15 @@ export default function OfferingDetailsPage() {
             { label: 'Instructors', value: offering.instructors?.join(', ') || '—' },
             {
               label: 'Eligible Groups',
-              value: offering.eligibleGroups?.map(g => `${g.major} S${g.semester}`).join(', ') || '—',
+              value:
+                offering.eligibleGroups?.map((g) => `${g.major} S${g.semester}`).join(', ') || '—',
             },
             {
               label: 'Publication Status',
               value: (
                 <Stack direction="row" spacing={2} alignItems="center">
                   <StatusChip status={offering.isPublished ? 'Published' : 'Draft'} />
-                  <Button
-                    size="small"
-                    onClick={handleTogglePublish}
-                    disabled={saving}
-                  >
+                  <Button size="small" onClick={handleTogglePublish} disabled={saving}>
                     {offering.isPublished ? 'Unpublish' : 'Publish'}
                   </Button>
                 </Stack>
@@ -186,58 +194,67 @@ export default function OfferingDetailsPage() {
           ]}
         />
 
-        <Typography variant="h6" sx={{ mt: 2 }}>Course Slots</Typography>
+        <Typography variant="h6" sx={{ mt: 2 }}>
+          Course Slots
+        </Typography>
 
-        {['LECTURE', 'TUTORIAL', 'LAB'].map(type => (
+        {['LECTURE', 'TUTORIAL', 'LAB'].map((type) => (
           <Card key={type} sx={{ p: 3, mb: 2 }}>
             <Typography variant="overline" color="text.secondary" sx={{ mb: 2, display: 'block' }}>
               {type} Slots
             </Typography>
             <Grid container spacing={2}>
-              {offering.slots?.filter(s => s.type === type).map(slot => (
-                <Grid item xs={12} sm={6} md={4} key={slot._id}>
-                  <Card variant="outlined" sx={{ p: 2, bgcolor: 'background.paper', position: 'relative' }}>
-                    <IconButton
-                      size="small"
-                      onClick={() => setSlotToEdit(slot)}
-                      sx={{ position: 'absolute', top: 8, right: 8 }}
+              {offering.slots
+                ?.filter((s) => s.type === type)
+                .map((slot) => (
+                  <Grid item xs={12} sm={6} md={4} key={slot._id}>
+                    <Card
+                      variant="outlined"
+                      sx={{ p: 2, bgcolor: 'background.paper', position: 'relative' }}
                     >
-                      <EditRounded fontSize="small" />
-                    </IconButton>
-                    <IconButton
-                      size="small"
-                      onClick={() => setIsDeletingSlot(slot._id)}
-                      color="error"
-                      sx={{ position: 'absolute', top: 8, right: 32 }}
-                    >
-                      <DeleteRounded fontSize="small" />
-                    </IconButton>
-                    <Stack spacing={0.5} sx={{ pr: 6 }}>
-                      <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                        Group {slot.groupNumber}
-                      </Typography>
-                      {slot.meetings.map((m, i) => (
-                        <Typography key={i} variant="mono" sx={{ fontSize: 12 }}>
-                          {m.day} {m.startTime} - {m.endTime} | {m.room || 'No room'}
-                        </Typography>
-                      ))}
-                      <Divider sx={{ my: 1 }} />
-                      <Stack direction="row" spacing={2} justifyContent="space-between">
-                        <Typography variant="body2" color="text.secondary">
-                          Cap: {slot.capacity}
-                        </Typography>
-                        <Typography variant="body2" color="text.secondary">
-                          Filled: {slot.assignedCount}
-                        </Typography>
+                      <IconButton
+                        size="small"
+                        onClick={() => setSlotToEdit(slot)}
+                        sx={{ position: 'absolute', top: 8, right: 8 }}
+                      >
+                        <EditRounded fontSize="small" />
+                      </IconButton>
+                      <IconButton
+                        size="small"
+                        aria-label={`Delete ${type.toLowerCase()} group ${slot.groupNumber}`}
+                        onClick={() => setSlotToDelete(slot)}
+                        disabled={saving}
+                        color="error"
+                        sx={{ position: 'absolute', top: 8, right: 32 }}
+                      >
+                        <DeleteRounded fontSize="small" />
+                      </IconButton>
+                      <Stack spacing={0.5} sx={{ pr: 6 }}>
                         <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                          Free: {slot.remainingCapacity}
+                          Group {slot.groupNumber}
                         </Typography>
+                        {slot.meetings.map((m, i) => (
+                          <Typography key={i} variant="mono" sx={{ fontSize: 12 }}>
+                            {m.day} {m.startTime} - {m.endTime} | {m.room || 'No room'}
+                          </Typography>
+                        ))}
+                        <Divider sx={{ my: 1 }} />
+                        <Stack direction="row" spacing={2} justifyContent="space-between">
+                          <Typography variant="body2" color="text.secondary">
+                            Cap: {slot.capacity}
+                          </Typography>
+                          <Typography variant="body2" color="text.secondary">
+                            Filled: {slot.assignedCount}
+                          </Typography>
+                          <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                            Free: {slot.remainingCapacity}
+                          </Typography>
+                        </Stack>
                       </Stack>
-                    </Stack>
-                  </Card>
-                </Grid>
-              ))}
-              {offering.slots?.filter(s => s.type === type).length === 0 && (
+                    </Card>
+                  </Grid>
+                ))}
+              {offering.slots?.filter((s) => s.type === type).length === 0 && (
                 <Typography variant="body2" color="text.secondary">
                   No {type.toLowerCase()} slots defined.
                 </Typography>
@@ -280,11 +297,15 @@ export default function OfferingDetailsPage() {
       />
 
       <ConfirmDialog
-        open={!!isDeletingSlot}
-        onClose={() => setIsDeletingSlot(null)}
-        onConfirm={() => handleDeleteSlot(isDeletingSlot)}
+        open={!!slotToDelete}
+        onClose={() => setSlotToDelete(null)}
+        onConfirm={handleDeleteSlot}
         title="Delete slot"
-        message={`Are you sure you want to delete group ${offering.slots.find(s => s._id === isDeletingSlot)?.groupNumber}?`}
+        message={
+          slotToDelete
+            ? `Are you sure you want to delete group ${slotToDelete.groupNumber}?`
+            : undefined
+        }
         confirmLabel="Delete"
         loading={saving}
       />
