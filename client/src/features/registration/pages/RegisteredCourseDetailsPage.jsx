@@ -1,11 +1,13 @@
+import Button from '@mui/material/Button';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import useMediaQuery from '@mui/material/useMediaQuery';
-import { useParams } from 'react-router-dom';
+import { Link as RouterLink, useParams } from 'react-router-dom';
 import PageLayout from '../../../components/layout/PageLayout';
 import DetailsCard from '../../../components/common/DetailsCard';
 import DataTable from '../../../components/common/DataTable';
 import LoadingState from '../../../components/common/LoadingState';
+import EmptyState from '../../../components/common/EmptyState';
 import ErrorState from '../../../components/common/ErrorState';
 import { useFetch } from '../../../hooks/useFetch';
 import { labelFor } from '../../../constants/labels';
@@ -41,6 +43,17 @@ export default function RegisteredCourseDetailsPage() {
         <LoadingState variant="details" rows={6} />
       ) : isScheduleNotReady(error) ? (
         <ScheduleNotReady />
+      ) : error?.status === 404 || error?.status === 400 ? (
+        // A mistyped link or a course that isn't in this student's schedule: nothing to retry
+        <EmptyState
+          title="Course not found in your registration"
+          description="Pick the course from your registered courses."
+          action={
+            <Button component={RouterLink} to="/registered-courses">
+              Back to Registered courses
+            </Button>
+          }
+        />
       ) : error ? (
         <ErrorState error={error} onRetry={reload} />
       ) : (
@@ -61,6 +74,9 @@ export default function RegisteredCourseDetailsPage() {
                   groupNumber: slot.groupNumber,
                 })),
               );
+            // A course without labs (or tutorials) simply has none: don't show an empty card
+            const hours = data.course[`${type.toLowerCase()}Hours`];
+            if (!rows.length && !hours) return null;
             return (
               <Stack key={type} spacing={1}>
                 <Typography variant="h6">{labelFor(type)}</Typography>

@@ -61,6 +61,18 @@ export default function SchedulePage() {
         />
       ) : !id && isScheduleNotReady(error) ? (
         <ScheduleNotReady />
+      ) : id && error?.status === 403 ? (
+        // e.g. an Advisor opening a Normal Student's link: a permission, not a failure to retry
+        <EmptyState
+          icon={SearchOffRounded}
+          title="This schedule isn't available to you"
+          description={error.message}
+          action={
+            <Button component={RouterLink} to="/student-schedules">
+              Back to Student schedules
+            </Button>
+          }
+        />
       ) : error ? (
         <ErrorState error={error} onRetry={reload} />
       ) : !schedule ? (

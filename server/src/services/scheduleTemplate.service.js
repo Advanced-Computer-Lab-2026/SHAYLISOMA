@@ -100,11 +100,13 @@ export async function templateOptions(query) {
   return { terms, slots };
 }
 
-async function saveTemplate(id, input, publication) {
+async function saveTemplate(id, { version, ...input } = {}, publication) {
   try {
     return await ScheduleTemplate.db.transaction(async (session) => {
       const existing = id ? await ScheduleTemplate.findById(id).session(session) : null;
       if (id && !existing) throw new AppError(404, 'Schedule template not found');
+      if (existing && version !== undefined && version !== existing.__v)
+        throw new AppError(409, 'Someone else changed this group since you opened it. Reload it and try again');
       const next = { ...(existing?.toObject() ?? { isPublished: false }), ...input };
       // Keep the identity of groups referenced by processed schedules stable.
       if (

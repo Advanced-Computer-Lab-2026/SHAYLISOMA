@@ -89,6 +89,9 @@ export default function TemplateForm({ template, terms, onClose, onSaved }) {
       ...values,
       semester: Number(values.semester),
       groupNumber: Number(values.groupNumber),
+      // the version this editor opened: a save from an outdated tab is refused instead of
+      // silently erasing the other change
+      ...(template && template.version !== undefined && { version: template.version }),
     };
     setSaving(true);
     try {
@@ -99,8 +102,7 @@ export default function TemplateForm({ template, terms, onClose, onSaved }) {
       onSaved();
     } catch (failure) {
       setErrors(failure.fieldErrors ?? {});
-      setMessage(failure.message);
-      toast.error(failure);
+      setMessage(failure.message); // shown once, in the dialog (no toast on top)
       shake();
     } finally {
       setSaving(false);

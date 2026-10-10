@@ -18,9 +18,14 @@ const slots = z
 
 // REQ-28, REQ-29: publication is a separate validated action.
 export const createTemplateSchema = z.strictObject({ ...cohort, slots });
+// `version` is the one the editor opened, so a save from an outdated tab is refused (REQ-29)
 export const updateTemplateSchema = createTemplateSchema
   .partial()
-  .refine((input) => Object.keys(input).length > 0, 'Provide at least one field to update');
+  .extend({ version: z.number().int().min(0).optional() })
+  .refine(
+    ({ version: _version, ...input }) => Object.keys(input).length > 0,
+    'Provide at least one field to update',
+  );
 export const templateQuery = z.strictObject({
   ...paginationQuery,
   term: objectId.optional(),

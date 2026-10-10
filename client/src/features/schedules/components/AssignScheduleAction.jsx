@@ -75,8 +75,7 @@ function AssignmentDialog({ student, onClose, onUpdated }) {
       onUpdated?.();
       onClose();
     } catch (failure) {
-      setMessage(failure.message);
-      toast.error(failure);
+      setMessage(failure.message); // shown once, in the dialog (no toast on top)
       shake();
     } finally {
       setSaving(false);
