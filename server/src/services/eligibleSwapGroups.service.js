@@ -20,13 +20,14 @@ export async function getEligibleSwapGroups(viewer) {
   if (viewer.role !== ROLES.STUDENT || viewer.studentProfile?.studentType !== STUDENT_TYPES.NORMAL)
     throw new AppError(403, 'Eligible destination groups are only available to Normal Students');
   const registration = await getRegisteredCourses(viewer);
+  // hasSchedule lets the page tell "you have no schedule yet" apart from "no other group fits".
   if (!registration.hasSchedule || !registration.courses.length)
-    return { term: registration.term, groups: [] };
+    return { term: registration.term, hasSchedule: false, groups: [] };
   const schedule = await StudentSchedule.findOne({
     student: viewer._id,
     term: registration.term._id,
   }).select('template');
-  if (!schedule) return { term: registration.term, groups: [] };
+  if (!schedule) return { term: registration.term, hasSchedule: false, groups: [] };
   const candidates = await ScheduleTemplate.find({
     term: registration.term._id,
     isPublished: true,
@@ -88,5 +89,5 @@ export async function getEligibleSwapGroups(viewer) {
     (a, b) =>
       a.groupNumber - b.groupNumber || a.major.localeCompare(b.major) || a.semester - b.semester,
   );
-  return { term: registration.term, groups };
+  return { term: registration.term, hasSchedule: true, groups };
 }

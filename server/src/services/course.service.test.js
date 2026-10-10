@@ -1,7 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Course } from '../models/Course.js';
-import { createCourse, getCourse, listCourses, updateCourse } from './course.service.js';
+import {
+  createCourse,
+  getCourse,
+  listCourses,
+  prerequisiteErrors,
+  prerequisiteLoops,
+  updateCourse,
+} from './course.service.js';
 
 test('editing a course sends only changed fields and preserves prerequisite references on rename', async (t) => {
   const session = {};
@@ -91,7 +98,7 @@ test('catalogue applies paging and code order and returns total count', async (t
     data: rows,
     meta: { page: 2, limit: 20, total: 21 },
   });
-  assert.deepEqual(calls, { sort: { code: 1 }, skip: 20, limit: 20 });
+  assert.deepEqual(calls, { sort: { code: 1, _id: 1 }, skip: 20, limit: 20 });
 });
 
 test('returns the saved record from MongoDB', async (t) => {
@@ -118,4 +125,46 @@ test('database failures are propagated rather than reported as successful creati
     throw failure;
   });
   await assert.rejects(createCourse({ code: 'CSEN 301' }), (error) => error === failure);
+});
+
+test('REQ-18/128 prerequisites must exist in the catalogue or the same file, and never be the course itself', async (t) => {
+  t.mock.method(Course, 'distinct', () => ({ session: async () => ['CSEN 102'] }));
+  t.mock.method(Course, 'find', () => ({ select: () => ({ session: () => ({ lean: async () => [] }) }) }));
+  assert.deepEqual(
+    await prerequisiteErrors([
+      { code: 'CSEN 301', prerequisites: ['CSEN 102', 'CSEN 202'] }, // CSEN 202 is in the file
+      { code: 'CSEN 202', prerequisites: ['CSEN 102'] },
+    ]),
+    [],
+  );
+  const errors = await prerequisiteErrors([
+    { code: 'CSEN 999', prerequisites: ['CSEN 999', 'XXXX 1'] },
+  ]);
+  assert.deepEqual(
+    errors.map((error) => error.message),
+    ['CSEN 999 cannot be its own prerequisite', 'XXXX 1 is not in the course catalogue'],
+  );
+});
+
+test('REQ-18/128 prerequisites may not loop back to the course', () => {
+  assert.deepEqual(
+    prerequisiteLoops([
+      { code: 'CSEN 1970', prerequisites: ['CSEN 1971'] },
+      { code: 'CSEN 1971', prerequisites: ['CSEN 1970'] },
+    ]).map((error) => error.message),
+    [
+      "Prerequisites can't loop: CSEN 1970 → CSEN 1971 → CSEN 1970",
+      "Prerequisites can't loop: CSEN 1971 → CSEN 1970 → CSEN 1971",
+    ],
+  );
+  // through the catalogue: new A needs B, and B already needs A
+  assert.equal(
+    prerequisiteLoops([{ code: 'A', prerequisites: ['B'] }], [{ code: 'B', prerequisites: ['A'] }])
+      .length,
+    1,
+  );
+  assert.deepEqual(
+    prerequisiteLoops([{ code: 'CSEN 301', prerequisites: ['CSEN 202'] }], [{ code: 'CSEN 202', prerequisites: ['CSEN 102'] }]),
+    [],
+  );
 });

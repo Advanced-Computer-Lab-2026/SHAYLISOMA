@@ -17,6 +17,11 @@ const scheduleTemplateSchema = new Schema(
   schemaOptions(),
 );
 
+// REQ-29: editors send back the version they opened, so an outdated save is refused
+scheduleTemplateSchema.virtual('version').get(function version() {
+  return this.__v;
+});
+
 scheduleTemplateSchema.index({ term: 1, major: 1, semester: 1, groupNumber: 1 }, { unique: true });
 
 export const ScheduleTemplate = mongoose.model('ScheduleTemplate', scheduleTemplateSchema);

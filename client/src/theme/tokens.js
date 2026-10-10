@@ -161,6 +161,9 @@ export const layout = {
   railWidth: 220,
   shellGap: 16, // padding around and between the rail and the page
   contentMaxWidth: 1320,
+  // A full screen's height. Laptops shrink the whole app with CSS zoom (see theme/uiZoom.js)
+  // and zoom shrinks 100vh with it, so divide the zoom back out.
+  screenHeight: 'calc(100vh / var(--ui-zoom, 1))',
 };
 
 export const fontFamily =

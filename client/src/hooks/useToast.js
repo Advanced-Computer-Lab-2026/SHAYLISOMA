@@ -8,8 +8,12 @@ import { useMemo } from 'react';
  *   toast.success('Course created');
  *   toast.error(error);            // an ApiError or a string
  */
+// Errors stay until closed, so a new error replaces the previous one instead of piling up
+// (three persistent errors would fill every slot and hide all later toasts).
+let lastErrorKey = null;
+
 export function useToast() {
-  const { enqueueSnackbar } = useSnackbar();
+  const { enqueueSnackbar, closeSnackbar } = useSnackbar();
 
   return useMemo(
     () => ({
@@ -18,14 +22,17 @@ export function useToast() {
       info: (message) => enqueueSnackbar(message, { variant: 'info', autoHideDuration: 4000 }),
       warning: (message) =>
         enqueueSnackbar(message, { variant: 'warning', autoHideDuration: 5000 }),
-      error: (errorOrMessage) =>
-        enqueueSnackbar(
+      error: (errorOrMessage) => {
+        if (lastErrorKey !== null) closeSnackbar(lastErrorKey);
+        lastErrorKey = enqueueSnackbar(
           typeof errorOrMessage === 'string'
             ? errorOrMessage
             : (errorOrMessage?.message ?? 'Something went wrong. Please try again.'),
           { variant: 'error', persist: true },
-        ),
+        );
+        return lastErrorKey;
+      },
     }),
-    [enqueueSnackbar],
+    [enqueueSnackbar, closeSnackbar],
   );
 }

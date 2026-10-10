@@ -4,7 +4,7 @@ import { ScheduleTemplate } from '../models/ScheduleTemplate.js';
 import { StudentSchedule } from '../models/StudentSchedule.js';
 import { Slot } from '../models/Slot.js';
 import { AppError } from '../utils/AppError.js';
-import { paginate } from '../utils/query.js';
+import { parsePagination } from '../utils/query.js';
 import { validateScheduleSlots } from './scheduleValidation.js';
 
 export const slotPopulation = [
@@ -38,17 +38,39 @@ export async function lockSlotSources(slots, session) {
   );
 }
 
-export function listTemplates(query) {
+// The tightest slot decides how many more students a group can take (null: no slots yet).
+export function remainingSeats(slotIds, slotsById) {
+  const seats = slotIds.map((id) => slotsById.get(String(id))?.remainingCapacity ?? 0);
+  return seats.length ? Math.min(...seats) : null;
+}
+
+// REQ-28–30: a stable major → semester → group order, so groups are easy to find and
+// paging never repeats or skips a row.
+export async function listTemplates(query) {
   const { term, major, semester } = query;
-  return paginate(
-    ScheduleTemplate,
-    {
-      ...(term && { term }),
-      ...(major && { major }),
-      ...(semester && { semester }),
-    },
-    { query, populate: { path: 'term', select: 'season academicYear isCurrent' } },
+  const filter = {
+    ...(term && { term }),
+    ...(major && { major }),
+    ...(semester && { semester }),
+  };
+  const { page, limit, skip } = parsePagination(query);
+  const [templates, total] = await Promise.all([
+    ScheduleTemplate.find(filter)
+      .sort({ major: 1, semester: 1, groupNumber: 1, createdAt: -1, _id: 1 })
+      .skip(skip)
+      .limit(limit)
+      .populate({ path: 'term', select: 'season academicYear isCurrent' }),
+    ScheduleTemplate.countDocuments(filter),
+  ]);
+  const slots = await Slot.find({ _id: { $in: templates.flatMap((t) => t.slots) } }).select(
+    'capacity assignedCount',
   );
+  const slotsById = new Map(slots.map((slot) => [String(slot._id), slot]));
+  const data = templates.map((template) => ({
+    ...template.toJSON(),
+    remainingSeats: remainingSeats(template.slots, slotsById),
+  }));
+  return { data, meta: { page, limit, total } };
 }
 
 export async function getTemplate(id) {
@@ -78,11 +100,13 @@ export async function templateOptions(query) {
   return { terms, slots };
 }
 
-async function saveTemplate(id, input, publication) {
+async function saveTemplate(id, { version, ...input } = {}, publication) {
   try {
     return await ScheduleTemplate.db.transaction(async (session) => {
       const existing = id ? await ScheduleTemplate.findById(id).session(session) : null;
       if (id && !existing) throw new AppError(404, 'Schedule template not found');
+      if (existing && version !== undefined && version !== existing.__v)
+        throw new AppError(409, 'Someone else changed this group since you opened it. Reload it and try again');
       const next = { ...(existing?.toObject() ?? { isPublished: false }), ...input };
       // Keep the identity of groups referenced by processed schedules stable.
       if (

@@ -1,3 +1,4 @@
+import SearchOffRounded from '@mui/icons-material/SearchOffRounded';
 import Button from '@mui/material/Button';
 import Stack from '@mui/material/Stack';
 import { Link as RouterLink, useParams } from 'react-router-dom';
@@ -10,21 +11,30 @@ import StatusChip from '../../../components/common/StatusChip';
 import { useFetch } from '../../../hooks/useFetch';
 import { schedulesApi } from '../api';
 import WeeklySchedule from '../components/WeeklySchedule';
+import ScheduleNotReady from '../components/ScheduleNotReady';
+import { isScheduleNotReady } from '../scheduleErrors';
+
+const OBJECT_ID = /^[a-f\d]{24}$/i;
 
 // REQ-31
 export default function SchedulePage() {
   const { id } = useParams();
+  // A mistyped or truncated link can't match a student, so don't ask the API to validate it.
+  const malformedId = Boolean(id) && !OBJECT_ID.test(id);
   const { data, loading, error, reload } = useFetch(
-    () => (id ? schedulesApi.get(id) : schedulesApi.mine()),
+    () => (malformedId ? { data: null } : id ? schedulesApi.get(id) : schedulesApi.mine()),
     [id],
   );
   const schedule = data?.schedule;
+  const notFound = malformedId || (Boolean(id) && error?.status === 404);
   return (
     <PageLayout
       title={id ? 'Student schedule' : 'My schedule'}
       subtitle="Current weekly schedule, shown in Cairo time."
       actions={
-        !id && (
+        // REQ-49: only a processed schedule can be printed.
+        !id &&
+        schedule?.processedAt && (
           <Button component={RouterLink} to="/processed-schedule">
             Print processed schedule
           </Button>
@@ -38,6 +48,31 @@ export default function SchedulePage() {
     >
       {loading ? (
         <LoadingState variant="details" rows={6} />
+      ) : notFound ? (
+        <EmptyState
+          icon={SearchOffRounded}
+          title="Student schedule not found"
+          description="This link doesn't match any student. Check the address, or pick the student from the list."
+          action={
+            <Button component={RouterLink} to="/student-schedules">
+              Back to Student schedules
+            </Button>
+          }
+        />
+      ) : !id && isScheduleNotReady(error) ? (
+        <ScheduleNotReady />
+      ) : id && error?.status === 403 ? (
+        // e.g. an Advisor opening a Normal Student's link: a permission, not a failure to retry
+        <EmptyState
+          icon={SearchOffRounded}
+          title="This schedule isn't available to you"
+          description={error.message}
+          action={
+            <Button component={RouterLink} to="/student-schedules">
+              Back to Student schedules
+            </Button>
+          }
+        />
       ) : error ? (
         <ErrorState error={error} onRetry={reload} />
       ) : !schedule ? (

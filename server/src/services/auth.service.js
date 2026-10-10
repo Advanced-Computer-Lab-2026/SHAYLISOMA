@@ -11,6 +11,7 @@ import { User } from '../models/User.js';
 import { env } from '../config/env.js';
 import { AppError } from '../utils/AppError.js';
 import { explainEmailError, sendEmail } from '../utils/email.js';
+import { verifyToken } from '../utils/token.js';
 
 // Same message for "no such email" and "wrong password" so attackers can't discover valid emails.
 const INVALID_CREDENTIALS = 'Incorrect email or password';
@@ -38,6 +39,27 @@ export async function login({ email, password }) {
   }
 
   return user;
+}
+
+/**
+ * REQ-3: end the session on the server, not only in the browser. Bumping sessionVersion makes
+ * requireAuth refuse this token (and any copy of it) from now on. A missing, expired or already
+ * ended token has nothing left to end, so logging out always succeeds.
+ */
+export async function logout(token) {
+  if (!token) return;
+  let payload;
+  try {
+    payload = verifyToken(token);
+  } catch {
+    return;
+  }
+  const version = payload.v ?? 0;
+  // Only bump while this token is still current (`null` also matches accounts without the field)
+  await User.updateOne(
+    { _id: payload.sub, sessionVersion: version === 0 ? { $in: [0, null] } : version },
+    { $inc: { sessionVersion: 1 } },
+  );
 }
 
 /** The logged-in user with the student's assigned advisor filled in (used by the client on load). */

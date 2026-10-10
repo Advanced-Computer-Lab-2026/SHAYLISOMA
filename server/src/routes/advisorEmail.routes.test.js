@@ -50,6 +50,8 @@ test('REQ-13 received email inbox HTTP flow with in-memory persistence', async (
       return target;
     },
   }));
+  // REQ-12: removal unassigns the advisor's students; no student here is assigned to them
+  const unassign = t.mock.method(User, 'updateMany', async () => ({ modifiedCount: 0 }));
   t.mock.method(AdvisorEmail, 'create', async (input) => {
     const copy = {
       ...input,
@@ -158,6 +160,7 @@ test('REQ-13 received email inbox HTTP flow with in-memory persistence', async (
       );
       assert.equal(advisor.isActive, true);
       assert.equal(advisor.advisorProfile.isInAdvisingSystem, false);
+      assert.equal(unassign.mock.callCount(), 2);
       for (let refresh = 0; refresh < 2; refresh++) {
         const response = await request('/advisor-emails');
         assert.equal(response.status, 200);

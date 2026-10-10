@@ -30,9 +30,7 @@ export default function FeatureGrid() {
           textAlign: 'center',
         }}
       >
-        <Typography sx={{ fontSize: 12, fontWeight: 500, color: palette.ink[500] }}>
-          What you can do
-        </Typography>
+        {/* No "What you can do" eyebrow: the Welcome dialog's title already says it */}
         <Typography
           component="h2"
           sx={{

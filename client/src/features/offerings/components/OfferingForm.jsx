@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
+  Alert,
   Box,
   TextField,
   MenuItem,
@@ -12,6 +13,76 @@ import {
 import DeleteRounded from '@mui/icons-material/DeleteRounded';
 import AddRounded from '@mui/icons-material/AddRounded';
 import FormDialog from '../../../components/common/FormDialog';
+
+const MAJORS = ['CS', 'DMET'];
+const SEMESTERS = Array.from({ length: 10 }, (_, i) => i + 1);
+const SLOT_TYPES = ['LECTURE', 'TUTORIAL', 'LAB'];
+const DAYS = ['SAT', 'SUN', 'MON', 'TUE', 'WED', 'THU'];
+
+const newMeeting = () => ({ day: 'MON', startTime: '08:15', endTime: '09:45', room: '' });
+
+// "Lecture group 2"
+const slotName = (type, groupNumber) =>
+  `${type[0]}${type.slice(1).toLowerCase()} group ${groupNumber}`;
+
+// Error keys this form shows next to an input (the server uses the same paths, e.g.
+// "slots.0.meetings.1.endTime"); anything else is listed above the form so it is never lost
+const SHOWN_INLINE =
+  /^(course|term|instructors(\.\d+)?|eligibleGroups\.\d+\.(major|semester)|slots\.\d+\.(type|groupNumber|capacity|meetings)(\.\d+\.(day|startTime|endTime|room))?)$/;
+
+const isWholeNumber = (value) => value !== '' && Number.isInteger(Number(value));
+
+// REQ-22 / REQ-25: the same rules as the server, checked before sending
+function validate(formData, { isEditing, existingSlots }) {
+  const errors = {};
+  if (!isEditing && !formData.course) errors.course = 'Select a course';
+  if (!isEditing && !formData.term) errors.term = 'Select a term';
+
+  const groups = new Set();
+  formData.eligibleGroups.forEach((group, i) => {
+    if (!group.major) errors[`eligibleGroups.${i}.major`] = 'Select a major';
+    if (group.semester === '') errors[`eligibleGroups.${i}.semester`] = 'Select a semester';
+    const key = `${group.major} ${group.semester}`;
+    if (group.major && group.semester !== '' && groups.has(key)) {
+      errors[`eligibleGroups.${i}.semester`] = `${key} is already listed`;
+    }
+    groups.add(key);
+  });
+
+  const existing = new Set(existingSlots.map((s) => `${s.type} ${s.groupNumber}`));
+  const listed = new Set();
+  formData.slots.forEach((slot, i) => {
+    if (!isWholeNumber(slot.groupNumber) || Number(slot.groupNumber) < 1) {
+      errors[`slots.${i}.groupNumber`] = 'Group number must be 1 or more';
+    } else {
+      const key = `${slot.type} ${Number(slot.groupNumber)}`;
+      const name = slotName(slot.type, Number(slot.groupNumber));
+      if (existing.has(key)) errors[`slots.${i}.groupNumber`] = `${name} already exists`;
+      else if (listed.has(key)) errors[`slots.${i}.groupNumber`] = `${name} is listed twice`;
+      listed.add(key);
+    }
+    if (!isWholeNumber(slot.capacity)) errors[`slots.${i}.capacity`] = 'Enter a whole number';
+    else if (Number(slot.capacity) < 0) errors[`slots.${i}.capacity`] = 'Capacity cannot be negative';
+    if (!slot.meetings.length) errors[`slots.${i}.meetings`] = 'Add at least one meeting';
+    slot.meetings.forEach((m, j) => {
+      const path = `slots.${i}.meetings.${j}`;
+      if (!m.day) errors[`${path}.day`] = 'Select a day';
+      if (!m.startTime) errors[`${path}.startTime`] = 'Enter a start time';
+      if (!m.endTime) errors[`${path}.endTime`] = 'Enter an end time';
+      else if (m.startTime && m.endTime <= m.startTime) {
+        errors[`${path}.endTime`] = 'End time must be later than start time';
+      }
+      if (!m.room?.trim()) errors[`${path}.room`] = 'Enter a room'; // every group records its room (REQ-22)
+    });
+  });
+  return errors;
+}
+
+// Form state keeps numbers as strings (an emptied input must not become NaN)
+const toGroups = (groups = []) =>
+  groups.map((g) => ({ major: g.major ?? '', semester: g.semester ?? '' }));
+const fromGroups = (groups) =>
+  groups.map((g) => ({ major: g.major, semester: Number(g.semester) }));
 
 /**
  * Form for creating or updating a Course Offering.
@@ -27,6 +98,7 @@ export default function OfferingForm({
   terms = []
 }) {
   const isEditing = !!initialData;
+  const contentRef = useRef(null);
 
   // Initial state defaults
   const defaultState = {
@@ -35,15 +107,18 @@ export default function OfferingForm({
     instructors: '', // comma-separated string for the UI
     eligibleGroups: [], // [{ major: '', semester: '' }]
     isPublished: false,
-    slots: [], // [{ type: 'LECTURE', groupNumber: 1, capacity: 30, meetings: [] }]
+    slots: [], // [{ type: 'LECTURE', groupNumber: '1', capacity: '30', meetings: [] }]
   };
 
   // Initialize state using a lazy initializer to avoid useEffect sync setState
+  // (the parent mounts the form only while it is open, so it starts fresh every time)
   const [formData, setFormData] = useState(() => {
     if (initialData) {
       return {
         ...initialData,
         instructors: initialData.instructors?.join(', ') || '',
+        eligibleGroups: toGroups(initialData.eligibleGroups),
+        slots: [], // REQ-25: only NEW slots; existing ones are edited from the details page
       };
     }
     return defaultState;
@@ -51,26 +126,32 @@ export default function OfferingForm({
 
   const [fieldErrors, setFieldErrors] = useState({});
 
-  // When the form is closed/opened or initialData changes, we need a way to reset.
-  // Since this is wrapped in a FormDialog which likely handles its own mounting,
-  // the parent should ideally use a key to force a remount when switching records.
-  // However, for internal state sync if the dialog stays mounted:
-  // We only update state when initialData changes AND the dialog is opening.
-  // But the preferred project pattern (seen in CourseForm) is lazy init.
-  // If we need the form to reset when initialData changes while open:
-  // we can't use useEffect without the lint error.
-  // The correct fix is to let the parent control the mount/unmount or use a key.
-  // For now, we rely on the lazy initializer and the parent's management of the 'open' prop.
+  const error = (key) => fieldErrors[key];
+  const clearError = (...keys) => {
+    if (!keys.some((key) => fieldErrors[key])) return;
+    setFieldErrors((prev) => {
+      const next = { ...prev };
+      keys.forEach((key) => delete next[key]);
+      return next;
+    });
+  };
+  // Removing a row shifts the rows below it, so their errors no longer line up: drop that list's errors
+  const clearErrorsUnder = (prefix) =>
+    setFieldErrors((prev) =>
+      Object.fromEntries(Object.entries(prev).filter(([key]) => !key.startsWith(prefix))),
+    );
+
+  // Brings the first highlighted input into view (long forms scroll inside the dialog)
+  const revealFirstError = () =>
+    requestAnimationFrame(() => {
+      const invalid = contentRef.current?.querySelector('[aria-invalid="true"], [data-error="true"]');
+      invalid?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      if (invalid?.matches('input')) invalid.focus({ preventScroll: true });
+    });
 
   const handleInputChange = (field, value) => {
     setFormData(prev => ({ ...prev, [field]: value }));
-    if (fieldErrors[field]) {
-      setFieldErrors(prev => {
-        const next = { ...prev };
-        delete next[field];
-        return next;
-      });
-    }
+    clearError(field);
   };
 
   // Eligible Groups management
@@ -86,6 +167,7 @@ export default function OfferingForm({
       ...prev,
       eligibleGroups: prev.eligibleGroups.filter((_, i) => i !== index)
     }));
+    clearErrorsUnder('eligibleGroups.');
   };
 
   const updateGroup = (index, field, value) => {
@@ -94,6 +176,7 @@ export default function OfferingForm({
       nextGroups[index] = { ...nextGroups[index], [field]: value };
       return { ...prev, eligibleGroups: nextGroups };
     });
+    clearError(`eligibleGroups.${index}.${field}`);
   };
 
   // Slot management
@@ -102,9 +185,9 @@ export default function OfferingForm({
       ...prev,
       slots: [...(prev.slots || []), {
         type: 'LECTURE',
-        groupNumber: 1,
-        capacity: 30,
-        meetings: [{ day: 'MON', startTime: '08:15', endTime: '09:45', room: '' }]
+        groupNumber: '1',
+        capacity: '30',
+        meetings: [newMeeting()]
       }]
     }));
   };
@@ -114,6 +197,7 @@ export default function OfferingForm({
       ...prev,
       slots: prev.slots.filter((_, i) => i !== index)
     }));
+    clearErrorsUnder('slots.');
   };
 
   const updateSlot = (index, field, value) => {
@@ -122,56 +206,76 @@ export default function OfferingForm({
       nextSlots[index] = { ...nextSlots[index], [field]: value };
       return { ...prev, slots: nextSlots };
     });
+    // A new type or group number may resolve a "group already exists" error
+    clearError(`slots.${index}.${field}`, `slots.${index}.groupNumber`);
   };
 
   // Meeting management (nested inside slots)
+  const updateMeetings = (slotIndex, change) => {
+    setFormData(prev => ({
+      ...prev,
+      slots: prev.slots.map((slot, i) =>
+        i === slotIndex ? { ...slot, meetings: change(slot.meetings) } : slot
+      ),
+    }));
+  };
+
   const addMeeting = (slotIndex) => {
-    setFormData(prev => {
-      const nextSlots = [...prev.slots];
-      nextSlots[slotIndex].meetings = [
-        ...(nextSlots[slotIndex].meetings || []),
-        { day: 'MON', startTime: '08:15', endTime: '09:45', room: '' }
-      ];
-      return { ...prev, slots: nextSlots };
-    });
+    updateMeetings(slotIndex, (meetings) => [...meetings, newMeeting()]);
+    clearError(`slots.${slotIndex}.meetings`);
   };
 
   const removeMeeting = (slotIndex, meetingIndex) => {
-    setFormData(prev => {
-      const nextSlots = [...prev.slots];
-      nextSlots[slotIndex].meetings = nextSlots[slotIndex].meetings.filter((_, i) => i !== meetingIndex);
-      return { ...prev, slots: nextSlots };
-    });
+    updateMeetings(slotIndex, (meetings) => meetings.filter((_, i) => i !== meetingIndex));
+    clearErrorsUnder(`slots.${slotIndex}.meetings.`);
   };
 
   const updateMeeting = (slotIndex, meetingIndex, field, value) => {
-    setFormData(prev => {
-      const nextSlots = [...prev.slots];
-      const nextMeetings = [...nextSlots[slotIndex].meetings];
-      nextMeetings[meetingIndex] = { ...nextMeetings[meetingIndex], [field]: value };
-      nextSlots[slotIndex].meetings = nextMeetings;
-      return { ...prev, slots: nextSlots };
-    });
+    updateMeetings(slotIndex, (meetings) =>
+      meetings.map((m, i) => (i === meetingIndex ? { ...m, [field]: value } : m))
+    );
+    const path = `slots.${slotIndex}.meetings.${meetingIndex}`;
+    // Start and end are checked together ("end after start")
+    clearError(`${path}.${field}`, ...(field.endsWith('Time') ? [`${path}.startTime`, `${path}.endTime`] : []));
   };
 
   const handleSubmit = async () => {
-    // Convert instructors string back to array
+    const errors = validate(formData, { isEditing, existingSlots: initialData?.slots ?? [] });
+    if (Object.keys(errors).length) {
+      setFieldErrors(errors);
+      revealFirstError();
+      return;
+    }
+
+    // Convert instructors string back to array, and the numeric inputs back to numbers
     const payload = {
       ...formData,
       instructors: formData.instructors
         ? formData.instructors.split(',').map(s => s.trim()).filter(Boolean)
         : [],
+      eligibleGroups: fromGroups(formData.eligibleGroups),
+      slots: formData.slots.map((slot) => ({
+        ...slot,
+        groupNumber: Number(slot.groupNumber),
+        capacity: Number(slot.capacity),
+      })),
     };
 
     // If editing, we only send changed fields to the backend (partial PATCH)
     let finalPayload = payload;
     if (isEditing) {
       finalPayload = {};
-      Object.keys(payload).forEach(key => {
-        if (JSON.stringify(payload[key]) !== JSON.stringify(initialData[key])) {
+      const initial = { ...initialData, eligibleGroups: fromGroups(toGroups(initialData.eligibleGroups)) };
+      ['instructors', 'eligibleGroups', 'isPublished'].forEach(key => {
+        if (JSON.stringify(payload[key]) !== JSON.stringify(initial[key])) {
           finalPayload[key] = payload[key];
         }
       });
+      if (payload.slots.length) finalPayload.slots = payload.slots;
+      if (!Object.keys(finalPayload).length) {
+        onClose();
+        return;
+      }
     }
 
     if (isEditing && Object.keys(finalPayload).length === 0) {
@@ -183,9 +287,14 @@ export default function OfferingForm({
       await onSubmit(finalPayload);
       onClose();
     } catch (error) {
+      // The parent shows the server's message as a toast; its field errors go next to the inputs
       setFieldErrors(error.fieldErrors || {});
+      revealFirstError();
     }
   };
+
+  const unplaced = Object.entries(fieldErrors).filter(([key]) => !SHOWN_INLINE.test(key));
+  const courseOptions = courses.map(c => <MenuItem key={c._id} value={c._id}>{c.code} - {c.name}</MenuItem>);
 
   return (
     <FormDialog
@@ -197,29 +306,37 @@ export default function OfferingForm({
       submitLabel={isEditing ? 'Save changes' : 'Create offering'}
       maxWidth="md"
     >
-      <Stack spacing={3}>
+      <Stack spacing={3} ref={contentRef} sx={{ minWidth: 0 }}>
+        {unplaced.length > 0 && (
+          <Alert severity="error">
+            {unplaced.map(([key, message]) => <div key={key}>{message}</div>)}
+          </Alert>
+        )}
+
         <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 2 }}>
           <TextField
             label="Course"
             select
             fullWidth
+            required={!isEditing}
             value={formData.course}
             onChange={(e) => handleInputChange('course', e.target.value)}
-            error={!!fieldErrors.course}
-            helperText={fieldErrors.course}
+            error={!!error('course')}
+            helperText={error('course')}
             disabled={isEditing} // Course usually immutable after creation
           >
-            {courses.map(c => <MenuItem key={c._id} value={c._id}>{c.code} - {c.name}</MenuItem>)}
+            {courseOptions}
           </TextField>
 
           <TextField
             label="Academic term"
             select
             fullWidth
+            required={!isEditing}
             value={formData.term}
             onChange={(e) => handleInputChange('term', e.target.value)}
-            error={!!fieldErrors.term}
-            helperText={fieldErrors.term}
+            error={!!error('term')}
+            helperText={error('term')}
             disabled={isEditing} // Term usually immutable after creation
           >
             {terms.map(t => <MenuItem key={t._id} value={t._id}>{t.name}</MenuItem>)}
@@ -231,50 +348,70 @@ export default function OfferingForm({
           fullWidth
           value={formData.instructors}
           onChange={(e) => handleInputChange('instructors', e.target.value)}
-          error={!!fieldErrors.instructors}
-          helperText={fieldErrors.instructors}
+          error={!!error('instructors')}
+          helperText={error('instructors')}
           placeholder="Dr. Smith, Prof. Jones"
         />
 
         <Box>
-          <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 1 }}>
-            <Typography variant="subtitle2">Eligible Groups</Typography>
+          <Stack direction="row" sx={{ mb: 1, justifyContent: 'space-between', alignItems: 'center' }}>
+            <Typography variant="subtitle2">Eligible groups</Typography>
             <Button startIcon={<AddRounded />} size="small" onClick={addGroup}>Add group</Button>
           </Stack>
           <Stack spacing={2}>
             {formData.eligibleGroups?.map((group, index) => (
-              <Stack key={index} direction="row" spacing={1} alignItems="center">
+              <Box
+                key={index}
+                sx={{
+                  display: 'grid',
+                  gridTemplateColumns: { xs: '1fr 1fr auto', sm: '180px 180px auto' },
+                  justifyContent: { xs: 'stretch', sm: 'start' },
+                  gap: 1,
+                  alignItems: 'start',
+                }}
+              >
                 <TextField
                   label="Major"
                   select
                   size="small"
                   value={group.major}
                   onChange={(e) => updateGroup(index, 'major', e.target.value)}
+                  error={!!error(`eligibleGroups.${index}.major`)}
+                  helperText={error(`eligibleGroups.${index}.major`)}
                 >
-                  {['CS', 'DMET'].map(m => <MenuItem key={m} value={m}>{m}</MenuItem>)}
+                  {MAJORS.map(m => <MenuItem key={m} value={m}>{m}</MenuItem>)}
                 </TextField>
                 <TextField
                   label="Semester"
-                  type="number"
+                  select
                   size="small"
                   value={group.semester}
-                  onChange={(e) => updateGroup(index, 'semester', parseInt(e.target.value, 10))}
-                />
-                <IconButton onClick={() => removeGroup(index)} color="error">
+                  onChange={(e) => updateGroup(index, 'semester', e.target.value)}
+                  error={!!error(`eligibleGroups.${index}.semester`)}
+                  helperText={error(`eligibleGroups.${index}.semester`)}
+                >
+                  {SEMESTERS.map(s => <MenuItem key={s} value={s}>{s}</MenuItem>)}
+                </TextField>
+                <IconButton
+                  onClick={() => removeGroup(index)}
+                  color="error"
+                  aria-label={`Remove eligible group ${index + 1}`}
+                >
                   <DeleteRounded />
                 </IconButton>
-              </Stack>
+              </Box>
             ))}
           </Stack>
         </Box>
 
         {!isEditing && (
           <TextField
-            label="Publication Status"
+            label="Publication status"
             select
             fullWidth
             value={formData.isPublished}
-            onChange={(e) => handleInputChange('isPublished', e.target.value === 'true')}
+            // the menu values are booleans; a select may also hand back their string form
+            onChange={(e) => handleInputChange('isPublished', e.target.value === true || e.target.value === 'true')}
           >
             <MenuItem value={true}>Published</MenuItem>
             <MenuItem value={false}>Draft</MenuItem>
@@ -282,90 +419,174 @@ export default function OfferingForm({
         )}
 
         <Box>
-          <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 1 }}>
-            <Typography variant="subtitle2">Course Slots</Typography>
+          <Stack direction="row" sx={{ mb: 1, justifyContent: 'space-between', alignItems: 'center' }}>
+            <Typography variant="subtitle2">
+              {isEditing ? 'Add new slots' : 'Course slots'}
+            </Typography>
             <Button startIcon={<AddRounded />} size="small" onClick={addSlot}>Add slot</Button>
           </Stack>
           <Stack spacing={3}>
-            {formData.slots?.map((slot, slotIndex) => (
-              <Card variant="outlined" key={slotIndex} sx={{ p: 2 }}>
-                <Stack spacing={2}>
-                  <Stack direction="row" spacing={2} alignItems="center">
-                    <TextField
-                      label="Type"
-                      select
-                      size="small"
-                      value={slot.type}
-                      onChange={(e) => updateSlot(slotIndex, 'type', e.target.value)}
+            {formData.slots?.map((slot, slotIndex) => {
+              const path = `slots.${slotIndex}`;
+              const hasError = Object.keys(fieldErrors).some((key) => key.startsWith(`${path}.`));
+              return (
+                <Card
+                  variant="outlined"
+                  key={slotIndex}
+                  sx={{ p: { xs: 1.5, sm: 2 }, overflow: 'visible', borderColor: hasError ? 'error.main' : undefined }}
+                >
+                  <Stack spacing={2}>
+                    <Typography variant="caption" sx={{ fontWeight: 600, color: 'text.secondary' }}>
+                      Slot {slotIndex + 1}
+                    </Typography>
+                    <Box
+                      sx={{
+                        display: 'grid',
+                        gridTemplateColumns: { xs: '1fr 1fr auto', sm: '2fr 1fr 1fr auto' },
+                        gap: 1.5,
+                        alignItems: 'start',
+                        // Phones: the type takes the first row, group and capacity the second
+                        '& > .slot-type': { gridColumn: { xs: '1 / 3', sm: 'auto' } },
+                        '& > .slot-remove': { gridRow: { xs: 1, sm: 'auto' }, gridColumn: { xs: 3, sm: 4 } },
+                      }}
                     >
-                      {['LECTURE', 'TUTORIAL', 'LAB'].map(t => <MenuItem key={t} value={t}>{t}</MenuItem>)}
-                    </TextField>
-                    <TextField
-                      label="Group #"
-                      type="number"
-                      size="small"
-                      value={slot.groupNumber}
-                      onChange={(e) => updateSlot(slotIndex, 'groupNumber', parseInt(e.target.value, 10))}
-                    />
-                    <TextField
-                      label="Capacity"
-                      type="number"
-                      size="small"
-                      value={slot.capacity}
-                      onChange={(e) => updateSlot(slotIndex, 'capacity', parseInt(e.target.value, 10))}
-                    />
-                    <IconButton onClick={() => removeSlot(slotIndex)} color="error">
-                      <DeleteRounded />
-                    </IconButton>
-                  </Stack>
+                      <TextField
+                        className="slot-type"
+                        label="Type"
+                        select
+                        size="small"
+                        value={slot.type}
+                        onChange={(e) => updateSlot(slotIndex, 'type', e.target.value)}
+                        error={!!error(`${path}.type`)}
+                        helperText={error(`${path}.type`)}
+                      >
+                        {SLOT_TYPES.map(t => <MenuItem key={t} value={t}>{t[0] + t.slice(1).toLowerCase()}</MenuItem>)}
+                      </TextField>
+                      <TextField
+                        label="Group #"
+                        type="number"
+                        size="small"
+                        value={slot.groupNumber}
+                        onChange={(e) => updateSlot(slotIndex, 'groupNumber', e.target.value)}
+                        error={!!error(`${path}.groupNumber`)}
+                        helperText={error(`${path}.groupNumber`)}
+                        slotProps={{ htmlInput: { min: 1, step: 1 } }}
+                      />
+                      <TextField
+                        label="Capacity"
+                        type="number"
+                        size="small"
+                        value={slot.capacity}
+                        onChange={(e) => updateSlot(slotIndex, 'capacity', e.target.value)}
+                        error={!!error(`${path}.capacity`)}
+                        helperText={error(`${path}.capacity`)}
+                        slotProps={{ htmlInput: { min: 0, step: 1 } }}
+                      />
+                      <IconButton
+                        className="slot-remove"
+                        onClick={() => removeSlot(slotIndex)}
+                        color="error"
+                        aria-label={`Remove slot ${slotIndex + 1}`}
+                      >
+                        <DeleteRounded />
+                      </IconButton>
+                    </Box>
 
-                  <Box sx={{ pl: 2 }}>
-                    <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 1 }}>
-                      <Typography variant="caption" sx={{ fontWeight: 600 }}>Meetings</Typography>
-                      <Button startIcon={<AddRounded />} size="small" onClick={() => addMeeting(slotIndex)}>Add meeting</Button>
-                    </Stack>
-                    <Stack spacing={1}>
-                      {slot.meetings?.map((meeting, meetingIndex) => (
-                        <Stack key={meetingIndex} direction="row" spacing={1} alignItems="center">
-                          <TextField
-                            label="Day"
-                            select
-                            size="small"
-                            value={meeting.day}
-                            onChange={(e) => updateMeeting(slotIndex, meetingIndex, 'day', e.target.value)}
-                          >
-                            {['SAT', 'SUN', 'MON', 'TUE', 'WED', 'THU'].map(d => <MenuItem key={d} value={d}>{d}</MenuItem>)}
-                          </TextField>
-                          <TextField
-                            label="Start"
-                            type="time"
-                            size="small"
-                            value={meeting.startTime}
-                            onChange={(e) => updateMeeting(slotIndex, meetingIndex, 'startTime', e.target.value)}
-                          />
-                          <TextField
-                            label="End"
-                            type="time"
-                            size="small"
-                            value={meeting.endTime}
-                            onChange={(e) => updateMeeting(slotIndex, meetingIndex, 'endTime', e.target.value)}
-                          />
-                          <TextField
-                            label="Room"
-                            size="small"
-                            value={meeting.room}
-                            onChange={(e) => updateMeeting(slotIndex, meetingIndex, 'room', e.target.value)}
-                          />
-                          <IconButton onClick={() => removeMeeting(slotIndex, meetingIndex)} color="error">
-                            <DeleteRounded />
-                          </IconButton>
-                        </Stack>
-                      ))}
-                    </Stack>
-                  </Box>
-                </Stack>
-              </Card>
-            ))}
+                    <Box sx={{ pl: { xs: 0, sm: 2 } }}>
+                      <Stack direction="row" sx={{ mb: 1, justifyContent: 'space-between', alignItems: 'center' }}>
+                        <Typography variant="caption" sx={{ fontWeight: 600 }}>Meetings</Typography>
+                        <Button startIcon={<AddRounded />} size="small" onClick={() => addMeeting(slotIndex)}>Add meeting</Button>
+                      </Stack>
+                      {error(`${path}.meetings`) && (
+                        <Typography variant="caption" color="error" role="alert" data-error="true" sx={{ display: 'block', mb: 1 }}>
+                          {error(`${path}.meetings`)}
+                        </Typography>
+                      )}
+                      <Stack spacing={1.5}>
+                        {slot.meetings?.map((meeting, meetingIndex) => {
+                          const meetingPath = `${path}.meetings.${meetingIndex}`;
+                          const field = (name) => ({
+                            error: !!error(`${meetingPath}.${name}`),
+                            helperText: error(`${meetingPath}.${name}`),
+                          });
+                          return (
+                            <Box
+                              key={meetingIndex}
+                              sx={{
+                                display: 'grid',
+                                gridTemplateColumns: { xs: '1fr 1fr', sm: '100px 1fr 1fr 1.3fr auto' },
+                                // Phones: day (and remove), then start and end, then room, so the time inputs keep their width
+                                gridTemplateAreas: {
+                                  xs: '"day remove" "start end" "room room"',
+                                  sm: '"day start end room remove"',
+                                },
+                                gap: 1,
+                                alignItems: 'start',
+                                '& > .meeting-day': { gridArea: 'day' },
+                                '& > .meeting-start': { gridArea: 'start' },
+                                '& > .meeting-end': { gridArea: 'end' },
+                                '& > .meeting-room': { gridArea: 'room' },
+                                '& > .meeting-remove': { gridArea: 'remove', justifySelf: { xs: 'end', sm: 'auto' } },
+                                // Narrower side padding on phones so "08:15 AM" isn't clipped inside the slot card
+                                '& input[type="time"]': { px: { xs: 1, sm: 1.75 } },
+                              }}
+                            >
+                              <TextField
+                                className="meeting-day"
+                                label="Day"
+                                select
+                                size="small"
+                                value={meeting.day}
+                                onChange={(e) => updateMeeting(slotIndex, meetingIndex, 'day', e.target.value)}
+                                {...field('day')}
+                              >
+                                {DAYS.map(d => <MenuItem key={d} value={d}>{d}</MenuItem>)}
+                              </TextField>
+                              <TextField
+                                className="meeting-start"
+                                label="Start"
+                                type="time"
+                                size="small"
+                                value={meeting.startTime}
+                                onChange={(e) => updateMeeting(slotIndex, meetingIndex, 'startTime', e.target.value)}
+                                {...field('startTime')}
+                                slotProps={{ inputLabel: { shrink: true } }}
+                              />
+                              <TextField
+                                className="meeting-end"
+                                label="End"
+                                type="time"
+                                size="small"
+                                value={meeting.endTime}
+                                onChange={(e) => updateMeeting(slotIndex, meetingIndex, 'endTime', e.target.value)}
+                                {...field('endTime')}
+                                slotProps={{ inputLabel: { shrink: true } }}
+                              />
+                              <TextField
+                                className="meeting-room"
+                                label="Room"
+                                size="small"
+                                value={meeting.room}
+                                onChange={(e) => updateMeeting(slotIndex, meetingIndex, 'room', e.target.value)}
+                                {...field('room')}
+                              />
+                              <IconButton
+                                className="meeting-remove"
+                                onClick={() => removeMeeting(slotIndex, meetingIndex)}
+                                color="error"
+                                aria-label={`Remove meeting ${meetingIndex + 1} of slot ${slotIndex + 1}`}
+                              >
+                                <DeleteRounded />
+                              </IconButton>
+                            </Box>
+                          );
+                        })}
+                      </Stack>
+                    </Box>
+                  </Stack>
+                </Card>
+              );
+            })}
           </Stack>
         </Box>
       </Stack>

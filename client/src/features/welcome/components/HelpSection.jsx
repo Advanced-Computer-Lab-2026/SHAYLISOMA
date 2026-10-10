@@ -27,9 +27,7 @@ export default function HelpSection() {
       }}
     >
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, p: '8px 4px' }}>
-        <Typography sx={{ fontSize: 12, fontWeight: 500, color: palette.ink[500] }}>
-          Help
-        </Typography>
+        {/* No "Help" eyebrow: the Welcome dialog's title already says it */}
         <Typography
           component="h2"
           sx={{

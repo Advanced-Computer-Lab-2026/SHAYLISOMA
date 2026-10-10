@@ -22,7 +22,8 @@ async function loadAdvisors() {
     result = await advisorsApi.list(page++);
     data.push(...result.data);
   } while (data.length < result.meta.total && result.data.length > 0);
-  return { data };
+  // A deactivated advisor can't log in, so the server refuses to assign them students
+  return { data: data.filter((advisor) => advisor.isActive !== false) };
 }
 
 // REQ-14
@@ -47,8 +48,8 @@ function AssignAdvisorDialog({ student, onClose, onUpdated }) {
       onUpdated();
       onClose();
     } catch (error) {
+      // shown under the field only (a toast would repeat it)
       setFieldError(error.fieldErrors?.advisorId ?? error.message);
-      toast.error(error);
     } finally {
       savingRef.current = false;
       setIsSaving(false);

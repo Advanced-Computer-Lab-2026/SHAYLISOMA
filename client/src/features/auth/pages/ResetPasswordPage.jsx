@@ -122,10 +122,13 @@ export default function ResetPasswordPage() {
         {emailFromPreviousStep ? (
           <Box sx={{ display: 'flex', gap: 1.25, alignItems: 'flex-start', mt: 1.25, mb: 2.5 }}>
             <MarkEmailReadRounded sx={{ color: 'secondary.main', mt: '2px' }} />
-            <Typography sx={{ color: 'text.secondary' }}>
+            {/* minWidth + overflowWrap: a long email breaks inside the card instead of overflowing */}
+            <Typography sx={{ color: 'text.secondary', minWidth: 0, overflowWrap: 'anywhere' }}>
               We sent a 6-digit code to{' '}
               <Box component="strong" sx={{ color: 'text.primary' }}>
-                {emailFromPreviousStep}
+                {/* Prefer breaking a long email after the "@" */}
+                {emailFromPreviousStep.split('@')[0]}
+                <wbr />@{emailFromPreviousStep.split('@').slice(1).join('@')}
               </Box>
               . It expires in 10 minutes.{' '}
               <Link

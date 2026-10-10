@@ -1,22 +1,13 @@
 // REQ-57, REQ-58
+// Each call resolves with the API envelope ({ data, message? }), like every other feature api
 import http from '../../api/http.js';
 
-// REQ-57
-export async function getMySchedulingPreferences() {
-  const response = await http.get('/preferences/mine');
-  return response;
-}
+// REQ-57: { data: { term, preference } }
+export const getMySchedulingPreferences = () => http.get('/preferences/mine');
 
-// REQ-57
-export async function saveMySchedulingPreferences(payload) {
-  const response = await http.put('/preferences/mine', payload);
-  return response;
-}
+// REQ-57: { data: preference, message }
+export const saveMySchedulingPreferences = (payload) => http.put('/preferences/mine', payload);
 
-// REQ-58
-export async function getStudentSchedulingPreferences(studentId) {
-  const response = await http.get(
-    `/preferences/students/${studentId}`,
-  );
-  return response.data;
-}
+// REQ-58: { data: { student, term, preference } }
+export const getStudentSchedulingPreferences = (studentId) =>
+  http.get(`/preferences/students/${studentId}`);

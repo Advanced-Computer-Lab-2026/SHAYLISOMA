@@ -19,6 +19,7 @@ import HistoryEduRounded from '@mui/icons-material/HistoryEduRounded';
 /**
  * { label, path, icon, studentTypes? }
  * `studentTypes` limits a STUDENT item to NORMAL and/or ADVISING students.
+ * `advisingMember` hides an ADVISOR item from advisors removed from the advising system (REQ-12).
  */
 export const NAVIGATION = {
   [ROLES.ADMIN]: [
@@ -40,8 +41,18 @@ export const NAVIGATION = {
   [ROLES.ADVISOR]: [
     { label: 'Home', path: '/', icon: HomeRounded },
     { label: 'Inbox', path: '/inbox', icon: MailOutlineRounded }, // REQ-13
-    { label: 'Student schedules', path: '/student-schedules', icon: CalendarViewWeekRounded }, // REQ-31
-    { label: 'Advising students', path: '/advising-students', icon: SchoolRounded }, // Person 9 — REQ-50–53
+    {
+      label: 'Student schedules',
+      path: '/student-schedules',
+      icon: CalendarViewWeekRounded,
+      advisingMember: true,
+    }, // REQ-31
+    {
+      label: 'Advising students',
+      path: '/advising-students',
+      icon: SchoolRounded,
+      advisingMember: true,
+    }, // Person 9 — REQ-50–53
   ],
   [ROLES.STUDENT]: [
     { label: 'Home', path: '/', icon: HomeRounded },
@@ -88,9 +99,19 @@ export function getNavigation(user) {
   if (!user) return [];
   const items = NAVIGATION[user.role] ?? [];
   const studentType = user.studentProfile?.studentType;
+  const isAdvisingMember = isInAdvisingSystem(user);
   return [
-    ...items.filter((item) => !item.studentTypes || item.studentTypes.includes(studentType)),
+    ...items.filter(
+      (item) =>
+        (!item.studentTypes || item.studentTypes.includes(studentType)) &&
+        (!item.advisingMember || isAdvisingMember),
+    ),
     ...COMMON_ITEMS,
     ...DEV_ITEMS,
   ];
+}
+
+/** REQ-11/12: false only for an Advisor who was removed from the advising system. */
+export function isInAdvisingSystem(user) {
+  return user?.role !== ROLES.ADVISOR || user.advisorProfile?.isInAdvisingSystem === true;
 }

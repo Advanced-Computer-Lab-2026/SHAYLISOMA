@@ -35,9 +35,9 @@ export default function DetailsCard({ title, action, items = [], columns = 2, ch
             gridTemplateColumns: { xs: '1fr', sm: `repeat(${columns}, minmax(0, 1fr))` },
           }}
         >
-          {items.map((item) => (
+          {items.map((item, index) => (
             <Box
-              key={item.label}
+              key={`${item.label}-${index}`}
               sx={{ minWidth: 0, gridColumn: item.fullWidth ? '1 / -1' : undefined }}
             >
               <Typography sx={{ color: 'text.secondary' }} component="dt" variant="caption">

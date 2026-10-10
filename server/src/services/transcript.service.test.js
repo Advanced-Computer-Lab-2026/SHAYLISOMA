@@ -4,7 +4,7 @@ import test from 'node:test';
 import { Course } from '../models/Course.js';
 import { CourseResult } from '../models/CourseResult.js';
 import { User } from '../models/User.js';
-import { getTranscript } from './transcript.service.js';
+import { getTranscript, mandatoryCandidates } from './transcript.service.js';
 
 const studentId = '000000000000000000000001';
 
@@ -151,9 +151,9 @@ test(
     assert.equal(result.currentCourses.length, 1);
     assert.equal(result.results.length, 2);
 
-    assert.equal(result.remainingCourses.length, 2);
-    assert.equal(result.remainingCourses[0].code, 'CSEN 301');
-    assert.equal(result.remainingCourses[1].code, 'CSEN 401');
+    // The in-progress course is a current course, not a remaining one
+    assert.equal(result.remainingCourses.length, 1);
+    assert.equal(result.remainingCourses[0].code, 'CSEN 401');
   },
 );
 
@@ -357,3 +357,18 @@ test(
     );
   },
 );
+test('REQ-61 a course passed on a later attempt is no longer mandatory, and each course appears once', () => {
+  const course = (id, code) => ({ _id: id, code });
+  const csen601 = course('c1', 'CSEN 601');
+  const dmet702 = course('c2', 'DMET 702');
+  const result = (c, academicYear, period, status) => ({ course: c, academicYear, period, status });
+  const candidates = mandatoryCandidates([
+    result(csen601, '2024/2025', 'WINTER', 'FAILED'),
+    result(csen601, '2024/2025', 'FIRST_MAKEUP', 'PASSED'),
+    result(dmet702, '2024/2025', 'SPRING', 'UNATTENDED'),
+    result(dmet702, '2025/2026', 'WINTER', 'FAILED'),
+  ]);
+  assert.equal(candidates.length, 1);
+  assert.equal(candidates[0].course.code, 'DMET 702');
+  assert.equal(candidates[0].status, 'FAILED'); // the latest attempt
+});

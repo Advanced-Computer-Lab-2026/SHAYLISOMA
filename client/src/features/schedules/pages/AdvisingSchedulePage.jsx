@@ -1,9 +1,11 @@
 // REQ-58
-import { useCallback,useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
   Box,
   Button,
+  Card,
+  CardContent,
   Chip,
   CircularProgress,
   Divider,
@@ -20,22 +22,27 @@ import { useParams } from 'react-router-dom';
 import { schedulesApi } from '../api.js';
 
 import WeeklySchedule from '../components/WeeklySchedule.jsx';
-import { useToast } from '../../../hooks/useToast.js';
+import MandatoryCoursesCard from '../components/advising/MandatoryCoursesCard.jsx';
+import {
+  componentOrder,
+  isFull,
+  slotOptionLabel,
+  slotShortLabel,
+} from '../components/advising/slotOptions.js';
+import DetailsCard from '../../../components/common/DetailsCard.jsx';
+import ErrorState from '../../../components/common/ErrorState.jsx';
+import LoadingState from '../../../components/common/LoadingState.jsx';
+import StatusChip from '../../../components/common/StatusChip.jsx';
+import PageLayout from '../../../components/layout/PageLayout.jsx';
+import { ROLES } from '../../../constants/enums.js';
 import { labelFor } from '../../../constants/labels.js';
-
-function formatPreferenceValue(item) {
-  return `${labelFor(item.kind)}: ${item.value}`;
-}
+import { useAuth } from '../../../hooks/useAuth.js';
+import { useToast } from '../../../hooks/useToast.js';
+import { formatDateTime } from '../../../utils/format.js';
+import { preferenceLabel } from '../../preferences/preferenceLabels.js';
 
 function sortPreferences(items = []) {
   return [...items].sort((a, b) => a.priority - b.priority);
-}
-
-function getSlotLabel(slot) {
-  const course = slot.course;
-  const type = slot.type?.toLowerCase() ?? 'slot';
-
-  return `${course?.code ?? 'Unknown'} — ${type} ${slot.groupNumber ?? ''}`;
 }
 
 function getSlotScheduleItem(slot) {
@@ -45,206 +52,158 @@ function getSlotScheduleItem(slot) {
   };
 }
 
-function componentLabel(type) {
-  switch (type) {
-    case 'LECTURE':
-      return 'Lecture';
-
-    case 'TUTORIAL':
-      return 'Tutorial';
-
-    case 'LAB':
-      return 'Lab';
-
-    default:
-      return labelFor(type);
-  }
-}
-
-function componentOrder(type) {
-  switch (type) {
-    case 'LECTURE':
-      return 1;
-
-    case 'TUTORIAL':
-      return 2;
-
-    case 'LAB':
-      return 3;
-
-    default:
-      return 99;
-  }
-}
-
 export default function AdvisingSchedulePage() {
   const { id } = useParams();
-  const { toast } = useToast();
+  const toast = useToast();
+  const { user } = useAuth();
 
   const [data, setData] = useState(null);
   const [options, setOptions] = useState([]);
+  const [mandatoryCourses, setMandatoryCourses] = useState([]);
+  const [allowance, setAllowance] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState(null);
   const [selectedSlotIds, setSelectedSlotIds] = useState([]);
   const [version, setVersion] = useState(undefined);
 
-const loadPage = useCallback(async () => {
-  setLoading(true);
-  setError('');
+  // Each load gets a ticket; answers for an older load (another student, or a reload that was
+  // overtaken) are ignored so one student's data can never show on another's page
+  const latestLoad = useRef(0);
+
+  const loadPage = useCallback(async () => {
+    const ticket = ++latestLoad.current;
+    setLoading(true);
+    setError(null);
     try {
-      const [scheduleResponse, optionsResponse] =
-        await Promise.all([
-          schedulesApi.advising(id),
-          schedulesApi.advisingOptions(id),
-        ]);
+      const [scheduleResponse, optionsResponse] = await Promise.all([
+        schedulesApi.advising(id),
+        schedulesApi.advisingOptions(id),
+      ]);
+      if (ticket !== latestLoad.current) return;
 
-      const scheduleResult = scheduleResponse;
-      const optionsResult = optionsResponse;
+      setData(scheduleResponse.data);
+      setOptions(optionsResponse.data?.slots ?? []);
+      setMandatoryCourses(optionsResponse.data?.mandatoryCourses ?? []);
+      setAllowance(optionsResponse.data?.creditHourAllowance ?? null);
 
-      setData(scheduleResult.data);
-      setOptions(optionsResult.data?.slots ?? []);
-
-      const existingItems =
-        scheduleResult.data?.schedule?.items ?? [];
-
-      const existingSlotIds = existingItems.flatMap(
-        (item) =>
-          (item.slots ?? []).map((slot) =>
-            String(slot._id ?? slot),
-          ),
+      const existingItems = scheduleResponse.data?.schedule?.items ?? [];
+      setSelectedSlotIds(
+        existingItems.flatMap((item) => (item.slots ?? []).map((slot) => String(slot._id ?? slot))),
       );
-
-      setSelectedSlotIds(existingSlotIds);
-
-      setVersion(
-        scheduleResult.data?.schedule?.version,
-      );
+      setVersion(scheduleResponse.data?.schedule?.version);
     } catch (requestError) {
-      const message =
-        requestError.response?.data?.message ??
-        'Failed to load the advising schedule';
+      // the http client rejects with an ApiError whose message is the server's reason
+      if (ticket === latestLoad.current) setError(requestError);
+    } finally {
+      if (ticket === latestLoad.current) setLoading(false);
+    }
+  }, [id]);
 
-setError(message);
-  } finally {
-    setLoading(false);
-  }
-}, [id]);
-useEffect(() => {
-  const timeoutId = setTimeout(() => {
-    void loadPage();
-  }, 0);
+  useEffect(() => {
+    const timeoutId = setTimeout(() => {
+      void loadPage();
+    }, 0);
 
-  return () => clearTimeout(timeoutId);
-}, [loadPage]);
+    return () => {
+      clearTimeout(timeoutId);
+      latestLoad.current += 1; // leaving this student: drop any answer still on its way
+    };
+  }, [loadPage]);
+
   const preference = data?.preference ?? null;
   const student = data?.student;
+  const profile = student?.studentProfile;
   const term = data?.term;
+  const processedAt = data?.schedule?.processedAt;
+  // The server says why the draft can't be edited right now (processed, in review, or past the
+  // advising deadline): shown read-only with that reason, without Save
+  const lock = data?.lock ?? null;
+  const readOnly = Boolean(processedAt) || Boolean(lock);
+
+  // The published groups, plus any group already in the saved schedule that isn't offered any
+  // more, so a saved (or processed) schedule always shows in full
+  // A saved draft holds its seats (REQ-58), so the student's own seat is shown as free for them:
+  // an un-picked held group can be picked again even when the group is otherwise full
+  const slotPool = useMemo(() => {
+    const held = new Set();
+    for (const item of data?.schedule?.items ?? [])
+      for (const slot of item.slots ?? []) if (slot?._id) held.add(String(slot._id));
+    const own = (slot) =>
+      held.has(String(slot._id))
+        ? { ...slot, assignedCount: Math.max(0, Number(slot.assignedCount ?? 0) - 1) }
+        : slot;
+    const pool = new Map(options.map((slot) => [String(slot._id), own(slot)]));
+    for (const item of data?.schedule?.items ?? []) {
+      for (const slot of item.slots ?? []) {
+        if (slot?._id && !pool.has(String(slot._id))) pool.set(String(slot._id), own(slot));
+      }
+    }
+    return [...pool.values()];
+  }, [options, data?.schedule?.items]);
 
   const selectedSlots = useMemo(
-    () =>
-      options.filter((slot) =>
-        selectedSlotIds.includes(String(slot._id)),
-      ),
-    [options, selectedSlotIds],
+    () => slotPool.filter((slot) => selectedSlotIds.includes(String(slot._id))),
+    [slotPool, selectedSlotIds],
   );
 
-  const selectedCourses = useMemo(() => {
-    const map = new Map();
+  const selectedCourseIds = useMemo(
+    () => new Set(selectedSlots.map((slot) => String(slot.course?._id))),
+    [selectedSlots],
+  );
 
-    selectedSlots.forEach((slot) => {
-      if (slot.course?._id) {
-        map.set(
-          String(slot.course._id),
-          slot.course,
-        );
-      }
-    });
-
-    return [...map.values()];
+  const totalCreditHours = useMemo(() => {
+    const courses = new Map(selectedSlots.map((slot) => [String(slot.course?._id), slot.course]));
+    return [...courses.values()].reduce(
+      (total, course) => total + Number(course?.creditHours ?? 0),
+      0,
+    );
   }, [selectedSlots]);
 
-  const totalCreditHours = selectedCourses.reduce(
-    (total, course) =>
-      total + Number(course.creditHours ?? 0),
-    0,
+  const mandatoryIds = useMemo(
+    () => new Set(mandatoryCourses.map((entry) => String(entry.course?._id))),
+    [mandatoryCourses],
   );
 
+  // One card per course, mandatory (REQ-61) courses first, then by code. A processed schedule
+  // only shows the courses it holds.
   const groupedOptions = useMemo(() => {
     const groups = new Map();
-
-    options.forEach((slot) => {
-      const courseId = String(
-        slot.course?._id ?? slot.course?.code,
-      );
-
-      if (!groups.has(courseId)) {
-        groups.set(courseId, {
-          course: slot.course,
-          slots: [],
-        });
-      }
-
+    (readOnly ? selectedSlots : slotPool).forEach((slot) => {
+      const courseId = String(slot.course?._id ?? slot.course?.code);
+      if (!groups.has(courseId)) groups.set(courseId, { course: slot.course, slots: [] });
       groups.get(courseId).slots.push(slot);
     });
-
-    return [...groups.values()];
-  }, [options]);
+    return [...groups.values()].sort(
+      (a, b) =>
+        Number(mandatoryIds.has(String(b.course?._id))) -
+          Number(mandatoryIds.has(String(a.course?._id))) ||
+        String(a.course?.code).localeCompare(String(b.course?.code)),
+    );
+  }, [readOnly, selectedSlots, slotPool, mandatoryIds]);
 
   function getSlotsForComponent(slots, type) {
     return slots
       .filter((slot) => slot.type === type)
-      .sort(
-        (a, b) =>
-          Number(a.groupNumber ?? 0) -
-          Number(b.groupNumber ?? 0),
-      );
+      .sort((a, b) => Number(a.groupNumber ?? 0) - Number(b.groupNumber ?? 0));
   }
 
   function getComponentTypes(slots) {
-    return [
-      ...new Set(
-        slots
-          .map((slot) => slot.type)
-          .filter(Boolean),
-      ),
-    ].sort(
-      (a, b) =>
-        componentOrder(a) -
-        componentOrder(b),
+    return [...new Set(slots.map((slot) => slot.type).filter(Boolean))].sort(
+      (a, b) => componentOrder(a) - componentOrder(b),
     );
   }
 
-  function handleComponentSlotChange(
-    courseId,
-    componentType,
-    slotId,
-  ) {
+  function handleComponentSlotChange(courseId, componentType, slotId) {
     setSelectedSlotIds((current) => {
-      const withoutComponent = current.filter(
-        (selectedId) => {
-          const selectedSlot = options.find(
-            (slot) =>
-              String(slot._id) ===
-              String(selectedId),
-          );
-
-          return !(
-            String(selectedSlot?.course?._id) ===
-              String(courseId) &&
-            selectedSlot?.type === componentType
-          );
-        },
-      );
-
-      if (!slotId) {
-        return withoutComponent;
-      }
-
-      return [
-        ...withoutComponent,
-        String(slotId),
-      ];
+      const withoutComponent = current.filter((selectedId) => {
+        const selectedSlot = slotPool.find((slot) => String(slot._id) === String(selectedId));
+        return !(
+          String(selectedSlot?.course?._id) === String(courseId) &&
+          selectedSlot?.type === componentType
+        );
+      });
+      return slotId ? [...withoutComponent, String(slotId)] : withoutComponent;
     });
   }
 
@@ -252,385 +211,285 @@ useEffect(() => {
     setSaving(true);
 
     try {
-      const response =
-        await schedulesApi.saveAdvising(id, {
-          slotIds: selectedSlotIds,
-          ...(version !== undefined
-            ? { version }
-            : {}),
-        });
+      const response = await schedulesApi.saveAdvising(id, {
+        slotIds: selectedSlotIds,
+        ...(version !== undefined ? { version } : {}),
+      });
 
-      const result = response.data;
-
-      setData(result);
-      setVersion(result?.schedule?.version);
-
-      toast.success(
-        'Advising schedule saved successfully',
-      );
+      setVersion(response.data?.schedule?.version);
+      toast.success('Advising schedule saved successfully');
+      // Reload so seat counts, the saved groups and the lock state match the server
+      await loadPage();
     } catch (requestError) {
-      const message =
-        requestError.response?.data?.message ??
-        'Failed to save the advising schedule';
-
-      toast.error(message);
+      // the http client rejects with an ApiError whose message is the server's reason
+      toast.error(requestError?.message ?? 'Failed to save the advising schedule');
     } finally {
       setSaving(false);
     }
   }
 
+  // Back to the student: Advisors come from the advising list, Coordinators from the directory
+  const [listLabel, listPath] =
+    user?.role === ROLES.ADVISOR
+      ? ['Advising students', '/advising-students']
+      : ['Students', '/students'];
+  const breadcrumbs = [
+    { label: 'Home', to: '/' },
+    { label: listLabel, to: listPath },
+    { label: student?.fullName ?? 'Student', to: `${listPath}/${id}` },
+    { label: 'Advising schedule' },
+  ];
+
+  const saveButton = !readOnly && !loading && !error && (
+    <Button variant="contained" onClick={handleSave} disabled={saving}>
+      {saving ? <CircularProgress size={22} color="inherit" /> : 'Save draft schedule'}
+    </Button>
+  );
+
   if (loading) {
     return (
-      <Box
-        sx={{
-          display: 'flex',
-          justifyContent: 'center',
-          py: 6,
-        }}
-      >
-        <CircularProgress />
-      </Box>
+      <PageLayout title="Advising schedule" breadcrumbs={breadcrumbs}>
+        <LoadingState variant="cards" count={3} />
+      </PageLayout>
     );
   }
 
   if (error) {
     return (
-      <Alert severity="error">
-        {error}
-      </Alert>
+      <PageLayout title="Advising schedule" breadcrumbs={breadcrumbs}>
+        <Card>
+          <ErrorState
+            title="We couldn't load the advising schedule"
+            error={error}
+            onRetry={loadPage}
+          />
+        </Card>
+      </PageLayout>
     );
   }
 
   return (
-    <Stack spacing={3}>
-      <Box>
-        <Typography
-          variant="h4"
-          sx={{ fontWeight: 700 }}
-        >
-          Advising Schedule
-        </Typography>
-
-        <Typography
-          sx={{ color: 'text.secondary' }}
-        >
-          Create or update the draft schedule for{' '}
-          {student?.fullName ?? 'this student'}.
-        </Typography>
-      </Box>
-
-      {term && (
-        <Alert severity="info">
-          {term.season} {term.academicYear}
-          {term.advisingDeadline
-            ? ` • Advising deadline: ${new Date(
-                term.advisingDeadline,
-              ).toLocaleString()}`
-            : ''}
-        </Alert>
-      )}
-
-      <Paper sx={{ p: 3 }}>
-        <Stack spacing={2}>
-          <Typography
-            variant="h6"
-            sx={{ fontWeight: 700 }}
-          >
-            Student
-          </Typography>
-
-          <Typography>
-            <strong>Name:</strong>{' '}
-            {student?.fullName ?? '—'}
-          </Typography>
-
-          <Typography>
-            <strong>Student ID:</strong>{' '}
-            {student?.studentProfile?.studentId ??
-              '—'}
-          </Typography>
-
-          <Typography>
-            <strong>Major:</strong>{' '}
-            {student?.studentProfile?.major ?? '—'}
-          </Typography>
-
-          <Typography>
-            <strong>Semester:</strong>{' '}
-            {student?.studentProfile
-              ?.currentSemester ?? '—'}
-          </Typography>
-        </Stack>
-      </Paper>
-
-      <Paper sx={{ p: 3 }}>
-        <Stack spacing={2}>
-          <Typography
-            variant="h6"
-            sx={{ fontWeight: 700 }}
-          >
-            Latest Scheduling Preferences
-          </Typography>
-
-          {!preference ? (
-            <Alert severity="info">
-              This student has not submitted any
-              scheduling preferences. You can still
-              create a schedule.
-            </Alert>
-          ) : (
-            <>
-              <Typography
-                sx={{ color: 'text.secondary' }}
-              >
-                Last updated:{' '}
-                {preference.updatedAt
-                  ? new Date(
-                      preference.updatedAt,
-                    ).toLocaleString()
-                  : '—'}
-              </Typography>
-
-              {preference.note && (
-                <Alert severity="info">
-                  <strong>Student note:</strong>{' '}
-                  {preference.note}
-                </Alert>
-              )}
-
-              <Stack
-                direction="row"
-                spacing={1}
-                sx={{ flexWrap: 'wrap' }}
-                useFlexGap
-              >
-                {sortPreferences(
-                  preference.items,
-                ).map((item) => (
-                  <Chip
-                    key={`${item.kind}-${item.value}-${item.priority}`}
-                    label={`#${item.priority} ${formatPreferenceValue(
-                      item,
-                    )}`}
-                  />
-                ))}
-              </Stack>
-
-              <Alert severity="warning">
-                Student preferences are preferences
-                only. They do not override mandatory
-                courses, prerequisites, offerings,
-                capacity, clashes, credit-hour limits,
-                or approved extra-hour rules.
-              </Alert>
-            </>
-          )}
-        </Stack>
-      </Paper>
-
-      <Paper sx={{ p: 3 }}>
-        <Stack spacing={3}>
-          <Box>
-            <Typography
-              variant="h6"
-              sx={{ fontWeight: 700 }}
-            >
-              Draft Schedule
-            </Typography>
-
-            <Typography
-              sx={{ color: 'text.secondary' }}
-            >
-              Select the required lecture, tutorial,
-              and lab group for each course.
-            </Typography>
-          </Box>
-
+    <PageLayout
+      title="Advising schedule"
+      subtitle={`${processedAt ? 'The processed schedule' : readOnly ? 'The draft schedule' : 'Create or update the draft schedule'} for ${
+        student?.fullName ?? 'this student'
+      }.`}
+      breadcrumbs={breadcrumbs}
+      actions={saveButton}
+    >
+      <Stack spacing={2.5}>
+        {term && (
           <Alert severity="info">
-            Selected credit hours:{' '}
-            <strong>{totalCreditHours}</strong>
+            {labelFor(term.season)} {term.academicYear}
+            {term.advisingDeadline
+              ? ` · Advising deadline: ${formatDateTime(term.advisingDeadline)}`
+              : ''}
           </Alert>
+        )}
 
-          {groupedOptions.length === 0 ? (
-            <Alert severity="warning">
-              No published course slots are currently
-              available for this student.
-            </Alert>
-          ) : (
-            groupedOptions.map(
-              ({ course, slots }) => {
-                const componentTypes =
-                  getComponentTypes(slots);
+        {processedAt ? (
+          <Alert severity="success">
+            This schedule was processed on {formatDateTime(processedAt)}. It can no longer be
+            edited.
+          </Alert>
+        ) : (
+          lock && <Alert severity="warning">{lock}</Alert>
+        )}
 
-                return (
-                  <Paper
-                    key={String(course?._id)}
-                    variant="outlined"
-                    sx={{ p: 2 }}
-                  >
+        <DetailsCard
+          title="Student"
+          columns={2}
+          items={[
+            { label: 'Name', value: student?.fullName },
+            { label: 'Student ID', value: profile?.studentId },
+            { label: 'Major', value: labelFor(profile?.major) },
+            { label: 'Semester', value: profile?.currentSemester },
+            {
+              label: 'Academic standing',
+              value: profile?.academicStanding ? (
+                <StatusChip status={profile.academicStanding} size="small" />
+              ) : (
+                '—'
+              ),
+            },
+          ]}
+        />
+
+        <MandatoryCoursesCard
+          courses={mandatoryCourses}
+          selectedCourseIds={selectedCourseIds}
+          readOnly={readOnly}
+        />
+
+        <Card>
+          <CardContent>
+            <Stack spacing={2}>
+              <Typography variant="h6">Latest scheduling preferences</Typography>
+
+              {!preference ? (
+                <Alert severity="info">
+                  This student has not submitted any scheduling preferences. You can still create a
+                  schedule.
+                </Alert>
+              ) : (
+                <>
+                  <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+                    Last updated: {formatDateTime(preference.updatedAt)}
+                  </Typography>
+
+                  {preference.note && (
+                    <Alert severity="info">
+                      <strong>Student note:</strong> {preference.note}
+                    </Alert>
+                  )}
+
+                  <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap' }} useFlexGap>
+                    {sortPreferences(preference.items).map((item) => (
+                      <Chip
+                        key={`${item.kind}-${item.value}-${item.priority}`}
+                        label={`#${item.priority} ${preferenceLabel(item)}`}
+                      />
+                    ))}
+                  </Stack>
+
+                  <Alert severity="warning">
+                    Student preferences are preferences only. They do not override mandatory
+                    courses, prerequisites, offerings, capacity, clashes, credit-hour limits, or
+                    approved extra-hour rules.
+                  </Alert>
+                </>
+              )}
+            </Stack>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardContent>
+            <Stack spacing={2.5}>
+              <Box>
+                <Typography variant="h6">
+                  {processedAt ? 'Processed schedule' : 'Draft schedule'}
+                </Typography>
+                <Typography variant="body2" sx={{ color: 'text.secondary', mt: 0.5 }}>
+                  {readOnly
+                    ? `The groups in the ${processedAt ? 'processed schedule' : 'draft'}.`
+                    : 'Pick the lecture, tutorial and lab group for each course. Full groups can’t be picked.'}
+                </Typography>
+              </Box>
+
+              <Alert severity={allowance !== null && totalCreditHours > allowance ? 'warning' : 'info'}>
+                Selected credit hours: <strong>{totalCreditHours}</strong>
+                {allowance !== null && <> of {allowance} allowed</>}
+              </Alert>
+
+              {groupedOptions.length === 0 ? (
+                <Alert severity="warning">
+                  No published course groups are currently available for this student.
+                </Alert>
+              ) : (
+                groupedOptions.map(({ course, slots }) => (
+                  <Paper key={String(course?._id)} variant="outlined" sx={{ p: 2 }}>
                     <Stack spacing={2}>
-                      <Typography
-                        variant="subtitle1"
-                        sx={{ fontWeight: 700 }}
+                      <Box
+                        sx={{
+                          display: 'flex',
+                          flexWrap: 'wrap',
+                          alignItems: 'center',
+                          gap: 1,
+                        }}
                       >
-                        {course?.code} —{' '}
-                        {course?.name}
-                      </Typography>
+                        <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
+                          {course?.code} · {course?.name}
+                        </Typography>
+                        <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+                          {course?.creditHours ?? '—'} credit hours
+                        </Typography>
+                        {mandatoryIds.has(String(course?._id)) && (
+                          <StatusChip status="PENDING" label="Mandatory" size="small" />
+                        )}
+                      </Box>
 
-                      {componentTypes.map(
-                        (componentType) => {
-                          const componentSlots =
-                            getSlotsForComponent(
-                              slots,
-                              componentType,
-                            );
+                      {getComponentTypes(slots).map((componentType) => {
+                        const componentSlots = getSlotsForComponent(slots, componentType);
+                        const selectedSlot = selectedSlots.find(
+                          (slot) =>
+                            String(slot.course?._id) === String(course?._id) &&
+                            slot.type === componentType,
+                        );
+                        const labelId = `group-${course?._id}-${componentType}`;
 
-                          const selectedSlot =
-                            selectedSlots.find(
-                              (slot) =>
-                                String(
-                                  slot.course?._id,
-                                ) ===
-                                  String(
-                                    course?._id,
-                                  ) &&
-                                slot.type ===
+                        return (
+                          <FormControl key={labelId} fullWidth disabled={readOnly}>
+                            <InputLabel id={labelId}>{labelFor(componentType)}</InputLabel>
+                            <Select
+                              labelId={labelId}
+                              label={labelFor(componentType)}
+                              value={selectedSlot ? String(selectedSlot._id) : ''}
+                              onChange={(event) =>
+                                handleComponentSlotChange(
+                                  course?._id,
                                   componentType,
-                            );
-
-                          return (
-                            <FormControl
-                              key={`${course?._id}-${componentType}`}
-                              fullWidth
+                                  event.target.value,
+                                )
+                              }
                             >
-                              <InputLabel>
-                                {componentLabel(
-                                  componentType,
-                                )}
-                              </InputLabel>
-
-                              <Select
-                                label={componentLabel(
-                                  componentType,
-                                )}
-                                value={
-                                  selectedSlot
-                                    ? String(
-                                        selectedSlot._id,
-                                      )
-                                    : ''
-                                }
-                                onChange={(
-                                  event,
-                                ) =>
-                                  handleComponentSlotChange(
-                                    course?._id,
-                                    componentType,
-                                    event
-                                      .target
-                                      .value,
-                                  )
-                                }
-                              >
-                                <MenuItem value="">
-                                  <em>
-                                    Do not include
-                                  </em>
+                              <MenuItem value="">
+                                <em>Do not include</em>
+                              </MenuItem>
+                              {componentSlots.map((slot) => (
+                                <MenuItem
+                                  key={String(slot._id)}
+                                  value={String(slot._id)}
+                                  // a full group can't be added, but one already chosen stays shown
+                                  disabled={isFull(slot) && slot._id !== selectedSlot?._id}
+                                  sx={{ whiteSpace: 'normal' }}
+                                >
+                                  {slotOptionLabel(slot)}
                                 </MenuItem>
-
-                                {componentSlots.map(
-                                  (slot) => (
-                                    <MenuItem
-                                      key={String(
-                                        slot._id,
-                                      )}
-                                      value={String(
-                                        slot._id,
-                                      )}
-                                    >
-                                      {getSlotLabel(
-                                        slot,
-                                      )}
-                                    </MenuItem>
-                                  ),
-                                )}
-                              </Select>
-                            </FormControl>
-                          );
-                        },
-                      )}
+                              ))}
+                            </Select>
+                          </FormControl>
+                        );
+                      })}
                     </Stack>
                   </Paper>
-                );
-              },
-            )
-          )}
+                ))
+              )}
 
-          <Divider />
+              <Divider />
 
+              <Box>
+                <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
+                  Selected groups
+                </Typography>
+
+                {selectedSlots.length === 0 ? (
+                  <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+                    No groups selected.
+                  </Typography>
+                ) : (
+                  <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap', mt: 1 }}>
+                    {selectedSlots.map((slot) => (
+                      <Chip key={String(slot._id)} label={slotShortLabel(slot)} variant="outlined" />
+                    ))}
+                  </Stack>
+                )}
+              </Box>
+
+              {saveButton && <Box>{saveButton}</Box>}
+            </Stack>
+          </CardContent>
+        </Card>
+
+        {selectedSlots.length > 0 && (
           <Box>
-            <Typography
-              variant="subtitle1"
-              sx={{ fontWeight: 700 }}
-            >
-              Selected slots
+            <Typography variant="h6" sx={{ mb: 1.5 }}>
+              Schedule preview
             </Typography>
-
-            {selectedSlots.length === 0 ? (
-              <Typography
-                sx={{ color: 'text.secondary' }}
-              >
-                No slots selected.
-              </Typography>
-            ) : (
-              <Stack
-                spacing={1}
-                sx={{ mt: 1 }}
-              >
-                {selectedSlots.map((slot) => (
-                  <Chip
-                    key={String(slot._id)}
-                    label={getSlotLabel(slot)}
-                    variant="outlined"
-                  />
-                ))}
-              </Stack>
-            )}
+            <WeeklySchedule items={selectedSlots.map(getSlotScheduleItem)} />
           </Box>
-
-          <Button
-            variant="contained"
-            onClick={handleSave}
-            disabled={saving}
-          >
-            {saving ? (
-              <CircularProgress size={22} />
-            ) : (
-              'Save Draft Schedule'
-            )}
-          </Button>
-        </Stack>
-      </Paper>
-
-      {selectedSlots.length > 0 && (
-        <Paper sx={{ p: 3 }}>
-          <Typography
-            variant="h6"
-            sx={{
-              fontWeight: 700,
-              mb: 2,
-            }}
-          >
-            Schedule Preview
-          </Typography>
-
-          <WeeklySchedule
-            items={selectedSlots.map(
-              getSlotScheduleItem,
-            )}
-          />
-        </Paper>
-      )}
-    </Stack>
+        )}
+      </Stack>
+    </PageLayout>
   );
 }

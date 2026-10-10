@@ -211,7 +211,8 @@ export const theme = createTheme({
     MuiMenu: {
       styleOverrides: {
         paper: { borderRadius: 16, marginTop: 6 },
-        list: { padding: 6 },
+        // The menu itself is placed unzoomed (theme/uiZoom.js); its items match the zoomed page
+        list: { padding: 6, zoom: 'var(--ui-zoom, 1)' },
       },
     },
     MuiMenuItem: {
@@ -228,7 +229,13 @@ export const theme = createTheme({
         },
       },
     },
-    MuiDialog: { styleOverrides: { paper: { borderRadius: radius.dialog } } },
+    MuiDialog: {
+      styleOverrides: {
+        // Dialogs render outside #root, so they take the laptop zoom themselves (theme/uiZoom.js)
+        root: { zoom: 'var(--ui-zoom, 1)' },
+        paper: { borderRadius: radius.dialog },
+      },
+    },
     MuiBackdrop: {
       styleOverrides: {
         root: { '&:not(.MuiBackdrop-invisible)': { backgroundColor: glass.scrim } },
@@ -377,6 +384,7 @@ export const theme = createTheme({
           fontWeight: 500,
           borderRadius: 8,
           padding: '6px 10px',
+          zoom: 'var(--ui-zoom, 1)',
         },
       },
     },

@@ -38,6 +38,7 @@ import EligibleSwapGroupsPage from '../features/registration/pages/EligibleSwapG
 import ProcessedSchedulePage from '../features/registration/pages/ProcessedSchedulePage';
 import AdvisorStudentsPage from '../features/advisorStudents/pages/AdvisorStudentsPage';
 import AdvisorStudentDetailsPage from '../features/advisorStudents/pages/AdvisorStudentDetailsPage';
+import AdvisingMemberRoute from '../features/advisorStudents/components/AdvisingMemberRoute';
 import TranscriptPage from '../features/transcript/pages/TranscriptPage';
 import StudentTranscriptPage from '../features/transcript/pages/StudentTranscriptPage';
 import SchedulingPreferencesPage from '../features/preferences/pages/SchedulingPreferencesPage.jsx';
@@ -104,8 +105,11 @@ export default function AppRoutes() {
           <Route
             element={<ProtectedRoute roles={[ROLES.ADVISOR, ROLES.COORDINATOR, ROLES.ADMIN]} />}
           >
-            <Route path="/student-schedules" element={<StudentSchedulesPage />} />
-            <Route path="/student-schedules/:id" element={<SchedulePage />} />
+            {/* REQ-12: removed Advisors see one "not in the advising system" message */}
+            <Route element={<AdvisingMemberRoute />}>
+              <Route path="/student-schedules" element={<StudentSchedulesPage />} />
+              <Route path="/student-schedules/:id" element={<SchedulePage />} />
+            </Route>
           </Route>
 
           {/* Person 10 — REQ-54–56, 61 */}
@@ -171,8 +175,10 @@ export default function AppRoutes() {
           </Route>
           {/* Person 9 — REQ-50–53 */}
           <Route element={<ProtectedRoute roles={[ROLES.ADVISOR]} />}>
-            <Route path="/advising-students" element={<AdvisorStudentsPage />} />
-            <Route path="/advising-students/:id" element={<AdvisorStudentDetailsPage />} />
+            <Route element={<AdvisingMemberRoute />}>
+              <Route path="/advising-students" element={<AdvisorStudentsPage />} />
+              <Route path="/advising-students/:id" element={<AdvisorStudentDetailsPage />} />
+            </Route>
           </Route>
 
           {/* Person 10 — REQ-58 */}
@@ -183,10 +189,9 @@ export default function AppRoutes() {
             />
           }
           >
-            <Route
-            path="/advising-schedules/:id"
-            element={<AdvisingSchedulePage />}
-            />
+            <Route element={<AdvisingMemberRoute />}>
+              <Route path="/advising-schedules/:id" element={<AdvisingSchedulePage />} />
+            </Route>
           </Route>
 
           {/* Person 10 — REQ-54–56, 61 */}
@@ -197,10 +202,9 @@ export default function AppRoutes() {
               />
             }
           >
-            <Route
-              path="/student-transcript/:id"
-              element={<StudentTranscriptPage />}
-            />
+            <Route element={<AdvisingMemberRoute />}>
+              <Route path="/student-transcript/:id" element={<StudentTranscriptPage />} />
+            </Route>
           </Route>
 
           {/* Person 5 — REQ-16 */}

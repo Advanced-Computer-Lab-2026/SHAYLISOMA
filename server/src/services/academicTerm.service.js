@@ -4,7 +4,11 @@ import { paginate } from '../utils/query.js';
 import { createAcademicTermSchema } from '../validators/academicTerm.validators.js';
 
 export function listAcademicTerms(query) {
-  return paginate(AcademicTerm, {}, { query });
+  // newest term first by its dates, not by when it was typed in
+  return paginate(AcademicTerm, {}, {
+    query: { ...query, sort: query.sort ?? '-startDate' },
+    sortable: ['startDate'],
+  });
 }
 
 // REQ-16: the model's unique index also protects simultaneous duplicate requests.
@@ -19,6 +23,22 @@ export async function createAcademicTerm(input) {
     }
     throw error;
   }
+}
+
+// REQ-16/17: the current term is the one whose deadlines apply. Exactly one term is current,
+// so switching unsets the old one in the same transaction.
+export async function setCurrentAcademicTerm(id) {
+  return AcademicTerm.db.transaction(async (session) => {
+    const term = await AcademicTerm.findById(id).session(session);
+    if (!term) throw new AppError(404, 'Academic term not found');
+    await AcademicTerm.updateMany(
+      { _id: { $ne: term._id }, isCurrent: true },
+      { $set: { isCurrent: false } },
+      { session },
+    );
+    term.isCurrent = true;
+    return term.save({ session });
+  });
 }
 
 // REQ-17

@@ -7,6 +7,7 @@ import IconButton from '@mui/material/IconButton';
 import Skeleton from '@mui/material/Skeleton';
 import Typography from '@mui/material/Typography';
 import { Link as RouterLink } from 'react-router-dom';
+import EmptyState from '../../../components/common/EmptyState';
 import ErrorState from '../../../components/common/ErrorState';
 import StatusChip from '../../../components/common/StatusChip';
 import { labelFor } from '../../../constants/labels';
@@ -17,6 +18,7 @@ import { formatDateTime } from '../../../utils/format';
 import AccountStatusAction from '../../users/components/AccountStatusAction';
 import AssignAdvisorAction from '../../advisors/components/AssignAdvisorAction';
 import { studentsApi } from '../api';
+import AdvisingRecordLinks from './AdvisingRecordLinks';
 
 /**
  * REQ-9: the selected student's details in a glass sheet that slides in from the right.
@@ -91,9 +93,11 @@ function DrawerBody({ studentId, position, onClose, onUpdated }) {
               <Typography variant="h5" component="h2">
                 {student?.fullName ?? 'Student'}
               </Typography>
-              <Typography variant="mono" component="p" sx={{ color: 'text.secondary', mt: 0.25 }}>
-                {profile?.studentId} · {student?.email}
-              </Typography>
+              {student && (
+                <Typography variant="mono" component="p" sx={{ color: 'text.secondary', mt: 0.25 }}>
+                  {profile?.studentId} · {student.email}
+                </Typography>
+              )}
             </FadeIn>
           )}
         </Box>
@@ -106,7 +110,13 @@ function DrawerBody({ studentId, position, onClose, onUpdated }) {
         </IconButton>
       </Box>
 
-      {error ? (
+      {error?.status === 404 || error?.status === 400 ? (
+        // A mistyped ?selected= link: nothing to retry
+        <EmptyState
+          title="Student not found"
+          description="This student record may have been removed or the link may be invalid."
+        />
+      ) : error ? (
         <ErrorState error={error} onRetry={reload} />
       ) : loading ? (
         <Box sx={{ display: 'grid', gap: 1 }}>
@@ -149,7 +159,31 @@ function DrawerBody({ studentId, position, onClose, onUpdated }) {
               ['Student type', labelFor(profile?.studentType)],
               ['Major', labelFor(profile?.major)],
               ['Current semester', profile?.currentSemester ?? '—'],
-              ['Assigned Advisor', advisor ? `${advisor.fullName}` : '—'],
+              [
+                'Assigned Advisor',
+                advisor ? (
+                  // REQ-15: the advisor's email is shown as text so it can be read and copied
+                  <Box key="adv" component="span" sx={{ display: 'block', minWidth: 0 }}>
+                    {advisor.fullName}
+                    {advisor.email && (
+                      <Box
+                        component="span"
+                        sx={{
+                          display: 'block',
+                          fontSize: 12,
+                          fontWeight: 400,
+                          color: 'text.secondary',
+                          overflowWrap: 'anywhere',
+                        }}
+                      >
+                        {advisor.email}
+                      </Box>
+                    )}
+                  </Box>
+                ) : (
+                  '—'
+                ),
+              ],
               [
                 'Academic standing',
                 <StatusChip key="s" status={profile?.academicStanding} size="small" />,
@@ -190,6 +224,7 @@ function DrawerBody({ studentId, position, onClose, onUpdated }) {
           <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
             <AssignAdvisorAction student={student} onUpdated={updated} />
             <AccountStatusAction account={student} onUpdated={updated} />
+            <AdvisingRecordLinks student={student} />
             <Button
               variant="outlined"
               component={RouterLink}

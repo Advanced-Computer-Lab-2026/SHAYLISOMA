@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import {
+  Alert,
   Box,
   TextField,
   MenuItem,
@@ -34,6 +35,8 @@ export default function SlotForm({
   }));
 
   const [fieldErrors, setFieldErrors] = useState({});
+  // A server refusal that belongs to no single field (e.g. a schedule it would break)
+  const [formError, setFormError] = useState('');
 
   const handleInputChange = (field, value) => {
     setFormData(prev => ({ ...prev, [field]: value }));
@@ -51,6 +54,11 @@ export default function SlotForm({
       ...prev,
       meetings: [...(prev.meetings || []), { day: 'MON', startTime: '08:15', endTime: '09:45', room: '' }]
     }));
+    setFieldErrors(prev => {
+      const next = { ...prev };
+      delete next.meetings;
+      return next;
+    });
   };
 
   const removeMeeting = (index) => {
@@ -58,6 +66,10 @@ export default function SlotForm({
       ...prev,
       meetings: prev.meetings.filter((_, i) => i !== index)
     }));
+    // The rows below move up, so their errors no longer line up
+    setFieldErrors(prev =>
+      Object.fromEntries(Object.entries(prev).filter(([key]) => !key.startsWith('meetings.')))
+    );
   };
 
   const updateMeeting = (meetingIndex, field, value) => {
@@ -67,19 +79,34 @@ export default function SlotForm({
       );
       return { ...prev, meetings: nextMeetings };
     });
+    const path = `meetings.${meetingIndex}`;
+    setFieldErrors(prev => {
+      const next = { ...prev };
+      delete next[`${path}.${field}`];
+      if (field.endsWith('Time')) delete next[`${path}.endTime`];
+      return next;
+    });
   };
 
   const handleSubmit = async () => {
     // 1. Client-side validation
     const errors = {};
+    const isWholeNumber = (value) => value !== '' && Number.isInteger(Number(value));
+    if (!isWholeNumber(formData.groupNumber) || Number(formData.groupNumber) < 1) {
+      errors.groupNumber = 'Use a whole number, 1 or more';
+    }
+    if (!isWholeNumber(formData.capacity)) errors.capacity = 'Enter a whole number';
+    else if (Number(formData.capacity) < 0) errors.capacity = 'Capacity cannot be negative';
+    if (!formData.meetings?.length) errors.meetings = 'Add at least one meeting';
     formData.meetings?.forEach((m, i) => {
-      if (!m.day) errors[`meetings.${i}.day`] = 'Day is required';
-      if (!m.startTime) errors[`meetings.${i}.startTime`] = 'Start time is required';
-      if (!m.endTime) errors[`meetings.${i}.endTime`] = 'End time is required';
-      if (!m.room) errors[`meetings.${i}.room`] = 'Room is required';
+      // same wording as the offering form; every group records its room (REQ-22)
+      if (!m.day) errors[`meetings.${i}.day`] = 'Select a day';
+      if (!m.startTime) errors[`meetings.${i}.startTime`] = 'Enter a start time';
+      if (!m.endTime) errors[`meetings.${i}.endTime`] = 'Enter an end time';
       if (m.startTime && m.endTime && m.startTime >= m.endTime) {
-        errors[`meetings.${i}.endTime`] = 'End time must be after start time';
+        errors[`meetings.${i}.endTime`] = 'End time must be later than start time';
       }
+      if (!m.room?.trim()) errors[`meetings.${i}.room`] = 'Enter a room';
     });
 
     if (Object.keys(errors).length > 0) {
@@ -109,11 +136,20 @@ export default function SlotForm({
       return;
     }
 
+    setFormError('');
     try {
       await onSubmit(payload);
       onClose();
     } catch (error) {
-      setFieldErrors(error.fieldErrors || {});
+      const fields = { ...(error.fieldErrors || {}) };
+      // Point the server's capacity / group refusals at their inputs; anything else (a
+      // schedule the change would break, a duplicate group) shows at the top of the dialog
+      if (!Object.keys(fields).length) {
+        if (/capacity/i.test(error.message)) fields.capacity = error.message;
+        else if (/group number|already exists/i.test(error.message)) fields.groupNumber = error.message;
+        else setFormError(error.message);
+      }
+      setFieldErrors(fields);
     }
   };
 
@@ -125,9 +161,11 @@ export default function SlotForm({
       loading={loading}
       title="Edit slot"
       submitLabel="Save changes"
+      maxWidth="md" // same width as the offering form, so the time inputs aren't cut off
     >
       <Stack spacing={3}>
-        <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 2 }}>
+        {formError && <Alert severity="error">{formError}</Alert>}
+        <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 2, alignItems: 'start' }}>
           <TextField
             label="Group #"
             type="number"
@@ -136,6 +174,7 @@ export default function SlotForm({
             onChange={(e) => handleInputChange('groupNumber', e.target.value)}
             error={!!fieldErrors.groupNumber}
             helperText={fieldErrors.groupNumber}
+            slotProps={{ htmlInput: { min: 1, step: 1 } }}
           />
           <TextField
             label="Capacity"
@@ -145,18 +184,43 @@ export default function SlotForm({
             onChange={(e) => handleInputChange('capacity', e.target.value)}
             error={!!fieldErrors.capacity}
             helperText={fieldErrors.capacity}
+            slotProps={{ htmlInput: { min: 0, step: 1 } }}
           />
         </Box>
 
         <Box>
-          <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 1 }}>
+          <Stack direction="row" sx={{ mb: 1, justifyContent: 'space-between', alignItems: 'center' }}>
             <Typography variant="subtitle2">Meetings</Typography>
             <Button startIcon={<AddRounded />} size="small" onClick={addMeeting}>Add meeting</Button>
           </Stack>
-          <Stack spacing={1}>
+          {fieldErrors.meetings && (
+            <Typography variant="caption" color="error" role="alert" sx={{ display: 'block', mb: 1 }}>
+              {fieldErrors.meetings}
+            </Typography>
+          )}
+          <Stack spacing={1.5}>
             {formData.meetings?.map((meeting, index) => (
-              <Stack key={index} direction="row" spacing={1} alignItems="center">
+              <Box
+                key={index}
+                sx={{
+                  display: 'grid',
+                  gridTemplateColumns: { xs: '1fr 1fr', sm: '100px 1fr 1fr 1.3fr auto' },
+                  // Phones: day (and remove), then start and end, then room, so the time inputs keep their width
+                  gridTemplateAreas: {
+                    xs: '"day remove" "start end" "room room"',
+                    sm: '"day start end room remove"',
+                  },
+                  gap: 1,
+                  alignItems: 'start',
+                  '& > .meeting-day': { gridArea: 'day' },
+                  '& > .meeting-start': { gridArea: 'start' },
+                  '& > .meeting-end': { gridArea: 'end' },
+                  '& > .meeting-room': { gridArea: 'room' },
+                  '& > .meeting-remove': { gridArea: 'remove', justifySelf: { xs: 'end', sm: 'auto' } },
+                }}
+              >
                 <TextField
+                  className="meeting-day"
                   label="Day"
                   select
                   size="small"
@@ -168,6 +232,7 @@ export default function SlotForm({
                   {['SAT', 'SUN', 'MON', 'TUE', 'WED', 'THU'].map(d => <MenuItem key={d} value={d}>{d}</MenuItem>)}
                 </TextField>
                 <TextField
+                  className="meeting-start"
                   label="Start"
                   type="time"
                   size="small"
@@ -175,8 +240,10 @@ export default function SlotForm({
                   onChange={(e) => updateMeeting(index, 'startTime', e.target.value)}
                   error={!!fieldErrors[`meetings.${index}.startTime`]}
                   helperText={fieldErrors[`meetings.${index}.startTime`]}
+                  slotProps={{ inputLabel: { shrink: true } }}
                 />
                 <TextField
+                  className="meeting-end"
                   label="End"
                   type="time"
                   size="small"
@@ -184,8 +251,10 @@ export default function SlotForm({
                   onChange={(e) => updateMeeting(index, 'endTime', e.target.value)}
                   error={!!fieldErrors[`meetings.${index}.endTime`]}
                   helperText={fieldErrors[`meetings.${index}.endTime`]}
+                  slotProps={{ inputLabel: { shrink: true } }}
                 />
                 <TextField
+                  className="meeting-room"
                   label="Room"
                   size="small"
                   value={meeting.room}
@@ -193,10 +262,15 @@ export default function SlotForm({
                   error={!!fieldErrors[`meetings.${index}.room`]}
                   helperText={fieldErrors[`meetings.${index}.room`]}
                 />
-                <IconButton onClick={() => removeMeeting(index)} color="error">
+                <IconButton
+                  className="meeting-remove"
+                  onClick={() => removeMeeting(index)}
+                  color="error"
+                  aria-label={`Remove meeting ${index + 1}`}
+                >
                   <DeleteRounded />
                 </IconButton>
-              </Stack>
+              </Box>
             ))}
           </Stack>
         </Box>

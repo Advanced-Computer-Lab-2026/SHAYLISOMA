@@ -9,6 +9,7 @@ import {
   Chip,
   Divider,
   FormControl,
+  FormHelperText,
   InputLabel,
   MenuItem,
   Select,
@@ -31,6 +32,9 @@ import {
   labelFor,
   optionsFor,
 } from '../../../constants/labels.js';
+import { preferenceLabel } from '../preferenceLabels.js';
+import ErrorState from '../../../components/common/ErrorState.jsx';
+import { formatDateTime } from '../../../utils/format.js';
 
 const MAX_PREFERENCES = 50;
 
@@ -50,7 +54,7 @@ function createItem(priority = 1) {
 function formatDeadline(deadline) {
   if (!deadline) return 'No deadline available';
 
-  return new Date(deadline).toLocaleString();
+  return formatDateTime(deadline); // Cairo time, like the rest of the app
 }
 
 function isDeadlinePassed(deadline) {
@@ -74,6 +78,10 @@ function getKindLabel(kind) {
   return labelFor(kind);
 }
 
+// Kept in priority order in state, so the list index is always the item being edited
+const byPriority = (list = []) =>
+  [...list].sort((a, b) => Number(a.priority) - Number(b.priority));
+
 function isDayKind(kind) {
   return [
     PREFERENCE_KINDS.PREFERRED_DAY,
@@ -93,43 +101,73 @@ function isGroupKind(kind) {
   return kind === PREFERENCE_KINDS.PREFERRED_GROUP;
 }
 
+const TIME_RANGE_PATTERN = /^([01]\d|2[0-3]):[0-5]\d-([01]\d|2[0-3]):[0-5]\d$/;
+
+function isValidPriority(priority) {
+  return Number.isInteger(priority) && priority >= 1 && priority <= 100;
+}
+
+function missingValueMessage(kind) {
+  if (isDayKind(kind)) return 'Choose a day.';
+  if (isTimeKind(kind)) return 'Enter a time range.';
+  return 'Enter a group number.';
+}
+
+// Same rules as the server (schedulingPreference.validators.js). Returns the errors per row,
+// e.g. { 2: { priority: '…', value: '…' } }; empty when everything is fine.
 function validateItems(items) {
-  const priorities = items.map((item) => item.priority);
+  const errors = {};
+  const addError = (index, field, message) => {
+    errors[index] = { ...errors[index], [field]: message };
+  };
 
-  if (new Set(priorities).size !== priorities.length) {
-    return 'Each preference must have a unique priority.';
-  }
-
-  for (const item of items) {
-    if (!Number.isInteger(item.priority) || item.priority < 1 || item.priority > 100) {
-      return 'Priority must be an integer from 1 to 100.';
+  items.forEach((item, index) => {
+    const duplicated = items.some(
+      (other, otherIndex) => otherIndex !== index && other.priority === item.priority,
+    );
+    if (!isValidPriority(item.priority)) {
+      addError(index, 'priority', 'Use a whole number, 1–100.');
+    } else if (duplicated) {
+      addError(index, 'priority', 'Already used by another preference.');
     }
 
     if (!item.value) {
-      return 'Every preference must have a value.';
-    }
-
-    if (isTimeKind(item.kind)) {
-      const timeRangePattern =
-        /^([01]\d|2[0-3]):[0-5]\d-([01]\d|2[0-3]):[0-5]\d$/;
-
-      if (!timeRangePattern.test(item.value)) {
-        return 'Time ranges must use HH:mm-HH:mm format.';
-      }
-
+      addError(index, 'value', missingValueMessage(item.kind));
+    } else if (isTimeKind(item.kind)) {
       const [start, end] = item.value.split('-');
-
-      if (start >= end) {
-        return 'The end time must be later than the start time.';
+      if (!TIME_RANGE_PATTERN.test(item.value)) {
+        addError(index, 'value', 'Use the HH:mm-HH:mm format, e.g. 08:15-11:30.');
+      } else if (start >= end) {
+        addError(index, 'value', 'The end time must be later than the start time.');
       }
+    } else if (isGroupKind(item.kind) && !/^[1-9]\d*$/.test(item.value)) {
+      addError(index, 'value', 'Group number must be a whole number of 1 or more.');
     }
+  });
 
-    if (isGroupKind(item.kind) && !/^\d+$/.test(item.value)) {
-      return 'Group number must be a positive integer.';
-    }
+  return errors;
+}
+
+// The server's field errors ("items.2.priority") in the same per-row shape
+function rowErrorsFrom(fieldErrors = {}) {
+  const errors = {};
+  for (const [field, message] of Object.entries(fieldErrors)) {
+    const match = /^items\.(\d+)\.(priority|value|kind)$/.exec(field);
+    if (!match) continue;
+    const [, index, name] = match;
+    const key = name === 'kind' ? 'value' : name;
+    errors[index] = { ...errors[index], [key]: message };
   }
+  return errors;
+}
 
-  return null;
+// After the errors render, bring the first faulty field into view (the Save button is far below)
+function scrollToFirstError() {
+  requestAnimationFrame(() => {
+    document
+      .querySelector('.MuiInputBase-root.Mui-error')
+      ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  });
 }
 
 export default function SchedulingPreferencesPage() {
@@ -142,11 +180,15 @@ export default function SchedulingPreferencesPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  // { [row index]: { priority?, value? } }, shown under the faulty fields
+  const [rowErrors, setRowErrors] = useState({});
 
   const deadlinePassed = useMemo(
     () => isDeadlinePassed(term?.advisingDeadline),
     [term?.advisingDeadline],
   );
+
+  const [loadKey, setLoadKey] = useState(0);
 
   useEffect(() => {
     async function loadPreferences() {
@@ -154,14 +196,13 @@ export default function SchedulingPreferencesPage() {
         setLoading(true);
         setError('');
 
-        const result = await getMySchedulingPreferences();
+        const { data } = await getMySchedulingPreferences();
 
-        setTerm(result.term);
-        setItems(result.preference?.items ?? []);
-        setNote(result.preference?.note ?? '');
+        setTerm(data?.term ?? null);
+        setItems(byPriority(data?.preference?.items));
+        setNote(data?.preference?.note ?? '');
       } catch (err) {
         const message =
-          err?.response?.data?.message ||
           err?.message ||
           'Failed to load scheduling preferences.';
 
@@ -172,7 +213,7 @@ export default function SchedulingPreferencesPage() {
     }
 
     loadPreferences();
-  }, []);
+  }, [loadKey]);
 
   function addPreference() {
     if (items.length >= MAX_PREFERENCES) {
@@ -195,9 +236,18 @@ export default function SchedulingPreferencesPage() {
     setItems((current) =>
       current.filter((_, itemIndex) => itemIndex !== index),
     );
+    // rows below move up, so their errors would point at the wrong row
+    setRowErrors({});
   }
 
   function updatePreference(index, field, value) {
+    // editing a field clears its error (a new kind clears the value's error)
+    setRowErrors((current) => {
+      if (!current[index]) return current;
+      const rowError = { ...current[index] };
+      delete rowError[field === 'kind' ? 'value' : field];
+      return { ...current, [index]: rowError };
+    });
     setItems((current) =>
       current.map((item, itemIndex) => {
         if (itemIndex !== index) return item;
@@ -212,6 +262,7 @@ export default function SchedulingPreferencesPage() {
 
         return {
           ...item,
+          // an emptied priority box stays empty instead of turning into 0
           [field]:
             field === 'priority' && value !== '' ? Number(value) : value,
         };
@@ -220,28 +271,35 @@ export default function SchedulingPreferencesPage() {
   }
 
   async function handleSave() {
-    const validationError = validateItems(items);
+    const errors = validateItems(items);
+    setRowErrors(errors);
 
-    if (validationError) {
-      toast.error(validationError);
+    if (Object.keys(errors).length > 0) {
+      toast.error('Please fix the highlighted preferences.');
+      scrollToFirstError();
       return;
     }
 
     try {
       setSaving(true);
 
-      const result = await saveMySchedulingPreferences({
-        items,
+      const { data } = await saveMySchedulingPreferences({
+        items: items.map(({ kind, value, priority }) => ({ kind, value, priority })),
         note,
       });
 
-      setItems(result.preference?.items ?? []);
-      setNote(result.preference?.note ?? '');
+      setItems(byPriority(data?.items));
+      setNote(data?.note ?? '');
 
+      setRowErrors({});
       toast.success('Scheduling preferences saved successfully.');
     } catch (err) {
+      if (err?.fieldErrors) {
+        setRowErrors(rowErrorsFrom(err.fieldErrors));
+        scrollToFirstError();
+      }
+
       const message =
-        err?.response?.data?.message ||
         err?.message ||
         'Failed to save scheduling preferences.';
 
@@ -259,30 +317,37 @@ export default function SchedulingPreferencesPage() {
     );
   }
 
+  // Never show an empty, savable form when loading failed: saving it would erase the
+  // student's saved preferences (REQ-57)
+  if (error) {
+    return (
+      <Box sx={{ p: 3 }}>
+        <ErrorState
+          title="We couldn't load your scheduling preferences"
+          message={error}
+          onRetry={() => setLoadKey((key) => key + 1)}
+        />
+      </Box>
+    );
+  }
+
   return (
     <Box sx={{ p: 3 }}>
       <Stack spacing={3}>
         <Box>
-          <Typography variant="h4" fontWeight={700}>
+          <Typography variant="h4" sx={{ fontWeight: 700 }}>
             Scheduling Preferences
           </Typography>
 
           <Typography
             variant="body1"
-            color="text.secondary"
-            sx={{ mt: 1 }}
+            sx={{ mt: 1, color: 'text.secondary' }}
           >
             Tell us how you would prefer your advising schedule to
             look. These preferences are considered when possible,
             but they are not guarantees.
           </Typography>
         </Box>
-
-        {error && (
-          <Alert severity="error">
-            {error}
-          </Alert>
-        )}
 
         {term && (
           <Alert severity={deadlinePassed ? 'warning' : 'info'}>
@@ -305,14 +370,13 @@ export default function SchedulingPreferencesPage() {
           <CardContent>
             <Stack spacing={3}>
               <Box>
-                <Typography variant="h6" fontWeight={600}>
+                <Typography variant="h6" sx={{ fontWeight: 600 }}>
                   Your Preferences
                 </Typography>
 
                 <Typography
                   variant="body2"
-                  color="text.secondary"
-                  sx={{ mt: 0.5 }}
+                  sx={{ mt: 0.5, color: 'text.secondary' }}
                 >
                   Priority 1 is your highest-priority preference.
                 </Typography>
@@ -332,7 +396,7 @@ export default function SchedulingPreferencesPage() {
 
                       return (
                         <Card
-                          key={`${index}-${item.kind}`}
+                          key={index}
                           variant="outlined"
                         >
                           <CardContent>
@@ -343,20 +407,23 @@ export default function SchedulingPreferencesPage() {
                                   md: 'row',
                                 }}
                                 spacing={2}
-                                alignItems={{
-                                  xs: 'stretch',
-                                  md: 'center',
+                                sx={{
+                                  alignItems: {
+                                    xs: 'stretch',
+                                    md: 'center',
+                                  },
                                 }}
                               >
                                 <FormControl
                                   fullWidth
                                   size="small"
                                 >
-                                  <InputLabel>
+                                  <InputLabel id={`preference-kind-${index}`}>
                                     Preference
                                   </InputLabel>
 
                                   <Select
+                                    labelId={`preference-kind-${index}`}
                                     value={item.kind}
                                     label="Preference"
                                     disabled={deadlinePassed}
@@ -387,6 +454,8 @@ export default function SchedulingPreferencesPage() {
                                   size="small"
                                   value={item.priority}
                                   disabled={deadlinePassed}
+                                  error={Boolean(rowErrors[index]?.priority)}
+                                  helperText={rowErrors[index]?.priority}
                                   slotProps={{
                                     htmlInput: { min: 1, max: 100, step: 1 },
                                   }}
@@ -422,12 +491,14 @@ export default function SchedulingPreferencesPage() {
                                   <FormControl
                                     fullWidth
                                     size="small"
+                                    error={Boolean(rowErrors[index]?.value)}
                                   >
-                                    <InputLabel>
+                                    <InputLabel id={`preference-day-${index}`}>
                                       Day
                                     </InputLabel>
 
                                     <Select
+                                      labelId={`preference-day-${index}`}
                                       value={item.value}
                                       label="Day"
                                       disabled={deadlinePassed}
@@ -450,6 +521,9 @@ export default function SchedulingPreferencesPage() {
                                         ),
                                       )}
                                     </Select>
+                                    {rowErrors[index]?.value && (
+                                      <FormHelperText>{rowErrors[index].value}</FormHelperText>
+                                    )}
                                   </FormControl>
                                 )}
 
@@ -459,7 +533,8 @@ export default function SchedulingPreferencesPage() {
                                   placeholder="08:15-11:30"
                                   value={item.value}
                                   disabled={deadlinePassed}
-                                  helperText="Use HH:mm-HH:mm"
+                                  error={Boolean(rowErrors[index]?.value)}
+                                  helperText={rowErrors[index]?.value ?? 'Use HH:mm-HH:mm'}
                                   fullWidth
                                   size="small"
                                   onChange={(event) =>
@@ -478,10 +553,12 @@ export default function SchedulingPreferencesPage() {
                                   placeholder="1"
                                   value={item.value}
                                   disabled={deadlinePassed}
+                                  error={Boolean(rowErrors[index]?.value)}
+                                  helperText={rowErrors[index]?.value}
                                   fullWidth
                                   size="small"
-                                  inputProps={{
-                                    inputMode: 'numeric',
+                                  slotProps={{
+                                    htmlInput: { inputMode: 'numeric' },
                                   }}
                                   onChange={(event) =>
                                     updatePreference(
@@ -495,9 +572,7 @@ export default function SchedulingPreferencesPage() {
 
                               {item.value && (
                                 <Chip
-                                  label={`${getKindLabel(
-                                    item.kind,
-                                  )}: ${item.value}`}
+                                  label={preferenceLabel(item)}
                                   size="small"
                                   sx={{ width: 'fit-content' }}
                                 />

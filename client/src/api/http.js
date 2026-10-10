@@ -30,6 +30,7 @@ http.interceptors.request.use((config) => {
 });
 
 let handleUnauthorized = null;
+export const MEMBERSHIP_LOST_EVENT = 'advisa:membership-lost';
 
 /** AuthProvider registers this so an expired session logs the user out everywhere. */
 export function setUnauthorizedHandler(handler) {
@@ -39,9 +40,18 @@ export function setUnauthorizedHandler(handler) {
 http.interceptors.response.use(
   // Resolve with the API envelope directly: { data, meta?, message? }
   (response) => response.data,
-  (error) => {
+  async (error) => {
     const status = error.response?.status ?? 0;
-    const body = error.response?.data ?? {};
+    let body = error.response?.data ?? {};
+    // File downloads (responseType 'blob') get their JSON error back as a Blob: read it so the
+    // user sees the server's reason, not a generic message (e.g. the transcript PDF, REQ-56)
+    if (typeof Blob !== 'undefined' && body instanceof Blob) {
+      try {
+        body = JSON.parse(await body.text());
+      } catch {
+        body = {};
+      }
+    }
     const timedOut = error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT';
     const message =
       body.message ??
@@ -54,6 +64,11 @@ http.interceptors.response.use(
     // Pass { skipAuthRedirect: true } in the request config to opt out (login, /me)
     if (status === 401 && handleUnauthorized && !error.config?.skipAuthRedirect) {
       handleUnauthorized();
+    }
+    // REQ-12: an advisor removed while logged in still has the old user in memory; tell the
+    // auth provider to reload it so the advising links disappear without a page reload
+    if (status === 403 && /not in the advising system/i.test(message)) {
+      window.dispatchEvent(new Event(MEMBERSHIP_LOST_EVENT));
     }
 
     const apiError = new ApiError(status, message, body.errors ?? []);

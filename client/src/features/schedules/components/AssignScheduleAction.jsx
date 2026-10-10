@@ -4,6 +4,7 @@ import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import MenuItem from '@mui/material/MenuItem';
 import TextField from '@mui/material/TextField';
+import Typography from '@mui/material/Typography';
 import FormDialog from '../../../components/common/FormDialog';
 import ErrorState from '../../../components/common/ErrorState';
 import LoadingState from '../../../components/common/LoadingState';
@@ -16,10 +17,18 @@ import { ROLES, STUDENT_TYPES } from '../../../constants/enums';
 import { templatesApi } from '../../scheduleTemplates/api';
 import { schedulesApi } from '../api';
 
+// REQ-30: the tightest slot limits how many more students a group can take.
+function seatsText(template) {
+  if (template.remainingSeats === null || template.remainingSeats === undefined) return '';
+  return template.remainingSeats > 0 ? `${template.remainingSeats} free seats` : 'Full';
+}
+
 // REQ-30
 function AssignmentDialog({ student, onClose, onUpdated }) {
   const [choice, setChoice] = useState('');
   const [saving, setSaving] = useState(false);
+  // A missing choice belongs under the field; a server refusal goes in one alert above it.
+  const [fieldError, setFieldError] = useState('');
   const [message, setMessage] = useState('');
   const toast = useToast();
   const [scope, shake] = useShake();
@@ -40,12 +49,22 @@ function AssignmentDialog({ student, onClose, onUpdated }) {
         templatesApi.list({ ...query, page: i + 2 }),
       ),
     );
-    return { data: [...first.data, ...rest.flatMap((r) => r.data)].filter((t) => t.isPublished) };
+    return {
+      data: [...first.data, ...rest.flatMap((r) => r.data)]
+        .filter((t) => t.isPublished)
+        .sort((a, b) => a.groupNumber - b.groupNumber),
+    };
   }, [currentTerm?._id, student._id]);
+  // Marks the student's current group; the dialog still works if this can't be loaded.
+  const current = useFetch(
+    () => schedulesApi.get(student._id).catch(() => ({ data: null })),
+    [student._id],
+  );
+  const currentTemplateId = current.data?.schedule?.template?._id;
   async function submit() {
     if (loading || error) return;
     if (!choice) {
-      setMessage('Choose a published schedule group');
+      setFieldError('Choose a published schedule group');
       shake();
       return;
     }
@@ -56,8 +75,7 @@ function AssignmentDialog({ student, onClose, onUpdated }) {
       onUpdated?.();
       onClose();
     } catch (failure) {
-      setMessage(failure.message);
-      toast.error(failure);
+      setMessage(failure.message); // shown once, in the dialog (no toast on top)
       shake();
     } finally {
       setSaving(false);
@@ -69,7 +87,7 @@ function AssignmentDialog({ student, onClose, onUpdated }) {
     <FormDialog
       open
       title="Assign standard schedule"
-      description={`Choose a group for ${student.fullName}. Reassignment replaces the current term’s course and slot assignments atomically.`}
+      description={`Choose a ${student.studentProfile.major} semester ${student.studentProfile.currentSemester} group${currentTerm ? ` in ${currentTerm.name}` : ''} for ${student.fullName}. Reassignment replaces the current term’s course and slot assignments atomically.`}
       submitLabel="Assign schedule"
       loading={saving}
       onClose={onClose}
@@ -99,18 +117,32 @@ function AssignmentDialog({ student, onClose, onUpdated }) {
               {...labelAbove}
               select
               label="Schedule group"
-              error={Boolean(message)}
-              helperText={message}
+              error={Boolean(fieldError)}
+              helperText={fieldError}
               value={choice}
               disabled={saving}
               onChange={(e) => {
                 setChoice(e.target.value);
+                setFieldError('');
                 setMessage('');
               }}
             >
               {(templates.data ?? []).map((t) => (
                 <MenuItem key={t._id} value={t._id}>
-                  {t.term.name} · {t.major} · Semester {t.semester} · Group {t.groupNumber}
+                  Group {t.groupNumber}
+                  {String(t._id) === String(currentTemplateId) && ' (current group)'}
+                  {seatsText(t) && (
+                    <Typography
+                      component="span"
+                      variant="body2"
+                      sx={{
+                        ml: 1,
+                        color: t.remainingSeats > 0 ? 'text.secondary' : 'error.main',
+                      }}
+                    >
+                      · {seatsText(t)}
+                    </Typography>
+                  )}
                 </MenuItem>
               ))}
             </TextField>

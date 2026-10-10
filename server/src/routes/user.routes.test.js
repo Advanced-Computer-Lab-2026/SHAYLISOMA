@@ -49,6 +49,8 @@ test('REQ-10 HTTP permissions, history preservation, and existing auth/profile r
     select: async () => [...accounts.values()].find((account) => account.email === email),
   }));
   t.mock.method(User.prototype, 'comparePassword', async () => true);
+  // Deactivating an advisor also unassigns their students (no students in these fixtures)
+  t.mock.method(User, 'updateMany', async () => ({ modifiedCount: 0 }));
   const write = t.mock.method(User, 'findOneAndUpdate', (filter, update) => {
     const account = accounts.get(String(filter._id));
     if (account) account.isActive = update.$set.isActive;

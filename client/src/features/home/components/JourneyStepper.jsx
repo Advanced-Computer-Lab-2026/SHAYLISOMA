@@ -111,7 +111,10 @@ export default function JourneyStepper({ steps, current, delay = 0.4 }) {
               aria-current={isCurrent ? 'step' : undefined}
               sx={{
                 fontSize: 11,
-                whiteSpace: 'nowrap',
+                // phones: long labels wrap onto two lines instead of running into the next one
+                whiteSpace: { xs: 'normal', sm: 'nowrap' },
+                maxWidth: { xs: 72, sm: 'none' },
+                lineHeight: 1.2,
                 fontWeight: isCurrent ? 600 : 400,
                 color: index <= current ? 'text.primary' : 'text.disabled',
               }}

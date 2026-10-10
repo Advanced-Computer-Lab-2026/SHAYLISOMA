@@ -54,8 +54,13 @@ export async function listAdvisingStudents(query) {
 }
 
 // Options for the Advisor filter. `isMe` lets the page show "My assigned students".
+// Only active advisors in the advising system (REQ-11/12): removed ones can't hold students.
 export async function listAdvisorOptions(currentUserId) {
-  const advisors = await User.find({ role: ROLES.ADVISOR, isActive: true })
+  const advisors = await User.find({
+    role: ROLES.ADVISOR,
+    isActive: true,
+    'advisorProfile.isInAdvisingSystem': true,
+  })
     .select('fullName')
     .sort({ fullName: 1 });
 

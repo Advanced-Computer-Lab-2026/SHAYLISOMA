@@ -9,10 +9,10 @@ import {
   SCHEDULE_SOURCES,
   ADVISING_WORKFLOW_STATUSES,
 } from '../../constants/enums.js';
-import { loadTemplateSlots } from '../../services/scheduleTemplate.service.js';
 import { scheduleItems } from '../../services/scheduleValidation.js';
 import { assignTemplate } from '../../services/scheduleAssignment.service.js';
 import { recomputeWorkflowStatus } from '../../services/workflow.service.js';
+import { proposeAdvisingSlots } from '../../services/advisingSchedule.service.js';
 
 // REQ-28–31: uses Person 6's exact study-group mapping, including shared lectures.
 export const scheduleTemplatesSeeder = {
@@ -67,6 +67,15 @@ export const scheduleTemplatesSeeder = {
       role: ROLES.STUDENT,
       'studentProfile.studentType': STUDENT_TYPES.NORMAL,
     }).sort({ email: 1 });
+    // REQ-6: swap requests arrive in Sprint 2, so nothing can derive the Swap statuses yet.
+    // Assigning a schedule recomputes the status, so remember the seeded Swap examples first.
+    const swapExamples = normal
+      .filter((student) => student.studentProfile.workflowStatus?.startsWith('SWAP_'))
+      .map(({ _id, studentProfile: { workflowStatus, blockingStep } }) => ({
+        _id,
+        workflowStatus,
+        blockingStep,
+      }));
     let assigned = 0;
     for (const student of normal) {
       const matching = templates
@@ -85,8 +94,24 @@ export const scheduleTemplatesSeeder = {
         assigned += 1;
       } else await recomputeWorkflowStatus(student._id);
     }
+    for (const { _id, workflowStatus, blockingStep } of swapExamples) {
+      await User.updateOne(
+        { _id },
+        {
+          $set: {
+            'studentProfile.workflowStatus': workflowStatus,
+            'studentProfile.blockingStep': blockingStep ?? null,
+          },
+        },
+      );
+    }
 
     // Read-only fixtures for REQ-31; draft editing and review actions remain Sprint 2.
+    // Complete drafts are built by the advising rules themselves (mandatory courses first, then
+    // the semester's courses within prerequisites, clashes, seats and the credit limit), so an
+    // advisor can open and re-save any of them (REQ-58/61). A Draft stays deliberately
+    // incomplete (one slot, the advisor is still building it); Draft and Reopened are both hidden
+    // from the student (REQ-31).
     const advising = await User.find({
       role: ROLES.STUDENT,
       'studentProfile.studentType': STUDENT_TYPES.ADVISING,
@@ -95,20 +120,11 @@ export const scheduleTemplatesSeeder = {
     for (const student of advising) {
       const profile = student.studentProfile;
       if (profile.workflowStatus === ADVISING_WORKFLOW_STATUSES.NOT_STARTED) continue;
-      const template = templates.find(
-        (t) =>
-          t.major === profile.major &&
-          t.semester === profile.currentSemester &&
-          t.groupNumber === 3,
-      );
-      if (!template) continue; // Semester 8 is the bachelor project, not a taught-course timetable.
+      const inProgress = profile.workflowStatus === ADVISING_WORKFLOW_STATUSES.DRAFT;
+      const proposal = await proposeAdvisingSlots(student._id);
+      const selected = inProgress ? proposal.slice(0, 1) : proposal;
+      if (!selected.length) continue;
       await StudentSchedule.db.transaction(async (session) => {
-        const complete = await loadTemplateSlots(template.toObject(), session);
-        const hidden = [
-          ADVISING_WORKFLOW_STATUSES.DRAFT,
-          ADVISING_WORKFLOW_STATUSES.REOPENED,
-        ].includes(profile.workflowStatus);
-        const selected = hidden ? complete.slice(0, 1) : complete;
         for (const slot of selected) {
           const updated = await Slot.findOneAndUpdate(
             { _id: slot._id, $expr: { $lt: ['$assignedCount', '$capacity'] } },

@@ -120,7 +120,7 @@ const demoStudents = (advisors) => [
       major: MAJORS.DMET,
       currentSemester: 4,
       academicStanding: ACADEMIC_STANDING.GOOD_STANDING,
-      workflowStatus: NORMAL_WORKFLOW_STATUSES.SWAP_COMPLETED,
+      workflowStatus: NORMAL_WORKFLOW_STATUSES.NOT_STARTED,
     },
   },
   {
@@ -146,7 +146,7 @@ const demoStudents = (advisors) => [
       major: MAJORS.DMET,
       currentSemester: 8,
       academicStanding: ACADEMIC_STANDING.GOOD_STANDING,
-      workflowStatus: NORMAL_WORKFLOW_STATUSES.SWAP_EXPIRED,
+      workflowStatus: NORMAL_WORKFLOW_STATUSES.NOT_STARTED,
     },
   },
   {
@@ -159,8 +159,8 @@ const demoStudents = (advisors) => [
       major: MAJORS.CS,
       currentSemester: 9,
       academicStanding: ACADEMIC_STANDING.GOOD_STANDING,
-      workflowStatus: NORMAL_WORKFLOW_STATUSES.SCHEDULE_ASSIGNED,
-      blockingStep: 'Schedule confirmation',
+      workflowStatus: NORMAL_WORKFLOW_STATUSES.SWAP_EXPIRED, // has a schedule; the swap window passed
+      blockingStep: null,
     },
   },
   {
@@ -173,8 +173,8 @@ const demoStudents = (advisors) => [
       major: MAJORS.DMET,
       currentSemester: 10,
       academicStanding: ACADEMIC_STANDING.PROBATION,
-      workflowStatus: NORMAL_WORKFLOW_STATUSES.SWAP_REQUEST_OPEN,
-      blockingStep: 'Swap review',
+      workflowStatus: NORMAL_WORKFLOW_STATUSES.SWAP_COMPLETED,
+      blockingStep: null,
     },
   },
   {
@@ -198,12 +198,12 @@ const demoStudents = (advisors) => [
       studentId: '55-2002',
       studentType: STUDENT_TYPES.ADVISING,
       major: MAJORS.CS,
-      currentSemester: 1,
+      currentSemester: 3, // advising students are in semesters 3–10 (AGENTS.md §11, Req 59)
       academicStanding: ACADEMIC_STANDING.PROBATION,
       advisingReason: ADVISING_REASONS.MORE_THAN_TWO_FAILED,
       assignedAdvisor: advisors[1]._id,
       workflowStatus: ADVISING_WORKFLOW_STATUSES.DRAFT,
-      blockingStep: 'Profile completion',
+      blockingStep: 'Advisor draft',
     },
   },
   {
@@ -214,7 +214,7 @@ const demoStudents = (advisors) => [
       studentId: '55-2003',
       studentType: STUDENT_TYPES.ADVISING,
       major: MAJORS.DMET,
-      currentSemester: 2,
+      currentSemester: 4,
       academicStanding: ACADEMIC_STANDING.GOOD_STANDING,
       advisingReason: ADVISING_REASONS.UNATTENDED_COURSES,
       assignedAdvisor: advisors[2]._id,
@@ -233,6 +233,7 @@ const demoStudents = (advisors) => [
       currentSemester: 3,
       academicStanding: ACADEMIC_STANDING.GOOD_STANDING,
       advisingReason: ADVISING_REASONS.TRANSFER,
+      assignedAdvisor: advisors[1]._id,
       workflowStatus: ADVISING_WORKFLOW_STATUSES.CHANGE_REQUEST_PENDING,
       blockingStep: 'Change request',
     },
@@ -280,6 +281,7 @@ const demoStudents = (advisors) => [
       currentSemester: 6,
       academicStanding: ACADEMIC_STANDING.GOOD_STANDING,
       advisingReason: ADVISING_REASONS.UNDECLARED_MAJOR,
+      assignedAdvisor: advisors[2]._id,
       workflowStatus: ADVISING_WORKFLOW_STATUSES.DEFERRED_TO_NEXT_INSTALLMENT,
       blockingStep: 'Next installment',
     },
@@ -359,6 +361,35 @@ export const usersSeeder = {
     const staffDocs = await User.create(withPassword(staff));
     const advisors = staffDocs.filter((u) => u.role === ROLES.ADVISOR);
     const studentDocs = await User.create(withPassword(demoStudents(advisors)));
+
+    // REQ-14: who advised each advising student and since when. Farida was reassigned to Mona
+    // after Youssef Ibrahim left the advising system, so her history keeps both advisors.
+    const since = new Date('2026-09-01T09:00:00+03:00');
+    const handover = new Date('2026-09-10T12:00:00+03:00');
+    await User.bulkWrite(
+      studentDocs
+        .filter((student) => student.studentProfile?.assignedAdvisor)
+        .map(({ _id, studentProfile: { studentId, assignedAdvisor: advisor } }) => ({
+          updateOne: {
+            filter: { _id },
+            update: {
+              $set: {
+                'studentProfile.advisorHistory':
+                  studentId === '55-2001'
+                    ? [
+                        {
+                          advisor: advisors[3]._id,
+                          from: new Date('2026-08-20T09:00:00+03:00'),
+                          to: handover,
+                        },
+                        { advisor, from: handover, to: null },
+                      ]
+                    : [{ advisor, from: since, to: null }],
+              },
+            },
+          },
+        })),
+    );
 
     context.users = {
       admin: staffDocs.find((u) => u.role === ROLES.ADMIN),

@@ -30,6 +30,7 @@ import { glass } from '../../theme/tokens';
  *   />
  * `values.search` is updated 300ms after the user stops typing; "/" focuses the search box.
  * `segmented: true` shows a filter as an All / A / B segmented control instead of a select.
+ * `actionFilterNames` lists values edited by your own `actions` fields, so "Clear" resets them too.
  */
 export default function FilterBar({
   values = {},
@@ -40,14 +41,18 @@ export default function FilterBar({
   resultCount,
   resultLabel = 'results',
   actions,
+  actionFilterNames = [],
 }) {
-  const [resetKey, setResetKey] = useState(0);
-  const isActive = Boolean(values.search) || filters.some((f) => Boolean(values[f.name]));
+  // Bumped by "Clear" so the search box empties at once, even while the page's `values` (e.g.
+  // kept in the URL) still hold the old search for a render.
+  const [clearSignal, setClearSignal] = useState(0);
+  const names = [...filters.map((f) => f.name), ...actionFilterNames];
+  const isActive = Boolean(values.search) || names.some((name) => Boolean(values[name]));
 
   const clearAll = () => {
     const cleared = { ...values, search: '' };
-    for (const filter of filters) cleared[filter.name] = '';
-    setResetKey((key) => key + 1);
+    for (const name of names) cleared[name] = '';
+    setClearSignal((signal) => signal + 1);
     onChange(cleared);
   };
 
@@ -56,8 +61,8 @@ export default function FilterBar({
       <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1 }}>
         {showSearch && (
           <SearchPillInput
-            key={resetKey}
-            initialValue={values.search ?? ''}
+            externalValue={values.search ?? ''}
+            clearSignal={clearSignal}
             placeholder={searchPlaceholder}
             onDebouncedChange={(search) => onChange({ ...values, search })}
           />
@@ -147,31 +152,51 @@ export default function FilterBar({
             fontVariantNumeric: 'tabular-nums',
           }}
         >
-          {resultCount.toLocaleString('en-US')} {resultLabel}
+          {resultCount.toLocaleString('en-US')} {pluralize(resultLabel, resultCount)}
         </Typography>
       )}
     </Box>
   );
 }
 
-function SearchPillInput({ initialValue, placeholder, onDebouncedChange }) {
-  const [value, setValue] = useState(initialValue);
-  const lastSent = useRef(initialValue);
+// "1 students" → "1 student". Labels are plural nouns ("students", "offerings", "results"…).
+function pluralize(label, count) {
+  if (count !== 1) return label;
+  if (/ies$/.test(label)) return label.replace(/ies$/, 'y');
+  return label.replace(/s$/, '');
+}
+
+function SearchPillInput({ externalValue, clearSignal, placeholder, onDebouncedChange }) {
+  const [value, setValue] = useState(externalValue);
+  // The last search this box reported (or was given), so it doesn't report it twice
+  const [lastSent, setLastSent] = useState(externalValue);
+  const [seen, setSeen] = useState({ externalValue, clearSignal });
   const callback = useRef(onDebouncedChange);
   const inputRef = useRef(null);
+
+  // Follow changes made outside the box ("Clear", a reset by the page). A value we just sent
+  // coming back is ignored, so text typed since then is never overwritten.
+  if (clearSignal !== seen.clearSignal || externalValue !== seen.externalValue) {
+    const next = clearSignal !== seen.clearSignal ? '' : externalValue;
+    setSeen({ externalValue, clearSignal });
+    if (clearSignal !== seen.clearSignal || externalValue !== lastSent) {
+      setValue(next);
+      setLastSent(next);
+    }
+  }
 
   useEffect(() => {
     callback.current = onDebouncedChange;
   });
 
   useEffect(() => {
-    if (value === lastSent.current) return undefined;
+    if (value.trim() === lastSent) return undefined;
     const timer = setTimeout(() => {
-      lastSent.current = value;
+      setLastSent(value.trim());
       callback.current(value.trim());
     }, 300);
     return () => clearTimeout(timer);
-  }, [value]);
+  }, [value, lastSent]);
 
   // "/" jumps to the search box (unless you're already typing somewhere)
   useEffect(() => {

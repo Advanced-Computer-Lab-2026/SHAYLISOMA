@@ -1,17 +1,27 @@
 // Owner: Person 6 (Course offerings) — Reqs 22–27
+import mongoose from 'mongoose';
 import { CourseOffering } from '../models/CourseOffering.js';
 import { Slot } from '../models/Slot.js';
 import { Course } from '../models/Course.js';
 import { StudentSchedule } from '../models/StudentSchedule.js';
+import { ScheduleTemplate } from '../models/ScheduleTemplate.js';
 import { AcademicTerm } from '../models/AcademicTerm.js';
 import { AppError } from '../utils/AppError.js';
-import { paginate } from '../utils/query.js';
+import { paginate, searchFilter } from '../utils/query.js';
+import { slotPopulation } from './scheduleTemplate.service.js';
+import { validateScheduleSlots } from './scheduleValidation.js';
+
+// "Lecture group 2"
+const slotName = (slot) =>
+  `${slot.type[0]}${slot.type.slice(1).toLowerCase()} group ${slot.groupNumber}`;
 
 /**
  * Validates if a slot creates a room conflict.
  * Interpretation: Same room + Overlapping time = Conflict.
+ * `field` is the form input to highlight (e.g. "slots.0.meetings.1.room"); `prefix` names the
+ * slot being saved when the form holds several ("Lecture group 1: ").
  */
-async function checkRoomConflict(slotId, meeting, termId, session = null) {
+async function checkRoomConflict(slotId, meeting, termId, session = null, { field, prefix = '' } = {}) {
   const { day, startTime, endTime, room } = meeting;
   if (!room) return;
 
@@ -26,27 +36,144 @@ async function checkRoomConflict(slotId, meeting, termId, session = null) {
         endTime: { $gt: startTime },
       },
     },
-  }).session(session);
+  })
+    .populate('course', 'code')
+    .session(session);
 
   if (conflict) {
-    throw new AppError(409, `Room ${room} is already occupied during this time`);
+    const taken = conflict.meetings.find(
+      (m) => m.day === day && m.room === room && m.startTime < endTime && m.endTime > startTime,
+    );
+    const owner = `${conflict.course?.code ?? 'another course'} ${slotName(conflict).toLowerCase()}`;
+    const message = `Room ${room} is already used by ${owner} on ${taken.day} ${taken.startTime}–${taken.endTime}`;
+    throw new AppError(
+      409,
+      `${prefix}${message}`,
+      field ? [{ field, message }] : undefined,
+    );
   }
 }
+
+// Schedule groups (templates) that use any of these slots, e.g. "CS 5 group 2"
+async function templatesUsing(slotIds, session, extra = {}) {
+  return ScheduleTemplate.find({ slots: { $in: slotIds }, ...extra })
+    .select('major semester groupNumber')
+    .session(session);
+}
+
+const groupNames = (templates) =>
+  templates.map((t) => `${t.major} ${t.semester} group ${t.groupNumber}`).join(', ');
 
 async function validatePublicationChange(offeringId, nextState, session) {
   // REQ-27 / REQ-30: schedules now exist; unpublishing must not invalidate them.
   if (nextState) return;
   const slots = await Slot.find({ offering: offeringId }).select('_id').session(session);
-  if (
-    await StudentSchedule.exists({ 'items.slots': { $in: slots.map((slot) => slot._id) } }).session(
-      session,
-    )
-  ) {
+  const slotIds = slots.map((slot) => slot._id);
+  if (await StudentSchedule.exists({ 'items.slots': { $in: slotIds } }).session(session)) {
     throw new AppError(
       409,
       'Move or remove the student schedule assignments before unpublishing this offering',
     );
   }
+  // A published schedule group may only contain published offerings (REQ-28)
+  const published = await templatesUsing(slotIds, session, { isPublished: true });
+  if (published.length) {
+    throw new AppError(
+      409,
+      `Unpublish or edit these schedule groups first: ${groupNames(published)}`,
+    );
+  }
+}
+
+// REQ-26: a slot inside a schedule group must not disappear from under it
+async function assertNotInTemplates(slotIds, session) {
+  const templates = await templatesUsing(slotIds, session);
+  if (templates.length) {
+    throw new AppError(
+      409,
+      `Remove this from these schedule groups first: ${groupNames(templates)}`,
+    );
+  }
+}
+
+// REQ-25: a slot used by schedule groups or student schedules must keep every one of them
+// valid: same type and group number, and its new meetings may not clash with the other slots
+// of those schedules or leave a course without all its meetings (that would hide the schedule
+// from its students, REQ-31/49).
+async function assertSchedulesStayValid(slot, input) {
+  const [templates, schedules] = await Promise.all([
+    ScheduleTemplate.find({ slots: slot._id }).select('slots term major semester groupNumber'),
+    StudentSchedule.find({ 'items.slots': slot._id }).select('items.slots term'),
+  ]);
+  if (!templates.length && !schedules.length) return;
+  const changes = [];
+  if (input.type !== undefined && input.type !== slot.type) changes.push('type');
+  if (input.groupNumber !== undefined && input.groupNumber !== slot.groupNumber)
+    changes.push('group number');
+  if (changes.length) {
+    throw new AppError(
+      409,
+      `This slot is used by ${templates.length} schedule group(s) and ${schedules.length} student schedule(s), so its ${changes.join(' and ')} can't change`,
+    );
+  }
+  if (!input.meetings) return;
+  const sets = [
+    ...templates.map((t) => ({ ids: t.slots, term: t.term, where: `${t.major} ${t.semester} group ${t.groupNumber}` })),
+    ...schedules.map((s) => ({ ids: s.items.flatMap((item) => item.slots), term: s.term, where: 'a student schedule' })),
+  ];
+  const allIds = [...new Set(sets.flatMap((set) => set.ids.map(String)))];
+  const loaded = new Map(
+    (await Slot.find({ _id: { $in: allIds } }).populate(slotPopulation)).map((s) => [String(s._id), s]),
+  );
+  const edited = loaded.get(String(slot._id));
+  if (edited) edited.meetings = input.meetings;
+  for (const set of sets) {
+    const slots = [...new Set(set.ids.map(String))].map((id) => loaded.get(id)).filter(Boolean);
+    try {
+      validateScheduleSlots(slots, { term: set.term, complete: true });
+    } catch (error) {
+      if (!(error instanceof AppError)) throw error;
+      throw new AppError(409, `This change would break ${set.where}: ${error.message}`);
+    }
+  }
+}
+
+// Creates slots for an offering; the room check also covers the slots created just before.
+// Errors name the slot and point at its input in the form ("slots.2.groupNumber").
+async function createSlots(slots, offering, session) {
+  for (const [index, s] of slots.entries()) {
+    if (s._id) continue; // an existing slot sent back by the edit form
+    for (const [meetingIndex, meeting] of s.meetings.entries()) {
+      await checkRoomConflict(null, meeting, offering.term, session, {
+        field: `slots.${index}.meetings.${meetingIndex}.room`,
+        prefix: `${slotName(s)}: `,
+      });
+    }
+    try {
+      await Slot.create(
+        [{ ...s, offering: offering._id, course: offering.course, term: offering.term }],
+        { session },
+      );
+    } catch (error) {
+      if (error.code === 11000) {
+        throw new AppError(409, `${slotName(s)} already exists in this offering`, [
+          { field: `slots.${index}.groupNumber`, message: `${slotName(s)} already exists` },
+        ]);
+      }
+      throw error;
+    }
+  }
+}
+
+// REQ-22: one offering per course per term; the unique index catches simultaneous requests too
+// (read outside the transaction: a failed write has already aborted it)
+async function duplicateOfferingError(courseId, termId) {
+  const [course, term] = await Promise.all([
+    Course.findById(courseId).select('code'),
+    AcademicTerm.findById(termId).select('season academicYear'),
+  ]);
+  const message = `${course?.code ?? 'This course'} already has an offering in ${term?.name ?? 'this term'}`;
+  return new AppError(409, message, [{ field: 'term', message }]);
 }
 
 export async function createOffering(input) {
@@ -58,24 +185,15 @@ export async function createOffering(input) {
     const termExists = await AcademicTerm.exists({ _id: input.term }).session(session);
     if (!termExists) throw new AppError(404, 'Referenced academic term not found');
 
-    const offering = await CourseOffering.create([input], { session });
-    const createdOffering = offering[0];
-
-    if (input.slots) {
-      for (const s of input.slots) {
-        // Check for conflicts with other slots in the DB AND within this request
-        for (const meeting of s.meetings) {
-          await checkRoomConflict(null, meeting, input.term, session);
-        }
-
-        await Slot.create([{
-          ...s,
-          offering: createdOffering._id,
-          course: input.course,
-          term: input.term,
-        }], { session });
-      }
+    let createdOffering;
+    try {
+      [createdOffering] = await CourseOffering.create([input], { session });
+    } catch (error) {
+      if (error.code === 11000) throw await duplicateOfferingError(input.course, input.term);
+      throw error;
     }
+
+    if (input.slots) await createSlots(input.slots, createdOffering, session);
 
     return createdOffering;
   });
@@ -86,6 +204,11 @@ export async function listOfferings(query) {
   // Merge any provided query filters (like termId) into the MongoDB filter.
   const filter = {};
   if (query.term) filter.term = query.term;
+  // REQ-23: the search box finds offerings by course code or name
+  if (query.search) {
+    const courses = await Course.find(searchFilter(query.search, ['code', 'name'])).select('_id');
+    filter.course = { $in: courses.map((course) => course._id) };
+  }
   if (query.isPublished !== undefined) filter.isPublished = query.isPublished === 'true';
 
   return paginate(CourseOffering, filter, {
@@ -95,6 +218,8 @@ export async function listOfferings(query) {
 }
 
 export async function getOffering(id) {
+  // A malformed id in the URL is just an offering that doesn't exist
+  if (!mongoose.isValidObjectId(id)) throw new AppError(404, 'Course offering not found');
   const offering = await CourseOffering.findById(id);
   if (!offering) throw new AppError(404, 'Course offering not found');
 
@@ -106,82 +231,87 @@ export async function getOffering(id) {
   };
 }
 
-export async function updateOffering(id, input) {
-  try {
-    return await CourseOffering.db.transaction(async (session) => {
-      const { slots, ...offeringFields } = input;
-      const offering = await CourseOffering.findById(id).session(session);
-      if (!offering) throw new AppError(404, 'Course offering not found');
+export async function updateOffering(id, { slots, ...input }) {
+  return CourseOffering.db.transaction(async (session) => {
+    const offering = await CourseOffering.findById(id).session(session);
+    if (!offering) throw new AppError(404, 'Course offering not found');
 
-      if (input.isPublished !== undefined) {
-        await validatePublicationChange(id, input.isPublished, session);
-      }
-
-      // Verify referenced entities if they are being changed
-      if (input.course || input.term) {
-        const courseExists = input.course
-          ? await Course.exists({ _id: input.course }).session(session)
-          : true;
-        const termExists = input.term
-          ? await AcademicTerm.exists({ _id: input.term }).session(session)
-          : true;
-
-        if (!courseExists) throw new AppError(404, 'Referenced course not found');
-        if (!termExists) throw new AppError(404, 'Referenced academic term not found');
-      }
-
-      const updated = await CourseOffering.findOneAndUpdate(
-        { _id: id },
-        { $set: offeringFields },
-        { returnDocument: 'after', runValidators: true, session },
+    // Moving an offering to another course or term would move its students' and schedule
+    // groups' slots with it
+    const movesOffering =
+      (input.course && String(input.course) !== String(offering.course)) ||
+      (input.term && String(input.term) !== String(offering.term));
+    if (movesOffering) {
+      const slotIds = (await Slot.find({ offering: id }).select('_id').session(session)).map(
+        (slot) => slot._id,
       );
-
-      // Sync denormalized fields in Slots if course or term changed
-      if (input.course || input.term) {
-        await Slot.updateMany(
-          { offering: id },
-          {
-            $set: {
-              course: input.course || offering.course,
-              term: input.term || offering.term,
-            },
-          },
-          { session },
-        );
+      if (
+        (await Slot.exists({ offering: id, assignedCount: { $gt: 0 } }).session(session)) ||
+        (await StudentSchedule.exists({ 'items.slots': { $in: slotIds } }).session(session))
+      ) {
+        throw new AppError(409, 'Students are assigned to this offering, so its course and term cannot change');
       }
-
-      // REQ-25: slots are separate documents; create additions in the offering transaction.
-      // Existing slots retain their dedicated update endpoint and assigned-student counts.
-      for (const slot of slots ?? []) {
-        if (slot._id) {
-          if (!(await Slot.exists({ _id: slot._id, offering: id }).session(session))) {
-            throw new AppError(404, 'Slot not found in this offering');
-          }
-          continue;
-        }
-        for (const meeting of slot.meetings) {
-          await checkRoomConflict(null, meeting, updated.term, session);
-        }
-        await Slot.create(
-          [
-            {
-              ...slot,
-              offering: updated._id,
-              course: updated.course,
-              term: updated.term,
-            },
-          ],
-          { session },
-        );
-      }
-      return updated;
-    });
-  } catch (error) {
-    if (error.code === 11000) {
-      throw new AppError(409, 'An offering or slot with these identifiers already exists');
+      await assertNotInTemplates(slotIds, session);
     }
-    throw error;
-  }
+
+    if (input.isPublished !== undefined) {
+      await validatePublicationChange(id, input.isPublished, session);
+    }
+
+    // Verify referenced entities if they are being changed
+    if (input.course || input.term) {
+      const courseExists = input.course
+        ? await Course.exists({ _id: input.course }).session(session)
+        : true;
+      const termExists = input.term
+        ? await AcademicTerm.exists({ _id: input.term }).session(session)
+        : true;
+
+      if (!courseExists) throw new AppError(404, 'Referenced course not found');
+      if (!termExists) throw new AppError(404, 'Referenced academic term not found');
+    }
+
+    let updated = offering;
+    if (Object.keys(input).length) {
+      try {
+        updated = await CourseOffering.findOneAndUpdate(
+          { _id: id },
+          { $set: input },
+          { returnDocument: 'after', runValidators: true, session },
+        );
+      } catch (error) {
+        if (error.code === 11000) {
+          throw await duplicateOfferingError(input.course ?? offering.course, input.term ?? offering.term);
+        }
+        throw error;
+      }
+    }
+
+    // REQ-25: slots with an _id already exist (they keep their own update endpoint and
+    // assigned-student counts); only the ones without an _id are created
+    for (const slot of slots ?? []) {
+      if (slot._id && !(await Slot.exists({ _id: slot._id, offering: id }).session(session))) {
+        throw new AppError(404, 'Slot not found in this offering');
+      }
+    }
+    if (slots?.length) await createSlots(slots, updated, session);
+
+    // Sync denormalized fields in Slots if course or term changed
+    if (input.course || input.term) {
+      await Slot.updateMany(
+        { offering: id },
+        {
+          $set: {
+            course: input.course || offering.course,
+            term: input.term || offering.term,
+          },
+        },
+        { session },
+      );
+    }
+
+    return updated;
+  });
 }
 
 export async function updateSlot(slotId, input) {
@@ -193,20 +323,35 @@ export async function updateSlot(slotId, input) {
   }
 
   if (input.meetings) {
-    for (const meeting of input.meetings) {
-      await checkRoomConflict(slotId, meeting, slot.term);
+    for (const [index, meeting] of input.meetings.entries()) {
+      await checkRoomConflict(slotId, meeting, slot.term, null, { field: `meetings.${index}.room` });
     }
   }
+  await assertSchedulesStayValid(slot, input);
 
   // REQ-25 / REQ-30: recheck reserved seats atomically; assignment may finish after our read.
-  const updated = await Slot.findOneAndUpdate(
-    {
-      _id: slotId,
-      ...(input.capacity !== undefined && { assignedCount: { $lte: input.capacity } }),
-    },
-    { $set: input },
-    { returnDocument: 'after', runValidators: true },
-  );
+  let updated;
+  try {
+    updated = await Slot.findOneAndUpdate(
+      {
+        _id: slotId,
+        ...(input.capacity !== undefined && { assignedCount: { $lte: input.capacity } }),
+      },
+      { $set: input },
+      { returnDocument: 'after', runValidators: true },
+    );
+  } catch (error) {
+    if (error.code === 11000) {
+      const type = (input.type ?? slot.type).toLowerCase();
+      throw new AppError(409, 'Please fix the highlighted fields', [
+        {
+          field: 'groupNumber',
+          message: `${type[0].toUpperCase()}${type.slice(1)} group ${input.groupNumber} already exists in this offering`,
+        },
+      ]);
+    }
+    throw error;
+  }
   if (!updated) {
     throw new AppError(409, 'This slot changed. Reload before changing its capacity');
   }
@@ -223,6 +368,14 @@ export async function deleteOffering(id) {
       throw new AppError(409, 'Cannot delete offering: one or more slots have assigned students');
     }
 
+    const slotIds = (await Slot.find({ offering: id }).select('_id').session(session)).map(
+      (slot) => slot._id,
+    );
+    if (await StudentSchedule.exists({ 'items.slots': { $in: slotIds } }).session(session)) {
+      throw new AppError(409, 'Cannot delete offering: it is part of a student schedule');
+    }
+    await assertNotInTemplates(slotIds, session);
+
     await Slot.deleteMany({ offering: id }, { session });
     const deleted = await CourseOffering.findOneAndDelete({ _id: id }, { session });
 
@@ -237,6 +390,13 @@ export async function deleteSlot(slotId) {
   if (slot.assignedCount > 0) {
     throw new AppError(409, 'Cannot delete slot: students are already assigned to it');
   }
+  await assertNotInTemplates([slot._id]);
+  if (await StudentSchedule.exists({ 'items.slots': slot._id })) {
+    throw new AppError(409, 'Cannot delete slot: it is part of a student schedule or advising draft');
+  }
 
-  return Slot.findOneAndDelete({ _id: slotId });
+  // Recheck atomically: a student may have been assigned after the read above
+  const deleted = await Slot.findOneAndDelete({ _id: slotId, assignedCount: 0 });
+  if (!deleted) throw new AppError(409, 'Cannot delete slot: students are already assigned to it');
+  return deleted;
 }

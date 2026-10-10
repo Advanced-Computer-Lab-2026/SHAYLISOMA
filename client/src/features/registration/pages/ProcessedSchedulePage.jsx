@@ -45,33 +45,45 @@ export default function ProcessedSchedulePage() {
           <p>
             {labelFor(data.term.season)} {data.term.academicYear} — All times are Cairo time
           </p>
-          <table>
-            <thead>
-              <tr>
-                {['Course code', 'Course name', 'Type', 'Group', 'Day', 'Start', 'End', 'Room'].map(
-                  (label) => (
+          <p className="processed-schedule-scroll-hint">
+            Scroll the table sideways to see every column.
+          </p>
+          <div className="processed-schedule-table">
+            <table>
+              <thead>
+                <tr>
+                  {[
+                    'Course code',
+                    'Course name',
+                    'Type',
+                    'Group',
+                    'Day',
+                    'Start',
+                    'End',
+                    'Room',
+                  ].map((label) => (
                     <th key={label} scope="col">
                       {label}
                     </th>
-                  ),
-                )}
-              </tr>
-            </thead>
-            <tbody>
-              {processedScheduleRows(data).map((row, index) => (
-                <tr key={index}>
-                  <td>{row.code}</td>
-                  <td>{row.name}</td>
-                  <td>{labelFor(row.type)}</td>
-                  <td>{row.groupNumber}</td>
-                  <td>{labelFor(row.day)}</td>
-                  <td>{row.startTime}</td>
-                  <td>{row.endTime}</td>
-                  <td>{row.room}</td>
+                  ))}
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {processedScheduleRows(data).map((row, index) => (
+                  <tr key={index}>
+                    <td>{row.code}</td>
+                    <td className="course-name">{row.name}</td>
+                    <td>{labelFor(row.type)}</td>
+                    <td>{row.groupNumber}</td>
+                    <td>{labelFor(row.day)}</td>
+                    <td>{row.startTime}</td>
+                    <td>{row.endTime}</td>
+                    <td>{row.room}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </article>
       )}
     </main>

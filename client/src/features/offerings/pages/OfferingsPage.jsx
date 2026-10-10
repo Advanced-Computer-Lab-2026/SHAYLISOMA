@@ -6,20 +6,42 @@ import AddRounded from '@mui/icons-material/AddRounded';
 import PageLayout from '../../../components/layout/PageLayout';
 import DataTable from '../../../components/common/DataTable';
 import FilterBar from '../../../components/common/FilterBar';
+import StatusChip from '../../../components/common/StatusChip';
 import { useFetch } from '../../../hooks/useFetch';
+import { useToast } from '../../../hooks/useToast';
 import { offeringsApi } from '../api';
 import { academicTermsApi } from '../../academicTerms/api';
 import { coursesApi } from '../../courses/api';
 import OfferingForm from '../components/OfferingForm';
 
-// The server's maximum page size: the seeded catalogue has 77 courses (labels + the course dropdown)
-const WHOLE_CATALOGUE = 100;
+const PAGE_LIMIT = 100; // the server's maximum page size
+
+// Every course in the catalogue (one request per 100 courses), so each offering finds its name
+async function allCourses() {
+  const first = await coursesApi.list(1, PAGE_LIMIT);
+  const pages = Math.ceil((first.meta?.total ?? 0) / PAGE_LIMIT);
+  const rest = await Promise.all(
+    Array.from({ length: Math.max(0, pages - 1) }, (_, i) => coursesApi.list(i + 2, PAGE_LIMIT)),
+  );
+  return { ...first, data: [first, ...rest].flatMap((page) => page.data ?? []) };
+}
 
 const columns = [
   {
     field: 'course',
     headerName: 'Course',
-    render: (offering) => <Typography variant="mono">{offering.courseCode || '—'}</Typography>,
+    wrap: true, // long course names wrap instead of widening the table
+    minWidth: 200,
+    render: (offering) => (
+      <>
+        <Typography variant="mono">{offering.courseCode || '—'}</Typography>
+        {offering.courseName && (
+          <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+            {offering.courseName}
+          </Typography>
+        )}
+      </>
+    ),
   },
   {
     field: 'term',
@@ -39,10 +61,13 @@ const columns = [
   {
     field: 'isPublished',
     headerName: 'Status',
+    // The same chip as the offering's details page
     render: (offering) => (
-      <div style={{ fontSize: 12 }}>
-        {offering.isPublished ? 'Published' : 'Draft'}
-      </div>
+      <StatusChip
+        size="small"
+        status={offering.isPublished ? 'PUBLISHED' : 'UNPUBLISHED'}
+        label={offering.isPublished ? 'Published' : 'Draft'}
+      />
     ),
   },
 ];
@@ -54,23 +79,25 @@ export default function OfferingsPage() {
 
   const [isCreating, setIsCreating] = useState(false);
   const [saving, setSaving] = useState(false);
+  const toast = useToast();
 
   // useFetch unwraps the API response: it returns { data: result.data, meta: result.meta }
   const { data: terms } = useFetch(() => academicTermsApi.list(), []);
-  const { data: courses } = useFetch(() => coursesApi.list(1, WHOLE_CATALOGUE), []);
+  const { data: courses } = useFetch(allCourses, []);
 
   const { data, meta, loading, error, reload } = useFetch(
     () => offeringsApi.list({ ...filters, page }),
     [page, filters]
   );
 
-  // Course codes and term names come from the two lists above (no second round of requests)
+  // Course codes, course names and term names come from the two lists above (no second round of requests)
   const resolvedData = useMemo(() => {
-    const courseCodes = Object.fromEntries((courses ?? []).map((c) => [c._id, c.code]));
+    const coursesById = Object.fromEntries((courses ?? []).map((c) => [c._id, c]));
     const termNames = Object.fromEntries((terms ?? []).map((t) => [t._id, t.name]));
     return (data ?? []).map((offering) => ({
       ...offering,
-      courseCode: courseCodes[offering.course] || '',
+      courseCode: coursesById[offering.course]?.code || '',
+      courseName: coursesById[offering.course]?.name || '',
       termName: termNames[offering.term] || '',
     }));
   }, [data, courses, terms]);
@@ -79,7 +106,11 @@ export default function OfferingsPage() {
     setSaving(true);
     try {
       await offeringsApi.create(payload);
+      toast.success('Offering created');
       reload();
+    } catch (e) {
+      toast.error(e);
+      throw e;
     } finally {
       setSaving(false);
     }
@@ -102,7 +133,10 @@ export default function OfferingsPage() {
     >
       <FilterBar
         values={filters}
-        onChange={setFilters}
+        onChange={(next) => {
+          setFilters(next);
+          setPage(1); // a new filter starts from the first page
+        }}
         filters={termFilters}
         resultCount={meta?.total}
         resultLabel="offerings"

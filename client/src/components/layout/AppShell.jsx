@@ -32,7 +32,7 @@ export default function AppShell() {
           gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: `${layout.railWidth}px minmax(0, 1fr)` },
           gap,
           p: { xs: 1.5, md: gap },
-          minHeight: '100vh',
+          minHeight: layout.screenHeight,
           boxSizing: 'border-box',
         }}
       >
@@ -44,7 +44,7 @@ export default function AppShell() {
               position: 'sticky',
               top: gap,
               alignSelf: 'start',
-              height: `calc(100vh - ${layout.shellGap * 2}px)`,
+              height: `calc(${layout.screenHeight} - ${layout.shellGap * 2}px)`,
               boxSizing: 'border-box',
               borderRadius: `${radius.rail}px`,
               overflowY: 'auto',

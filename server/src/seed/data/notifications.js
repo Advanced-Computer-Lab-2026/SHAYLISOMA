@@ -1,8 +1,10 @@
 // Owner: Person 2 (Req 5). Notifications for every seeded account, written from each person's real
 // seeded state (student type, standing, workflow status, advisor, wallet), so "view and mark as
 // read" can be demoed from any account. Links only point at pages each role can open.
-import { STUDENT_TYPES } from '../../constants/enums.js';
+import { ROLES, STUDENT_TYPES } from '../../constants/enums.js';
 import { Notification } from '../../models/Notification.js';
+import { StudentSchedule } from '../../models/StudentSchedule.js';
+import { User } from '../../models/User.js';
 import { WALLET_HISTORIES } from './walletTransactions.js';
 
 const HOUR = 3600 * 1000;
@@ -76,16 +78,18 @@ const ADVISING_STATUS = {
     false,
   ],
 };
+// A Normal Student without a schedule hears this whatever the seeded status says
+const NO_SCHEDULE_YET = [
+  'Your schedule is not assigned yet',
+  "The coordinator hasn't assigned your Winter 2026/2027 schedule group yet. You'll get a notification when it's ready.",
+  36,
+  false,
+];
 const NORMAL_STATUS = {
-  NOT_STARTED: [
-    'Schedule groups coming soon',
-    'Your schedule group for Winter 2026/2027 will be published before teaching starts.',
-    36,
-    false,
-  ],
+  NOT_STARTED: NO_SCHEDULE_YET,
   SCHEDULE_ASSIGNED: [
-    'Your schedule group is assigned',
-    'Your standard Winter 2026/2027 schedule is ready. Your profile shows the latest status.',
+    'Your schedule is ready',
+    'Your standard Winter 2026/2027 schedule is ready. Open My schedule to see your week.',
     50,
     true,
   ],
@@ -123,9 +127,16 @@ const STILL_ADVISING = [
 ];
 const CAN_STILL_SWAP = ['NOT_STARTED', 'SCHEDULE_ASSIGNED', 'SWAP_REQUEST_OPEN'];
 
-function studentRows(student, advisor) {
+// "CS 5 · Group 2" for a schedule built from a schedule group (REQ-30)
+const groupName = (schedule) =>
+  schedule?.template
+    ? `${schedule.template.major} ${schedule.template.semester} · Group ${schedule.template.groupNumber}`
+    : null;
+
+function studentRows(student, advisor, schedule) {
   const profile = student.studentProfile;
   const advising = profile.studentType === STUDENT_TYPES.ADVISING;
+  const group = groupName(schedule);
   const rows = [
     row(
       'Welcome to Advisa',
@@ -173,27 +184,43 @@ function studentRows(student, advisor) {
     );
   }
 
-  const status = (advising ? ADVISING_STATUS : NORMAL_STATUS)[profile.workflowStatus];
+  // Normal Students: the notification follows the real schedule, not only the seeded status
+  const status = advising
+    ? ADVISING_STATUS[profile.workflowStatus]
+    : schedule
+      ? NORMAL_STATUS[profile.workflowStatus]
+      : NO_SCHEDULE_YET;
   if (status) {
     const [title, message, hours, read] = status;
-    rows.push(row(title, message, 'SCHEDULE_STATUS', hours, { link: '/profile', read }));
+    const assigned = !advising && profile.workflowStatus === 'SCHEDULE_ASSIGNED' && group;
+    rows.push(
+      row(
+        title,
+        assigned
+          ? `You are in ${group} for Winter 2026/2027. Open My schedule to see your week.`
+          : message,
+        'SCHEDULE_STATUS',
+        hours,
+        { link: assigned ? '/my-schedule' : '/profile', read },
+      ),
+    );
   }
 
   if (advising && STILL_ADVISING.includes(profile.workflowStatus)) {
     rows.push(
       row(
-        'Advising deadline: 12 Oct',
-        'Your schedule must be finalised by 12 Oct, 23:59. After that, changes go through the coordinator.',
+        'Advising deadline: 30 Nov',
+        'Your schedule must be finalised by 30 Nov, 23:59. After that, changes go through the coordinator.',
         'DEADLINE',
         20,
       ),
     );
   }
-  if (!advising && CAN_STILL_SWAP.includes(profile.workflowStatus)) {
+  if (!advising && schedule && CAN_STILL_SWAP.includes(profile.workflowStatus)) {
     rows.push(
       row(
-        'Swap window open until 15 Oct',
-        'You can request a whole-schedule swap with a student taking the same courses until 15 Oct, 23:59.',
+        'Swap window open until 3 Dec',
+        'You can request a whole-schedule swap with a student taking the same courses until 3 Dec, 23:59.',
         'SWAP_WINDOW',
         30,
       ),
@@ -309,8 +336,8 @@ function advisorRows(advisor, students) {
   if (mine.length) {
     rows.push(
       row(
-        'Advising deadline: 12 Oct',
-        `${mine.length} of your advising students must be finalised by 12 Oct, 23:59.`,
+        'Advising deadline: 30 Nov',
+        `${mine.length} of your advising students must be finalised by 30 Nov, 23:59.`,
         'DEADLINE',
         20,
       ),
@@ -404,7 +431,7 @@ function adminRows(students) {
     ),
     row(
       'Academic term created',
-      'Winter 2026/2027 was created with its advising (12 Oct) and swap (15 Oct) deadlines.',
+      'Winter 2026/2027 was created with its advising (30 Nov) and swap (3 Dec) deadlines.',
       'TERM_SETUP',
       72,
       { link: '/academic-terms', read: true },
@@ -447,15 +474,29 @@ const toDocs = (user, rows) =>
 
 export const notificationsSeeder = {
   name: 'Notifications',
-  async run({ users }) {
-    const { demoStudents: students, advisors, coordinator, admin } = users;
+  async run({ users, term }) {
+    const { advisors, coordinator, admin } = users;
     const advisorById = new Map(advisors.map((a) => [String(a._id), a]));
+    // Read the students back from the database: the schedule seeder runs earlier, adds the
+    // schedule.student1-10 accounts and recomputes workflow statuses when it assigns schedules
+    const students = await User.find({ role: ROLES.STUDENT }).sort({ email: 1 });
+    const schedules = term
+      ? await StudentSchedule.find({ term: term._id }).populate(
+          'template',
+          'major semester groupNumber',
+        )
+      : [];
+    const scheduleOf = new Map(schedules.map((schedule) => [String(schedule.student), schedule]));
 
     const docs = [
       ...students.flatMap((student) =>
         toDocs(
           student,
-          studentRows(student, advisorById.get(String(student.studentProfile.assignedAdvisor))),
+          studentRows(
+            student,
+            advisorById.get(String(student.studentProfile.assignedAdvisor)),
+            scheduleOf.get(String(student._id)),
+          ),
         ),
       ),
       ...advisors.flatMap((advisor) => toDocs(advisor, advisorRows(advisor, students))),

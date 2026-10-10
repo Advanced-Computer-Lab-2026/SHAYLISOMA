@@ -22,12 +22,20 @@ export function parsePagination(query = {}) {
   return { page, limit, skip: (page - 1) * limit };
 }
 
-/** "-updatedAt" -> { updatedAt: -1 }. Only whitelisted fields are allowed. */
+/**
+ * "-updatedAt" -> { updatedAt: -1, _id: -1 }. Only whitelisted fields are allowed.
+ * Always ends with _id: many records share the same createdAt (seeds, imports), and without a
+ * unique tie-breaker MongoDB may return them in a different order per page, so skip/limit
+ * repeats some rows and never shows others.
+ */
 export function parseSort(sort, allowed = [], fallback = { createdAt: -1 }) {
-  if (!sort) return fallback;
-  const desc = sort.startsWith('-');
-  const field = desc ? sort.slice(1) : sort;
-  return allowed.includes(field) ? { [field]: desc ? -1 : 1 } : fallback;
+  let order = fallback;
+  if (sort) {
+    const desc = sort.startsWith('-');
+    const field = desc ? sort.slice(1) : sort;
+    if (allowed.includes(field)) order = { [field]: desc ? -1 : 1 };
+  }
+  return '_id' in order ? order : { ...order, _id: Object.values(order)[0] ?? -1 };
 }
 
 /**

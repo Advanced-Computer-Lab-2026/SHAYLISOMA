@@ -18,9 +18,18 @@ const timeRangeSchema = z
     },
   );
 
-const dayValueSchema = z.enum(values(DAYS));
+const dayValueSchema = z.enum(values(DAYS), 'Choose a day');
 
-const preferenceItemSchema = z.union([
+// REQ-57: 1 is the most important preference
+const PRIORITY_MESSAGE = 'Priority must be a whole number from 1 to 100';
+const prioritySchema = z
+  .number(PRIORITY_MESSAGE)
+  .int(PRIORITY_MESSAGE)
+  .min(1, PRIORITY_MESSAGE)
+  .max(100, PRIORITY_MESSAGE);
+
+// Split on `kind`, so an error names the faulty field (items.2.value) instead of "Invalid input"
+const preferenceItemSchema = z.discriminatedUnion('kind', [
   z.strictObject({
     kind: z.enum([
       PREFERENCE_KINDS.PREFERRED_DAY,
@@ -28,7 +37,7 @@ const preferenceItemSchema = z.union([
       PREFERENCE_KINDS.DAY_OFF,
     ]),
     value: dayValueSchema,
-    priority: z.number().int().min(1).max(100),
+    priority: prioritySchema,
   }),
 
   z.strictObject({
@@ -37,13 +46,13 @@ const preferenceItemSchema = z.union([
       PREFERENCE_KINDS.AVOIDED_TIME,
     ]),
     value: timeRangeSchema,
-    priority: z.number().int().min(1).max(100),
+    priority: prioritySchema,
   }),
 
   z.strictObject({
     kind: z.literal(PREFERENCE_KINDS.PREFERRED_GROUP),
-    value: z.string().regex(/^\d+$/, 'Group number must be a positive integer'),
-    priority: z.number().int().min(1).max(100),
+    value: z.string().regex(/^[1-9]\d*$/, 'Group number must be a whole number of 1 or more'),
+    priority: prioritySchema,
   }),
 ]);
 

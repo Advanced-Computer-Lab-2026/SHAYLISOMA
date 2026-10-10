@@ -1,27 +1,54 @@
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import AddRounded from '@mui/icons-material/AddRounded';
+import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
+import Chip from '@mui/material/Chip';
+import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import DataTable from '../../../components/common/DataTable';
 import PageLayout from '../../../components/layout/PageLayout';
 import { useFetch } from '../../../hooks/useFetch';
+import { useToast } from '../../../hooks/useToast';
 import { formatDateTime } from '../../../utils/format';
 import { academicTermsApi } from '../api';
 import AcademicTermForm from '../components/AcademicTermForm';
 
 const columns = [
-  { field: 'name', headerName: 'Term' },
+  {
+    field: 'name',
+    headerName: 'Term',
+    render: (row) => (
+      <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+        <span>{row.name}</span>
+        {row.isCurrent && <Chip label="Current" color="success" size="small" />}
+      </Stack>
+    ),
+  },
+  // Two dates per column (labelled lines) so the Actions column fits next to them at 1440px
   ...[
-    ['startDate', 'Term start'],
-    ['endDate', 'Term end'],
-    ['teachingStartDate', 'Teaching start'],
-    ['teachingEndDate', 'Teaching end'],
-    ['advisingDeadline', 'Advising deadline'],
-    ['swapDeadline', 'Swap deadline'],
-  ].map(([field, headerName]) => ({
+    ['dates', 'Term dates', [['startDate', 'Start'], ['endDate', 'End']]],
+    ['teaching', 'Teaching', [['teachingStartDate', 'Start'], ['teachingEndDate', 'End']]],
+    ['deadlines', 'Deadlines', [['advisingDeadline', 'Advising'], ['swapDeadline', 'Swap']]],
+  ].map(([field, headerName, dates]) => ({
     field,
     headerName,
-    render: (row) => <Typography variant="mono">{formatDateTime(row[field])}</Typography>,
+    render: (row) => (
+      <Box
+        component="dl"
+        sx={{ m: 0, display: 'grid', gridTemplateColumns: '56px max-content', rowGap: 0.25 }}
+      >
+        {dates.map(([dateField, label]) => (
+          <Fragment key={dateField}>
+            <Typography component="dt" variant="caption" sx={{ color: 'text.secondary' }}>
+              {label}
+            </Typography>
+            <Typography component="dd" variant="mono" sx={{ m: 0, fontSize: 13 }}>
+              {formatDateTime(row[dateField])}
+            </Typography>
+          </Fragment>
+        ))}
+      </Box>
+    ),
   })),
 ];
 
@@ -31,10 +58,26 @@ export default function AcademicTermsPage() {
   const [page, setPage] = useState(1);
   const [isCreating, setIsCreating] = useState(false);
   const [editingTerm, setEditingTerm] = useState(null);
+  const [switchingId, setSwitchingId] = useState(null);
+  const toast = useToast();
   const { data, meta, loading, error, reload } = useFetch(
     () => academicTermsApi.list(page),
     [page],
   );
+
+  async function makeCurrent(term) {
+    setSwitchingId(term._id);
+    try {
+      const { message } = await academicTermsApi.makeCurrent(term._id);
+      toast.success(message);
+      reload();
+    } catch (err) {
+      toast.error(err);
+    } finally {
+      setSwitchingId(null);
+    }
+  }
+
   return (
     <PageLayout
       title="Academic terms"
@@ -53,9 +96,21 @@ export default function AcademicTermsPage() {
             field: 'actions',
             headerName: 'Actions',
             render: (term) => (
-              <Button onClick={() => setEditingTerm(term)} aria-label={`Edit ${term.name}`}>
-                Edit
-              </Button>
+              <Stack direction="row" spacing={1}>
+                <Button size="small" onClick={() => setEditingTerm(term)} aria-label={`Edit ${term.name}`}>
+                  Edit
+                </Button>
+                {!term.isCurrent && (
+                  <Button
+                    size="small"
+                    onClick={() => makeCurrent(term)}
+                    disabled={Boolean(switchingId)}
+                    aria-label={`Make ${term.name} the current term`}
+                  >
+                    Make current
+                  </Button>
+                )}
+              </Stack>
             ),
           },
         ]}

@@ -34,6 +34,16 @@ export function daysWithoutMeetings(meetings) {
   return scheduleDays.filter((day) => !meetings.some((meeting) => meeting.day === day));
 }
 
+// Phone agenda: every teaching day in week order, its meetings sorted by start time.
+export function meetingsByDay(meetings) {
+  return scheduleDays.map((day) => ({
+    day,
+    meetings: meetings
+      .filter((meeting) => meeting.day === day)
+      .sort((a, b) => minutesFromTime(a.startTime) - minutesFromTime(b.startTime)),
+  }));
+}
+
 export function compactTimetable(meetings) {
   const blocks = meetings.map((meeting) => ({
     code: meeting.course?.code,

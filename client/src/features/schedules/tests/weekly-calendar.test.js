@@ -4,6 +4,7 @@ import {
   weeklyMeetings,
   calendarBounds,
   daysWithoutMeetings,
+  meetingsByDay,
   compactTimetable,
   currentCairoDay,
 } from '../scheduleCalendar.js';
@@ -51,6 +52,25 @@ test('The calendar keeps every meeting, course, component, group and room withou
 test('Days off exclude all occupied days in the Saturday to Thursday teaching week', () => {
   assert.deepEqual(daysWithoutMeetings(weeklyMeetings(items)), ['SUN', 'TUE', 'WED']);
   assert.deepEqual(daysWithoutMeetings([]), ['SAT', 'SUN', 'MON', 'TUE', 'WED', 'THU']);
+});
+
+test('The phone agenda lists every teaching day in order with meetings sorted by start time', () => {
+  const meetings = [
+    { day: 'MON', startTime: '13:45', endTime: '15:15' },
+    { day: 'SAT', startTime: '10:00', endTime: '11:30' },
+    { day: 'MON', startTime: '08:15', endTime: '09:45' },
+  ];
+  const agenda = meetingsByDay(meetings);
+  assert.deepEqual(
+    agenda.map((d) => d.day),
+    ['SAT', 'SUN', 'MON', 'TUE', 'WED', 'THU'],
+  );
+  assert.deepEqual(
+    agenda[2].meetings.map((m) => m.startTime),
+    ['08:15', '13:45'],
+  );
+  assert.deepEqual(agenda[1].meetings, []);
+  assert.equal(meetings[0].startTime, '13:45');
 });
 
 test('Nonstandard early and late meetings extend the full calendar without truncating minutes', () => {

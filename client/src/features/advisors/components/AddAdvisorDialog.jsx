@@ -4,14 +4,13 @@ import TextField from '@mui/material/TextField';
 import DetailsCard from '../../../components/common/DetailsCard';
 import FormDialog from '../../../components/common/FormDialog';
 import StatusChip from '../../../components/common/StatusChip';
-import { useToast } from '../../../hooks/useToast';
 import { labelAbove } from '../../../theme/fieldProps';
 import { advisorsApi } from '../api';
 
 // REQ-11: show the name from the existing account before confirming membership.
 // REQ-13: the result message reports email delivery separately from saved membership.
+// Errors and the success message show once (inline / page banner), never as a toast too.
 export default function AddAdvisorDialog({ onClose, onAdded }) {
-  const toast = useToast();
   const [email, setEmail] = useState('');
   const [advisor, setAdvisor] = useState(null);
   const [isSaving, setIsSaving] = useState(false);
@@ -19,10 +18,12 @@ export default function AddAdvisorDialog({ onClose, onAdded }) {
   const [message, setMessage] = useState('');
   const savingRef = useRef(false);
   const isAlreadyAdded = advisor?.advisorProfile?.isInAdvisingSystem === true;
+  // REQ-10: a deactivated account can't join the advising system (the server refuses it too)
+  const isDeactivated = Boolean(advisor) && !isAlreadyAdded && advisor.isActive === false;
 
   async function submit() {
     if (savingRef.current) return;
-    if (isAlreadyAdded) {
+    if (isAlreadyAdded || isDeactivated) {
       onClose();
       return;
     }
@@ -41,13 +42,11 @@ export default function AddAdvisorDialog({ onClose, onAdded }) {
         setAdvisor(data);
       } else {
         const result = await advisorsApi.add(advisor._id);
-        toast.info(result.message);
-        onAdded(result.message);
+        onAdded(result.message); // shown once, in the page banner
       }
     } catch (error) {
       setFieldError(error.fieldErrors?.email ?? '');
       setMessage(error.message);
-      toast.error(error);
       if (error.status === 409) {
         // Another Coordinator may have added the advisor after our lookup.
         setAdvisor(null);
@@ -63,7 +62,9 @@ export default function AddAdvisorDialog({ onClose, onAdded }) {
       open
       title="Add advisor"
       description="Enter an existing advisor’s GUC email, then confirm their name before adding them."
-      submitLabel={isAlreadyAdded ? 'Close' : advisor ? 'Add advisor' : 'Find advisor'}
+      submitLabel={
+        isAlreadyAdded || isDeactivated ? 'Close' : advisor ? 'Add advisor' : 'Find advisor'
+      }
       loading={isSaving}
       onSubmit={submit}
       onClose={onClose}
@@ -102,6 +103,12 @@ export default function AddAdvisorDialog({ onClose, onAdded }) {
       )}
       {isAlreadyAdded && (
         <Alert severity="info">This advisor is already in the advising system.</Alert>
+      )}
+      {isDeactivated && (
+        <Alert severity="warning">
+          This advisor account is deactivated, so it can&apos;t be added to the advising system. An
+          administrator must reactivate it first.
+        </Alert>
       )}
     </FormDialog>
   );

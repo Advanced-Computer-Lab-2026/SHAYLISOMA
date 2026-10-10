@@ -7,7 +7,7 @@ export async function create(req, res) {
 }
 
 export async function list(req, res) {
-  res.json(await courseOfferingService.listOfferings(req.query));
+  res.json(await courseOfferingService.listOfferings(req.valid.query));
 }
 
 export async function get(req, res) {

@@ -1,6 +1,15 @@
 import { AppError } from '../utils/AppError.js';
 import { SLOT_TYPES } from '../constants/enums.js';
 
+const DAY_NAMES = {
+  SAT: 'Saturday',
+  SUN: 'Sunday',
+  MON: 'Monday',
+  TUE: 'Tuesday',
+  WED: 'Wednesday',
+  THU: 'Thursday',
+};
+
 const HOURS = {
   [SLOT_TYPES.LECTURE]: 'lectureHours',
   [SLOT_TYPES.TUTORIAL]: 'tutorialHours',
@@ -49,15 +58,14 @@ export function validateScheduleSlots(
     for (const meeting of slot.meetings) {
       if (meeting.startTime >= meeting.endTime)
         throw new AppError(409, 'A meeting has invalid times');
-      if (
-        meetings.some(
-          (m) =>
-            m.day === meeting.day && m.startTime < meeting.endTime && meeting.startTime < m.endTime,
-        )
-      ) {
-        throw new AppError(409, `Timetable clash on ${meeting.day} at ${meeting.startTime}`);
-      }
-      meetings.push(meeting);
+      const other = meetings.find(
+        (m) =>
+          m.meeting.day === meeting.day &&
+          m.meeting.startTime < meeting.endTime &&
+          meeting.startTime < m.meeting.endTime,
+      );
+      if (other) throw new AppError(409, clashMessage(slot, meeting, other));
+      meetings.push({ slot, meeting });
     }
   }
   if (complete) {
@@ -76,6 +84,21 @@ export function validateScheduleSlots(
     }
   }
   return slots;
+}
+
+function slotLabel(slot) {
+  return `${slot.course.code} ${slot.type.toLowerCase()} ${slot.groupNumber ?? ''}`.trim();
+}
+
+// Names both groups and the day in words so the Coordinator/Advisor knows which one to change.
+function clashMessage(slot, meeting, other) {
+  const day = DAY_NAMES[meeting.day] ?? meeting.day;
+  // The clash starts when the later of the two meetings starts.
+  const at =
+    meeting.startTime > other.meeting.startTime ? meeting.startTime : other.meeting.startTime;
+  if (other.slot === slot)
+    return `${slotLabel(slot)} has two meetings that overlap on ${day} at ${at}`;
+  return `${slotLabel(slot)} clashes with ${slotLabel(other.slot)} on ${day} at ${at}`;
 }
 
 export function scheduleItems(slots) {

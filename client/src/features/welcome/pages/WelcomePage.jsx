@@ -9,6 +9,7 @@ import useMediaQuery from '@mui/material/useMediaQuery';
 import { useState } from 'react';
 import GlassBackdrop from '../../../components/layout/GlassBackdrop';
 import { useFetch } from '../../../hooks/useFetch';
+import { layout } from '../../../theme/tokens';
 import { welcomeApi } from '../api';
 import FeatureGrid from '../components/FeatureGrid';
 import HelpSection from '../components/HelpSection';
@@ -45,7 +46,7 @@ export default function WelcomePage() {
     <Box
       sx={{
         position: 'relative',
-        minHeight: '100dvh',
+        minHeight: layout.screenHeight,
         fontSize: 14,
         lineHeight: 1.45,
         letterSpacing: '-0.01em',
@@ -56,7 +57,7 @@ export default function WelcomePage() {
         sx={{
           position: 'relative',
           zIndex: 1,
-          minHeight: '100dvh',
+          minHeight: layout.screenHeight, // zoom-aware full height (theme/uiZoom.js)
           display: 'flex',
           flexDirection: 'column',
         }}

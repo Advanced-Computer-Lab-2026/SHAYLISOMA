@@ -64,7 +64,15 @@ export async function assignTemplate({ studentId, templateId }) {
           { $inc: { assignedCount: 1 } },
           { returnDocument: 'after', session },
         );
-        if (!seat) throw new AppError(409, 'This group has a full slot. Choose another group');
+        if (!seat) {
+          const full = await Slot.findById(id).populate('course', 'code').session(session);
+          throw new AppError(
+            409,
+            full
+              ? `${full.course?.code ?? 'A course'} ${full.type.toLowerCase()} group ${full.groupNumber} is full. Choose another group`
+              : 'This group has a full slot. Choose another group',
+          );
+        }
       }
       const record = {
         student: studentId,

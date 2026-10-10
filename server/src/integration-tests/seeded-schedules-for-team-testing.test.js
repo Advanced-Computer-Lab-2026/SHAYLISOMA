@@ -75,7 +75,12 @@ test('Seeded schedules are ready for the whole team', databaseOptions, async (t)
         cohort.students += 1;
         cohort.groups.add(schedule.template.groupNumber);
         assert.equal(profile.studentType, 'NORMAL');
-        assert.equal(profile.workflowStatus, 'SCHEDULE_ASSIGNED');
+        // REQ-6: a seeded Swap status also comes after an assigned schedule
+        assert.ok(
+          profile.workflowStatus === 'SCHEDULE_ASSIGNED' ||
+            profile.workflowStatus.startsWith('SWAP_'),
+          profile.workflowStatus,
+        );
         assert.ok(schedule.processedAt);
       }
       assert.ok(

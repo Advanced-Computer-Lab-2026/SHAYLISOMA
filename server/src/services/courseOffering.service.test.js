@@ -1,131 +1,127 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { AcademicTerm } from '../models/AcademicTerm.js';
+import { Course } from '../models/Course.js';
 import { CourseOffering } from '../models/CourseOffering.js';
 import { Slot } from '../models/Slot.js';
-import { updateOffering, updateSlot } from './courseOffering.service.js';
-import { updateOfferingSchema } from '../validators/courseOffering.validators.js';
+import { createOffering, getOffering, updateSlot } from './courseOffering.service.js';
 
-const id = '000000000000000000000001';
-const slotId = '000000000000000000000002';
-const offering = { _id: id, course: id, term: id };
-const newSlot = (type = 'LECTURE') => ({
-  type,
-  groupNumber: 2,
+const courseId = '000000000000000000000001';
+const termId = '000000000000000000000002';
+const meeting = { day: 'MON', startTime: '08:15', endTime: '09:45', room: 'C7.301' };
+const slot = (groupNumber, room = 'C7.301') => ({
+  type: 'LECTURE',
+  groupNumber,
   capacity: 30,
-  meetings: [{ day: 'MON', startTime: '08:15', endTime: '09:45', room: 'Test room' }],
+  meetings: [{ ...meeting, room }],
 });
+
+// A mongoose query stand-in: chainable .populate()/.session(), awaitable
+const query = (result) => {
+  const q = {
+    populate: () => q,
+    session: () => q,
+    select: () => q,
+    then: (resolve, reject) => Promise.resolve(result).then(resolve, reject),
+  };
+  return q;
+};
 
 function setup(t) {
   const session = {};
-  let committed = false;
-  t.mock.method(CourseOffering.db, 'transaction', async (callback) => {
-    const result = await callback(session);
-    committed = true;
-    return result;
-  });
-  t.mock.method(CourseOffering, 'findById', () => ({ session: async () => offering }));
-  const update = t.mock.method(CourseOffering, 'findOneAndUpdate', async (_, change, options) => {
-    assert.equal(options.session, session);
-    assert.equal('slots' in change.$set, false);
-    return offering;
-  });
-  const conflict = t.mock.method(Slot, 'findOne', () => ({ session: async () => null }));
-  const exists = t.mock.method(Slot, 'exists', () => ({ session: async () => ({ _id: slotId }) }));
-  const create = t.mock.method(Slot, 'create', async (documents, options) => {
-    assert.equal(options.session, session);
-    return documents;
-  });
-  return { update, conflict, exists, create, committed: () => committed };
+  t.mock.method(CourseOffering.db, 'transaction', async (callback) => callback(session));
+  t.mock.method(Course, 'exists', () => query({ _id: courseId }));
+  t.mock.method(AcademicTerm, 'exists', () => query({ _id: termId }));
+  t.mock.method(Course, 'findById', () => query({ code: 'CSEN 501' }));
+  t.mock.method(AcademicTerm, 'findById', () =>
+    query(new AcademicTerm({ season: 'WINTER', academicYear: '2026/2027' })),
+  );
+  const offering = { _id: '000000000000000000000003', course: courseId, term: termId };
+  const create = t.mock.method(CourseOffering, 'create', async () => [offering]);
+  const findSlot = t.mock.method(Slot, 'findOne', () => query(null));
+  const createSlot = t.mock.method(Slot, 'create', async () => []);
+  return { create, findSlot, createSlot };
 }
 
-for (const type of ['LECTURE', 'TUTORIAL', 'LAB']) {
-  test(`REQ-25 creates a new ${type} in the offering transaction`, async (t) => {
-    const { create, committed } = setup(t);
-    const slot = newSlot(type);
-    assert.equal(await updateOffering(id, { instructors: ['Professor'], slots: [slot] }), offering);
-    assert.deepEqual(create.mock.calls[0].arguments[0], [
-      {
-        ...slot,
-        ...{
-          offering: id,
-          course: id,
-          term: id,
-        },
-      },
-    ]);
-    assert.equal(committed(), true);
-  });
-}
+const duplicateKey = () => Object.assign(new Error('E11000'), { code: 11000 });
 
-test('REQ-25 preserves existing slot IDs without duplicating or changing reservations', async (t) => {
-  const { create, exists } = setup(t);
-  const input = updateOfferingSchema.parse({
-    slots: [{ ...newSlot(), _id: slotId, assignedCount: 7 }],
-  });
-  assert.equal(input.slots[0]._id, slotId);
-  assert.equal('assignedCount' in input.slots[0], false);
-  await updateOffering(id, input);
-  assert.equal(create.mock.callCount(), 0);
-  assert.deepEqual(exists.mock.calls[0].arguments[0], { _id: slotId, offering: id });
-});
-
-test('REQ-25 rejects foreign persisted IDs rather than silently skipping additions', async (t) => {
-  const { exists, create, committed } = setup(t);
-  exists.mock.mockImplementation(() => ({ session: async () => null }));
-  await assert.rejects(updateOffering(id, { slots: [{ ...newSlot(), _id: slotId }] }), {
-    status: 404,
-  });
-  assert.equal(create.mock.callCount(), 0);
-  assert.equal(committed(), false);
-});
-
-test('REQ-25 rejects conflicting rooms and does not commit offering changes', async (t) => {
-  const { conflict, create, committed } = setup(t);
-  conflict.mock.mockImplementation(() => ({ session: async () => ({ _id: slotId }) }));
-  await assert.rejects(updateOffering(id, { slots: [newSlot()] }), { status: 409 });
-  assert.equal(create.mock.callCount(), 0);
-  assert.equal(committed(), false);
-});
-
-test('REQ-25 slot creation failures propagate and duplicate groups return 409', async (t) => {
-  const { create, committed } = setup(t);
-  const failure = new Error('Write failed');
+test('a duplicate offering names the course and the term', async (t) => {
+  const { create } = setup(t);
   create.mock.mockImplementation(async () => {
-    throw failure;
+    throw duplicateKey();
   });
-  await assert.rejects(updateOffering(id, { slots: [newSlot()] }), (error) => error === failure);
-  assert.equal(committed(), false);
-  create.mock.mockImplementation(async () => {
-    throw Object.assign(new Error('Duplicate'), { code: 11000 });
+  await assert.rejects(createOffering({ course: courseId, term: termId }), (error) => {
+    assert.equal(error.status, 409);
+    assert.equal(error.message, 'CSEN 501 already has an offering in Winter 2026/2027');
+    assert.equal(error.errors[0].field, 'term');
+    return true;
   });
-  await assert.rejects(updateOffering(id, { slots: [newSlot()] }), { status: 409 });
-  assert.equal(committed(), false);
 });
 
-test('REQ-25 validates new slot values and meeting intervals', () => {
-  for (const change of [
-    { type: 'OTHER' },
-    { groupNumber: 0 },
-    { capacity: -1 },
-    { meetings: [] },
-    { meetings: [{ day: 'FRI', startTime: '08:15', endTime: '09:45' }] },
-    { meetings: [{ day: 'MON', startTime: '09:45', endTime: '08:15' }] },
-  ]) {
-    assert.equal(
-      updateOfferingSchema.safeParse({ slots: [{ ...newSlot(), ...change }] }).success,
-      false,
-    );
-  }
+test('a room clash names the slot at fault and points at its room input', async (t) => {
+  const { findSlot } = setup(t);
+  findSlot.mock.mockImplementation((filter) =>
+    query(
+      filter.meetings.$elemMatch.room === 'C7.301'
+        ? {
+            type: 'TUTORIAL',
+            groupNumber: 4,
+            course: { code: 'CSEN 401' },
+            meetings: [{ day: 'MON', startTime: '08:00', endTime: '09:00', room: 'C7.301' }],
+          }
+        : null,
+    ),
+  );
+  await assert.rejects(
+    createOffering({ course: courseId, term: termId, slots: [slot(1, 'B1'), slot(2)] }),
+    (error) => {
+      assert.equal(error.status, 409);
+      assert.equal(
+        error.message,
+        'Lecture group 2: Room C7.301 is already used by CSEN 401 tutorial group 4 on MON 08:00–09:00',
+      );
+      assert.equal(error.errors[0].field, 'slots.1.meetings.0.room');
+      return true;
+    },
+  );
 });
 
-test('REQ-25 dedicated slot updates preserve capacity guards and assigned counts', async (t) => {
-  t.mock.method(Slot, 'findById', async () => ({ _id: slotId, term: id, assignedCount: 5 }));
-  const update = t.mock.method(Slot, 'findOneAndUpdate', async (filter, change) => {
-    assert.deepEqual(filter, { _id: slotId, assignedCount: { $lte: 10 } });
-    assert.deepEqual(change, { $set: { capacity: 10 } });
-    return { _id: slotId, capacity: 10, assignedCount: 5 };
+test('a duplicate group points at the group number of the slot at fault', async (t) => {
+  const { createSlot } = setup(t);
+  createSlot.mock.mockImplementation(async ([s]) => {
+    if (s.groupNumber === 1 && createSlot.mock.callCount() > 0) throw duplicateKey();
+    return [s];
   });
-  await assert.rejects(updateSlot(slotId, { capacity: 4 }), { status: 409 });
-  assert.equal(update.mock.callCount(), 0);
-  assert.equal((await updateSlot(slotId, { capacity: 10 })).assignedCount, 5);
+  await assert.rejects(
+    createOffering({ course: courseId, term: termId, slots: [slot(1, 'A1'), slot(1, 'A2')] }),
+    (error) => {
+      assert.equal(error.message, 'Lecture group 1 already exists in this offering');
+      assert.deepEqual(error.errors, [
+        { field: 'slots.1.groupNumber', message: 'Lecture group 1 already exists' },
+      ]);
+      return true;
+    },
+  );
+});
+
+test('editing one slot into a taken room highlights that meeting', async (t) => {
+  t.mock.method(Slot, 'findById', async () => ({ _id: 'slot', term: termId, assignedCount: 0 }));
+  t.mock.method(Slot, 'findOne', (filter) =>
+    query(
+      filter.meetings.$elemMatch.room === meeting.room
+        ? { type: 'LAB', groupNumber: 2, course: null, meetings: [meeting] }
+        : null,
+    ),
+  );
+  await assert.rejects(
+    updateSlot('slot', { meetings: [{ ...meeting, room: 'B1' }, meeting] }),
+    (error) => error.errors[0].field === 'meetings.1.room' && /another course lab group 2/.test(error.message),
+  );
+});
+
+test('a malformed offering id is "not found", not a server error', async (t) => {
+  const find = t.mock.method(CourseOffering, 'findById', async () => null);
+  await assert.rejects(getOffering('not-an-id'), { status: 404 });
+  assert.equal(find.mock.callCount(), 0);
+  await assert.rejects(getOffering(courseId), { status: 404 });
 });

@@ -69,3 +69,16 @@ test('partial updates accept one date but reject empty and protected fields', ()
     assert.equal(updateAcademicTermSchema.safeParse(change).success, false);
   }
 });
+
+test('REQ-16 academic year is two consecutive years and teaching stays inside the term', () => {
+  for (const academicYear of ['2027/2026', '2026/2030', '2026/2026']) {
+    const result = createAcademicTermSchema.safeParse({ ...input, academicYear });
+    assert.equal(result.success, false);
+    assert.ok(result.error.issues.some((issue) => issue.path[0] === 'academicYear'));
+  }
+  const early = createAcademicTermSchema.safeParse({
+    ...input,
+    teachingStartDate: '2020-01-01T08:00:00+02:00',
+  });
+  assert.ok(early.error.issues.some((issue) => issue.path[0] === 'teachingStartDate'));
+});

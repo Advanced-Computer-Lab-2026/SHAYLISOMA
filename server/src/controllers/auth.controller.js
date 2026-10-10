@@ -1,4 +1,5 @@
 import { env } from '../config/env.js';
+import { readSessionToken } from '../middleware/auth.js';
 import * as authService from '../services/auth.service.js';
 import { clearAuthCookie, setAuthCookie, signToken } from '../utils/token.js';
 
@@ -12,8 +13,9 @@ export async function login(req, res) {
   res.json({ data: { user, ...tabSession }, message: `Welcome back, ${user.firstName}` });
 }
 
-// REQ-3
-export function logout(_req, res) {
+// REQ-3: the token stops working on the server too, so a copy of it can't be reused
+export async function logout(req, res) {
+  await authService.logout(readSessionToken(req));
   clearAuthCookie(res);
   res.json({ data: null, message: 'You have been logged out' });
 }

@@ -26,4 +26,7 @@ router.patch(
   controller.updateAcademicTerm,
 );
 
+// REQ-16/17: make this the current term (its deadlines then apply)
+router.patch('/:id/current', validate(idParamsSchema, 'params'), controller.setCurrentAcademicTerm);
+
 export default router;
