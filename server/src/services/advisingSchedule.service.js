@@ -352,6 +352,11 @@ export async function getAdvisingScheduleOptions(studentId, viewer) {
     term,
     slots,
     mandatoryCourses,
+    // REQ-59: the credit-hour limit the draft must stay within (null before semester 3)
+    creditHourAllowance: creditHourAllowance(
+      student.studentProfile.currentSemester,
+      student.studentProfile.academicStanding === ACADEMIC_STANDING.PROBATION,
+    ),
   };
 }
 

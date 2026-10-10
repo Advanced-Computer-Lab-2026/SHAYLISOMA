@@ -72,6 +72,7 @@ function validate(formData, { isEditing, existingSlots }) {
       else if (m.startTime && m.endTime <= m.startTime) {
         errors[`${path}.endTime`] = 'End time must be later than start time';
       }
+      if (!m.room?.trim()) errors[`${path}.room`] = 'Enter a room'; // every group records its room (REQ-22)
     });
   });
   return errors;
@@ -404,7 +405,8 @@ export default function OfferingForm({
             select
             fullWidth
             value={formData.isPublished}
-            onChange={(e) => handleInputChange('isPublished', e.target.value === 'true')}
+            // the menu values are booleans; a select may also hand back their string form
+            onChange={(e) => handleInputChange('isPublished', e.target.value === true || e.target.value === 'true')}
           >
             <MenuItem value={true}>Published</MenuItem>
             <MenuItem value={false}>Draft</MenuItem>

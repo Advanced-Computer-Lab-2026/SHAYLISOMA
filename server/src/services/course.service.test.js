@@ -6,6 +6,7 @@ import {
   getCourse,
   listCourses,
   prerequisiteErrors,
+  prerequisiteLoops,
   updateCourse,
 } from './course.service.js';
 
@@ -128,6 +129,7 @@ test('database failures are propagated rather than reported as successful creati
 
 test('REQ-18/128 prerequisites must exist in the catalogue or the same file, and never be the course itself', async (t) => {
   t.mock.method(Course, 'distinct', () => ({ session: async () => ['CSEN 102'] }));
+  t.mock.method(Course, 'find', () => ({ select: () => ({ session: () => ({ lean: async () => [] }) }) }));
   assert.deepEqual(
     await prerequisiteErrors([
       { code: 'CSEN 301', prerequisites: ['CSEN 102', 'CSEN 202'] }, // CSEN 202 is in the file
@@ -141,5 +143,28 @@ test('REQ-18/128 prerequisites must exist in the catalogue or the same file, and
   assert.deepEqual(
     errors.map((error) => error.message),
     ['CSEN 999 cannot be its own prerequisite', 'XXXX 1 is not in the course catalogue'],
+  );
+});
+
+test('REQ-18/128 prerequisites may not loop back to the course', () => {
+  assert.deepEqual(
+    prerequisiteLoops([
+      { code: 'CSEN 1970', prerequisites: ['CSEN 1971'] },
+      { code: 'CSEN 1971', prerequisites: ['CSEN 1970'] },
+    ]).map((error) => error.message),
+    [
+      "Prerequisites can't loop: CSEN 1970 → CSEN 1971 → CSEN 1970",
+      "Prerequisites can't loop: CSEN 1971 → CSEN 1970 → CSEN 1971",
+    ],
+  );
+  // through the catalogue: new A needs B, and B already needs A
+  assert.equal(
+    prerequisiteLoops([{ code: 'A', prerequisites: ['B'] }], [{ code: 'B', prerequisites: ['A'] }])
+      .length,
+    1,
+  );
+  assert.deepEqual(
+    prerequisiteLoops([{ code: 'CSEN 301', prerequisites: ['CSEN 202'] }], [{ code: 'CSEN 202', prerequisites: ['CSEN 102'] }]),
+    [],
   );
 });

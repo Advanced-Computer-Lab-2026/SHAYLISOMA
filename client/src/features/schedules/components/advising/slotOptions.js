@@ -5,7 +5,10 @@ const ORDER = { LECTURE: 1, TUTORIAL: 2, LAB: 3 };
 
 export const componentOrder = (type) => ORDER[type] ?? 99;
 
-/** Seats still free; drafts don't hold seats, so this is capacity minus assigned students. */
+/**
+ * Seats still free: capacity minus the seats taken (students' schedules and saved drafts).
+ * The page passes the student's own held seats already subtracted.
+ */
 export function seatsLeft(slot) {
   return Math.max(0, Number(slot.capacity ?? 0) - Number(slot.assignedCount ?? 0));
 }

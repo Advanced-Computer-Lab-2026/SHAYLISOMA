@@ -52,8 +52,11 @@ export default function AcademicTermForm({ term, onClose, onSaved }) {
   async function submit() {
     const fieldErrors = {};
     const input = { ...values };
+    const [firstYear, secondYear] = values.academicYear.trim().split('/').map(Number);
     if (!/^\d{4}\/\d{4}$/.test(values.academicYear.trim())) {
       fieldErrors.academicYear = 'Use an academic year like 2026/2027';
+    } else if (secondYear !== firstYear + 1) {
+      fieldErrors.academicYear = 'Use two consecutive years, like 2026/2027';
     }
     for (const [field] of dateFields) {
       if (!values[field]) {

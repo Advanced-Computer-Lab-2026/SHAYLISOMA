@@ -8,6 +8,7 @@ import TablePagination from '@mui/material/TablePagination';
 import TableRow from '@mui/material/TableRow';
 // (TableRow is used for the header; body rows are MotionTableRow)
 import TableSortLabel from '@mui/material/TableSortLabel';
+import Typography from '@mui/material/Typography';
 import { useEffect, useState } from 'react';
 import { MotionTableRow, STAGGER_LIMIT, duration, ease } from '../../motion';
 import EmptyState from './EmptyState';
@@ -111,6 +112,12 @@ export default function DataTable({
 
   return (
     <Card sx={{ opacity: loading ? 0.6 : 1, transition: 'opacity 150ms' }} aria-busy={loading}>
+      <Typography
+        variant="caption"
+        sx={{ display: { xs: 'block', md: 'none' }, color: 'text.secondary', px: 2, pt: 1 }}
+      >
+        Swipe the table sideways to see every column.
+      </Typography>
       <TableContainer>
         <Table>
           <TableHead>

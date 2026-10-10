@@ -98,6 +98,7 @@ test('row errors are plain sentences that name the row, not validator text', () 
 test('unknown and self prerequisites are reported by row number', async (t) => {
   // Only CSEN 102 is in the catalogue
   t.mock.method(Course, 'distinct', () => ({ session: async () => ['CSEN 102'] }));
+  t.mock.method(Course, 'find', () => ({ select: () => ({ session: () => ({ lean: async () => [] }) }) }));
   const transaction = t.mock.method(Course.db, 'transaction', async () => {});
   await assert.rejects(
     importCourses(file(row.replace('CSEN 202', 'CSEN 301'), row.replace('CSEN 301', 'CSEN 302'))),
@@ -126,6 +127,7 @@ test('one invalid row prevents the transaction and every database write', async 
 test('all normalized code upserts share one session and report created/updated counts', async (t) => {
   // The row's prerequisites are courses already in the catalogue
   t.mock.method(Course, 'distinct', (_field, { code }) => ({ session: async () => code.$in }));
+  t.mock.method(Course, 'find', () => ({ select: () => ({ session: () => ({ lean: async () => [] }) }) }));
   const session = {};
   t.mock.method(Course.db, 'transaction', async (callback) => callback(session));
   const write = t.mock.method(Course, 'bulkWrite', async () => ({
@@ -153,6 +155,7 @@ test('all normalized code upserts share one session and report created/updated c
 test('a failed bulk write rejects the transaction; duplicate races return 409', async (t) => {
   // The row's prerequisites are courses already in the catalogue
   t.mock.method(Course, 'distinct', (_field, { code }) => ({ session: async () => code.$in }));
+  t.mock.method(Course, 'find', () => ({ select: () => ({ session: () => ({ lean: async () => [] }) }) }));
   let rejected = false;
   t.mock.method(Course.db, 'transaction', async (callback) => {
     try {

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import {
+  Alert,
   Box,
   TextField,
   MenuItem,
@@ -34,6 +35,8 @@ export default function SlotForm({
   }));
 
   const [fieldErrors, setFieldErrors] = useState({});
+  // A server refusal that belongs to no single field (e.g. a schedule it would break)
+  const [formError, setFormError] = useState('');
 
   const handleInputChange = (field, value) => {
     setFormData(prev => ({ ...prev, [field]: value }));
@@ -90,18 +93,20 @@ export default function SlotForm({
     const errors = {};
     const isWholeNumber = (value) => value !== '' && Number.isInteger(Number(value));
     if (!isWholeNumber(formData.groupNumber) || Number(formData.groupNumber) < 1) {
-      errors.groupNumber = 'Group number must be 1 or more';
+      errors.groupNumber = 'Use a whole number, 1 or more';
     }
     if (!isWholeNumber(formData.capacity)) errors.capacity = 'Enter a whole number';
     else if (Number(formData.capacity) < 0) errors.capacity = 'Capacity cannot be negative';
     if (!formData.meetings?.length) errors.meetings = 'Add at least one meeting';
     formData.meetings?.forEach((m, i) => {
-      if (!m.day) errors[`meetings.${i}.day`] = 'Day is required';
-      if (!m.startTime) errors[`meetings.${i}.startTime`] = 'Start time is required';
-      if (!m.endTime) errors[`meetings.${i}.endTime`] = 'End time is required';
+      // same wording as the offering form; every group records its room (REQ-22)
+      if (!m.day) errors[`meetings.${i}.day`] = 'Select a day';
+      if (!m.startTime) errors[`meetings.${i}.startTime`] = 'Enter a start time';
+      if (!m.endTime) errors[`meetings.${i}.endTime`] = 'Enter an end time';
       if (m.startTime && m.endTime && m.startTime >= m.endTime) {
-        errors[`meetings.${i}.endTime`] = 'End time must be after start time';
+        errors[`meetings.${i}.endTime`] = 'End time must be later than start time';
       }
+      if (!m.room?.trim()) errors[`meetings.${i}.room`] = 'Enter a room';
     });
 
     if (Object.keys(errors).length > 0) {
@@ -131,11 +136,20 @@ export default function SlotForm({
       return;
     }
 
+    setFormError('');
     try {
       await onSubmit(payload);
       onClose();
     } catch (error) {
-      setFieldErrors(error.fieldErrors || {});
+      const fields = { ...(error.fieldErrors || {}) };
+      // Point the server's capacity / group refusals at their inputs; anything else (a
+      // schedule the change would break, a duplicate group) shows at the top of the dialog
+      if (!Object.keys(fields).length) {
+        if (/capacity/i.test(error.message)) fields.capacity = error.message;
+        else if (/group number|already exists/i.test(error.message)) fields.groupNumber = error.message;
+        else setFormError(error.message);
+      }
+      setFieldErrors(fields);
     }
   };
 
@@ -147,8 +161,10 @@ export default function SlotForm({
       loading={loading}
       title="Edit slot"
       submitLabel="Save changes"
+      maxWidth="md" // same width as the offering form, so the time inputs aren't cut off
     >
       <Stack spacing={3}>
+        {formError && <Alert severity="error">{formError}</Alert>}
         <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 2, alignItems: 'start' }}>
           <TextField
             label="Group #"

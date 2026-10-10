@@ -109,8 +109,9 @@ export const scheduleTemplatesSeeder = {
     // Read-only fixtures for REQ-31; draft editing and review actions remain Sprint 2.
     // Complete drafts are built by the advising rules themselves (mandatory courses first, then
     // the semester's courses within prerequisites, clashes, seats and the credit limit), so an
-    // advisor can open and re-save any of them (REQ-58/61). Hidden drafts (Draft / Reopened)
-    // stay deliberately incomplete: one slot, never shown to the student (REQ-31).
+    // advisor can open and re-save any of them (REQ-58/61). A Draft stays deliberately
+    // incomplete (one slot, the advisor is still building it); Draft and Reopened are both hidden
+    // from the student (REQ-31).
     const advising = await User.find({
       role: ROLES.STUDENT,
       'studentProfile.studentType': STUDENT_TYPES.ADVISING,
@@ -119,12 +120,9 @@ export const scheduleTemplatesSeeder = {
     for (const student of advising) {
       const profile = student.studentProfile;
       if (profile.workflowStatus === ADVISING_WORKFLOW_STATUSES.NOT_STARTED) continue;
-      const hidden = [
-        ADVISING_WORKFLOW_STATUSES.DRAFT,
-        ADVISING_WORKFLOW_STATUSES.REOPENED,
-      ].includes(profile.workflowStatus);
+      const inProgress = profile.workflowStatus === ADVISING_WORKFLOW_STATUSES.DRAFT;
       const proposal = await proposeAdvisingSlots(student._id);
-      const selected = hidden ? proposal.slice(0, 1) : proposal;
+      const selected = inProgress ? proposal.slice(0, 1) : proposal;
       if (!selected.length) continue;
       await StudentSchedule.db.transaction(async (session) => {
         for (const slot of selected) {

@@ -319,14 +319,28 @@ export async function updateSlot(slotId, input) {
   await assertSchedulesStayValid(slot, input);
 
   // REQ-25 / REQ-30: recheck reserved seats atomically; assignment may finish after our read.
-  const updated = await Slot.findOneAndUpdate(
-    {
-      _id: slotId,
-      ...(input.capacity !== undefined && { assignedCount: { $lte: input.capacity } }),
-    },
-    { $set: input },
-    { returnDocument: 'after', runValidators: true },
-  );
+  let updated;
+  try {
+    updated = await Slot.findOneAndUpdate(
+      {
+        _id: slotId,
+        ...(input.capacity !== undefined && { assignedCount: { $lte: input.capacity } }),
+      },
+      { $set: input },
+      { returnDocument: 'after', runValidators: true },
+    );
+  } catch (error) {
+    if (error.code === 11000) {
+      const type = (input.type ?? slot.type).toLowerCase();
+      throw new AppError(409, 'Please fix the highlighted fields', [
+        {
+          field: 'groupNumber',
+          message: `${type[0].toUpperCase()}${type.slice(1)} group ${input.groupNumber} already exists in this offering`,
+        },
+      ]);
+    }
+    throw error;
+  }
   if (!updated) {
     throw new AppError(409, 'This slot changed. Reload before changing its capacity');
   }

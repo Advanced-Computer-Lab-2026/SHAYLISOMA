@@ -47,8 +47,8 @@ export default function AdvisorStudentDetailsPage() {
     { label: 'Student details' },
   ]}
   actions={
-  // wraps on phones instead of making the page scroll sideways
-  <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap' }}>
+  // wraps on phones instead of making the page scroll sideways; none for an unknown student
+  student && <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap' }}>
     <Button
       variant="contained"
       component={RouterLink}

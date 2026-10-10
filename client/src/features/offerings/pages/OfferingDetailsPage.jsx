@@ -125,9 +125,7 @@ export default function OfferingDetailsPage() {
       await offeringsApi.updateSlot(slotId, payload);
       toast.success('Slot updated');
       reload();
-    } catch (e) {
-      toast.error(e);
-      throw e;
+      // a refusal propagates to the slot form, which shows it by the field or at its top
     } finally {
       setSaving(false);
     }
@@ -205,17 +203,17 @@ export default function OfferingDetailsPage() {
     >
       <Stack spacing={3}>
         <DetailsCard
-          title="General Information"
+          title="General information"
           items={[
             { label: 'Course', value: courseLabel || '—' },
             { label: 'Term', value: termInfo?.name || '—' },
             { label: 'Instructors', value: offering.instructors?.join(', ') || '—' },
             {
-              label: 'Eligible Groups',
+              label: 'Eligible groups',
               value: offering.eligibleGroups?.map(g => `${g.major} S${g.semester}`).join(', ') || '—',
             },
             {
-              label: 'Publication Status',
+              label: 'Publication status',
               value: (
                 <Stack direction="row" spacing={2} sx={{ alignItems: 'center' }}>
                   <StatusChip

@@ -122,6 +122,10 @@ function parseRows(buffer) {
       input[column] = input[column] ? input[column].split(';').map((value) => value.trim()) : [];
       raw[column] = input[column];
     }
+    // "core", "winter" and "cs" mean the same as CORE, WINTER and CS (codes are normalised too)
+    if (typeof input.type === 'string') input.type = input.type.trim().toUpperCase();
+    input.majors = input.majors.map((value) => value.toUpperCase());
+    input.offeringSeasons = input.offeringSeasons.map((value) => value.toUpperCase());
     const result = createCourseSchema.safeParse(input);
     if (!result.success) {
       for (const issue of result.error.issues)

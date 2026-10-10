@@ -384,6 +384,13 @@ export function createTranscriptPdf(data) {
   const student = data.student ?? {};
 
   addPageHeader(doc, student);
+  if (data.academicYear) {
+    // REQ-55/56: a one-year transcript says which year it is
+    doc.setFontSize(9);
+    doc.setFont('helvetica', 'bold');
+    doc.text(`Academic year: ${data.academicYear}`, 196, 24, { align: 'right' });
+    doc.setFont('helvetica', 'normal');
+  }
 
   let currentY = 50;
 

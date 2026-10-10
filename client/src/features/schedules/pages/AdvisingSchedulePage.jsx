@@ -60,6 +60,7 @@ export default function AdvisingSchedulePage() {
   const [data, setData] = useState(null);
   const [options, setOptions] = useState([]);
   const [mandatoryCourses, setMandatoryCourses] = useState([]);
+  const [allowance, setAllowance] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
@@ -84,6 +85,7 @@ export default function AdvisingSchedulePage() {
       setData(scheduleResponse.data);
       setOptions(optionsResponse.data?.slots ?? []);
       setMandatoryCourses(optionsResponse.data?.mandatoryCourses ?? []);
+      setAllowance(optionsResponse.data?.creditHourAllowance ?? null);
 
       const existingItems = scheduleResponse.data?.schedule?.items ?? [];
       setSelectedSlotIds(
@@ -121,11 +123,20 @@ export default function AdvisingSchedulePage() {
 
   // The published groups, plus any group already in the saved schedule that isn't offered any
   // more, so a saved (or processed) schedule always shows in full
+  // A saved draft holds its seats (REQ-58), so the student's own seat is shown as free for them:
+  // an un-picked held group can be picked again even when the group is otherwise full
   const slotPool = useMemo(() => {
-    const pool = new Map(options.map((slot) => [String(slot._id), slot]));
+    const held = new Set();
+    for (const item of data?.schedule?.items ?? [])
+      for (const slot of item.slots ?? []) if (slot?._id) held.add(String(slot._id));
+    const own = (slot) =>
+      held.has(String(slot._id))
+        ? { ...slot, assignedCount: Math.max(0, Number(slot.assignedCount ?? 0) - 1) }
+        : slot;
+    const pool = new Map(options.map((slot) => [String(slot._id), own(slot)]));
     for (const item of data?.schedule?.items ?? []) {
       for (const slot of item.slots ?? []) {
-        if (slot?._id && !pool.has(String(slot._id))) pool.set(String(slot._id), slot);
+        if (slot?._id && !pool.has(String(slot._id))) pool.set(String(slot._id), own(slot));
       }
     }
     return [...pool.values()];
@@ -205,12 +216,10 @@ export default function AdvisingSchedulePage() {
         ...(version !== undefined ? { version } : {}),
       });
 
-      const result = response.data;
-
-      setData(result);
-      setVersion(result?.schedule?.version);
-
+      setVersion(response.data?.schedule?.version);
       toast.success('Advising schedule saved successfully');
+      // Reload so seat counts, the saved groups and the lock state match the server
+      await loadPage();
     } catch (requestError) {
       // the http client rejects with an ApiError whose message is the server's reason
       toast.error(requestError?.message ?? 'Failed to save the advising schedule');
@@ -368,8 +377,9 @@ export default function AdvisingSchedulePage() {
                 </Typography>
               </Box>
 
-              <Alert severity="info">
+              <Alert severity={allowance !== null && totalCreditHours > allowance ? 'warning' : 'info'}>
                 Selected credit hours: <strong>{totalCreditHours}</strong>
+                {allowance !== null && <> of {allowance} allowed</>}
               </Alert>
 
               {groupedOptions.length === 0 ? (

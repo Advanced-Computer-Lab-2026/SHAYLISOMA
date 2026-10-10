@@ -20,7 +20,8 @@ export default function MandatoryCoursesCard({ courses = [], selectedCourseIds, 
       <CardContent>
         <Typography variant="h6">Mandatory courses</Typography>
         <Typography variant="body2" sx={{ color: 'text.secondary', mt: 0.5, mb: 2 }}>
-          Failed and unattended courses not passed since. The draft must include them.
+          Failed and unattended courses not passed since.
+          {readOnly ? '' : ' The draft must include the ones offered this term.'}
         </Typography>
         {courses.length === 0 ? (
           <Typography variant="body2" sx={{ color: 'text.secondary' }}>

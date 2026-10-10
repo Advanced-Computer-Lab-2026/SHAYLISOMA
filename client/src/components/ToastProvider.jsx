@@ -162,7 +162,6 @@ export default function ToastProvider({ children }) {
   return (
     <SnackbarProvider
       maxSnack={3}
-      preventDuplicate
       // bottom centre, away from the page-header buttons at the top right
       anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
       Components={{

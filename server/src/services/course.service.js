@@ -63,6 +63,37 @@ export async function prerequisiteErrors(courses, session = null) {
         message: `${unknown.join(', ')} ${unknown.length > 1 ? 'are' : 'is'} not in the course catalogue`,
       });
   }
+  if (wanted.length && !errors.length) {
+    // Prerequisites must not loop back (A needs B, B needs A): no one could ever take either
+    const catalogue = await Course.find({ code: { $nin: [...incoming] } })
+      .select('code prerequisites')
+      .session(session)
+      .lean();
+    errors.push(...prerequisiteLoops(courses, catalogue));
+  }
+  return errors;
+}
+
+/** Pure: the courses whose prerequisites lead back to themselves, as field errors. */
+export function prerequisiteLoops(courses, catalogue = []) {
+  const graph = new Map(catalogue.map((course) => [course.code, course.prerequisites ?? []]));
+  for (const course of courses) graph.set(course.code, course.prerequisites ?? []);
+  const errors = [];
+  for (const { code, field = 'prerequisites' } of courses) {
+    // depth-first search from the course's prerequisites, keeping the path for the message
+    const stack = (graph.get(code) ?? []).map((next) => [next, [code, next]]);
+    const seen = new Set();
+    while (stack.length) {
+      const [current, path] = stack.pop();
+      if (current === code) {
+        errors.push({ field, message: `Prerequisites can't loop: ${path.join(' → ')}` });
+        break;
+      }
+      if (seen.has(current)) continue;
+      seen.add(current);
+      for (const next of graph.get(current) ?? []) stack.push([next, [...path, next]]);
+    }
+  }
   return errors;
 }
 
