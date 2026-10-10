@@ -72,7 +72,7 @@ export default function OfferingDetailsPage() {
   const [isEditing, setIsEditing] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [slotToEdit, setSlotToEdit] = useState(null);
-  const [isDeletingSlot, setIsDeletingSlot] = useState(null);
+  const [slotToDelete, setSlotToDelete] = useState(null);
   const [saving, setSaving] = useState(false);
 
   const handleUpdateOffering = async (payload) => {
@@ -103,10 +103,13 @@ export default function OfferingDetailsPage() {
     }
   };
 
+  // REQ-26: a second click while a delete is running would send it again
   const handleDeleteOffering = async () => {
+    if (saving) return;
     setSaving(true);
     try {
       await offeringsApi.deleteOffering(id);
+      setIsDeleting(false);
       toast.success('Offering deleted');
       navigate('/course-offerings');
     } catch (e) {
@@ -131,15 +134,17 @@ export default function OfferingDetailsPage() {
     }
   };
 
-  const handleDeleteSlot = async (slotId) => {
+  const handleDeleteSlot = async () => {
+    if (!slotToDelete || saving) return;
     setSaving(true);
     try {
-      await offeringsApi.deleteSlot(slotId);
+      await offeringsApi.deleteSlot(slotToDelete._id);
       toast.success('Slot removed');
-      setIsDeletingSlot(null);
+      // Clear the selection before reload temporarily unmounts the dialog
+      setSlotToDelete(null);
       reload();
     } catch (e) {
-      setIsDeletingSlot(null);
+      setSlotToDelete(null);
       toast.error(e);
     } finally {
       setSaving(false);
@@ -174,7 +179,6 @@ export default function OfferingDetailsPage() {
   }
 
   const courseLabel = courseInfo ? `${courseInfo.code} — ${courseInfo.name}` : '';
-  const slotToDelete = offering.slots?.find(s => s._id === isDeletingSlot);
 
   return (
     <PageLayout
@@ -188,6 +192,7 @@ export default function OfferingDetailsPage() {
             color="error"
             startIcon={<DeleteRounded />}
             onClick={() => setIsDeleting(true)}
+            disabled={saving}
           >
             Delete offering
           </Button>
@@ -254,7 +259,8 @@ export default function OfferingDetailsPage() {
                     </IconButton>
                     <IconButton
                       size="small"
-                      onClick={() => setIsDeletingSlot(slot._id)}
+                      onClick={() => setSlotToDelete(slot)}
+                      disabled={saving}
                       aria-label={`Delete ${label.toLowerCase()} group ${slot.groupNumber}`}
                       color="error"
                       sx={{ position: 'absolute', top: 8, right: 32 }}
@@ -330,9 +336,9 @@ export default function OfferingDetailsPage() {
       />
 
       <ConfirmDialog
-        open={!!isDeletingSlot}
-        onClose={() => setIsDeletingSlot(null)}
-        onConfirm={() => handleDeleteSlot(isDeletingSlot)}
+        open={!!slotToDelete}
+        onClose={() => setSlotToDelete(null)}
+        onConfirm={handleDeleteSlot}
         title="Delete slot"
         message={slotToDelete ? `Delete ${typeLabel(slotToDelete.type).toLowerCase()} group ${slotToDelete.groupNumber}? This cannot be undone.` : ''}
         confirmLabel="Delete"
