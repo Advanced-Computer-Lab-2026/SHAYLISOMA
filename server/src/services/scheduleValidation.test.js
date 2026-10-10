@@ -89,6 +89,38 @@ test('REQ-28–31 rejects unpublished/wrong-term/wrong-cohort slots, duplicate c
       ),
     /clash/,
   );
+  assert.throws(
+    () =>
+      validateScheduleSlots(
+        [
+          { ...lecture, groupNumber: 1 },
+          {
+            ...tutorial,
+            groupNumber: 3,
+            meetings: [{ day: 'SAT', startTime: '09:00', endTime: '10:30' }],
+          },
+        ],
+        target,
+      ),
+    { message: 'CSEN 301 tutorial 3 clashes with CSEN 301 lecture 1 on Saturday at 09:00' },
+  );
+  assert.throws(
+    () =>
+      validateScheduleSlots(
+        [
+          {
+            ...lecture,
+            groupNumber: 2,
+            meetings: [
+              { day: 'MON', startTime: '10:00', endTime: '11:30' },
+              { day: 'MON', startTime: '11:00', endTime: '12:30' },
+            ],
+          },
+        ],
+        { ...target, complete: false },
+      ),
+    { message: 'CSEN 301 lecture 2 has two meetings that overlap on Monday at 11:00' },
+  );
   assert.doesNotThrow(() =>
     validateScheduleSlots(
       [lecture, { ...tutorial, meetings: [{ day: 'SAT', startTime: '09:45', endTime: '11:15' }] }],

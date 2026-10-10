@@ -7,18 +7,36 @@
   width: 100%;
   border-collapse: collapse;
 }
+/* Narrow screens scroll the table sideways instead of breaking words mid-word. */
+.processed-schedule-table {
+  overflow-x: auto;
+}
+.processed-schedule-scroll-hint {
+  display: none;
+}
 .processed-schedule th,
 .processed-schedule td {
   padding: 8px;
   border: 1px solid currentColor;
   text-align: left;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
+}
+.processed-schedule .course-name {
+  white-space: normal;
+  min-width: 160px;
 }
 .processed-schedule thead {
   display: table-header-group;
 }
 .processed-schedule tr {
   break-inside: avoid;
+}
+@media screen and (max-width: 720px) {
+  .processed-schedule-scroll-hint {
+    display: block;
+    font-size: 0.8125rem;
+    opacity: 0.7;
+  }
 }
 @media print {
   @page {
@@ -35,7 +53,16 @@
     max-width: none;
     font-size: 10pt;
   }
-  .schedule-print-controls {
+  .schedule-print-controls,
+  .processed-schedule-scroll-hint {
     display: none !important;
+  }
+  .processed-schedule-table {
+    overflow: visible;
+  }
+  /* A4 landscape fits every column, so long names may wrap at spaces there. */
+  .processed-schedule th,
+  .processed-schedule td {
+    white-space: normal;
   }
 }

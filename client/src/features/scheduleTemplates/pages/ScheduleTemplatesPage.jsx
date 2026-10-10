@@ -2,7 +2,10 @@ import { useState } from 'react';
 import AddRounded from '@mui/icons-material/AddRounded';
 import Button from '@mui/material/Button';
 import CircularProgress from '@mui/material/CircularProgress';
+import Pagination from '@mui/material/Pagination';
 import Stack from '@mui/material/Stack';
+import Typography from '@mui/material/Typography';
+import useMediaQuery from '@mui/material/useMediaQuery';
 import PageLayout from '../../../components/layout/PageLayout';
 import DataTable from '../../../components/common/DataTable';
 import FilterBar from '../../../components/common/FilterBar';
@@ -13,11 +16,21 @@ import { MAJORS } from '../../../constants/enums';
 import { optionsFor } from '../../../constants/labels';
 import { useFetch } from '../../../hooks/useFetch';
 import { useToast } from '../../../hooks/useToast';
+import StackedRows from '../../schedules/components/StackedRows';
 import TemplateForm from '../components/TemplateForm';
 import { templatesApi } from '../api';
 
+// REQ-30: the tightest slot limits how many more students the group can take.
+const seatsLabel = ({ remainingSeats }) =>
+  remainingSeats === null || remainingSeats === undefined
+    ? 'No slots yet'
+    : remainingSeats > 0
+      ? `${remainingSeats} free seats`
+      : 'Full';
+
 // REQ-28, REQ-29
 export default function ScheduleTemplatesPage() {
+  const phone = useMediaQuery((theme) => theme.breakpoints.down('sm'));
   const [filters, setFilters] = useState({ term: '', major: '', semester: '' });
   const [page, setPage] = useState(1);
   const [editing, setEditing] = useState(null);
@@ -40,6 +53,20 @@ export default function ScheduleTemplatesPage() {
       setBusy(null);
     }
   }
+  const actions = (t) => (
+    <Stack direction="row" spacing={1}>
+      <Button
+        disabled={Boolean(busy)}
+        startIcon={busy === t._id ? <CircularProgress size={16} /> : null}
+        onClick={() => edit(t)}
+      >
+        Edit
+      </Button>
+      <Button disabled={Boolean(busy)} onClick={() => setConfirm(t)}>
+        {t.isPublished ? 'Unpublish' : 'Publish'}
+      </Button>
+    </Stack>
+  );
   async function publish() {
     setBusy(confirm._id);
     try {
@@ -97,46 +124,66 @@ export default function ScheduleTemplatesPage() {
           },
         ]}
       />
-      <DataTable
-        rows={data}
-        loading={loading}
-        error={error}
-        onRetry={reload}
-        page={page}
-        total={meta?.total}
-        onPageChange={setPage}
-        emptyTitle="No schedule templates yet"
-        emptyDescription="Create a template, then publish it before assigning students."
-        columns={[
-          { field: 'term', headerName: 'Academic term', render: (t) => t.term.name },
-          { field: 'major', headerName: 'Major' },
-          { field: 'semester', headerName: 'Semester' },
-          { field: 'groupNumber', headerName: 'Study group' },
-          {
-            field: 'isPublished',
-            headerName: 'Status',
-            render: (t) => <StatusChip status={t.isPublished ? 'PUBLISHED' : 'DRAFT'} />,
-          },
-          {
-            field: 'actions',
-            headerName: 'Actions',
-            render: (t) => (
-              <Stack direction="row" spacing={1}>
-                <Button
-                  disabled={Boolean(busy)}
-                  startIcon={busy === t._id ? <CircularProgress size={16} /> : null}
-                  onClick={() => edit(t)}
+      {phone && data?.length && !error ? (
+        // Phones: one stacked row per group so no column hides off-screen.
+        <Stack spacing={2} sx={{ opacity: loading ? 0.6 : 1 }}>
+          <StackedRows
+            label="Schedule groups"
+            rows={data}
+            renderRow={(t) => (
+              <>
+                <Stack
+                  direction="row"
+                  spacing={1}
+                  sx={{ alignItems: 'center', justifyContent: 'space-between' }}
                 >
-                  Edit
-                </Button>
-                <Button disabled={Boolean(busy)} onClick={() => setConfirm(t)}>
-                  {t.isPublished ? 'Unpublish' : 'Publish'}
-                </Button>
-              </Stack>
-            ),
-          },
-        ]}
-      />
+                  <Typography variant="body1">
+                    {t.major} · Semester {t.semester} · Group {t.groupNumber}
+                  </Typography>
+                  <StatusChip status={t.isPublished ? 'PUBLISHED' : 'DRAFT'} />
+                </Stack>
+                <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+                  {t.term.name} · {seatsLabel(t)}
+                </Typography>
+                {actions(t)}
+              </>
+            )}
+          />
+          {meta?.total > meta?.limit && (
+            <Pagination
+              count={Math.ceil(meta.total / meta.limit)}
+              page={page}
+              onChange={(_event, next) => setPage(next)}
+              sx={{ '& ul': { justifyContent: 'center' } }}
+            />
+          )}
+        </Stack>
+      ) : (
+        <DataTable
+          rows={data}
+          loading={loading}
+          error={error}
+          onRetry={reload}
+          page={page}
+          total={meta?.total}
+          onPageChange={setPage}
+          emptyTitle="No schedule templates yet"
+          emptyDescription="Create a template, then publish it before assigning students."
+          columns={[
+            { field: 'term', headerName: 'Academic term', render: (t) => t.term.name },
+            { field: 'major', headerName: 'Major' },
+            { field: 'semester', headerName: 'Semester' },
+            { field: 'groupNumber', headerName: 'Study group' },
+            { field: 'remainingSeats', headerName: 'Free seats', render: seatsLabel },
+            {
+              field: 'isPublished',
+              headerName: 'Status',
+              render: (t) => <StatusChip status={t.isPublished ? 'PUBLISHED' : 'DRAFT'} />,
+            },
+            { field: 'actions', headerName: 'Actions', render: actions },
+          ]}
+        />
+      )}
       {(creating || editing) && (
         <TemplateForm
           key={editing?._id ?? 'new'}

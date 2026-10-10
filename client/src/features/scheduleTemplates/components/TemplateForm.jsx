@@ -17,13 +17,27 @@ import { useShake } from '../../../motion';
 import { labelAbove } from '../../../theme/fieldProps';
 import { templatesApi } from '../api';
 
+// The number inputs keep what was typed (a string) so an empty or partial value can be
+// explained instead of silently becoming 0.
+function cohortIssues({ semester, groupNumber }) {
+  const issues = {};
+  // Number('') is 0, so an empty field fails the range check too.
+  const semesterValue = Number(semester);
+  if (!Number.isInteger(semesterValue) || semesterValue < 1 || semesterValue > 10)
+    issues.semester = 'Use a semester from 1 to 10';
+  const groupValue = Number(groupNumber);
+  if (!Number.isInteger(groupValue) || groupValue < 1)
+    issues.groupNumber = 'Use a positive whole number, e.g. 1';
+  return issues;
+}
+
 // REQ-28, REQ-29
 export default function TemplateForm({ template, terms, onClose, onSaved }) {
   const [values, setValues] = useState({
     term: template?.term?._id ?? terms.find((t) => t.isCurrent)?._id ?? '',
     major: template?.major ?? MAJORS.CS,
-    semester: template?.semester ?? 3,
-    groupNumber: template?.groupNumber ?? 1,
+    semester: String(template?.semester ?? 3),
+    groupNumber: String(template?.groupNumber ?? 1),
     slots: template?.slots.map((s) => s._id) ?? [],
   });
   const [saving, setSaving] = useState(false);
@@ -31,11 +45,20 @@ export default function TemplateForm({ template, terms, onClose, onSaved }) {
   const [message, setMessage] = useState('');
   const [scope, shake] = useShake();
   const toast = useToast();
+  const liveIssues = cohortIssues(values);
+  // Only ask for offerings once the semester is valid; otherwise the field error explains why.
   const { data, loading, error, reload } = useFetch(
     () =>
-      templatesApi.options({ term: values.term, major: values.major, semester: values.semester }),
+      liveIssues.semester
+        ? Promise.resolve({ data: null })
+        : templatesApi.options({
+            term: values.term,
+            major: values.major,
+            semester: Number(values.semester),
+          }),
     [values.term, values.major, values.semester],
   );
+  const fieldError = (field) => errors[field] ?? (field !== 'term' && liveIssues[field]);
   const change = (field, value) => {
     setValues((previous) => ({
       ...previous,
@@ -46,23 +69,32 @@ export default function TemplateForm({ template, terms, onClose, onSaved }) {
     setMessage('');
   };
   async function submit() {
-    if (loading || error) return;
-    const issues = {};
+    const issues = cohortIssues(values);
     if (!values.term) issues.term = 'Choose an academic term';
-    if (!Number.isInteger(values.semester) || values.semester < 1 || values.semester > 10)
-      issues.semester = 'Use a semester from 1 to 10';
-    if (!Number.isInteger(values.groupNumber) || values.groupNumber < 1)
-      issues.groupNumber = 'Use a positive whole group number';
     setErrors(issues);
-    if (Object.keys(issues).length) {
+    // Never fail silently: say why nothing was saved.
+    const blocker = Object.keys(issues).length
+      ? ''
+      : loading
+        ? 'The offerings are still loading. Try again in a moment.'
+        : error
+          ? 'The offerings could not be loaded. Use “Try again” below, then save.'
+          : '';
+    setMessage(blocker);
+    if (Object.keys(issues).length || blocker) {
       shake();
       return;
     }
+    const input = {
+      ...values,
+      semester: Number(values.semester),
+      groupNumber: Number(values.groupNumber),
+    };
     setSaving(true);
     try {
       const result = template
-        ? await templatesApi.update(template._id, values)
-        : await templatesApi.create(values);
+        ? await templatesApi.update(template._id, input)
+        : await templatesApi.create(input);
       toast.success(result.message);
       onSaved();
     } catch (failure) {
@@ -98,8 +130,8 @@ export default function TemplateForm({ template, terms, onClose, onSaved }) {
             value={values.term}
             disabled={saving}
             onChange={(e) => change('term', e.target.value)}
-            error={Boolean(errors.term)}
-            helperText={errors.term}
+            error={Boolean(fieldError('term'))}
+            helperText={fieldError('term')}
           >
             {terms.map((term) => (
               <MenuItem key={term._id} value={term._id}>
@@ -129,14 +161,22 @@ export default function TemplateForm({ template, terms, onClose, onSaved }) {
               label={field === 'semester' ? 'Semester' : 'Study group'}
               value={values[field]}
               disabled={saving}
-              onChange={(e) => change(field, Number(e.target.value))}
-              error={Boolean(errors[field])}
-              helperText={errors[field]}
+              onChange={(e) => change(field, e.target.value)}
+              error={Boolean(fieldError(field))}
+              helperText={fieldError(field)}
+              slotProps={{
+                ...labelAbove.slotProps,
+                htmlInput: { min: 1, step: 1, ...(field === 'semester' && { max: 10 }) },
+              }}
             />
           ))}
         </Box>
         <Typography variant="h6">Lecture, tutorial and lab groups</Typography>
-        {loading ? (
+        {liveIssues.semester ? (
+          <Typography sx={{ color: 'text.secondary' }}>
+            Enter a semester from 1 to 10 to see its published offerings.
+          </Typography>
+        ) : loading ? (
           <LoadingState rows={4} />
         ) : error ? (
           <ErrorState error={error} onRetry={reload} />

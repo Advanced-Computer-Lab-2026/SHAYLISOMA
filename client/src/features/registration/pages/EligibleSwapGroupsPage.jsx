@@ -2,8 +2,11 @@ import Accordion from '@mui/material/Accordion';
 import AccordionSummary from '@mui/material/AccordionSummary';
 import AccordionDetails from '@mui/material/AccordionDetails';
 import ExpandMoreRounded from '@mui/icons-material/ExpandMoreRounded';
+import EventBusyRounded from '@mui/icons-material/EventBusyRounded';
+import Button from '@mui/material/Button';
 import Typography from '@mui/material/Typography';
 import Stack from '@mui/material/Stack';
+import { Link as RouterLink } from 'react-router-dom';
 import PageLayout from '../../../components/layout/PageLayout';
 import LoadingState from '../../../components/common/LoadingState';
 import ErrorState from '../../../components/common/ErrorState';
@@ -25,7 +28,24 @@ export default function EligibleSwapGroupsPage() {
         <LoadingState variant="details" rows={6} />
       ) : error ? (
         <ErrorState error={error} onRetry={reload} />
-      ) : !data?.groups.length ? (
+      ) : !data?.term ? (
+        <EmptyState
+          title="No current academic term"
+          description="Destination groups appear once the current term is set up. Contact your Coordinator."
+        />
+      ) : !data.hasSchedule ? (
+        // REQ-34: without a schedule there is nothing to compare, so say that plainly.
+        <EmptyState
+          icon={EventBusyRounded}
+          title="You don't have a schedule yet"
+          description="Eligible destination groups are listed once the Coordinator assigns you a schedule group for this term."
+          action={
+            <Button component={RouterLink} to="/">
+              Return home
+            </Button>
+          }
+        />
+      ) : !data.groups.length ? (
         <EmptyState
           title="No eligible destination groups found."
           description="No other published, complete schedule group matches your current registration in this term."

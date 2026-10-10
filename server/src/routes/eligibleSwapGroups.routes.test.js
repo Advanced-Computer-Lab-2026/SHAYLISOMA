@@ -190,7 +190,10 @@ test('REQ-34 eligible groups through real HTTP authorization', async (t) => {
   });
   await check('No matching destinations returns a consistent empty envelope', async () => {
     candidates = [];
-    assert.deepEqual(await request(), { status: 200, data: { term, groups: [] } });
+    assert.deepEqual(await request(), {
+      status: 200,
+      data: { term, hasSchedule: true, groups: [] },
+    });
   });
   await check('Advising Student is rejected', async () => {
     assert.equal((await request(advising)).status, 403);
@@ -210,14 +213,16 @@ test('REQ-34 eligible groups through real HTTP authorization', async (t) => {
   await check('Missing current schedule returns empty groups', async () => {
     current = null;
     assert.deepEqual((await request()).data.groups, []);
+    assert.equal((await request()).data.hasSchedule, false);
   });
   await check('Missing current term returns empty groups', async () => {
     noTerm = true;
-    assert.deepEqual((await request()).data, { term: null, groups: [] });
+    assert.deepEqual((await request()).data, { term: null, hasSchedule: false, groups: [] });
   });
   await check('Zero registered courses returns empty groups', async () => {
     current.items = [];
     assert.deepEqual((await request()).data.groups, []);
+    assert.equal((await request()).data.hasSchedule, false);
   });
   await check('Missing student returns 404', async () => {
     noStudent = true;
