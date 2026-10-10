@@ -127,6 +127,8 @@ export const ROLE_LINE = {
   [ROLES.ADMIN]: "Let's get the semester ready.",
   [ROLES.COORDINATOR]: "Here's where advising stands.",
   [ROLES.ADVISOR]: 'Your advising students are waiting.',
+  // REQ-11/12: an advisor who isn't (or is no longer) in the advising system has no students
+  ADVISOR_OUTSIDE: 'You are not in the advising system right now.',
   ADVISING: "Let's plan your semester.",
   NORMAL: "Here's your week at a glance.",
 };

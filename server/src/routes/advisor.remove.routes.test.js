@@ -41,6 +41,13 @@ test('REQ-12 HTTP removal preserves accounts and supports REQ-11 adding back', a
           major: 'CS',
           currentSemester: 5,
           assignedAdvisor: '000000000000000000000023',
+          advisorHistory: [
+            {
+              advisor: '000000000000000000000023',
+              from: new Date('2026-09-02T00:00:00Z'),
+              to: null,
+            },
+          ],
           workflowStatus: 'DRAFT',
         },
       }),
@@ -70,14 +77,36 @@ test('REQ-12 HTTP removal preserves accounts and supports REQ-11 adding back', a
     return { select: async () => target };
   });
   const members = () => accounts.filter((account) => account.advisorProfile?.isInAdvisingSystem);
-  t.mock.method(User, 'find', () => {
+  const assignedTo = (advisorId) =>
+    accounts.filter(
+      (account) => String(account.studentProfile?.assignedAdvisor) === String(advisorId),
+    );
+  t.mock.method(User, 'find', (filter) => {
+    const advisorId = filter['studentProfile.assignedAdvisor'];
     const cursor = {
       sort: () => cursor,
       skip: () => cursor,
       limit: () => cursor,
-      select: async () => members(),
+      select: async () => (advisorId ? assignedTo(advisorId) : members()),
     };
     return cursor;
+  });
+  // REQ-12: a small in-memory version of the two unassigning updates (see advisor.service.js)
+  t.mock.method(User, 'updateMany', async (filter, update) => {
+    const students = assignedTo(filter['studentProfile.assignedAdvisor']);
+    for (const account of students) {
+      const profile = account.studentProfile;
+      const hasOpen = profile.advisorHistory.some((entry) => !entry.to);
+      if (update.$push && !hasOpen)
+        profile.advisorHistory.push(update.$push['studentProfile.advisorHistory']);
+      if (update.$set) {
+        profile.assignedAdvisor = null;
+        for (const entry of profile.advisorHistory) {
+          if (!entry.to) entry.to = update.$set['studentProfile.advisorHistory.$[open].to'];
+        }
+      }
+    }
+    return { modifiedCount: students.length };
   });
   t.mock.method(User, 'countDocuments', async () => members().length);
   const deleteAccount = t.mock.method(User, 'deleteOne', async () => {
@@ -129,15 +158,18 @@ test('REQ-12 HTTP removal preserves accounts and supports REQ-11 adding back', a
       );
     },
   );
-  await t.test('email lookup does not remove the advisor', async () => {
+  await t.test('email lookup does not remove the advisor and lists their students', async () => {
     const response = await request('/advisors/lookup?email=advisor%40guc.edu.eg');
     assert.equal(response.status, 200);
     const { data } = await response.json();
     assert.equal(data.fullName, advisor.fullName);
     assert.equal(data.advisorProfile.isInAdvisingSystem, true);
+    assert.deepEqual(data.assignedStudents, [
+      { _id: String(student._id), fullName: student.fullName, studentId: '64-12345' },
+    ]);
   });
   await t.test(
-    'removal preserves identity, addedAt, credentials, and student assignments',
+    'removal preserves identity, addedAt and credentials, and unassigns students keeping history',
     async () => {
       const studentBefore = student.toObject();
       const addedAt = advisor.advisorProfile.addedAt.toISOString();
@@ -152,7 +184,15 @@ test('REQ-12 HTTP removal preserves accounts and supports REQ-11 adding back', a
       assert.equal('passwordHash' in data, false);
       assert.equal('resetOtpHash' in data, false);
       assert.equal(advisor.passwordHash, 'never-return-this');
-      assert.deepEqual(student.toObject(), studentBefore);
+      // The student waits for reassignment; the past assignment stays in the history (closed)
+      const studentAfter = student.toObject();
+      assert.equal(studentAfter.studentProfile.assignedAdvisor, null);
+      assert.equal(studentAfter.studentProfile.advisorHistory.length, 1);
+      const [entry] = studentAfter.studentProfile.advisorHistory;
+      assert.equal(String(entry.advisor), String(advisor._id));
+      assert.deepEqual(entry.from, studentBefore.studentProfile.advisorHistory[0].from);
+      assert.equal(entry.to.toISOString(), data.advisorProfile.removedAt);
+      assert.equal(studentAfter.studentProfile.workflowStatus, 'DRAFT');
       assert.equal(accounts.length, 4);
       assert.equal(deleteAccount.mock.callCount(), 0);
       const list = await request('/advisors');
@@ -160,7 +200,9 @@ test('REQ-12 HTTP removal preserves accounts and supports REQ-11 adding back', a
       assert.equal((await list.json()).meta.total, 0);
       const lookup = await request('/advisors/lookup?email=advisor%40guc.edu.eg');
       assert.equal(lookup.status, 200);
-      assert.equal((await lookup.json()).data.advisorProfile.isInAdvisingSystem, false);
+      const found = (await lookup.json()).data;
+      assert.equal(found.advisorProfile.isInAdvisingSystem, false);
+      assert.deepEqual(found.assignedStudents, []);
     },
   );
   await t.test(

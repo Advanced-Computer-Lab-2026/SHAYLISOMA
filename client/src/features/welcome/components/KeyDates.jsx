@@ -1,6 +1,7 @@
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import { glass, monoFamily, palette } from '../../../theme/tokens';
+import { formatDate } from '../../../utils/format';
 import { keyDateTiles } from '../welcomeData';
 import { enter, loop, pulse } from '../welcomeMotion';
 
@@ -8,11 +9,7 @@ import { enter, loop, pulse } from '../welcomeMotion';
 export default function KeyDates({ term }) {
   const tiles = keyDateTiles(term);
   if (!tiles.length) return null;
-  const today = new Date().toLocaleDateString('en-GB', {
-    weekday: 'short',
-    day: '2-digit',
-    month: 'short',
-  });
+  const today = formatDate(new Date());
 
   return (
     <Box
@@ -39,7 +36,8 @@ export default function KeyDates({ term }) {
             flexWrap: 'wrap',
           }}
         >
-          <Typography sx={{ fontSize: 15, fontWeight: 600 }}>Key dates · {term.name}</Typography>
+          {/* The dialog title already says "Key dates" */}
+          <Typography sx={{ fontSize: 15, fontWeight: 600 }}>{term.name}</Typography>
           <Typography sx={{ fontSize: 12, color: palette.ink[500] }}>Today · {today}</Typography>
         </Box>
         <Box

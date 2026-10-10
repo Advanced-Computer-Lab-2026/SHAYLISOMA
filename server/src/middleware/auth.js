@@ -14,6 +14,9 @@ const tabToken = (req) => {
   return header.startsWith('Bearer ') ? header.slice(7) : null;
 };
 
+/** The session token this request carries: the tab token (development) or the cookie. */
+export const readSessionToken = (req) => tabToken(req) ?? req.cookies?.[AUTH_COOKIE_NAME] ?? null;
+
 /**
  * Requires a valid session (cookie, or a tab token in development) and loads `req.user`.
  * Deactivated accounts are rejected on EVERY request, not only at login (Req 1, Req 10).
@@ -38,10 +41,10 @@ export async function requireAuth(req, res, next) {
     endSession();
     throw new AppError(401, 'Your account is no longer active');
   }
-  // REQ-2: a password reset bumps sessionVersion, which ends every session opened before it
+  // REQ-2/3: a password reset or a logout bumps sessionVersion, which ends every older session
   if ((payload.v ?? 0) !== (user.sessionVersion ?? 0)) {
     endSession();
-    throw new AppError(401, 'Your password was changed. Please log in again');
+    throw new AppError(401, 'Your session has ended. Please log in again');
   }
 
   req.user = user;

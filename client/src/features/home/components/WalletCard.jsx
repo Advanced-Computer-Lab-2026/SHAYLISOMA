@@ -2,7 +2,7 @@ import Box from '@mui/material/Box';
 import Skeleton from '@mui/material/Skeleton';
 import Typography from '@mui/material/Typography';
 import { motion } from 'motion/react';
-import { useNavigate } from 'react-router-dom';
+import { Link as RouterLink } from 'react-router-dom';
 import { WALLET_TX_TYPES } from '../../../constants/enums';
 import { useFetch } from '../../../hooks/useFetch';
 import { AnimatedNumber } from '../../../motion';
@@ -25,9 +25,11 @@ function sparkline(values) {
   return { line, area: `0,56 ${line} 200,56` };
 }
 
-/** REQ-89 on the advising student's home: balance, latest movement and a balance sparkline. */
+/**
+ * REQ-89 on the advising student's home: balance, latest movement and a balance sparkline.
+ * The whole card is a real link to /wallet, so it works with the keyboard (Tab, Enter) too.
+ */
 export default function WalletCard({ delay, sx }) {
-  const navigate = useNavigate();
   const balance = useFetch(() => walletApi.getBalance(), []);
   const history = useFetch(() => walletApi.listTransactions({ limit: 8 }), []);
 
@@ -39,14 +41,18 @@ export default function WalletCard({ delay, sx }) {
   return (
     <HomeCard
       delay={delay}
-      onClick={() => navigate('/wallet')}
+      component={RouterLink}
+      to="/wallet"
       whileHover={{ y: -3 }}
+      whileFocus={{ y: -3 }}
       sx={{
         p: 3,
         display: 'flex',
         flexDirection: 'column',
         gap: 0.5,
         cursor: 'pointer',
+        color: 'inherit',
+        textDecoration: 'none',
         ...sx,
       }}
     >

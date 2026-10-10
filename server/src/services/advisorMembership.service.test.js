@@ -16,6 +16,7 @@ const id = '000000000000000000000013';
 
 test('REQ-13 sends the correct added/removed email only after the membership update', async (t) => {
   const stored = t.mock.method(AdvisorEmail, 'create', async (email) => email);
+  t.mock.method(User, 'updateMany', async () => ({ modifiedCount: 0 })); // REQ-12 unassigning
   const write = t.mock.method(User, 'findOneAndUpdate', (_filter, update) => ({
     select: async () => ({
       _id: id,
@@ -72,6 +73,7 @@ test('REQ-13 does not send email when membership add/remove is rejected', async 
 
 test('REQ-13 missing SMTP and transport failures retain the saved membership and report no delivery', async (t) => {
   const stored = t.mock.method(AdvisorEmail, 'create', async (email) => email);
+  t.mock.method(User, 'updateMany', async () => ({ modifiedCount: 0 })); // REQ-12 unassigning
   let saved;
   const write = t.mock.method(User, 'findOneAndUpdate', (_filter, update) => ({
     select: async () => {

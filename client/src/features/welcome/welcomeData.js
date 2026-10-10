@@ -6,6 +6,7 @@ import NotificationsRounded from '@mui/icons-material/NotificationsRounded';
 import PersonRounded from '@mui/icons-material/PersonRounded';
 import SwapHorizRounded from '@mui/icons-material/SwapHorizRounded';
 import TaskAltRounded from '@mui/icons-material/TaskAltRounded';
+import { formatDate } from '../../utils/format';
 
 export const SUPPORT_EMAIL = 'advisa.acl@gmail.com';
 export const DAYS = ['SAT', 'SUN', 'MON', 'TUE', 'WED', 'THU'];
@@ -268,7 +269,8 @@ export function keyDateTiles(term, today = new Date()) {
     const highlight = !past && !highlighted;
     if (highlight) highlighted = true;
     const when = past ? 'Done' : days === 0 ? 'Today' : days === 1 ? 'Tomorrow' : `In ${days} days`;
-    const date = new Date(value).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' });
+    // The app's date format without the year ("19 Sep", "3 Dec"), the same on every page
+    const date = formatDate(value).replace(/ \d{4}$/, '');
     return { label, date, when, past, highlight };
   });
 }

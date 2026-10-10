@@ -35,13 +35,9 @@ const CURRENT_SEMESTERS = Array.from({ length: 10 }, (_, index) => ({
 }));
 const ACCOUNT_STATUSES = ['ACTIVE', 'INACTIVE'].map((value) => ({ value, label: labelFor(value) }));
 
-// REQ-8: restrict the workflow filter to the selected student type.
+// REQ-8: restrict the workflow filter to the selected student type (both start at Not Started).
 function workflowOptionsFor(studentType) {
-  if (studentType === STUDENT_TYPES.NORMAL) {
-    return optionsFor(NORMAL_WORKFLOW_STATUSES).filter(
-      ({ value }) => value !== NORMAL_WORKFLOW_STATUSES.NOT_STARTED,
-    );
-  }
+  if (studentType === STUDENT_TYPES.NORMAL) return optionsFor(NORMAL_WORKFLOW_STATUSES);
   if (studentType === STUDENT_TYPES.ADVISING) return optionsFor(ADVISING_WORKFLOW_STATUSES);
   return optionsFor(WORKFLOW_STATUSES);
 }
@@ -85,9 +81,11 @@ const EMPTY_FILTERS = {
   accountStatus: '',
 };
 
+// `title` shows the full text on hover when a long value is cut off with "…"
 const meta = (children) => (
   <Typography
     component="span"
+    title={typeof children === 'string' ? children : undefined}
     sx={{
       display: 'block',
       fontSize: 12,
@@ -108,20 +106,14 @@ const columns = [
     headerName: 'Student',
     minWidth: 220,
     render: (student) => (
-      <Box sx={{ minWidth: 0, maxWidth: 300 }}>
+      <Box sx={{ minWidth: 0, maxWidth: 360 }}>
         <Typography component="span" sx={{ display: 'block', fontWeight: 500, fontSize: 14 }}>
           {student.fullName}
         </Typography>
+        {/* Long emails wrap instead of being cut off with "…" */}
         <Typography
           variant="mono"
-          sx={{
-            display: 'block',
-            fontSize: 11,
-            color: 'text.disabled',
-            whiteSpace: 'nowrap',
-            overflow: 'hidden',
-            textOverflow: 'ellipsis',
-          }}
+          sx={{ display: 'block', fontSize: 11, color: 'text.disabled', overflowWrap: 'anywhere' }}
         >
           {student.studentProfile?.studentId ?? '—'} · {student.email}
         </Typography>

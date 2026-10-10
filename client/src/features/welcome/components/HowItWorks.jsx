@@ -168,7 +168,8 @@ export default function HowItWorks({ narrow }) {
         maxWidth: 1120,
         mx: 'auto',
         px: 2,
-        py: 10,
+        pt: 1, // shown in the Welcome dialog, under its title
+        pb: 4,
         display: 'flex',
         flexDirection: 'column',
         gap: '28px',
@@ -184,9 +185,7 @@ export default function HowItWorks({ narrow }) {
           textAlign: 'center',
         }}
       >
-        <Typography sx={{ fontSize: 12, fontWeight: 500, color: palette.ink[500] }}>
-          How it works
-        </Typography>
+        {/* No "How it works" eyebrow: the Welcome dialog's title already says it */}
         <Typography
           component="h2"
           sx={{

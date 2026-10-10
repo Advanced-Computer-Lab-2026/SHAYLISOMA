@@ -150,7 +150,31 @@ function DrawerBody({ studentId, position, onClose, onUpdated }) {
               ['Student type', labelFor(profile?.studentType)],
               ['Major', labelFor(profile?.major)],
               ['Current semester', profile?.currentSemester ?? '—'],
-              ['Assigned Advisor', advisor ? `${advisor.fullName}` : '—'],
+              [
+                'Assigned Advisor',
+                advisor ? (
+                  // REQ-15: the advisor's email is shown as text so it can be read and copied
+                  <Box key="adv" component="span" sx={{ display: 'block', minWidth: 0 }}>
+                    {advisor.fullName}
+                    {advisor.email && (
+                      <Box
+                        component="span"
+                        sx={{
+                          display: 'block',
+                          fontSize: 12,
+                          fontWeight: 400,
+                          color: 'text.secondary',
+                          overflowWrap: 'anywhere',
+                        }}
+                      >
+                        {advisor.email}
+                      </Box>
+                    )}
+                  </Box>
+                ) : (
+                  '—'
+                ),
+              ],
               [
                 'Academic standing',
                 <StatusChip key="s" status={profile?.academicStanding} size="small" />,

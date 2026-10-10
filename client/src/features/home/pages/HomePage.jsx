@@ -201,6 +201,10 @@ function StudentHome({ user }) {
             <Box sx={{ flex: 1, minWidth: 0 }}>
               <Eyebrow>Your advisor</Eyebrow>
               <Typography sx={{ fontWeight: 600 }}>{advisor.fullName}</Typography>
+              {/* REQ-15: the email as text too, so it can be read and copied */}
+              <Typography sx={{ fontSize: 13, color: 'text.secondary', overflowWrap: 'anywhere' }}>
+                {advisor.email}
+              </Typography>
             </Box>
             <Button variant="contained" size="small" href={`mailto:${advisor.email}`}>
               Email
@@ -527,7 +531,7 @@ function StaffHome({ user }) {
 
 /* ─────────────── Advisor ─────────────── */
 
-function AdvisorHome() {
+function AdvisorHome({ isMember }) {
   const navigate = useNavigate();
   const { data, meta, loading } = useFetch(() => advisorEmailsApi.list(1), []);
   const emails = (data ?? []).slice(0, 6);
@@ -536,7 +540,7 @@ function AdvisorHome() {
   return (
     <Box sx={grid}>
       <Hero
-        eyebrow="Your advising inbox"
+        eyebrow={isMember ? 'Your advising inbox' : 'Your inbox'}
         title={
           loading ? (
             <Skeleton width={300} />
@@ -546,7 +550,11 @@ function AdvisorHome() {
             </>
           )
         }
-        description="Messages the system sent you about your advising students. Your student list and drafts arrive with the advising workflow."
+        description={
+          isMember
+            ? 'Messages the system sent you about your advising students. Your student list and drafts arrive with the advising workflow.'
+            : 'You are not in the advising system, so no advising students are assigned to you. A coordinator can add you. Your inbox and its emails stay available.'
+        }
         actions={
           <Button variant="contained" component={RouterLink} to="/inbox">
             Open inbox
@@ -618,11 +626,14 @@ function AdvisorHome() {
 export default function HomePage() {
   const { user } = useAuth();
   const isStudent = user.role === ROLES.STUDENT;
+  const isAdvisingMember = user.advisorProfile?.isInAdvisingSystem === true;
   const roleKey = isStudent
     ? user.studentProfile?.studentType === STUDENT_TYPES.ADVISING
       ? 'ADVISING'
       : 'NORMAL'
-    : user.role;
+    : user.role === ROLES.ADVISOR && !isAdvisingMember
+      ? 'ADVISOR_OUTSIDE'
+      : user.role;
   const firstName = user.firstName ?? user.fullName?.split(' ')[0];
 
   return (
@@ -630,7 +641,7 @@ export default function HomePage() {
       <PageLayout title="Home" subtitle={`${greeting()}, ${firstName}. ${ROLE_LINE[roleKey] ?? ''}`}>
         {isStudent && <StudentHome user={user} />}
         {(user.role === ROLES.COORDINATOR || user.role === ROLES.ADMIN) && <StaffHome user={user} />}
-        {user.role === ROLES.ADVISOR && <AdvisorHome />}
+        {user.role === ROLES.ADVISOR && <AdvisorHome isMember={isAdvisingMember} />}
       </PageLayout>
     </Box>
   );
