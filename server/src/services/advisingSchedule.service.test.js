@@ -46,9 +46,10 @@ test('REQ-58/61 the draft options list the mandatory-course candidates and if th
 
   const result = await getAdvisingScheduleOptions('s1', advisor);
 
-  // retakes are offered even outside the student's major/semester
+  // retakes are offered from any semester, but only within the student's major
   assert.deepEqual(offeringFind.mock.calls[0].arguments[0].$or[1], {
     course: { $in: ['c1', 'c2'] },
+    eligibleGroups: { $elemMatch: { major: 'DMET' } },
   });
   assert.deepEqual(
     result.mandatoryCourses.map((entry) => [entry.course.code, entry.status, entry.offered]),

@@ -187,10 +187,12 @@ async function mandatoryCourseResults(studentId) {
 function validateAdvisingEligibility(student, slots, retakeIds) {
   const { major, currentSemester } = student.studentProfile;
   for (const slot of slots) {
+    const retake = retakeIds.has(String(slot.course._id));
+    // REQ-61: retakes relax the semester, never the major
     const eligible = slot.offering.eligibleGroups.some(
-      (group) => group.major === major && group.semester === currentSemester,
+      (group) => group.major === major && (group.semester === currentSemester || retake),
     );
-    if (!eligible && !retakeIds.has(String(slot.course._id)))
+    if (!eligible)
       throw new AppError(
         409,
         `${slot.course.code} is not offered for this student's major and semester`,
@@ -308,7 +310,11 @@ export async function getAdvisingScheduleOptions(studentId, viewer) {
           },
         },
       },
-      { course: { $in: retakeIds } },
+      // REQ-61: a retake may come from another semester, never from another major
+      {
+        course: { $in: retakeIds },
+        eligibleGroups: { $elemMatch: { major: student.studentProfile.major } },
+      },
     ],
   })
     .select('_id course')

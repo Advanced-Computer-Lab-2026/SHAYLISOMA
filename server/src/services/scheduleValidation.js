@@ -18,7 +18,10 @@ const HOURS = {
 
 // REQ-28–31: a group can contain multiple weekly meetings. Never match group numbers
 // across different offerings: a shared lecture and a tutorial may have different numbers.
-export function validateScheduleSlots(slots, { term, major, semester, complete = false }) {
+export function validateScheduleSlots(
+  slots,
+  { term, major, semester, complete = false, mandatoryCourseIds = new Set() },
+) {
   if (complete && slots.length === 0)
     throw new AppError(409, 'Select courses and their slots first');
   const components = new Map();
@@ -39,7 +42,12 @@ export function validateScheduleSlots(slots, { term, major, semester, complete =
       throw new AppError(409, 'Only published course offerings can be scheduled');
     if (
       major &&
-      !offering.eligibleGroups.some((g) => g.major === major && g.semester === semester)
+      !offering.eligibleGroups.some(
+        // REQ-61: repeats relax semester eligibility, never major eligibility.
+        (g) =>
+          g.major === major &&
+          (g.semester === semester || mandatoryCourseIds.has(String(course._id))),
+      )
     ) {
       throw new AppError(409, `${course.code} is not offered for this major and semester`);
     }
