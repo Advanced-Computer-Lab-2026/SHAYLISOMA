@@ -6,6 +6,7 @@ import AddRounded from '@mui/icons-material/AddRounded';
 import PageLayout from '../../../components/layout/PageLayout';
 import DataTable from '../../../components/common/DataTable';
 import FilterBar from '../../../components/common/FilterBar';
+import StatusChip from '../../../components/common/StatusChip';
 import { useFetch } from '../../../hooks/useFetch';
 import { useToast } from '../../../hooks/useToast';
 import { offeringsApi } from '../api';
@@ -20,7 +21,18 @@ const columns = [
   {
     field: 'course',
     headerName: 'Course',
-    render: (offering) => <Typography variant="mono">{offering.courseCode || '—'}</Typography>,
+    wrap: true, // long course names wrap instead of widening the table
+    minWidth: 200,
+    render: (offering) => (
+      <>
+        <Typography variant="mono">{offering.courseCode || '—'}</Typography>
+        {offering.courseName && (
+          <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+            {offering.courseName}
+          </Typography>
+        )}
+      </>
+    ),
   },
   {
     field: 'term',
@@ -40,10 +52,13 @@ const columns = [
   {
     field: 'isPublished',
     headerName: 'Status',
+    // The same chip as the offering's details page
     render: (offering) => (
-      <div style={{ fontSize: 12 }}>
-        {offering.isPublished ? 'Published' : 'Draft'}
-      </div>
+      <StatusChip
+        size="small"
+        status={offering.isPublished ? 'PUBLISHED' : 'UNPUBLISHED'}
+        label={offering.isPublished ? 'Published' : 'Draft'}
+      />
     ),
   },
 ];
@@ -66,13 +81,14 @@ export default function OfferingsPage() {
     [page, filters]
   );
 
-  // Course codes and term names come from the two lists above (no second round of requests)
+  // Course codes, course names and term names come from the two lists above (no second round of requests)
   const resolvedData = useMemo(() => {
-    const courseCodes = Object.fromEntries((courses ?? []).map((c) => [c._id, c.code]));
+    const coursesById = Object.fromEntries((courses ?? []).map((c) => [c._id, c]));
     const termNames = Object.fromEntries((terms ?? []).map((t) => [t._id, t.name]));
     return (data ?? []).map((offering) => ({
       ...offering,
-      courseCode: courseCodes[offering.course] || '',
+      courseCode: coursesById[offering.course]?.code || '',
+      courseName: coursesById[offering.course]?.name || '',
       termName: termNames[offering.term] || '',
     }));
   }, [data, courses, terms]);

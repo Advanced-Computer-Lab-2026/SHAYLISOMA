@@ -89,10 +89,8 @@ export default function CourseImportDialog({ onClose, onImported }) {
               }}
             >
               {errors.map((error) => (
+                // The server's message already names the row: "Row 4: major must be CS or DMET"
                 <Typography component="li" variant="body2" key={error._id} sx={{ mb: 0.5 }}>
-                  <Box component="span" sx={{ fontWeight: 700 }}>
-                    {error.field}:{' '}
-                  </Box>
                   {error.message}
                 </Typography>
               ))}

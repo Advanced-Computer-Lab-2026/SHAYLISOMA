@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import AddRounded from '@mui/icons-material/AddRounded';
+import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Chip from '@mui/material/Chip';
 import Stack from '@mui/material/Stack';
@@ -23,17 +24,31 @@ const columns = [
       </Stack>
     ),
   },
+  // Two dates per column (labelled lines) so the Actions column fits next to them at 1440px
   ...[
-    ['startDate', 'Term start'],
-    ['endDate', 'Term end'],
-    ['teachingStartDate', 'Teaching start'],
-    ['teachingEndDate', 'Teaching end'],
-    ['advisingDeadline', 'Advising deadline'],
-    ['swapDeadline', 'Swap deadline'],
-  ].map(([field, headerName]) => ({
+    ['dates', 'Term dates', [['startDate', 'Start'], ['endDate', 'End']]],
+    ['teaching', 'Teaching', [['teachingStartDate', 'Start'], ['teachingEndDate', 'End']]],
+    ['deadlines', 'Deadlines', [['advisingDeadline', 'Advising'], ['swapDeadline', 'Swap']]],
+  ].map(([field, headerName, dates]) => ({
     field,
     headerName,
-    render: (row) => <Typography variant="mono">{formatDateTime(row[field])}</Typography>,
+    render: (row) => (
+      <Box
+        component="dl"
+        sx={{ m: 0, display: 'grid', gridTemplateColumns: '56px max-content', rowGap: 0.25 }}
+      >
+        {dates.map(([dateField, label]) => (
+          <Fragment key={dateField}>
+            <Typography component="dt" variant="caption" sx={{ color: 'text.secondary' }}>
+              {label}
+            </Typography>
+            <Typography component="dd" variant="mono" sx={{ m: 0, fontSize: 13 }}>
+              {formatDateTime(row[dateField])}
+            </Typography>
+          </Fragment>
+        ))}
+      </Box>
+    ),
   })),
 ];
 
@@ -82,11 +97,12 @@ export default function AcademicTermsPage() {
             headerName: 'Actions',
             render: (term) => (
               <Stack direction="row" spacing={1}>
-                <Button onClick={() => setEditingTerm(term)} aria-label={`Edit ${term.name}`}>
+                <Button size="small" onClick={() => setEditingTerm(term)} aria-label={`Edit ${term.name}`}>
                   Edit
                 </Button>
                 {!term.isCurrent && (
                   <Button
+                    size="small"
                     onClick={() => makeCurrent(term)}
                     disabled={Boolean(switchingId)}
                     aria-label={`Make ${term.name} the current term`}

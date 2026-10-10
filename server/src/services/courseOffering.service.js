@@ -1,4 +1,5 @@
 // Owner: Person 6 (Course offerings) — Reqs 22–27
+import mongoose from 'mongoose';
 import { CourseOffering } from '../models/CourseOffering.js';
 import { Slot } from '../models/Slot.js';
 import { Course } from '../models/Course.js';
@@ -8,11 +9,17 @@ import { AcademicTerm } from '../models/AcademicTerm.js';
 import { AppError } from '../utils/AppError.js';
 import { paginate, searchFilter } from '../utils/query.js';
 
+// "Lecture group 2"
+const slotName = (slot) =>
+  `${slot.type[0]}${slot.type.slice(1).toLowerCase()} group ${slot.groupNumber}`;
+
 /**
  * Validates if a slot creates a room conflict.
  * Interpretation: Same room + Overlapping time = Conflict.
+ * `field` is the form input to highlight (e.g. "slots.0.meetings.1.room"); `prefix` names the
+ * slot being saved when the form holds several ("Lecture group 1: ").
  */
-async function checkRoomConflict(slotId, meeting, termId, session = null) {
+async function checkRoomConflict(slotId, meeting, termId, session = null, { field, prefix = '' } = {}) {
   const { day, startTime, endTime, room } = meeting;
   if (!room) return;
 
@@ -27,10 +34,21 @@ async function checkRoomConflict(slotId, meeting, termId, session = null) {
         endTime: { $gt: startTime },
       },
     },
-  }).session(session);
+  })
+    .populate('course', 'code')
+    .session(session);
 
   if (conflict) {
-    throw new AppError(409, `Room ${room} is already occupied during this time`);
+    const taken = conflict.meetings.find(
+      (m) => m.day === day && m.room === room && m.startTime < endTime && m.endTime > startTime,
+    );
+    const owner = `${conflict.course?.code ?? 'another course'} ${slotName(conflict).toLowerCase()}`;
+    const message = `Room ${room} is already used by ${owner} on ${taken.day} ${taken.startTime}–${taken.endTime}`;
+    throw new AppError(
+      409,
+      `${prefix}${message}`,
+      field ? [{ field, message }] : undefined,
+    );
   }
 }
 
@@ -105,11 +123,15 @@ async function assertNoTimetableClash(slot, meetings) {
   }
 }
 
-// Creates slots for an offering; the room check also covers the slots created just before
+// Creates slots for an offering; the room check also covers the slots created just before.
+// Errors name the slot and point at its input in the form ("slots.2.groupNumber").
 async function createSlots(slots, offering, session) {
-  for (const s of slots) {
-    for (const meeting of s.meetings) {
-      await checkRoomConflict(null, meeting, offering.term, session);
+  for (const [index, s] of slots.entries()) {
+    for (const [meetingIndex, meeting] of s.meetings.entries()) {
+      await checkRoomConflict(null, meeting, offering.term, session, {
+        field: `slots.${index}.meetings.${meetingIndex}.room`,
+        prefix: `${slotName(s)}: `,
+      });
     }
     try {
       await Slot.create(
@@ -118,14 +140,24 @@ async function createSlots(slots, offering, session) {
       );
     } catch (error) {
       if (error.code === 11000) {
-        throw new AppError(
-          409,
-          `${s.type.toLowerCase()} group ${s.groupNumber} already exists in this offering`,
-        );
+        throw new AppError(409, `${slotName(s)} already exists in this offering`, [
+          { field: `slots.${index}.groupNumber`, message: `${slotName(s)} already exists` },
+        ]);
       }
       throw error;
     }
   }
+}
+
+// REQ-22: one offering per course per term; the unique index catches simultaneous requests too
+// (read outside the transaction: a failed write has already aborted it)
+async function duplicateOfferingError(courseId, termId) {
+  const [course, term] = await Promise.all([
+    Course.findById(courseId).select('code'),
+    AcademicTerm.findById(termId).select('season academicYear'),
+  ]);
+  const message = `${course?.code ?? 'This course'} already has an offering in ${term?.name ?? 'this term'}`;
+  return new AppError(409, message, [{ field: 'term', message }]);
 }
 
 export async function createOffering(input) {
@@ -137,8 +169,13 @@ export async function createOffering(input) {
     const termExists = await AcademicTerm.exists({ _id: input.term }).session(session);
     if (!termExists) throw new AppError(404, 'Referenced academic term not found');
 
-    const offering = await CourseOffering.create([input], { session });
-    const createdOffering = offering[0];
+    let createdOffering;
+    try {
+      [createdOffering] = await CourseOffering.create([input], { session });
+    } catch (error) {
+      if (error.code === 11000) throw await duplicateOfferingError(input.course, input.term);
+      throw error;
+    }
 
     if (input.slots) await createSlots(input.slots, createdOffering, session);
 
@@ -165,6 +202,8 @@ export async function listOfferings(query) {
 }
 
 export async function getOffering(id) {
+  // A malformed id in the URL is just an offering that doesn't exist
+  if (!mongoose.isValidObjectId(id)) throw new AppError(404, 'Course offering not found');
   const offering = await CourseOffering.findById(id);
   if (!offering) throw new AppError(404, 'Course offering not found');
 
@@ -212,13 +251,21 @@ export async function updateOffering(id, { slots: newSlots, ...input }) {
       if (!termExists) throw new AppError(404, 'Referenced academic term not found');
     }
 
-    const updated = Object.keys(input).length
-      ? await CourseOffering.findOneAndUpdate(
+    let updated = offering;
+    if (Object.keys(input).length) {
+      try {
+        updated = await CourseOffering.findOneAndUpdate(
           { _id: id },
           { $set: input },
           { returnDocument: 'after', runValidators: true, session },
-        )
-      : offering;
+        );
+      } catch (error) {
+        if (error.code === 11000) {
+          throw await duplicateOfferingError(input.course ?? offering.course, input.term ?? offering.term);
+        }
+        throw error;
+      }
+    }
 
     // REQ-25: "Add slot" in the edit form sends only the new slots
     if (newSlots?.length) await createSlots(newSlots, updated, session);
@@ -250,8 +297,8 @@ export async function updateSlot(slotId, input) {
   }
 
   if (input.meetings) {
-    for (const meeting of input.meetings) {
-      await checkRoomConflict(slotId, meeting, slot.term);
+    for (const [index, meeting] of input.meetings.entries()) {
+      await checkRoomConflict(slotId, meeting, slot.term, null, { field: `meetings.${index}.room` });
     }
     await assertNoTimetableClash(slot, input.meetings);
   }

@@ -63,6 +63,58 @@ test('collects errors across rows and rejects mismatched columns and normalized 
   assert.throws(() => parseCourseCsv(file(row.replace(',6,', ',,'))), { status: 400 });
 });
 
+test('row errors are plain sentences that name the row, not validator text', () => {
+  const messages = (...rows) => {
+    try {
+      parseCourseCsv(file(...rows));
+    } catch (error) {
+      return error.errors.map(({ message }) => message);
+    }
+    assert.fail('expected the CSV to be rejected');
+  };
+  assert.deepEqual(messages(row.replace('CS;DMET', 'CS;ARCH')), [
+    'Row 2: major must be CS or DMET',
+  ]);
+  assert.deepEqual(
+    messages(row, row.replace(',6,', ',six,'), row.replace(',3,WINTER', ',11,WINTER')),
+    ['Row 3: credit hours must be a number', 'Row 4: recommended semester must be 1–10'],
+  );
+  assert.deepEqual(
+    messages(
+      row.replace(',6,', ',,').replace(',CORE,', ',LAB,').replace('CSEN 102;', 'nope;'),
+    ),
+    [
+      'Row 2: credit hours is required',
+      'Row 2: type must be CORE, ELECTIVE or HUMA',
+      'Row 2: prerequisite "nope" must be a course code like CSEN 301',
+    ],
+  );
+  assert.deepEqual(messages(row, row.replace('CSEN 301', 'csen301')), [
+    'Row 3: duplicate code CSEN 301; it first appears on row 2',
+  ]);
+  assert.ok(messages(row, row + ',extra').every((message) => !/Invalid|expected/.test(message)));
+});
+
+test('unknown and self prerequisites are reported by row number', async (t) => {
+  // Only CSEN 102 is in the catalogue
+  t.mock.method(Course, 'distinct', () => ({ session: async () => ['CSEN 102'] }));
+  const transaction = t.mock.method(Course.db, 'transaction', async () => {});
+  await assert.rejects(
+    importCourses(file(row.replace('CSEN 202', 'CSEN 301'), row.replace('CSEN 301', 'CSEN 302'))),
+    (error) => {
+      assert.deepEqual(
+        error.errors.map(({ message }) => message),
+        [
+          'Row 2: CSEN 301 cannot be its own prerequisite',
+          'Row 3: CSEN 202 is not in the course catalogue',
+        ],
+      );
+      return error.status === 400;
+    },
+  );
+  assert.equal(transaction.mock.callCount(), 0);
+});
+
 test('one invalid row prevents the transaction and every database write', async (t) => {
   const transaction = t.mock.method(Course.db, 'transaction', async () => {});
   const write = t.mock.method(Course, 'bulkWrite', async () => {});

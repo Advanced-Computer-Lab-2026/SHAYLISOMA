@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { Link as RouterLink, useParams, useNavigate } from 'react-router-dom';
 import Typography from '@mui/material/Typography';
 import Grid from '@mui/material/Grid';
 import Card from '@mui/material/Card';
@@ -13,6 +13,7 @@ import PageLayout from '../../../components/layout/PageLayout';
 import DetailsCard from '../../../components/common/DetailsCard';
 import StatusChip from '../../../components/common/StatusChip';
 import ConfirmDialog from '../../../components/common/ConfirmDialog';
+import EmptyState from '../../../components/common/EmptyState';
 import ErrorState from '../../../components/common/ErrorState';
 import LoadingState from '../../../components/common/LoadingState';
 import { offeringsApi } from '../api';
@@ -22,6 +23,13 @@ import { useFetch } from '../../../hooks/useFetch';
 import { useToast } from '../../../hooks/useToast';
 import OfferingForm from '../components/OfferingForm';
 import SlotForm from '../components/SlotForm';
+
+const SLOT_TYPES = [
+  ['LECTURE', 'Lecture'],
+  ['TUTORIAL', 'Tutorial'],
+  ['LAB', 'Lab'],
+];
+const typeLabel = (type) => SLOT_TYPES.find(([value]) => value === type)?.[1] ?? type;
 
 export default function OfferingDetailsPage() {
   const { id } = useParams();
@@ -97,7 +105,10 @@ export default function OfferingDetailsPage() {
       toast.success('Offering deleted');
       navigate('/course-offerings');
     } catch (e) {
+      // Blocked (e.g. students assigned): close the dialog so the reason isn't hidden behind it
+      setIsDeleting(false);
       toast.error(e);
+      if (e.status === 404) reload();
     } finally {
       setSaving(false);
     }
@@ -122,8 +133,10 @@ export default function OfferingDetailsPage() {
     try {
       await offeringsApi.deleteSlot(slotId);
       toast.success('Slot removed');
+      setIsDeletingSlot(null);
       reload();
     } catch (e) {
+      setIsDeletingSlot(null);
       toast.error(e);
     } finally {
       setSaving(false);
@@ -131,23 +144,42 @@ export default function OfferingDetailsPage() {
   };
 
   if (loading || error || !offering) {
+    // A deleted offering or a mistyped link: nothing to retry
+    const notFound = error?.status === 404 || error?.status === 400;
     return (
       <PageLayout
         title="Offering details"
         breadcrumbs={[{ label: 'Home', to: '/' }, { label: 'Course offerings', to: '/course-offerings' }, { label: 'Details' }]}
       >
-        {error ? <ErrorState error={error} onRetry={reload} /> : <LoadingState variant="details" rows={6} />}
+        {notFound ? (
+          <EmptyState
+            title="Offering not found"
+            description="This course offering may have been deleted, or the link is invalid."
+            action={
+              <Button variant="contained" component={RouterLink} to="/course-offerings">
+                Back to course offerings
+              </Button>
+            }
+          />
+        ) : error ? (
+          <ErrorState error={error} onRetry={reload} />
+        ) : (
+          <LoadingState variant="details" rows={6} />
+        )}
       </PageLayout>
     );
   }
 
+  const courseLabel = courseInfo ? `${courseInfo.code} — ${courseInfo.name}` : '';
+  const slotToDelete = offering.slots?.find(s => s._id === isDeletingSlot);
+
   return (
     <PageLayout
       title="Offering details"
-      subtitle={`Details for ${courseInfo?.code || 'Course'}`}
+      subtitle={courseLabel ? `${courseLabel}${termInfo ? `, ${termInfo.name}` : ''}` : undefined}
       breadcrumbs={[{ label: 'Home', to: '/' }, { label: 'Course offerings', to: '/course-offerings' }, { label: 'Details' }]}
       actions={
-        <Stack direction="row" spacing={1}>
+        <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', rowGap: 1 }}>
           <Button
             variant="outlined"
             color="error"
@@ -170,7 +202,7 @@ export default function OfferingDetailsPage() {
         <DetailsCard
           title="General Information"
           items={[
-            { label: 'Course', value: courseInfo?.code || '—' },
+            { label: 'Course', value: courseLabel || '—' },
             { label: 'Term', value: termInfo?.name || '—' },
             { label: 'Instructors', value: offering.instructors?.join(', ') || '—' },
             {
@@ -198,12 +230,12 @@ export default function OfferingDetailsPage() {
           ]}
         />
 
-        <Typography variant="h6" sx={{ mt: 2 }}>Course Slots</Typography>
+        <Typography variant="h6" sx={{ mt: 2 }}>Course slots</Typography>
 
-        {['LECTURE', 'TUTORIAL', 'LAB'].map(type => (
+        {SLOT_TYPES.map(([type, label]) => (
           <Card key={type} sx={{ p: 3, mb: 2 }}>
-            <Typography variant="overline" color="text.secondary" sx={{ mb: 2, display: 'block' }}>
-              {type} Slots
+            <Typography component="h3" variant="subtitle2" color="text.secondary" sx={{ mb: 2 }}>
+              {label} slots
             </Typography>
             <Grid container spacing={2}>
               {offering.slots?.filter(s => s.type === type).map(slot => (
@@ -212,6 +244,7 @@ export default function OfferingDetailsPage() {
                     <IconButton
                       size="small"
                       onClick={() => setSlotToEdit(slot)}
+                      aria-label={`Edit ${label.toLowerCase()} group ${slot.groupNumber}`}
                       sx={{ position: 'absolute', top: 8, right: 8 }}
                     >
                       <EditRounded fontSize="small" />
@@ -219,6 +252,7 @@ export default function OfferingDetailsPage() {
                     <IconButton
                       size="small"
                       onClick={() => setIsDeletingSlot(slot._id)}
+                      aria-label={`Delete ${label.toLowerCase()} group ${slot.groupNumber}`}
                       color="error"
                       sx={{ position: 'absolute', top: 8, right: 32 }}
                     >
@@ -251,7 +285,7 @@ export default function OfferingDetailsPage() {
               ))}
               {offering.slots?.filter(s => s.type === type).length === 0 && (
                 <Typography variant="body2" color="text.secondary">
-                  No {type.toLowerCase()} slots defined.
+                  No {label.toLowerCase()} slots defined.
                 </Typography>
               )}
             </Grid>
@@ -286,8 +320,9 @@ export default function OfferingDetailsPage() {
         onClose={() => setIsDeleting(false)}
         onConfirm={handleDeleteOffering}
         title="Delete offering"
-        message="Are you sure you want to delete this course offering? This action cannot be undone."
+        message={`Delete the ${courseInfo?.code ?? ''} offering${termInfo ? ` for ${termInfo.name}` : ''}? This action cannot be undone.`}
         confirmLabel="Delete"
+        destructive
         loading={saving}
       />
 
@@ -296,8 +331,9 @@ export default function OfferingDetailsPage() {
         onClose={() => setIsDeletingSlot(null)}
         onConfirm={() => handleDeleteSlot(isDeletingSlot)}
         title="Delete slot"
-        message={`Are you sure you want to delete group ${offering.slots.find(s => s._id === isDeletingSlot)?.groupNumber}?`}
+        message={slotToDelete ? `Delete ${typeLabel(slotToDelete.type).toLowerCase()} group ${slotToDelete.groupNumber}? This cannot be undone.` : ''}
         confirmLabel="Delete"
+        destructive
         loading={saving}
       />
     </PageLayout>
