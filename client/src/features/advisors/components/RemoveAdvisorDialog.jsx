@@ -6,7 +6,6 @@ import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import DetailsCard from '../../../components/common/DetailsCard';
 import FormDialog from '../../../components/common/FormDialog';
-import { useToast } from '../../../hooks/useToast';
 import { labelAbove } from '../../../theme/fieldProps';
 import { advisorsApi } from '../api';
 
@@ -38,9 +37,8 @@ function UnassignWarning({ students }) {
 
 // REQ-12: find by email and confirm the account before removing advising membership.
 // REQ-13: show the email outcome even when removal succeeded but delivery failed.
-// Errors show inline only (a toast would repeat them).
+// Errors and the success message show once (inline / page banner), never as a toast too.
 export default function RemoveAdvisorDialog({ onClose, onRemoved }) {
-  const toast = useToast();
   const [email, setEmail] = useState('');
   const [advisor, setAdvisor] = useState(null);
   const [isSaving, setIsSaving] = useState(false);
@@ -85,10 +83,9 @@ export default function RemoveAdvisorDialog({ onClose, onRemoved }) {
       const result = await advisorsApi.remove(advisor._id);
       const unassigned = advisor.assignedStudents?.length ?? 0;
       const message = unassigned
-        ? `${result.message} ${studentCount(unassigned)} are now unassigned: assign them a new advisor from Students.`
+        ? `${result.message} ${studentCount(unassigned)} ${unassigned === 1 ? 'is' : 'are'} now unassigned: assign ${unassigned === 1 ? 'a' : 'them a'} new advisor from Students.`
         : result.message;
-      toast.info(result.message);
-      onRemoved(message);
+      onRemoved(message); // shown once, in the page banner
     } catch (error) {
       setMessage(error.message);
       if (error.status === 409 || error.status === 404) setAdvisor(null);

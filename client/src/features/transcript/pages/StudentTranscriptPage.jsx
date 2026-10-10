@@ -15,6 +15,7 @@ export default function StudentTranscriptPage() {
       : ['Students', '/students'];
   return (
     <TranscriptView
+      key={id} // a new student starts from "All academic years"
       studentId={id}
       title="Academic history"
       breadcrumbs={(student) => [

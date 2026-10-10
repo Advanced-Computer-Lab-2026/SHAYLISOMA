@@ -40,9 +40,18 @@ export function setUnauthorizedHandler(handler) {
 http.interceptors.response.use(
   // Resolve with the API envelope directly: { data, meta?, message? }
   (response) => response.data,
-  (error) => {
+  async (error) => {
     const status = error.response?.status ?? 0;
-    const body = error.response?.data ?? {};
+    let body = error.response?.data ?? {};
+    // File downloads (responseType 'blob') get their JSON error back as a Blob: read it so the
+    // user sees the server's reason, not a generic message (e.g. the transcript PDF, REQ-56)
+    if (typeof Blob !== 'undefined' && body instanceof Blob) {
+      try {
+        body = JSON.parse(await body.text());
+      } catch {
+        body = {};
+      }
+    }
     const timedOut = error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT';
     const message =
       body.message ??

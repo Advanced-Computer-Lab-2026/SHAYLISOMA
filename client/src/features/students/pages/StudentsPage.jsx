@@ -220,6 +220,14 @@ export default function StudentsPage() {
     if (!selectedId || !data?.length) return undefined;
     const onKeyDown = (event) => {
       if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+      // Leave arrow keys to dialogs, menus, the search palette and form fields opened over it
+      const target = event.target instanceof Element ? event.target : null;
+      if (
+        event.defaultPrevented ||
+        target?.closest('[role="dialog"]:not(.MuiDrawer-paper), [role="listbox"], [role="menu"]') ||
+        target?.matches('input, textarea, select, [contenteditable="true"]')
+      )
+        return;
       const index = data.findIndex((student) => student._id === selectedId);
       const next = data[index + (event.key === 'ArrowDown' ? 1 : -1)];
       if (next) {

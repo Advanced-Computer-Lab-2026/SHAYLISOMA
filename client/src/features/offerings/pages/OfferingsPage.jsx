@@ -14,8 +14,17 @@ import { academicTermsApi } from '../../academicTerms/api';
 import { coursesApi } from '../../courses/api';
 import OfferingForm from '../components/OfferingForm';
 
-// The server's maximum page size: the seeded catalogue has 77 courses (labels + the course dropdown)
-const WHOLE_CATALOGUE = 100;
+const PAGE_LIMIT = 100; // the server's maximum page size
+
+// Every course in the catalogue (one request per 100 courses), so each offering finds its name
+async function allCourses() {
+  const first = await coursesApi.list(1, PAGE_LIMIT);
+  const pages = Math.ceil((first.meta?.total ?? 0) / PAGE_LIMIT);
+  const rest = await Promise.all(
+    Array.from({ length: Math.max(0, pages - 1) }, (_, i) => coursesApi.list(i + 2, PAGE_LIMIT)),
+  );
+  return { ...first, data: [first, ...rest].flatMap((page) => page.data ?? []) };
+}
 
 const columns = [
   {
@@ -74,7 +83,7 @@ export default function OfferingsPage() {
 
   // useFetch unwraps the API response: it returns { data: result.data, meta: result.meta }
   const { data: terms } = useFetch(() => academicTermsApi.list(), []);
-  const { data: courses } = useFetch(() => coursesApi.list(1, WHOLE_CATALOGUE), []);
+  const { data: courses } = useFetch(allCourses, []);
 
   const { data, meta, loading, error, reload } = useFetch(
     () => offeringsApi.list({ ...filters, page }),
@@ -124,7 +133,10 @@ export default function OfferingsPage() {
     >
       <FilterBar
         values={filters}
-        onChange={setFilters}
+        onChange={(next) => {
+          setFilters(next);
+          setPage(1); // a new filter starts from the first page
+        }}
         filters={termFilters}
         resultCount={meta?.total}
         resultLabel="offerings"

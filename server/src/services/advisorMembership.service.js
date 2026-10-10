@@ -43,7 +43,7 @@ async function notifyMembershipChange(advisor, send, store) {
     const { delivered } = await send({ to: advisor.email, ...email });
     deliveryMessage = delivered
       ? 'Also sent by email.'
-      : `Email sending is turned off on this server${savedToInbox ? ', so it was only saved to the Inbox' : ''}.`;
+      : `Outside email is turned off on this server${savedToInbox ? ', so only the Inbox copy was made' : ''}.`;
   } catch (error) {
     deliveryMessage = `It could not be sent by email right now${savedToInbox ? '; the Inbox copy is saved' : ''}.`;
     // Log a safe explanation only: raw transport errors may contain account credentials

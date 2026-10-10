@@ -38,29 +38,34 @@ export default function OfferingDetailsPage() {
   const [courseInfo, setCourseInfo] = useState(null);
   const [termInfo, setTermInfo] = useState(null);
 
-  const { data: offering, loading, error, reload } = useFetch(() => offeringsApi.getById(id), [id]);
+  const { data: offering, error, reload } = useFetch(() => offeringsApi.getById(id), [id]);
 
   useEffect(() => {
-    if (!offering) return;
+    if (!offering) return undefined;
+    // Ignore answers that arrive after moving to another offering
+    let active = true;
 
     async function resolve() {
       try {
         const courseRes = await coursesApi.getById(offering.course);
-        setCourseInfo(courseRes.data);
-      } catch (e) {
-        console.error('Failed to resolve course', e);
+        if (active) setCourseInfo(courseRes.data);
+      } catch {
+        if (active) setCourseInfo(null); // the code falls back to "—"
       }
 
       try {
         const termsRes = await academicTermsApi.list();
         const term = termsRes.data?.find(t => t._id === offering.term);
-        setTermInfo(term);
-      } catch (e) {
-        console.error('Failed to resolve term', e);
+        if (active) setTermInfo(term ?? null);
+      } catch {
+        if (active) setTermInfo(null);
       }
     }
 
     resolve();
+    return () => {
+      active = false;
+    };
   }, [offering]);
 
   // Stage 3 UI State
@@ -143,7 +148,7 @@ export default function OfferingDetailsPage() {
     }
   };
 
-  if (loading || error || !offering) {
+  if (!offering) {
     // A deleted offering or a mistyped link: nothing to retry
     const notFound = error?.status === 404 || error?.status === 400;
     return (
@@ -234,7 +239,7 @@ export default function OfferingDetailsPage() {
 
         {SLOT_TYPES.map(([type, label]) => (
           <Card key={type} sx={{ p: 3, mb: 2 }}>
-            <Typography component="h3" variant="subtitle2" color="text.secondary" sx={{ mb: 2 }}>
+            <Typography component="h3" variant="subtitle2" sx={{ color: 'text.secondary', mb: 2 }}>
               {label} slots
             </Typography>
             <Grid container spacing={2}>
@@ -269,10 +274,10 @@ export default function OfferingDetailsPage() {
                       ))}
                       <Divider sx={{ my: 1 }} />
                       <Stack direction="row" spacing={2} sx={{ justifyContent: 'space-between' }}>
-                        <Typography variant="body2" color="text.secondary">
+                        <Typography variant="body2" sx={{ color: 'text.secondary' }}>
                           Cap: {slot.capacity}
                         </Typography>
-                        <Typography variant="body2" color="text.secondary">
+                        <Typography variant="body2" sx={{ color: 'text.secondary' }}>
                           Filled: {slot.assignedCount}
                         </Typography>
                         <Typography variant="body2" sx={{ fontWeight: 600 }}>
@@ -284,7 +289,7 @@ export default function OfferingDetailsPage() {
                 </Grid>
               ))}
               {offering.slots?.filter(s => s.type === type).length === 0 && (
-                <Typography variant="body2" color="text.secondary">
+                <Typography variant="body2" sx={{ color: 'text.secondary' }}>
                   No {label.toLowerCase()} slots defined.
                 </Typography>
               )}

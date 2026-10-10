@@ -20,6 +20,7 @@ import TableRow from '@mui/material/TableRow';
 import Typography from '@mui/material/Typography';
 import { useState } from 'react';
 
+import ErrorState from '../../../components/common/ErrorState';
 import PageLayout from '../../../components/layout/PageLayout';
 import { labelFor } from '../../../constants/labels';
 import { useFetch } from '../../../hooks/useFetch';
@@ -37,7 +38,7 @@ export default function TranscriptView({ studentId, title, breadcrumbs, intro })
   const [downloading, setDownloading] = useState(false);
   const [downloadError, setDownloadError] = useState('');
 
-  const { data, loading, error } = useFetch(
+  const { data, loading, error, reload } = useFetch(
     () =>
       studentId ? transcriptApi.getById(studentId, academicYear) : transcriptApi.mine(academicYear),
     [studentId, academicYear],
@@ -88,9 +89,7 @@ export default function TranscriptView({ studentId, title, breadcrumbs, intro })
   }
 
   if (error) {
-    return layout(
-      <Alert severity="error">{error.message ?? 'Unable to load the transcript.'}</Alert>,
-    );
+    return layout(<ErrorState error={error} onRetry={reload} />);
   }
 
   return layout(

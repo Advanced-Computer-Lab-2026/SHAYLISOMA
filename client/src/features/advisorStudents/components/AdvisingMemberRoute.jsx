@@ -2,8 +2,10 @@ import PersonOffOutlined from '@mui/icons-material/PersonOffOutlined';
 import Button from '@mui/material/Button';
 import Card from '@mui/material/Card';
 import Stack from '@mui/material/Stack';
+import { useEffect, useState } from 'react';
 import { Link as RouterLink, Outlet } from 'react-router-dom';
 import EmptyState from '../../../components/common/EmptyState';
+import LoadingState from '../../../components/common/LoadingState';
 import { isInAdvisingSystem } from '../../../constants/navigation';
 import { useAuth } from '../../../hooks/useAuth';
 import { useDocumentTitle } from '../../../hooks/useDocumentTitle';
@@ -17,8 +19,24 @@ import { useDocumentTitle } from '../../../hooks/useDocumentTitle';
  *   <Route element={<AdvisingMemberRoute />}>…advising pages…</Route>
  */
 export default function AdvisingMemberRoute({ children }) {
-  const { user } = useAuth();
-  if (isInAdvisingSystem(user)) return children ?? <Outlet />;
+  const { user, refreshUser } = useAuth();
+  const member = isInAdvisingSystem(user);
+  // The user in memory is from login: a Coordinator may have added this advisor since, so ask
+  // the server once before showing the "not in the advising system" message (REQ-11)
+  const [checked, setChecked] = useState(false);
+  useEffect(() => {
+    if (member || checked) return;
+    let active = true;
+    refreshUser()
+      .catch(() => {})
+      .finally(() => active && setChecked(true));
+    return () => {
+      active = false;
+    };
+  }, [member, checked, refreshUser]);
+
+  if (member) return children ?? <Outlet />;
+  if (!checked) return <LoadingState rows={4} />;
   return <NotInAdvisingSystem />;
 }
 

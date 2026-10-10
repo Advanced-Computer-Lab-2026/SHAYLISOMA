@@ -1,5 +1,5 @@
 // REQ-58
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
   Box,
@@ -66,7 +66,12 @@ export default function AdvisingSchedulePage() {
   const [selectedSlotIds, setSelectedSlotIds] = useState([]);
   const [version, setVersion] = useState(undefined);
 
+  // Each load gets a ticket; answers for an older load (another student, or a reload that was
+  // overtaken) are ignored so one student's data can never show on another's page
+  const latestLoad = useRef(0);
+
   const loadPage = useCallback(async () => {
+    const ticket = ++latestLoad.current;
     setLoading(true);
     setError(null);
     try {
@@ -74,6 +79,7 @@ export default function AdvisingSchedulePage() {
         schedulesApi.advising(id),
         schedulesApi.advisingOptions(id),
       ]);
+      if (ticket !== latestLoad.current) return;
 
       setData(scheduleResponse.data);
       setOptions(optionsResponse.data?.slots ?? []);
@@ -86,9 +92,9 @@ export default function AdvisingSchedulePage() {
       setVersion(scheduleResponse.data?.schedule?.version);
     } catch (requestError) {
       // the http client rejects with an ApiError whose message is the server's reason
-      setError(requestError);
+      if (ticket === latestLoad.current) setError(requestError);
     } finally {
-      setLoading(false);
+      if (ticket === latestLoad.current) setLoading(false);
     }
   }, [id]);
 
@@ -97,7 +103,10 @@ export default function AdvisingSchedulePage() {
       void loadPage();
     }, 0);
 
-    return () => clearTimeout(timeoutId);
+    return () => {
+      clearTimeout(timeoutId);
+      latestLoad.current += 1; // leaving this student: drop any answer still on its way
+    };
   }, [loadPage]);
 
   const preference = data?.preference ?? null;

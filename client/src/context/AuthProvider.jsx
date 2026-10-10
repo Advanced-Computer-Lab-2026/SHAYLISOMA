@@ -85,6 +85,20 @@ export default function AuthProvider({ children }) {
     return () => window.removeEventListener(MEMBERSHIP_LOST_EVENT, reload);
   }, [refreshUser]);
 
+  // REQ-11: an advisor outside the advising system may be added back while logged in; coming
+  // back to the tab reloads the user so the advising links appear without a full reload
+  const outsideAdvising = user?.role === 'ADVISOR' && !user.advisorProfile?.isInAdvisingSystem;
+  useEffect(() => {
+    if (!outsideAdvising) return undefined;
+    const reload = () => document.visibilityState === 'visible' && refreshUser().catch(() => {});
+    window.addEventListener('focus', reload);
+    document.addEventListener('visibilitychange', reload);
+    return () => {
+      window.removeEventListener('focus', reload);
+      document.removeEventListener('visibilitychange', reload);
+    };
+  }, [outsideAdvising, refreshUser]);
+
   const value = useMemo(
     () => ({
       user,

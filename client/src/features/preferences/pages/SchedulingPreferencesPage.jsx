@@ -33,6 +33,8 @@ import {
   optionsFor,
 } from '../../../constants/labels.js';
 import { preferenceLabel } from '../preferenceLabels.js';
+import ErrorState from '../../../components/common/ErrorState.jsx';
+import { formatDateTime } from '../../../utils/format.js';
 
 const MAX_PREFERENCES = 50;
 
@@ -52,7 +54,7 @@ function createItem(priority = 1) {
 function formatDeadline(deadline) {
   if (!deadline) return 'No deadline available';
 
-  return new Date(deadline).toLocaleString();
+  return formatDateTime(deadline); // Cairo time, like the rest of the app
 }
 
 function isDeadlinePassed(deadline) {
@@ -186,6 +188,8 @@ export default function SchedulingPreferencesPage() {
     [term?.advisingDeadline],
   );
 
+  const [loadKey, setLoadKey] = useState(0);
+
   useEffect(() => {
     async function loadPreferences() {
       try {
@@ -199,7 +203,6 @@ export default function SchedulingPreferencesPage() {
         setNote(data?.preference?.note ?? '');
       } catch (err) {
         const message =
-          err?.response?.data?.message ||
           err?.message ||
           'Failed to load scheduling preferences.';
 
@@ -210,7 +213,7 @@ export default function SchedulingPreferencesPage() {
     }
 
     loadPreferences();
-  }, []);
+  }, [loadKey]);
 
   function addPreference() {
     if (items.length >= MAX_PREFERENCES) {
@@ -297,7 +300,6 @@ export default function SchedulingPreferencesPage() {
       }
 
       const message =
-        err?.response?.data?.message ||
         err?.message ||
         'Failed to save scheduling preferences.';
 
@@ -315,30 +317,37 @@ export default function SchedulingPreferencesPage() {
     );
   }
 
+  // Never show an empty, savable form when loading failed: saving it would erase the
+  // student's saved preferences (REQ-57)
+  if (error) {
+    return (
+      <Box sx={{ p: 3 }}>
+        <ErrorState
+          title="We couldn't load your scheduling preferences"
+          message={error}
+          onRetry={() => setLoadKey((key) => key + 1)}
+        />
+      </Box>
+    );
+  }
+
   return (
     <Box sx={{ p: 3 }}>
       <Stack spacing={3}>
         <Box>
-          <Typography variant="h4" fontWeight={700}>
+          <Typography variant="h4" sx={{ fontWeight: 700 }}>
             Scheduling Preferences
           </Typography>
 
           <Typography
             variant="body1"
-            color="text.secondary"
-            sx={{ mt: 1 }}
+            sx={{ mt: 1, color: 'text.secondary' }}
           >
             Tell us how you would prefer your advising schedule to
             look. These preferences are considered when possible,
             but they are not guarantees.
           </Typography>
         </Box>
-
-        {error && (
-          <Alert severity="error">
-            {error}
-          </Alert>
-        )}
 
         {term && (
           <Alert severity={deadlinePassed ? 'warning' : 'info'}>
@@ -361,14 +370,13 @@ export default function SchedulingPreferencesPage() {
           <CardContent>
             <Stack spacing={3}>
               <Box>
-                <Typography variant="h6" fontWeight={600}>
+                <Typography variant="h6" sx={{ fontWeight: 600 }}>
                   Your Preferences
                 </Typography>
 
                 <Typography
                   variant="body2"
-                  color="text.secondary"
-                  sx={{ mt: 0.5 }}
+                  sx={{ mt: 0.5, color: 'text.secondary' }}
                 >
                   Priority 1 is your highest-priority preference.
                 </Typography>

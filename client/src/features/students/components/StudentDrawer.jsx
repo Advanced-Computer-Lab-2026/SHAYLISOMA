@@ -7,6 +7,7 @@ import IconButton from '@mui/material/IconButton';
 import Skeleton from '@mui/material/Skeleton';
 import Typography from '@mui/material/Typography';
 import { Link as RouterLink } from 'react-router-dom';
+import EmptyState from '../../../components/common/EmptyState';
 import ErrorState from '../../../components/common/ErrorState';
 import StatusChip from '../../../components/common/StatusChip';
 import { labelFor } from '../../../constants/labels';
@@ -92,9 +93,11 @@ function DrawerBody({ studentId, position, onClose, onUpdated }) {
               <Typography variant="h5" component="h2">
                 {student?.fullName ?? 'Student'}
               </Typography>
-              <Typography variant="mono" component="p" sx={{ color: 'text.secondary', mt: 0.25 }}>
-                {profile?.studentId} · {student?.email}
-              </Typography>
+              {student && (
+                <Typography variant="mono" component="p" sx={{ color: 'text.secondary', mt: 0.25 }}>
+                  {profile?.studentId} · {student.email}
+                </Typography>
+              )}
             </FadeIn>
           )}
         </Box>
@@ -107,7 +110,13 @@ function DrawerBody({ studentId, position, onClose, onUpdated }) {
         </IconButton>
       </Box>
 
-      {error ? (
+      {error?.status === 404 || error?.status === 400 ? (
+        // A mistyped ?selected= link: nothing to retry
+        <EmptyState
+          title="Student not found"
+          description="This student record may have been removed or the link may be invalid."
+        />
+      ) : error ? (
         <ErrorState error={error} onRetry={reload} />
       ) : loading ? (
         <Box sx={{ display: 'grid', gap: 1 }}>

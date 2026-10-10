@@ -99,7 +99,6 @@ export default function SlotForm({
       if (!m.day) errors[`meetings.${i}.day`] = 'Day is required';
       if (!m.startTime) errors[`meetings.${i}.startTime`] = 'Start time is required';
       if (!m.endTime) errors[`meetings.${i}.endTime`] = 'End time is required';
-      if (!m.room) errors[`meetings.${i}.room`] = 'Room is required';
       if (m.startTime && m.endTime && m.startTime >= m.endTime) {
         errors[`meetings.${i}.endTime`] = 'End time must be after start time';
       }

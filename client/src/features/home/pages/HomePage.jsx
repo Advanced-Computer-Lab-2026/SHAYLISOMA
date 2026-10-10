@@ -18,6 +18,7 @@ import { formatShortDateTime, greeting, initials } from '../../../utils/format';
 import { academicTermsApi } from '../../academicTerms/api';
 import { advisorEmailsApi } from '../../advisorEmails/api';
 import { coursesApi } from '../../courses/api';
+import { offeringsApi } from '../../offerings/api';
 import { profileApi } from '../../profile/api';
 import { studentsApi } from '../../students/api';
 import { Eyebrow, HomeCard, HomeCardHeader } from '../components/HomeCard';
@@ -103,8 +104,13 @@ function StudentHome({ user }) {
   const status = student.workflowStatus ?? 'NOT_STARTED';
   const journey = JOURNEYS[type];
   const heroCopy = STUDENT_HERO[status];
-  const [title, description] = Array.isArray(heroCopy) ? heroCopy : (heroCopy?.[type] ?? []);
   const advisor = student.assignedAdvisor;
+  const [title, copy] = Array.isArray(heroCopy) ? heroCopy : (heroCopy?.[type] ?? []);
+  // An advising student waits for the Coordinator to assign an advisor before anything else
+  const description =
+    type === 'ADVISING' && !advisor
+      ? 'No advisor is assigned to you yet. The Coordinator will assign one, and they will build your schedule.'
+      : copy;
 
   return (
     <Box sx={grid}>
@@ -385,8 +391,15 @@ function SemesterSetup({ delay }) {
   const courses = useFetch(() => coursesApi.list(1), []);
   const currentTerm = terms.data?.find((term) => term.isCurrent);
   const courseCount = courses.meta?.total ?? 0;
+  const offerings = useFetch(
+    () =>
+      currentTerm
+        ? offeringsApi.list({ term: currentTerm._id, limit: 1 })
+        : Promise.resolve({ data: [], meta: { total: 0 } }),
+    [currentTerm?._id],
+  );
+  const offeringCount = offerings.meta?.total ?? 0;
 
-  // Course offerings, schedule groups and the advising window arrive with Persons 6–7's pages
   const steps = [
     {
       label: currentTerm ? `Academic term · ${currentTerm.name}` : 'Academic term',
@@ -398,9 +411,20 @@ function SemesterSetup({ delay }) {
       state: courseCount ? 'done' : currentTerm ? 'current' : 'todo',
       meta: courseCount ? `${courseCount} courses` : '',
     },
-    { label: 'Course offerings', state: courseCount ? 'current' : 'todo', meta: 'Coming soon' },
-    { label: 'Schedule groups', state: 'todo', meta: '' },
-    { label: 'Open advising window', state: 'todo', meta: '' },
+    {
+      label: 'Course offerings',
+      state: offeringCount ? 'done' : courseCount ? 'current' : 'todo',
+      meta: offeringCount ? `${offeringCount} this term` : '',
+    },
+    // Schedule groups are built by the Coordinator once offerings are published
+    { label: 'Schedule groups', state: offeringCount ? 'current' : 'todo', meta: 'Coordinator' },
+    {
+      label: 'Advising window',
+      state: currentTerm?.advisingDeadline ? 'done' : 'todo',
+      meta: currentTerm?.advisingDeadline
+        ? `Until ${formatShortDateTime(currentTerm.advisingDeadline)}`
+        : '',
+    },
   ];
   const doneCount = steps.filter((step) => step.state === 'done').length;
 
@@ -552,7 +576,7 @@ function AdvisorHome({ isMember }) {
         }
         description={
           isMember
-            ? 'Messages the system sent you about your advising students. Your student list and drafts arrive with the advising workflow.'
+            ? 'Messages the system sent you about your advising students. Open Advising students to see every advising student and build their drafts.'
             : 'You are not in the advising system, so no advising students are assigned to you. A coordinator can add you. Your inbox and its emails stay available.'
         }
         actions={
@@ -637,7 +661,9 @@ export default function HomePage() {
   const firstName = user.firstName ?? user.fullName?.split(' ')[0];
 
   return (
-    <Box sx={{ zoom: { xs: 1, md: 0.85 } }}>
+    // Home is denser than other pages, so it is a little smaller on large screens; laptops are
+    // already scaled down by the app-wide zoom (theme/uiZoom.js), so never go below that
+    <Box sx={{ zoom: { xs: 1, md: homeZoom() } }}>
       <PageLayout title="Home" subtitle={`${greeting()}, ${firstName}. ${ROLE_LINE[roleKey] ?? ''}`}>
         {isStudent && <StudentHome user={user} />}
         {(user.role === ROLES.COORDINATOR || user.role === ROLES.ADMIN) && <StaffHome user={user} />}
@@ -645,4 +671,10 @@ export default function HomePage() {
       </PageLayout>
     </Box>
   );
+}
+
+function homeZoom() {
+  const appZoom =
+    parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ui-zoom')) || 1;
+  return Math.min(appZoom, 0.85) / appZoom;
 }

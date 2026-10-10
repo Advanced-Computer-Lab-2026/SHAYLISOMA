@@ -4,15 +4,13 @@ import TextField from '@mui/material/TextField';
 import DetailsCard from '../../../components/common/DetailsCard';
 import FormDialog from '../../../components/common/FormDialog';
 import StatusChip from '../../../components/common/StatusChip';
-import { useToast } from '../../../hooks/useToast';
 import { labelAbove } from '../../../theme/fieldProps';
 import { advisorsApi } from '../api';
 
 // REQ-11: show the name from the existing account before confirming membership.
 // REQ-13: the result message reports email delivery separately from saved membership.
-// Errors show inline only (a toast would repeat them).
+// Errors and the success message show once (inline / page banner), never as a toast too.
 export default function AddAdvisorDialog({ onClose, onAdded }) {
-  const toast = useToast();
   const [email, setEmail] = useState('');
   const [advisor, setAdvisor] = useState(null);
   const [isSaving, setIsSaving] = useState(false);
@@ -44,8 +42,7 @@ export default function AddAdvisorDialog({ onClose, onAdded }) {
         setAdvisor(data);
       } else {
         const result = await advisorsApi.add(advisor._id);
-        toast.info(result.message);
-        onAdded(result.message);
+        onAdded(result.message); // shown once, in the page banner
       }
     } catch (error) {
       setFieldError(error.fieldErrors?.email ?? '');
