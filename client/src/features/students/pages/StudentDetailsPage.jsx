@@ -1,5 +1,6 @@
 import Button from '@mui/material/Button';
 import Stack from '@mui/material/Stack';
+import Typography from '@mui/material/Typography';
 import { Link as RouterLink, useParams } from 'react-router-dom';
 import DetailsCard from '../../../components/common/DetailsCard';
 import EmptyState from '../../../components/common/EmptyState';
@@ -15,12 +16,13 @@ import AccountStatusAction from '../../users/components/AccountStatusAction';
 import AssignAdvisorAction from '../../advisors/components/AssignAdvisorAction';
 import AssignScheduleAction from '../../schedules/components/AssignScheduleAction';
 
-// REQ-9, REQ-10
+// REQ-9, REQ-10, REQ-14
 export default function StudentDetailsPage() {
   const { id } = useParams();
   const { data: student, loading, error, reload } = useFetch(() => studentsApi.getById(id), [id]);
   const profile = student?.studentProfile;
   const advisor = profile?.assignedAdvisor;
+  const advisorHistory = profile?.advisorHistory ?? [];
 
   return (
     <PageLayout
@@ -83,6 +85,35 @@ export default function StudentDetailsPage() {
               },
             ]}
           />
+          <DetailsCard
+            title="Advisor History"
+            columns={1}
+            items={advisorHistory.map((entry, index) => ({
+              label: `Assignment ${index + 1}`,
+              value: (
+                <Stack spacing={0.5}>
+                  <Typography variant="body2">
+                    Advisor: {entry.advisor?.fullName ?? 'Advisor unavailable'}
+                  </Typography>
+                  <Typography variant="mono">
+                    Email: {entry.advisor?.email ?? '—'}
+                  </Typography>
+                  <Typography variant="body2">
+                    From: {entry.from ? formatDateTime(entry.from) : 'Unknown'}
+                  </Typography>
+                  <Typography variant="body2">
+                    To: {entry.to ? formatDateTime(entry.to) : 'Current'}
+                  </Typography>
+                </Stack>
+              ),
+            }))}
+          >
+            {advisorHistory.length === 0 && (
+              <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+                No assignment history recorded
+              </Typography>
+            )}
+          </DetailsCard>
           <DetailsCard
             title="Scheduling workflow (read only)"
             columns={2}

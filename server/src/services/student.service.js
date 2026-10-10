@@ -25,6 +25,7 @@ const STUDENT_DETAILS_FIELDS = [
   'studentProfile.currentSemester',
   'studentProfile.academicStanding',
   'studentProfile.assignedAdvisor',
+  'studentProfile.advisorHistory',
   'studentProfile.workflowStatus',
   'studentProfile.blockingStep',
   'studentProfile.workflowUpdatedAt',
@@ -34,7 +35,8 @@ const STUDENT_DETAILS_FIELDS = [
 export async function getStudent(id) {
   const student = await User.findOne({ _id: id, role: ROLES.STUDENT })
     .select(STUDENT_DETAILS_FIELDS)
-    .populate({ path: 'studentProfile.assignedAdvisor', select: 'fullName email -_id' });
+    .populate({ path: 'studentProfile.assignedAdvisor', select: 'fullName email -_id' })
+    .populate({ path: 'studentProfile.advisorHistory.advisor', select: '_id fullName email' });
 
   if (!student) throw new AppError(404, 'Student not found');
   return student;
