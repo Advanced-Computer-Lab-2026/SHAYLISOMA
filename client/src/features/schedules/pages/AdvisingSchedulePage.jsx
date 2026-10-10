@@ -105,8 +105,10 @@ export default function AdvisingSchedulePage() {
   const profile = student?.studentProfile;
   const term = data?.term;
   const processedAt = data?.schedule?.processedAt;
-  // A processed schedule is final: shown read-only, without Save (the server refuses edits too)
-  const readOnly = Boolean(processedAt);
+  // The server says why the draft can't be edited right now (processed, in review, or past the
+  // advising deadline): shown read-only with that reason, without Save
+  const lock = data?.lock ?? null;
+  const readOnly = Boolean(processedAt) || Boolean(lock);
 
   // The published groups, plus any group already in the saved schedule that isn't offered any
   // more, so a saved (or processed) schedule always shows in full
@@ -251,7 +253,7 @@ export default function AdvisingSchedulePage() {
   return (
     <PageLayout
       title="Advising schedule"
-      subtitle={`${readOnly ? 'The processed schedule' : 'Create or update the draft schedule'} for ${
+      subtitle={`${processedAt ? 'The processed schedule' : readOnly ? 'The draft schedule' : 'Create or update the draft schedule'} for ${
         student?.fullName ?? 'this student'
       }.`}
       breadcrumbs={breadcrumbs}
@@ -267,11 +269,13 @@ export default function AdvisingSchedulePage() {
           </Alert>
         )}
 
-        {readOnly && (
+        {processedAt ? (
           <Alert severity="success">
             This schedule was processed on {formatDateTime(processedAt)}. It can no longer be
             edited.
           </Alert>
+        ) : (
+          lock && <Alert severity="warning">{lock}</Alert>
         )}
 
         <DetailsCard
@@ -346,11 +350,11 @@ export default function AdvisingSchedulePage() {
             <Stack spacing={2.5}>
               <Box>
                 <Typography variant="h6">
-                  {readOnly ? 'Processed schedule' : 'Draft schedule'}
+                  {processedAt ? 'Processed schedule' : 'Draft schedule'}
                 </Typography>
                 <Typography variant="body2" sx={{ color: 'text.secondary', mt: 0.5 }}>
                   {readOnly
-                    ? 'The groups in the processed schedule.'
+                    ? `The groups in the ${processedAt ? 'processed schedule' : 'draft'}.`
                     : 'Pick the lecture, tutorial and lab group for each course. Full groups can’t be picked.'}
                 </Typography>
               </Box>

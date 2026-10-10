@@ -18,9 +18,9 @@ export const seeders = [
   academicTermsSeeder, // Person 5 — REQ-16
   coursesSeeder, // Person 5 — all CS/DMET courses + 10 electives, via the Req 128 import
   offeringsSeeder, // Person 6 — Winter 2026/2027 offerings and slots (needs terms + courses)
+  courseResultsSeeder, // Person 10 — REQ-54–56, 61 (before templates: advising drafts follow the results)
   scheduleTemplatesSeeder, // Person 7 — REQ-28–31 (uses offerings' studyGroups)
   eligibleSwapGroupsSeeder, // Person 8 — REQ-34 additive eligibility examples
-  courseResultsSeeder, // Person 10 — REQ-54–56, 61
   notificationsSeeder, // Person 2 — Req 5
   schedulingPreferencesSeeder, // Person 10 — REQ-57–58
   walletTransactionsSeeder, // Person 2 — Req 89

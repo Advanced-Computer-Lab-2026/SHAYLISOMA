@@ -6,6 +6,8 @@ import { getUser, listUsers, setAccountActive } from './user.service.js';
 const id = '000000000000000000000001';
 
 test('REQ-10 activation changes only isActive for every role and projects safe fields', async (t) => {
+  // Deactivating an advisor also unassigns their students (no students in these fixtures)
+  t.mock.method(User, 'updateMany', async () => ({ modifiedCount: 0 }));
   let returned;
   let projection;
   const write = t.mock.method(User, 'findOneAndUpdate', () => ({

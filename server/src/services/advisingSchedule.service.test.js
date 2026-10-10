@@ -5,7 +5,7 @@ import { CourseOffering } from '../models/CourseOffering.js';
 import { CourseResult } from '../models/CourseResult.js';
 import { Slot } from '../models/Slot.js';
 import { User } from '../models/User.js';
-import { getAdvisingScheduleOptions } from './advisingSchedule.service.js';
+import { editLock, getAdvisingScheduleOptions } from './advisingSchedule.service.js';
 
 const advisor = { _id: 'a1', role: 'ADVISOR', advisorProfile: { isInAdvisingSystem: true } };
 const student = {
@@ -62,4 +62,16 @@ test('REQ-58/61 the draft options list the mandatory-course candidates and if th
 
 test('REQ-58 only Advisors and Coordinators can load the draft options', async () => {
   await assert.rejects(getAdvisingScheduleOptions('s1', { role: 'STUDENT' }), { status: 403 });
+});
+
+test('REQ-6/16/58 a draft is editable only before review, before the deadline and unprocessed', () => {
+  const later = { advisingDeadline: new Date(Date.now() + 86400000) };
+  const past = { advisingDeadline: new Date(Date.now() - 86400000) };
+  const withStatus = (workflowStatus) => ({ studentProfile: { workflowStatus } });
+  for (const status of ['NOT_STARTED', 'DRAFT', 'REOPENED', 'CHANGE_REQUEST_PENDING'])
+    assert.equal(editLock(withStatus(status), later, null), null);
+  assert.match(editLock(withStatus('READY_FOR_STUDENT_REVIEW'), later, null), /with the student/);
+  assert.match(editLock(withStatus('PENDING_APPROVAL'), later, null), /coordinator approval/);
+  assert.match(editLock(withStatus('DRAFT'), past, null), /deadline has passed/);
+  assert.match(editLock(withStatus('DRAFT'), later, { processedAt: new Date() }), /processed/);
 });

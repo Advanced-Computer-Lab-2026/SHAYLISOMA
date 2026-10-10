@@ -8,6 +8,8 @@ import { ScheduleTemplate } from '../models/ScheduleTemplate.js';
 import { AcademicTerm } from '../models/AcademicTerm.js';
 import { AppError } from '../utils/AppError.js';
 import { paginate, searchFilter } from '../utils/query.js';
+import { slotPopulation } from './scheduleTemplate.service.js';
+import { validateScheduleSlots } from './scheduleValidation.js';
 
 // "Lecture group 2"
 const slotName = (slot) =>
@@ -94,31 +96,44 @@ async function assertNotInTemplates(slotIds, session) {
   }
 }
 
-const overlaps = (a, b) => a.day === b.day && a.startTime < b.endTime && b.startTime < a.endTime;
-
-// REQ-25: new meeting times must not clash with the other slots of any schedule group or
-// student schedule that contains this slot
-async function assertNoTimetableClash(slot, meetings) {
+// REQ-25: a slot used by schedule groups or student schedules must keep every one of them
+// valid: same type and group number, and its new meetings may not clash with the other slots
+// of those schedules or leave a course without all its meetings (that would hide the schedule
+// from its students, REQ-31/49).
+async function assertSchedulesStayValid(slot, input) {
   const [templates, schedules] = await Promise.all([
-    ScheduleTemplate.find({ slots: slot._id }).select('slots major semester groupNumber'),
-    StudentSchedule.find({ 'items.slots': slot._id }).select('items.slots'),
+    ScheduleTemplate.find({ slots: slot._id }).select('slots term major semester groupNumber'),
+    StudentSchedule.find({ 'items.slots': slot._id }).select('items.slots term'),
   ]);
-  const otherIds = new Set();
-  for (const template of templates) template.slots.forEach((id) => otherIds.add(String(id)));
-  for (const schedule of schedules)
-    schedule.items.forEach((item) => item.slots.forEach((id) => otherIds.add(String(id))));
-  otherIds.delete(String(slot._id));
-  if (!otherIds.size) return;
-  const others = await Slot.find({ _id: { $in: [...otherIds] } })
-    .select('meetings type groupNumber')
-    .populate('course', 'code');
-  for (const other of others) {
-    const clash = other.meetings.find((m) => meetings.some((n) => overlaps(m, n)));
-    if (clash) {
-      throw new AppError(
-        409,
-        `This time clashes with ${other.course?.code ?? 'another course'} ${other.type.toLowerCase()} group ${other.groupNumber} (${clash.day} ${clash.startTime}) in a schedule that uses this slot`,
-      );
+  if (!templates.length && !schedules.length) return;
+  const changes = [];
+  if (input.type !== undefined && input.type !== slot.type) changes.push('type');
+  if (input.groupNumber !== undefined && input.groupNumber !== slot.groupNumber)
+    changes.push('group number');
+  if (changes.length) {
+    throw new AppError(
+      409,
+      `This slot is used by ${templates.length} schedule group(s) and ${schedules.length} student schedule(s), so its ${changes.join(' and ')} can't change`,
+    );
+  }
+  if (!input.meetings) return;
+  const sets = [
+    ...templates.map((t) => ({ ids: t.slots, term: t.term, where: `${t.major} ${t.semester} group ${t.groupNumber}` })),
+    ...schedules.map((s) => ({ ids: s.items.flatMap((item) => item.slots), term: s.term, where: 'a student schedule' })),
+  ];
+  const allIds = [...new Set(sets.flatMap((set) => set.ids.map(String)))];
+  const loaded = new Map(
+    (await Slot.find({ _id: { $in: allIds } }).populate(slotPopulation)).map((s) => [String(s._id), s]),
+  );
+  const edited = loaded.get(String(slot._id));
+  if (edited) edited.meetings = input.meetings;
+  for (const set of sets) {
+    const slots = [...new Set(set.ids.map(String))].map((id) => loaded.get(id)).filter(Boolean);
+    try {
+      validateScheduleSlots(slots, { term: set.term, complete: true });
+    } catch (error) {
+      if (!(error instanceof AppError)) throw error;
+      throw new AppError(409, `This change would break ${set.where}: ${error.message}`);
     }
   }
 }
@@ -300,8 +315,8 @@ export async function updateSlot(slotId, input) {
     for (const [index, meeting] of input.meetings.entries()) {
       await checkRoomConflict(slotId, meeting, slot.term, null, { field: `meetings.${index}.room` });
     }
-    await assertNoTimetableClash(slot, input.meetings);
   }
+  await assertSchedulesStayValid(slot, input);
 
   // REQ-25 / REQ-30: recheck reserved seats atomically; assignment may finish after our read.
   const updated = await Slot.findOneAndUpdate(
@@ -351,6 +366,9 @@ export async function deleteSlot(slotId) {
     throw new AppError(409, 'Cannot delete slot: students are already assigned to it');
   }
   await assertNotInTemplates([slot._id]);
+  if (await StudentSchedule.exists({ 'items.slots': slot._id })) {
+    throw new AppError(409, 'Cannot delete slot: it is part of a student schedule or advising draft');
+  }
 
   // Recheck atomically: a student may have been assigned after the read above
   const deleted = await Slot.findOneAndDelete({ _id: slotId, assignedCount: 0 });

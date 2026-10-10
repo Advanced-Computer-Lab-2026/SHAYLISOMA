@@ -83,7 +83,7 @@ export async function addAdvisor(id) {
  * the Coordinator to reassign them (REQ-14). Their history keeps the assignment: the open entry is
  * closed at the removal time, and a legacy assignment without an entry gets a closed one.
  */
-async function unassignStudents(advisorId, at) {
+export async function unassignStudents(advisorId, at = new Date()) {
   const assigned = { role: ROLES.STUDENT, 'studentProfile.assignedAdvisor': advisorId };
   await User.updateMany(
     {
@@ -118,7 +118,19 @@ export async function removeAdvisor(id) {
     { returnDocument: 'after', runValidators: true },
   ).select(ADVISOR_FIELDS);
   if (advisor) {
-    await unassignStudents(id, removedAt);
+    try {
+      await unassignStudents(id, removedAt);
+    } catch (error) {
+      // Never leave a removed advisor with students: undo the removal so the Coordinator can retry
+      await User.updateOne(
+        { _id: id },
+        {
+          $set: { 'advisorProfile.isInAdvisingSystem': true },
+          $unset: { 'advisorProfile.removedAt': 1 },
+        },
+      );
+      throw error;
+    }
     return advisor;
   }
 

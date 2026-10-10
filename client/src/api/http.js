@@ -30,6 +30,7 @@ http.interceptors.request.use((config) => {
 });
 
 let handleUnauthorized = null;
+export const MEMBERSHIP_LOST_EVENT = 'advisa:membership-lost';
 
 /** AuthProvider registers this so an expired session logs the user out everywhere. */
 export function setUnauthorizedHandler(handler) {
@@ -54,6 +55,11 @@ http.interceptors.response.use(
     // Pass { skipAuthRedirect: true } in the request config to opt out (login, /me)
     if (status === 401 && handleUnauthorized && !error.config?.skipAuthRedirect) {
       handleUnauthorized();
+    }
+    // REQ-12: an advisor removed while logged in still has the old user in memory; tell the
+    // auth provider to reload it so the advising links disappear without a page reload
+    if (status === 403 && /not in the advising system/i.test(message)) {
+      window.dispatchEvent(new Event(MEMBERSHIP_LOST_EVENT));
     }
 
     const apiError = new ApiError(status, message, body.errors ?? []);

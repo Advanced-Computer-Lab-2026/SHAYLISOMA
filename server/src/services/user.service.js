@@ -1,6 +1,8 @@
 import { User } from '../models/User.js';
 import { AppError } from '../utils/AppError.js';
 import { paginate, searchFilter } from '../utils/query.js';
+import { ROLES } from '../constants/enums.js';
+import { unassignStudents } from './advisor.service.js';
 
 const ACCOUNT_FIELDS = '_id fullName email role isActive studentProfile.studentId';
 
@@ -30,5 +32,8 @@ export async function setAccountActive(id, isActive, actorId) {
     { returnDocument: 'after', runValidators: true },
   ).select(ACCOUNT_FIELDS);
   if (!user) throw new AppError(404, 'User account not found');
+  // REQ-10/14: a deactivated advisor can't log in, so their advising students wait for the
+  // Coordinator to reassign them (history is closed, not deleted), as after a removal (REQ-12)
+  if (!isActive && user.role === ROLES.ADVISOR) await unassignStudents(user._id);
   return user;
 }

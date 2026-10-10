@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   createOfferingSchema,
+  listOfferingsQuery,
   updateOfferingSchema,
   updateSlotSchema,
 } from './courseOffering.validators.js';
@@ -66,4 +67,28 @@ test('valid offerings and partial updates still pass', () => {
   assert.deepEqual(errorsOf(updateSlotSchema, { capacity: 'x' }), {
     capacity: 'Enter the capacity as a number',
   });
+});
+
+test('REQ-25 two meetings of one group may not overlap', () => {
+  const result = updateSlotSchema.safeParse({
+    meetings: [
+      { day: 'SAT', startTime: '08:15', endTime: '09:45', room: 'H1' },
+      { day: 'SAT', startTime: '09:00', endTime: '10:30', room: 'H2' },
+    ],
+  });
+  assert.equal(result.success, false);
+  assert.deepEqual(result.error.issues[0].path, ['meetings', 1, 'startTime']);
+  const apart = updateSlotSchema.safeParse({
+    meetings: [
+      { day: 'SAT', startTime: '08:15', endTime: '09:45' },
+      { day: 'SUN', startTime: '08:15', endTime: '09:45' },
+    ],
+  });
+  assert.equal(apart.success, true);
+});
+
+test('REQ-23 list query: blank filters mean no filter; repeated or malformed values are rejected', () => {
+  assert.equal(listOfferingsQuery.safeParse({ term: '', search: '', page: '1' }).success, true);
+  assert.equal(listOfferingsQuery.safeParse({ sort: ['a', 'b'] }).success, false);
+  assert.equal(listOfferingsQuery.safeParse({ term: 'not-an-id' }).success, false);
 });

@@ -12,11 +12,14 @@ export async function assignAdvisor(studentId, advisorId) {
     throw new AppError(409, 'Only Advising Students can be assigned an Advisor');
   }
   const advisor = await User.findOne({ _id: advisorId, role: ROLES.ADVISOR }).select(
-    'advisorProfile.isInAdvisingSystem',
+    'advisorProfile.isInAdvisingSystem isActive',
   );
   if (!advisor) throw new AppError(404, 'Advisor not found');
   if (!advisor.advisorProfile?.isInAdvisingSystem) {
     throw new AppError(409, 'Add this Advisor to the advising system before assigning them');
+  }
+  if (advisor.isActive === false) {
+    throw new AppError(409, 'This advisor account is deactivated and cannot be assigned students');
   }
   const previousAdvisor = student.studentProfile.assignedAdvisor;
   // REQ-14: choosing the current Advisor again does not end their assignment.

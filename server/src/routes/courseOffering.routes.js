@@ -3,7 +3,12 @@ import { Router } from 'express';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { validate } from '../middleware/validate.js';
 import { ROLES } from '../constants/enums.js';
-import { createOfferingSchema, updateOfferingSchema, updateSlotSchema } from '../validators/courseOffering.validators.js';
+import {
+  createOfferingSchema,
+  listOfferingsQuery,
+  updateOfferingSchema,
+  updateSlotSchema,
+} from '../validators/courseOffering.validators.js';
 import * as courseOfferingController from '../controllers/courseOffering.controller.js';
 
 const router = Router();
@@ -15,7 +20,7 @@ router.use(requireAuth, requireRole(ROLES.ADMIN));
 router.post('/', validate(createOfferingSchema), courseOfferingController.create);
 
 // REQ-23: List and Detail
-router.get('/', courseOfferingController.list);
+router.get('/', validate(listOfferingsQuery, 'query'), courseOfferingController.list);
 router.get('/:id', courseOfferingController.get);
 
 // REQ-25: Update

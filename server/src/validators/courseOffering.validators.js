@@ -1,5 +1,6 @@
 // Owner: Person 6 (Course offerings) — Reqs 22–27
 import { z } from 'zod';
+import { objectId, paginationQuery } from './common.validators.js';
 import { MAJORS, SLOT_TYPES, DAYS, values } from '../constants/enums.js';
 
 // Every message names the field in plain words: the offering form shows it under that input
@@ -24,10 +25,25 @@ const meetingSchema = z.object({
   path: ["endTime"],
 });
 
+// Two meetings of one group may not overlap (a student can't attend both)
+function noOverlappingMeetings(meetings, ctx) {
+  meetings.forEach((a, i) => {
+    meetings.slice(0, i).forEach((b) => {
+      if (a.day === b.day && a.startTime < b.endTime && b.startTime < a.endTime) {
+        ctx.addIssue({
+          code: 'custom',
+          path: [i, 'startTime'],
+          message: 'This meeting overlaps another meeting of the same group',
+        });
+      }
+    });
+  });
+}
+
 const slotSchema = z.object({
   type: z.enum(values(SLOT_TYPES), { error: 'Select a slot type' }),
   groupNumber: wholeNumber('group number', 1),
-  meetings: z.array(meetingSchema).min(1, 'A slot needs at least one meeting'),
+  meetings: z.array(meetingSchema).min(1, 'A slot needs at least one meeting').superRefine(noOverlappingMeetings),
   capacity: wholeNumber('capacity', 0),
 });
 
@@ -65,6 +81,17 @@ export const updateOfferingSchema = z.object({
 export const updateSlotSchema = z.object({
   type: z.enum(values(SLOT_TYPES), { error: 'Select a slot type' }).optional(),
   groupNumber: wholeNumber('group number', 1).optional(),
-  meetings: z.array(meetingSchema).min(1, 'A slot needs at least one meeting').optional(),
+  meetings: z.array(meetingSchema).min(1, 'A slot needs at least one meeting').superRefine(noOverlappingMeetings).optional(),
   capacity: wholeNumber('capacity', 0).optional(),
 }).refine((input) => Object.keys(input).length > 0, 'Provide at least one field to update');
+
+// REQ-23: list filters. Repeated or unknown values are rejected with 400 instead of crashing.
+// The page sends empty filters as "" (e.g. ?term=), which means "no filter".
+const blankAsUnset = (schema) => z.preprocess((value) => (value === '' ? undefined : value), schema);
+export const listOfferingsQuery = z.object({
+  ...paginationQuery,
+  term: blankAsUnset(objectId.optional()),
+  isPublished: blankAsUnset(z.enum(['true', 'false']).optional()),
+  search: z.string().trim().max(100).optional(),
+  sort: blankAsUnset(z.enum(['isPublished', '-isPublished']).optional()),
+});

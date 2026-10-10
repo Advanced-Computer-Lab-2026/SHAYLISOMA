@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { setUnauthorizedHandler } from '../api/http';
+import { MEMBERSHIP_LOST_EVENT, setUnauthorizedHandler } from '../api/http';
 import { clearTabToken, getTabToken } from '../api/tabSession';
 import { authApi } from '../features/auth/api';
 import { useToast } from '../hooks/useToast';
@@ -77,6 +77,13 @@ export default function AuthProvider({ children }) {
     applyUser(me);
     return me;
   }, [applyUser]);
+
+  // REQ-12: reload the user when the server says this advisor left the advising system
+  useEffect(() => {
+    const reload = () => refreshUser().catch(() => {});
+    window.addEventListener(MEMBERSHIP_LOST_EVENT, reload);
+    return () => window.removeEventListener(MEMBERSHIP_LOST_EVENT, reload);
+  }, [refreshUser]);
 
   const value = useMemo(
     () => ({

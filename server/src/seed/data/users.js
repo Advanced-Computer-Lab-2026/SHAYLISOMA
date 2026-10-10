@@ -120,7 +120,7 @@ const demoStudents = (advisors) => [
       major: MAJORS.DMET,
       currentSemester: 4,
       academicStanding: ACADEMIC_STANDING.GOOD_STANDING,
-      workflowStatus: NORMAL_WORKFLOW_STATUSES.SWAP_COMPLETED,
+      workflowStatus: NORMAL_WORKFLOW_STATUSES.NOT_STARTED,
     },
   },
   {
@@ -146,7 +146,7 @@ const demoStudents = (advisors) => [
       major: MAJORS.DMET,
       currentSemester: 8,
       academicStanding: ACADEMIC_STANDING.GOOD_STANDING,
-      workflowStatus: NORMAL_WORKFLOW_STATUSES.SWAP_EXPIRED,
+      workflowStatus: NORMAL_WORKFLOW_STATUSES.NOT_STARTED,
     },
   },
   {
@@ -159,8 +159,8 @@ const demoStudents = (advisors) => [
       major: MAJORS.CS,
       currentSemester: 9,
       academicStanding: ACADEMIC_STANDING.GOOD_STANDING,
-      workflowStatus: NORMAL_WORKFLOW_STATUSES.SCHEDULE_ASSIGNED,
-      blockingStep: 'Schedule confirmation',
+      workflowStatus: NORMAL_WORKFLOW_STATUSES.SWAP_EXPIRED, // has a schedule; the swap window passed
+      blockingStep: null,
     },
   },
   {
@@ -173,8 +173,8 @@ const demoStudents = (advisors) => [
       major: MAJORS.DMET,
       currentSemester: 10,
       academicStanding: ACADEMIC_STANDING.PROBATION,
-      workflowStatus: NORMAL_WORKFLOW_STATUSES.SWAP_REQUEST_OPEN,
-      blockingStep: 'Swap review',
+      workflowStatus: NORMAL_WORKFLOW_STATUSES.SWAP_COMPLETED,
+      blockingStep: null,
     },
   },
   {
@@ -203,7 +203,7 @@ const demoStudents = (advisors) => [
       advisingReason: ADVISING_REASONS.MORE_THAN_TWO_FAILED,
       assignedAdvisor: advisors[1]._id,
       workflowStatus: ADVISING_WORKFLOW_STATUSES.DRAFT,
-      blockingStep: 'Profile completion',
+      blockingStep: 'Advisor draft',
     },
   },
   {
@@ -233,6 +233,7 @@ const demoStudents = (advisors) => [
       currentSemester: 3,
       academicStanding: ACADEMIC_STANDING.GOOD_STANDING,
       advisingReason: ADVISING_REASONS.TRANSFER,
+      assignedAdvisor: advisors[1]._id,
       workflowStatus: ADVISING_WORKFLOW_STATUSES.CHANGE_REQUEST_PENDING,
       blockingStep: 'Change request',
     },
@@ -280,6 +281,7 @@ const demoStudents = (advisors) => [
       currentSemester: 6,
       academicStanding: ACADEMIC_STANDING.GOOD_STANDING,
       advisingReason: ADVISING_REASONS.UNDECLARED_MAJOR,
+      assignedAdvisor: advisors[2]._id,
       workflowStatus: ADVISING_WORKFLOW_STATUSES.DEFERRED_TO_NEXT_INSTALLMENT,
       blockingStep: 'Next installment',
     },
