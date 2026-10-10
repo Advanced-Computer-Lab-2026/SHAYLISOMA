@@ -30,6 +30,7 @@ const PERIOD_ORDER = ['WINTER', 'SPRING', 'SUMMER', 'FIRST_MAKEUP', 'SECOND_MAKE
 /**
  * REQ-54 (academic history) + REQ-55 (transcript per attended year) + REQ-56 (PDF) + REQ-61.
  * Shared by the student's own page (no studentId) and the staff page for one advising student.
+ * `breadcrumbs` may be a function of the loaded student, so a crumb can show their name.
  */
 export default function TranscriptView({ studentId, title, breadcrumbs, intro }) {
   const [academicYear, setAcademicYear] = useState('');
@@ -69,7 +70,11 @@ export default function TranscriptView({ studentId, title, breadcrumbs, intro })
   };
 
   const layout = (children, actions) => (
-    <PageLayout title={title} breadcrumbs={breadcrumbs} actions={actions}>
+    <PageLayout
+      title={title}
+      breadcrumbs={typeof breadcrumbs === 'function' ? breadcrumbs(student) : breadcrumbs}
+      actions={actions}
+    >
       {children}
     </PageLayout>
   );
@@ -154,11 +159,17 @@ export default function TranscriptView({ studentId, title, breadcrumbs, intro })
             </Box>
             <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
               <FormControl size="small" sx={{ minWidth: 190 }}>
-                <InputLabel id="academic-year-label">Academic year</InputLabel>
+                {/* shrink + displayEmpty: "All academic years" stays visible when nothing is picked */}
+                <InputLabel id="academic-year-label" shrink>
+                  Academic year
+                </InputLabel>
                 <Select
                   labelId="academic-year-label"
                   value={academicYear}
                   label="Academic year"
+                  notched
+                  displayEmpty
+                  renderValue={(value) => value || 'All academic years'}
                   onChange={(event) => setAcademicYear(event.target.value)}
                 >
                   <MenuItem value="">All academic years</MenuItem>

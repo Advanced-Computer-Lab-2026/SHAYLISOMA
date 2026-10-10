@@ -141,6 +141,16 @@ async function mandatoryCourseIds(studentId) {
   return new Set(candidates.map((result) => String(result.course._id)));
 }
 
+// REQ-61: the failed/unattended courses the draft must include, with the course details the
+// advisor needs to find them (the latest attempt of each course not passed since).
+async function mandatoryCourseResults(studentId) {
+  const results = await CourseResult.find({ student: studentId })
+    .populate('course', 'code name creditHours')
+    .select('course status academicYear period grade')
+    .lean();
+  return mandatoryCandidates(results);
+}
+
 // An advising schedule holds the student's semester courses plus failed/unattended courses
 // from earlier semesters (REQ-61), so eligibility is checked here instead of per semester.
 function validateAdvisingEligibility(student, slots, retakeIds) {
@@ -240,7 +250,8 @@ export async function getAdvisingScheduleOptions(studentId, viewer) {
   const student = await getAdvisingStudent(studentId);
   const term = await getCurrentTerm();
 
-  const retakeIds = [...(await mandatoryCourseIds(student._id))];
+  const mandatory = await mandatoryCourseResults(student._id);
+  const retakeIds = mandatory.map((result) => result.course._id);
   const offerings = await CourseOffering.find({
     term: term._id,
     isPublished: true,
@@ -280,10 +291,23 @@ export async function getAdvisingScheduleOptions(studentId, viewer) {
     })
     .lean();
 
+  // REQ-58/61: listed on the draft page so the advisor sees what must be included, and whether
+  // it can be (a course without published groups this term can't be added yet)
+  const offeredCourseIds = new Set(slots.map((slot) => String(slot.course?._id)));
+  const mandatoryCourses = mandatory.map((result) => ({
+    course: result.course,
+    status: result.status,
+    grade: result.grade,
+    academicYear: result.academicYear,
+    period: result.period,
+    offered: offeredCourseIds.has(String(result.course._id)),
+  }));
+
   return {
     student,
     term,
     slots,
+    mandatoryCourses,
   };
 }
 

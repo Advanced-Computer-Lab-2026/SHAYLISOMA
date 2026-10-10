@@ -1,12 +1,38 @@
 import { jsPDF } from 'jspdf';
 import { autoTable } from 'jspdf-autotable';
 
+// Space kept free at the bottom of every page for the footer (drawn at pageHeight - 8).
+const FOOTER_SPACE = 16;
+// A section heading plus its description, table head and first row.
+const SECTION_MIN_HEIGHT = 45;
+
 function valueOrDash(value) {
   if (value === null || value === undefined || value === '') {
     return '-';
   }
 
   return String(value);
+}
+
+// Readable text for stored codes, matching the web page (client/src/constants/labels.js)
+const LABELS = {
+  NORMAL: 'Normal Student',
+  ADVISING: 'Advising Student',
+  CS: 'CS',
+  DMET: 'DMET',
+  GOOD_STANDING: 'Good Standing',
+  PROBATION: 'Probation',
+};
+
+/** 'GOOD_STANDING' -> 'Good Standing'; unknown codes are title-cased the same way. */
+export function labelFor(value) {
+  if (value === null || value === undefined || value === '') return '-';
+  if (LABELS[value]) return LABELS[value];
+  return String(value)
+    .toLowerCase()
+    .split('_')
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(' ');
 }
 
 function getCourseCode(course) {
@@ -32,7 +58,7 @@ function getStatusLabel(status) {
       return 'In Progress';
 
     default:
-      return valueOrDash(status);
+      return labelFor(status);
   }
 }
 
@@ -54,7 +80,7 @@ function getPeriodLabel(period) {
       return 'Second Makeup';
 
     default:
-      return valueOrDash(period);
+      return labelFor(period);
   }
 }
 
@@ -100,15 +126,13 @@ function addPageHeader(doc, student) {
   );
 
   doc.text(
-    `Major: ${valueOrDash(student?.studentProfile?.major)}`,
+    `Major: ${labelFor(student?.studentProfile?.major)}`,
     110,
     37,
   );
 
   doc.text(
-    `Student Type: ${valueOrDash(
-      student?.studentProfile?.studentType,
-    )}`,
+    `Student Type: ${labelFor(student?.studentProfile?.studentType)}`,
     110,
     43,
   );
@@ -134,10 +158,11 @@ function addSummaryTable(doc, data, startY) {
       ],
       [
         'Academic Standing',
-        valueOrDash(summary.academicStanding),
+        labelFor(summary.academicStanding),
       ],
     ],
     theme: 'grid',
+    margin: { bottom: FOOTER_SPACE },
     styles: {
       fontSize: 9,
       cellPadding: 3,
@@ -176,6 +201,7 @@ function addCourseHistoryTable(doc, results, startY) {
       ? rows
       : [['-', '-', '-', 'No course results', '-', '-', '-']],
     theme: 'grid',
+    margin: { bottom: FOOTER_SPACE },
     styles: {
       fontSize: 7.5,
       cellPadding: 2.5,
@@ -198,11 +224,21 @@ function addCourseHistoryTable(doc, results, startY) {
   return doc.lastAutoTable.finalY;
 }
 
+// Starts a new page when a section's heading and the start of its table don't fit, so a heading
+// never sits on the footer or alone at the bottom of a page. Returns the Y to draw at.
+export function sectionStart(doc, startY) {
+  const pageHeight = doc.internal.pageSize.getHeight();
+  if (startY + SECTION_MIN_HEIGHT <= pageHeight - FOOTER_SPACE) return startY;
+  doc.addPage();
+  return 10;
+}
+
 function addMandatoryCandidatesTable(
   doc,
   candidates,
-  startY,
+  sectionY,
 ) {
+  const startY = sectionStart(doc, sectionY);
   doc.setFontSize(12);
   doc.setFont('helvetica', 'bold');
 
@@ -244,6 +280,7 @@ function addMandatoryCandidatesTable(
       ? rows
       : [['-', 'No failed or unattended courses', '-', '-', '-', '-']],
     theme: 'grid',
+    margin: { bottom: FOOTER_SPACE },
     styles: {
       fontSize: 7.5,
       cellPadding: 2.5,
@@ -260,8 +297,9 @@ function addMandatoryCandidatesTable(
 function addRemainingCoursesTable(
   doc,
   courses,
-  startY,
+  sectionY,
 ) {
+  const startY = sectionStart(doc, sectionY);
   doc.setFontSize(12);
   doc.setFont('helvetica', 'bold');
 
@@ -294,6 +332,7 @@ function addRemainingCoursesTable(
       ? rows
       : [['-', 'No remaining curriculum courses', '-', '-', '-', '-']],
     theme: 'grid',
+    margin: { bottom: FOOTER_SPACE },
     styles: {
       fontSize: 7.5,
       cellPadding: 2.5,

@@ -28,6 +28,13 @@ const OVERRIDES = {
   TUE: 'Tuesday',
   WED: 'Wednesday',
   THU: 'Thursday',
+  // scheduling preference kinds (REQ-57)
+  PREFERRED_DAY: 'Preferred day',
+  AVOIDED_DAY: 'Avoided day',
+  PREFERRED_TIME: 'Preferred time',
+  AVOIDED_TIME: 'Avoided time',
+  PREFERRED_GROUP: 'Preferred group',
+  DAY_OFF: 'Day off',
 };
 
 const SMALL_WORDS = new Set(['a', 'an', 'and', 'for', 'in', 'of', 'on', 'or', 'the', 'to']);

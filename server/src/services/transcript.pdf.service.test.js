@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { createTranscriptPdf } from './transcript.pdf.service.js';
+import { createTranscriptPdf, labelFor, sectionStart } from './transcript.pdf.service.js';
 
 test('REQ-56 creates a PDF buffer containing transcript data', () => {
   const data = {
@@ -126,4 +126,39 @@ test('REQ-56 creates a PDF when transcript sections are empty', () => {
     pdfBuffer.subarray(0, 4).toString('ascii'),
     '%PDF',
   );
+});
+test('REQ-56 the PDF shows readable labels instead of stored codes', () => {
+  const pdf = createTranscriptPdf({
+    student: {
+      fullName: 'Label Student',
+      email: 'label@student.guc.edu.eg',
+      studentProfile: { studentId: '55-1234', studentType: 'ADVISING', major: 'DMET' },
+    },
+    academicSummary: { gpa: 2.1, completedHours: 30, currentSemester: 5, academicStanding: 'PROBATION' },
+    results: [],
+    mandatoryCourseCandidates: [],
+    remainingCourses: [],
+  }).toString('latin1');
+
+  assert.match(pdf, /Student Type: Advising Student/);
+  assert.match(pdf, /\(Probation\)/);
+  assert.doesNotMatch(pdf, /PROBATION|Student Type: ADVISING/);
+  assert.equal(labelFor('GOOD_STANDING'), 'Good Standing');
+  assert.equal(labelFor('SECOND_MAKEUP'), 'Second Makeup');
+  assert.equal(labelFor(null), '-');
+});
+
+test('REQ-56 a section that would reach the footer starts on a new page', () => {
+  let pages = 1;
+  const doc = {
+    internal: { pageSize: { getHeight: () => 297 } },
+    addPage: () => {
+      pages += 1;
+    },
+  };
+  assert.equal(sectionStart(doc, 120), 120);
+  assert.equal(pages, 1);
+  const moved = sectionStart(doc, 250);
+  assert.equal(pages, 2);
+  assert.ok(moved < 30);
 });

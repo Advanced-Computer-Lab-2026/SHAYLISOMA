@@ -12,6 +12,7 @@ import { useFetch } from '../../../hooks/useFetch';
 import { formatDateTime } from '../../../utils/format';
 import { advisorStudentsApi } from '../api';
 import { getStudentSchedulingPreferences } from '../../preferences/api.js';
+import { preferenceLabel } from '../../preferences/preferenceLabels.js';
 
 // REQ-53: the advising details of a student opened from the list. Read only.
 export default function AdvisorStudentDetailsPage() {
@@ -46,7 +47,8 @@ export default function AdvisorStudentDetailsPage() {
     { label: 'Student details' },
   ]}
   actions={
-  <Stack direction="row" spacing={1}>
+  // wraps on phones instead of making the page scroll sideways
+  <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap' }}>
     <Button
       variant="contained"
       component={RouterLink}
@@ -154,7 +156,7 @@ export default function AdvisorStudentDetailsPage() {
                 .sort((a, b) => a.priority - b.priority)
                 .map((item) => ({
                   label: `Priority ${item.priority}`,
-                  value: `${labelFor(item.kind)}: ${item.value}`,
+                  value: preferenceLabel(item),
                 }))}
             />
           )}
