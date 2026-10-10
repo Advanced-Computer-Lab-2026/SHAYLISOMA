@@ -107,45 +107,81 @@ export async function getOffering(id) {
 }
 
 export async function updateOffering(id, input) {
-  return CourseOffering.db.transaction(async (session) => {
-    const offering = await CourseOffering.findById(id).session(session);
-    if (!offering) throw new AppError(404, 'Course offering not found');
+  try {
+    return await CourseOffering.db.transaction(async (session) => {
+      const { slots, ...offeringFields } = input;
+      const offering = await CourseOffering.findById(id).session(session);
+      if (!offering) throw new AppError(404, 'Course offering not found');
 
-    if (input.isPublished !== undefined) {
-      await validatePublicationChange(id, input.isPublished, session);
-    }
+      if (input.isPublished !== undefined) {
+        await validatePublicationChange(id, input.isPublished, session);
+      }
 
-    // Verify referenced entities if they are being changed
-    if (input.course || input.term) {
-      const courseExists = input.course ? await Course.exists({ _id: input.course }).session(session) : true;
-      const termExists = input.term ? await AcademicTerm.exists({ _id: input.term }).session(session) : true;
+      // Verify referenced entities if they are being changed
+      if (input.course || input.term) {
+        const courseExists = input.course
+          ? await Course.exists({ _id: input.course }).session(session)
+          : true;
+        const termExists = input.term
+          ? await AcademicTerm.exists({ _id: input.term }).session(session)
+          : true;
 
-      if (!courseExists) throw new AppError(404, 'Referenced course not found');
-      if (!termExists) throw new AppError(404, 'Referenced academic term not found');
-    }
+        if (!courseExists) throw new AppError(404, 'Referenced course not found');
+        if (!termExists) throw new AppError(404, 'Referenced academic term not found');
+      }
 
-    const updated = await CourseOffering.findOneAndUpdate(
-      { _id: id },
-      { $set: input },
-      { returnDocument: 'after', runValidators: true, session }
-    );
-
-    // Sync denormalized fields in Slots if course or term changed
-    if (input.course || input.term) {
-      await Slot.updateMany(
-        { offering: id },
-        {
-          $set: {
-            course: input.course || offering.course,
-            term: input.term || offering.term
-          }
-        },
-        { session }
+      const updated = await CourseOffering.findOneAndUpdate(
+        { _id: id },
+        { $set: offeringFields },
+        { returnDocument: 'after', runValidators: true, session },
       );
-    }
 
-    return updated;
-  });
+      // Sync denormalized fields in Slots if course or term changed
+      if (input.course || input.term) {
+        await Slot.updateMany(
+          { offering: id },
+          {
+            $set: {
+              course: input.course || offering.course,
+              term: input.term || offering.term,
+            },
+          },
+          { session },
+        );
+      }
+
+      // REQ-25: slots are separate documents; create additions in the offering transaction.
+      // Existing slots retain their dedicated update endpoint and assigned-student counts.
+      for (const slot of slots ?? []) {
+        if (slot._id) {
+          if (!(await Slot.exists({ _id: slot._id, offering: id }).session(session))) {
+            throw new AppError(404, 'Slot not found in this offering');
+          }
+          continue;
+        }
+        for (const meeting of slot.meetings) {
+          await checkRoomConflict(null, meeting, updated.term, session);
+        }
+        await Slot.create(
+          [
+            {
+              ...slot,
+              offering: updated._id,
+              course: updated.course,
+              term: updated.term,
+            },
+          ],
+          { session },
+        );
+      }
+      return updated;
+    });
+  } catch (error) {
+    if (error.code === 11000) {
+      throw new AppError(409, 'An offering or slot with these identifiers already exists');
+    }
+    throw error;
+  }
 }
 
 export async function updateSlot(slotId, input) {
