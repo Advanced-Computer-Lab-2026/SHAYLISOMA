@@ -75,7 +75,10 @@ export const updateOfferingSchema = z.object({
   instructors: z.array(z.string().trim().min(1)).optional(),
   eligibleGroups: z.array(eligibleGroupSchema).optional(),
   isPublished: z.boolean().optional(),
-  slots: z.array(slotSchema).optional(),
+  // REQ-25: retain persisted IDs so existing slots are not recreated during offering edits.
+  slots: z.array(slotSchema.extend({
+    _id: z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid slot ID').optional(),
+  })).optional(),
 }).refine((input) => Object.keys(input).length > 0, 'Provide at least one field to update');
 
 export const updateSlotSchema = z.object({

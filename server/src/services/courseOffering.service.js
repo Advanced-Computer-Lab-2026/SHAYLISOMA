@@ -142,6 +142,7 @@ async function assertSchedulesStayValid(slot, input) {
 // Errors name the slot and point at its input in the form ("slots.2.groupNumber").
 async function createSlots(slots, offering, session) {
   for (const [index, s] of slots.entries()) {
+    if (s._id) continue; // an existing slot sent back by the edit form
     for (const [meetingIndex, meeting] of s.meetings.entries()) {
       await checkRoomConflict(null, meeting, offering.term, session, {
         field: `slots.${index}.meetings.${meetingIndex}.room`,
@@ -230,7 +231,7 @@ export async function getOffering(id) {
   };
 }
 
-export async function updateOffering(id, { slots: newSlots, ...input }) {
+export async function updateOffering(id, { slots, ...input }) {
   return CourseOffering.db.transaction(async (session) => {
     const offering = await CourseOffering.findById(id).session(session);
     if (!offering) throw new AppError(404, 'Course offering not found');
@@ -259,8 +260,12 @@ export async function updateOffering(id, { slots: newSlots, ...input }) {
 
     // Verify referenced entities if they are being changed
     if (input.course || input.term) {
-      const courseExists = input.course ? await Course.exists({ _id: input.course }).session(session) : true;
-      const termExists = input.term ? await AcademicTerm.exists({ _id: input.term }).session(session) : true;
+      const courseExists = input.course
+        ? await Course.exists({ _id: input.course }).session(session)
+        : true;
+      const termExists = input.term
+        ? await AcademicTerm.exists({ _id: input.term }).session(session)
+        : true;
 
       if (!courseExists) throw new AppError(404, 'Referenced course not found');
       if (!termExists) throw new AppError(404, 'Referenced academic term not found');
@@ -282,8 +287,14 @@ export async function updateOffering(id, { slots: newSlots, ...input }) {
       }
     }
 
-    // REQ-25: "Add slot" in the edit form sends only the new slots
-    if (newSlots?.length) await createSlots(newSlots, updated, session);
+    // REQ-25: slots with an _id already exist (they keep their own update endpoint and
+    // assigned-student counts); only the ones without an _id are created
+    for (const slot of slots ?? []) {
+      if (slot._id && !(await Slot.exists({ _id: slot._id, offering: id }).session(session))) {
+        throw new AppError(404, 'Slot not found in this offering');
+      }
+    }
+    if (slots?.length) await createSlots(slots, updated, session);
 
     // Sync denormalized fields in Slots if course or term changed
     if (input.course || input.term) {
@@ -292,10 +303,10 @@ export async function updateOffering(id, { slots: newSlots, ...input }) {
         {
           $set: {
             course: input.course || offering.course,
-            term: input.term || offering.term
-          }
+            term: input.term || offering.term,
+          },
         },
-        { session }
+        { session },
       );
     }
 
