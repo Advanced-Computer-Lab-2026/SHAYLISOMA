@@ -11,6 +11,7 @@ import PageLayout from '../../../components/layout/PageLayout';
 import { ROLES, STUDENT_TYPES } from '../../../constants/enums';
 import { labelFor } from '../../../constants/labels';
 import { useAuth } from '../../../hooks/useAuth';
+import { gucMailComposeUrl } from '../../../utils/gucMail';
 import { useFetch } from '../../../hooks/useFetch';
 import { AnimatedNumber, duration, ease } from '../../../motion';
 import { gradient } from '../../../theme/tokens';
@@ -212,7 +213,25 @@ function StudentHome({ user }) {
                 {advisor.email}
               </Typography>
             </Box>
-            <Button variant="contained" size="small" href={`mailto:${advisor.email}`}>
+            {/* Opens a drafted message to the advisor in GUC webmail */}
+            <Button
+              variant="contained"
+              size="small"
+              href={gucMailComposeUrl({
+                to: advisor.email,
+                subject: `Advising: ${user.fullName} (${student.studentId})`,
+                body: [
+                  `Dear ${advisor.fullName},`,
+                  '',
+                  '',
+                  'Best regards,',
+                  user.fullName,
+                  `${student.studentId} · ${student.major} ${student.currentSemester}`,
+                ].join('\n'),
+              })}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
               Email
             </Button>
           </HomeCard>

@@ -1,6 +1,8 @@
 export const APP_NAME = 'Advisa';
 export const APP_TAGLINE = 'Advising, simplified.';
 export const TIMEZONE = 'Africa/Cairo';
+// GUC's email system (Outlook on the web); email buttons open a drafted message there
+export const GUC_MAIL_URL = 'https://mail.guc.edu.eg';
 
 // Must match server/src/constants/rules.js
 export const STAFF_EMAIL_DOMAIN = '@guc.edu.eg';
