@@ -91,8 +91,20 @@ test('hours must be finite nonnegative numbers, without restricting valid odd or
     for (const value of [-1, NaN, Infinity, '', '2', null]) {
       assert.equal(createCourseSchema.safeParse({ ...course, [field]: value }).success, false);
     }
-    for (const value of [0, 1, 1.5, 3]) {
+    // credit hours are whole numbers; component hours may be fractions
+    for (const value of field === 'creditHours' ? [0, 1, 3] : [0, 1, 1.5, 3]) {
       assert.equal(createCourseSchema.safeParse({ ...course, [field]: value }).success, true);
     }
   }
+});
+
+test('credit hours must be a whole number; component hours may be fractions', () => {
+  const invalid = createCourseSchema.safeParse({ ...course, creditHours: 2.5 });
+  assert.equal(invalid.success, false);
+  assert.equal(invalid.error.issues[0].message, 'Credit hours must be a whole number');
+  assert.equal(
+    createCourseSchema.safeParse({ ...course, creditHours: 4, lectureHours: 1.5 }).success,
+    true,
+  );
+  assert.equal(updateCourseSchema.safeParse({ creditHours: 3.2 }).success, false);
 });

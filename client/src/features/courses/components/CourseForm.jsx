@@ -112,6 +112,8 @@ export default function CourseForm({ course, onCreated, onSaved }) {
       input[field] = Number(values[field]);
       if (values[field].trim() === '' || !Number.isFinite(input[field]) || input[field] < 0) {
         fieldErrors[field] = 'Enter a number of hours greater than or equal to zero';
+      } else if (field === 'creditHours' && !Number.isInteger(input[field])) {
+        fieldErrors[field] = 'Credit hours must be a whole number';
       }
     }
     if (
@@ -246,7 +248,11 @@ export default function CourseForm({ course, onCreated, onSaved }) {
             required
             type="number"
             label={label}
-            slotProps={{ ...labelAbove.slotProps, htmlInput: { min: 0, step: 'any' } }}
+            slotProps={{
+              ...labelAbove.slotProps,
+              // credit hours are whole numbers; component hours may be fractions
+              htmlInput: { min: 0, step: field === 'creditHours' ? 1 : 'any' },
+            }}
           />
         ))}
         <TextField
