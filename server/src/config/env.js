@@ -30,6 +30,7 @@ const schema = z.object({
   ),
   EMAIL_FROM: optional,
   EMAIL_OVERRIDE_TO: optional,
+  EMAIL_REAL_RECIPIENTS: optional,
 });
 
 const parsed = schema.safeParse(process.env);

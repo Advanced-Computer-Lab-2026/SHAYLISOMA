@@ -3,7 +3,8 @@
 //   await sendEmail({ to: user.email, subject: 'Your code', html, text });
 //
 // • SMTP_HOST empty      → emails are printed in the server terminal instead of sent (dev default).
-// • EMAIL_OVERRIDE_TO set → every email goes to that inbox, with the real recipient in the subject.
+// • EMAIL_OVERRIDE_TO set → every email goes to that inbox, with the real recipient in the subject,
+//   except emails to EMAIL_REAL_RECIPIENTS (comma-separated real inboxes), which go to them directly.
 // • Check the setup any time: `npm run email:test -- you@example.com` (README → Email).
 import nodemailer from 'nodemailer';
 import { env } from '../config/env.js';
@@ -22,6 +23,14 @@ const transporter = smtpConfigured
       socketTimeout: 20_000,
     })
   : null;
+
+// Real inboxes that receive their own emails even while EMAIL_OVERRIDE_TO redirects the rest
+const realRecipients = new Set(
+  (env.EMAIL_REAL_RECIPIENTS ?? '')
+    .split(',')
+    .map((address) => address.trim().toLowerCase())
+    .filter(Boolean),
+);
 
 const FROM =
   env.EMAIL_FROM ??
@@ -53,7 +62,10 @@ export async function checkEmailSetup() {
   }
   try {
     await transporter.verify();
-    const redirect = env.EMAIL_OVERRIDE_TO ? `, every email goes to ${env.EMAIL_OVERRIDE_TO}` : '';
+    const exceptions = realRecipients.size ? ` (except ${[...realRecipients].join(', ')})` : '';
+    const redirect = env.EMAIL_OVERRIDE_TO
+      ? `, every email goes to ${env.EMAIL_OVERRIDE_TO}${exceptions}`
+      : '';
     console.info(`📧 Email: sending through ${env.SMTP_HOST} as ${env.SMTP_USER}${redirect}`);
     return true;
   } catch (error) {
@@ -63,8 +75,9 @@ export async function checkEmailSetup() {
 }
 
 export async function sendEmail({ to, subject, html, text }) {
-  const recipient = env.EMAIL_OVERRIDE_TO ?? to;
-  const finalSubject = env.EMAIL_OVERRIDE_TO ? `[to: ${to}] ${subject}` : subject;
+  const redirected = Boolean(env.EMAIL_OVERRIDE_TO) && !realRecipients.has(to.toLowerCase());
+  const recipient = redirected ? env.EMAIL_OVERRIDE_TO : to;
+  const finalSubject = redirected ? `[to: ${to}] ${subject}` : subject;
 
   if (!transporter) {
     console.info(

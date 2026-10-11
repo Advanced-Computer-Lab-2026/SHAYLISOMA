@@ -1,6 +1,7 @@
 // Owner: Person 1. Staff accounts required by the "Evaluation DB" tab + a few demo students
 // so every role can log in from day 1. Person 3 adds the full student list in their own seeder.
-// All emails end in ".demo@…" on purpose so real GUC inboxes are never emailed by accident.
+// All emails end in ".demo@…" on purpose so real GUC inboxes are never emailed by accident
+// (the one exception, Adam Elebiary's, is marked below).
 import bcrypt from 'bcryptjs';
 import { User } from '../../models/User.js';
 import {
@@ -345,6 +346,23 @@ const demoStudents = (advisors) => [
       currentSemester: 5,
       academicStanding: ACADEMIC_STANDING.GOOD_STANDING,
       advisingReason: ADVISING_REASONS.UNATTENDED_COURSES,
+      assignedAdvisor: advisors[0]._id,
+      workflowStatus: ADVISING_WORKFLOW_STATUSES.NOT_STARTED,
+    },
+  },
+  {
+    // The one REAL inbox in the seed: lets the team check that password-reset codes reach a GUC
+    // Outlook mailbox. List it in EMAIL_REAL_RECIPIENTS so its emails aren't redirected.
+    fullName: 'Adam Elebiary',
+    email: 'adam.elebiary@student.guc.edu.eg',
+    role: ROLES.STUDENT,
+    studentProfile: {
+      studentId: '55-2012',
+      studentType: STUDENT_TYPES.ADVISING,
+      major: MAJORS.CS,
+      currentSemester: 6,
+      academicStanding: ACADEMIC_STANDING.GOOD_STANDING,
+      advisingReason: ADVISING_REASONS.MORE_THAN_TWO_FAILED,
       assignedAdvisor: advisors[0]._id,
       workflowStatus: ADVISING_WORKFLOW_STATUSES.NOT_STARTED,
     },

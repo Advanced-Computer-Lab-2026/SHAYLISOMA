@@ -166,6 +166,7 @@ To send real emails, use one team Gmail account:
    EMAIL_OVERRIDE_TO=yourteam@gmail.com
    ```
 3. `EMAIL_OVERRIDE_TO` sends **every** email to that inbox (the real recipient is shown in the subject), because the seeded accounts use made-up addresses. Remove it only when accounts have real inboxes.
+   One seeded student has a real GUC Outlook address: **Adam Elebiary** (`adam.elebiary@student.guc.edu.eg`, Advising, CS 6). Add `EMAIL_REAL_RECIPIENTS=adam.elebiary@student.guc.edu.eg` and his emails (e.g. **Forgot password?** codes) go straight to that Outlook inbox; everyone else's still go to `EMAIL_OVERRIDE_TO`.
 4. Check it: `npm run email:test -- yourteam@gmail.com` sends a sample code email. When the server starts it also prints whether email is working (`📧 Email: sending through smtp.gmail.com …`).
 
 | Message | Fix |
