@@ -26,14 +26,17 @@ export async function setAccountActive(id, isActive, actorId) {
   if (!isActive && actorId && String(id) === String(actorId)) {
     throw new AppError(409, "You can't deactivate your own account");
   }
-  const user = await User.findOneAndUpdate(
-    { _id: id },
-    { $set: { isActive } },
-    { returnDocument: 'after', runValidators: true },
-  ).select(ACCOUNT_FIELDS);
-  if (!user) throw new AppError(404, 'User account not found');
-  // REQ-10/14: a deactivated advisor can't log in, so their advising students wait for the
-  // Coordinator to reassign them (history is closed, not deleted), as after a removal (REQ-12)
-  if (!isActive && user.role === ROLES.ADVISOR) await unassignStudents(user._id);
-  return user;
+  return User.db.transaction(async (session) => {
+    const user = await User.findOneAndUpdate(
+      { _id: id },
+      { $set: { isActive } },
+      { returnDocument: 'after', runValidators: true, session },
+    ).select(ACCOUNT_FIELDS);
+    if (!user) throw new AppError(404, 'User account not found');
+    // REQ-10: advisor deactivation and student cleanup commit together; membership is unchanged.
+    if (!isActive && user.role === ROLES.ADVISOR) {
+      await unassignStudents(user._id, new Date(), session);
+    }
+    return user;
+  });
 }

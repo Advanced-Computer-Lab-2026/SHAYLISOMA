@@ -11,6 +11,9 @@ const { User } = await import('../models/User.js');
 const { signToken } = await import('../utils/token.js');
 
 test('REQ-14/15 assignment and own-profile HTTP flow without a live database', async (t) => {
+  t.mock.method(User.db, 'transaction', async (callback) => callback({}));
+  t.mock.method(User, 'updateOne', async () => ({ matchedCount: 1 }));
+
   const roles = ['COORDINATOR', 'ADMIN', 'ADVISOR', 'ADVISOR', 'STUDENT', 'STUDENT'];
   const accounts = roles.map((role, index) => ({
     _id: `00000000000000000000000${index + 1}`,
@@ -153,6 +156,7 @@ test('REQ-14/15 assignment and own-profile HTTP flow without a live database', a
       assert.deepEqual(write.mock.calls[0].arguments[2], {
         returnDocument: 'after',
         runValidators: true,
+        session: {},
       });
     },
   );
