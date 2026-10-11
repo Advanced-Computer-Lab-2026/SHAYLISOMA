@@ -69,7 +69,7 @@ export default function HelpSection() {
           }}
         >
           <MailOutlineRounded sx={{ fontSize: 16 }} />
-          Email the administrator
+          Contact us
         </Box>
       </Box>
 
