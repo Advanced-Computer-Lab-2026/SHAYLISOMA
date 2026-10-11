@@ -66,6 +66,11 @@ the login page (use the emails above with your `SEED_PASSWORD`), no `/design-sys
 login shared by all tabs (log out before switching accounts), and server errors show a plain
 message. If port 5000 is taken (macOS AirPlay), set `PORT=5050` in `server/.env`.
 
+**Term dates follow the day you seed** (`server/src/seed/data/calendar.js`): the Winter term
+starts on the next Saturday, week 1 is lectures only with the advising deadline on its
+Thursday, tutorials start in week 2 and the swap window closes that Thursday. So run
+`npm run seed` within a few days before a demo, and advising is still open during it.
+
 ## Schedule templates and student schedule view (REQ-28–31)
 
 Coordinators open **Schedule groups** to create or edit templates by academic term,

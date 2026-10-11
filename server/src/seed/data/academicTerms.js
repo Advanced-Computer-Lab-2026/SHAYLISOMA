@@ -1,21 +1,24 @@
 import { AcademicTerm } from '../../models/AcademicTerm.js';
-import { SEASONS } from '../../constants/enums.js';
+import { demoTerm } from './calendar.js';
 
-// REQ-16: demonstration dates, not an official university calendar.
+// REQ-16: demonstration dates, not an official university calendar. They follow the seed day
+// (calendar.js), so the advising deadline is always ahead during a demo.
 export const academicTermsSeeder = {
   name: 'Academic terms',
   async run(context) {
+    const { season, academicYear, name, startDate, endDate, teachingStartDate, teachingEndDate } =
+      demoTerm;
     context.term = await AcademicTerm.create({
-      season: SEASONS.WINTER,
-      academicYear: '2026/2027',
-      startDate: '2026-09-19T00:00:00+03:00',
-      endDate: '2027-02-11T23:59:00+02:00',
-      teachingStartDate: '2026-09-19T08:15:00+03:00',
-      teachingEndDate: '2027-01-14T17:15:00+02:00',
-      advisingDeadline: '2026-11-30T23:59:00+02:00',
-      swapDeadline: '2026-12-03T23:59:00+02:00',
+      season,
+      academicYear,
+      startDate,
+      endDate,
+      teachingStartDate,
+      teachingEndDate,
+      advisingDeadline: demoTerm.advisingDeadline,
+      swapDeadline: demoTerm.swapDeadline,
       isCurrent: true,
     });
-    return 'Winter 2026/2027';
+    return name;
   },
 };

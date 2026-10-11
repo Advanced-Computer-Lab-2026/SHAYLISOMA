@@ -6,7 +6,9 @@ import { Notification } from '../../models/Notification.js';
 import { StudentSchedule } from '../../models/StudentSchedule.js';
 import { User } from '../../models/User.js';
 import { WALLET_HISTORIES } from './walletTransactions.js';
+import { demoTerm, shortDate } from './calendar.js';
 
+const TERM = demoTerm.name;
 const HOUR = 3600 * 1000;
 const hoursAgo = (hours) => new Date(Date.now() - hours * HOUR);
 const money = (amount) => `EGP ${amount.toLocaleString('en-US')}`;
@@ -25,7 +27,7 @@ const row = (title, message, type, hours, { link = null, read = false } = {}) =>
 const ADVISING_STATUS = {
   DRAFT: [
     'Your Advisor started your schedule',
-    "Your Advisor is building your Winter 2026/2027 schedule. You'll be notified when it's ready to review.",
+    `Your Advisor is building your ${TERM} schedule. You'll be notified when it's ready to review.`,
     48,
     true,
   ],
@@ -67,7 +69,7 @@ const ADVISING_STATUS = {
   ],
   PROCESSED: [
     'Your schedule is final',
-    'Your Winter 2026/2027 schedule was processed. You can view and download it.',
+    `Your ${TERM} schedule was processed. You can view and download it.`,
     72,
     true,
   ],
@@ -81,7 +83,7 @@ const ADVISING_STATUS = {
 // A Normal Student without a schedule hears this whatever the seeded status says
 const NO_SCHEDULE_YET = [
   'Your schedule is not assigned yet',
-  "The coordinator hasn't assigned your Winter 2026/2027 schedule group yet. You'll get a notification when it's ready.",
+  `The coordinator hasn't assigned your ${TERM} schedule group yet. You'll get a notification when it's ready.`,
   36,
   false,
 ];
@@ -89,7 +91,7 @@ const NORMAL_STATUS = {
   NOT_STARTED: NO_SCHEDULE_YET,
   SCHEDULE_ASSIGNED: [
     'Your schedule is ready',
-    'Your standard Winter 2026/2027 schedule is ready. Open My schedule to see your week.',
+    `Your standard ${TERM} schedule is ready. Open My schedule to see your week.`,
     50,
     true,
   ],
@@ -152,7 +154,7 @@ function studentRows(student, advisor, schedule) {
     rows.push(
       row(
         'Advisor assigned',
-        `${advisor.fullName} is now your Advisor for Winter 2026/2027. Their name and GUC email are on your profile.`,
+        `${advisor.fullName} is now your Advisor for ${TERM}. Their name and GUC email are on your profile.`,
         'ADVISOR_ASSIGNED',
         24 * 6,
         { link: '/profile', read: true },
@@ -197,7 +199,7 @@ function studentRows(student, advisor, schedule) {
       row(
         title,
         assigned
-          ? `You are in ${group} for Winter 2026/2027. Open My schedule to see your week.`
+          ? `You are in ${group} for ${TERM}. Open My schedule to see your week.`
           : message,
         'SCHEDULE_STATUS',
         hours,
@@ -209,8 +211,8 @@ function studentRows(student, advisor, schedule) {
   if (advising && STILL_ADVISING.includes(profile.workflowStatus)) {
     rows.push(
       row(
-        'Advising deadline: 30 Nov',
-        'Your schedule must be finalised by 30 Nov, 23:59. After that, changes go through the coordinator.',
+        `Advising deadline: ${shortDate(demoTerm.advisingDeadline)}`,
+        `Your schedule must be finalised by ${shortDate(demoTerm.advisingDeadline)}, 23:59. After that, changes go through the coordinator.`,
         'DEADLINE',
         20,
       ),
@@ -219,8 +221,8 @@ function studentRows(student, advisor, schedule) {
   if (!advising && schedule && CAN_STILL_SWAP.includes(profile.workflowStatus)) {
     rows.push(
       row(
-        'Swap window open until 3 Dec',
-        'You can request a whole-schedule swap with a student taking the same courses until 3 Dec, 23:59.',
+        `Swap window open until ${shortDate(demoTerm.swapDeadline)}`,
+        `You can request a whole-schedule swap with a student taking the same courses until ${shortDate(demoTerm.swapDeadline)}, 23:59.`,
         'SWAP_WINDOW',
         30,
       ),
@@ -273,7 +275,7 @@ const ADVISOR_NEWS = {
   ],
   PROCESSED: (name) => [
     `${name}'s schedule was processed`,
-    `${name}'s Winter 2026/2027 schedule is final.`,
+    `${name}'s ${TERM} schedule is final.`,
     72,
   ],
   REOPENED: (name) => [
@@ -308,7 +310,7 @@ function advisorRows(advisor, students) {
   rows.push(
     row(
       'Added to the advising system',
-      'You were added to the advising system for Winter 2026/2027. The email is in your Inbox.',
+      `You were added to the advising system for ${TERM}. The email is in your Inbox.`,
       'ADVISOR_MEMBERSHIP',
       24 * 8,
       { link: '/inbox', read: true },
@@ -336,8 +338,8 @@ function advisorRows(advisor, students) {
   if (mine.length) {
     rows.push(
       row(
-        'Advising deadline: 30 Nov',
-        `${mine.length} of your advising students must be finalised by 30 Nov, 23:59.`,
+        `Advising deadline: ${shortDate(demoTerm.advisingDeadline)}`,
+        `${mine.length} of your advising students must be finalised by ${shortDate(demoTerm.advisingDeadline)}, 23:59.`,
         'DEADLINE',
         20,
       ),
@@ -359,7 +361,7 @@ function coordinatorRows(students, advisors) {
       { link: '/profile', read: true },
     ),
     row(
-      'Winter 2026/2027 is being set up',
+      `${TERM} is being set up`,
       'Review schedule groups before they are published.',
       'TERM_SETUP',
       24 * 4,
@@ -431,7 +433,7 @@ function adminRows(students) {
     ),
     row(
       'Academic term created',
-      'Winter 2026/2027 was created with its advising (30 Nov) and swap (3 Dec) deadlines.',
+      `${TERM} was created with its advising (${shortDate(demoTerm.advisingDeadline)}) and swap (${shortDate(demoTerm.swapDeadline)}) deadlines.`,
       'TERM_SETUP',
       72,
       { link: '/academic-terms', read: true },
@@ -445,7 +447,7 @@ function adminRows(students) {
     ),
     row(
       'Set up course offerings',
-      'Create the Winter 2026/2027 course offerings with their lecture, tutorial and lab slots.',
+      `Create the ${TERM} course offerings with their lecture, tutorial and lab slots.`,
       'TERM_SETUP',
       6,
       { link: '/course-offerings' },

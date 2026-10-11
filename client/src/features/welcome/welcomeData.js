@@ -245,6 +245,8 @@ export const FAQS = [
   ],
 ];
 
+const LECTURE_WEEK_MS = 7 * 86_400_000;
+
 /** The current term's key dates (from GET /public/key-dates) as tiles, highlighting the next one. */
 export function keyDateTiles(term, today = new Date()) {
   if (!term) return [];
@@ -255,9 +257,15 @@ export function keyDateTiles(term, today = new Date()) {
   };
   const start = day(today);
   const diff = (value) => Math.round((day(value) - start) / 86_400_000);
+  // Week 1 is lectures only; tutorials and labs start a week later
+  const tutorialsStart = new Date(new Date(term.teachingStartDate).getTime() + LECTURE_WEEK_MS);
   const items = [
-    ['Term starts', term.startDate],
-    ['Classes start', term.teachingStartDate],
+    // The term and its lectures usually start on the same day: show that day once
+    ...(diff(term.startDate) === diff(term.teachingStartDate)
+      ? []
+      : [['Term starts', term.startDate]]),
+    ['Lectures start', term.teachingStartDate],
+    ['Tutorials start', tutorialsStart],
     ['Advising deadline', term.advisingDeadline],
     ['Swap deadline', term.swapDeadline],
     ['Classes end', term.teachingEndDate],

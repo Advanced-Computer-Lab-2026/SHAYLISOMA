@@ -13,6 +13,7 @@ import {
   ROLES,
   STUDENT_TYPES,
 } from '../../constants/enums.js';
+import { demoTerm } from './calendar.js';
 
 const staff = [
   { fullName: 'Nadia El-Sayed', email: 'admin.demo@guc.edu.eg', role: ROLES.ADMIN },
@@ -29,7 +30,7 @@ const staff = [
     role: ROLES.ADVISOR,
     advisorProfile: {
       isInAdvisingSystem,
-      addedAt: isInAdvisingSystem ? new Date('2026-09-01') : null,
+      addedAt: isInAdvisingSystem ? demoTerm.daysBefore(46) : null,
     },
   })),
 ];
@@ -382,8 +383,8 @@ export const usersSeeder = {
 
     // REQ-14: who advised each advising student and since when. Farida was reassigned to Mona
     // after Youssef Ibrahim left the advising system, so her history keeps both advisors.
-    const since = new Date('2026-09-01T09:00:00+03:00');
-    const handover = new Date('2026-09-10T12:00:00+03:00');
+    const since = demoTerm.daysBefore(46);
+    const handover = demoTerm.daysBefore(37, '12:00');
     await User.bulkWrite(
       studentDocs
         .filter((student) => student.studentProfile?.assignedAdvisor)
@@ -397,7 +398,7 @@ export const usersSeeder = {
                     ? [
                         {
                           advisor: advisors[3]._id,
-                          from: new Date('2026-08-20T09:00:00+03:00'),
+                          from: demoTerm.daysBefore(58),
                           to: handover,
                         },
                         { advisor, from: handover, to: null },
