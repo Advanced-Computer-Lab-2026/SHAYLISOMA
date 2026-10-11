@@ -52,6 +52,20 @@ Open http://localhost:5173. In development the login page lists the demo account
 | Advising Student | `advising.student.demo@student.guc.edu.eg` |
 | Deactivated (can't log in) | `inactive.student.demo@student.guc.edu.eg` |
 
+### Final build (evaluation)
+
+```bash
+npm install
+npm run seed                # ⚠️ wipes the database in MONGO_URI and loads the demo data
+npm start                   # builds the React app, then serves everything on http://localhost:5000
+```
+
+Open **http://localhost:5000** (one address: the server hands out the built app and the API).
+`npm start` runs in production mode, so the developer helpers are off: no Demo accounts menu on
+the login page (use the emails above with your `SEED_PASSWORD`), no `/design-system` page, one
+login shared by all tabs (log out before switching accounts), and server errors show a plain
+message. If port 5000 is taken (macOS AirPlay), set `PORT=5050` in `server/.env`.
+
 ## Schedule templates and student schedule view (REQ-28–31)
 
 Coordinators open **Schedule groups** to create or edit templates by academic term,
@@ -170,6 +184,7 @@ To send real emails, use one team Gmail account:
 | `npm run lint` | ESLint for server and client |
 | `npm run format` | Prettier on the whole repo |
 | `npm run build` | Production build of the client |
+| `npm start` | Final build: builds the client and serves the whole app on http://localhost:5000 |
 
 ## Account activation (REQ-10)
 

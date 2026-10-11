@@ -15,6 +15,7 @@
     "seed": "npm run seed -w server",
     "email:test": "npm run email:test -w server --",
     "build": "npm run build -w client",
+    "start": "npm run build && npm run production -w server",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check ."

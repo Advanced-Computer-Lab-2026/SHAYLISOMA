@@ -7,6 +7,7 @@
   "scripts": {
     "dev": "nodemon --watch src src/server.js",
     "start": "node src/server.js",
+    "production": "node src/production.js",
     "seed": "node src/seed/seed.js",
     "email:test": "node src/scripts/sendTestEmail.js"
   },
