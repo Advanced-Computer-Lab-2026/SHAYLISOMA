@@ -5,6 +5,34 @@ import { paginationQuery } from './common.validators.js';
 
 const dateTime = z.iso.datetime({ offset: true }).transform((value) => new Date(value));
 
+// When each season may start, as [first, last] month counted from January of the academic
+// year's first year: Winter 2026/2027 starts Aug 2026–Feb 2027, Spring Jan–Apr 2027, Summer
+// May–Aug 2027.
+const START_MONTHS = { WINTER: [7, 13], SPRING: [12, 15], SUMMER: [16, 19] };
+const MAX_TERM_MONTHS = 8;
+const DEADLINE_LEAD_MONTHS = 3; // deadlines may come before the term, but not long before
+const MONTH_NAMES = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+];
+const SEASON_NAMES = { WINTER: 'Winter', SPRING: 'Spring', SUMMER: 'Summer' };
+const monthName = (year, month) => `${MONTH_NAMES[month % 12]} ${year + Math.floor(month / 12)}`;
+const addMonths = (date, months) => {
+  const next = new Date(date);
+  next.setUTCMonth(next.getUTCMonth() + months);
+  return next;
+};
+
 // REQ-16: all six dates are required; deadlines may precede the term start.
 export const createAcademicTermSchema = z
   .strictObject({
@@ -52,6 +80,40 @@ export const createAcademicTermSchema = z
         path: ['teachingEndDate'],
         message: "Teaching can't end after the term ends",
       });
+    }
+    // The dates belong to the named term: Winter 2026/2027 can't start in 2018
+    const window = START_MONTHS[term.season];
+    if (window && second === first + 1) {
+      const earliest = new Date(Date.UTC(first, window[0], 1));
+      const latest = new Date(Date.UTC(first, window[1] + 1, 1)); // up to the end of that month
+      if (term.startDate < earliest || term.startDate >= latest) {
+        context.addIssue({
+          code: 'custom',
+          path: ['startDate'],
+          message: `${SEASON_NAMES[term.season]} ${term.academicYear} must start between ${monthName(first, window[0])} and ${monthName(first, window[1])}`,
+        });
+      }
+    }
+    if (term.endDate > addMonths(term.startDate, MAX_TERM_MONTHS)) {
+      context.addIssue({
+        code: 'custom',
+        path: ['endDate'],
+        message: `A term can't be longer than ${MAX_TERM_MONTHS} months`,
+      });
+    }
+    // Deadlines fall between a few months before the term starts and the end of the term
+    const earliestDeadline = addMonths(term.startDate, -DEADLINE_LEAD_MONTHS);
+    for (const [field, name] of [
+      ['advisingDeadline', 'advising'],
+      ['swapDeadline', 'swap'],
+    ]) {
+      if (term[field] < earliestDeadline || term[field] > term.endDate) {
+        context.addIssue({
+          code: 'custom',
+          path: [field],
+          message: `The ${name} deadline must fall between ${DEADLINE_LEAD_MONTHS} months before the term starts and the end of the term`,
+        });
+      }
     }
   });
 
