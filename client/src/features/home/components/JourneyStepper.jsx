@@ -14,9 +14,10 @@ const pulse = keyframes`
  * A single record's journey: dots on a track that fills up to the current step.
  * Done = gradient dot, current = blue ring + pulse (the only looping animation here), todo = grey ring.
  *   <JourneyStepper steps={['Draft', 'Student review', 'Approval']} current={1} />
- * `current` past the last index means every step is done.
+ * `current` past the last index means every step is done. `notes` (optional, one per step) puts a
+ * small line such as "Until 29 Oct" under a step's label.
  */
-export default function JourneyStepper({ steps, current, delay = 0.4 }) {
+export default function JourneyStepper({ steps, current, notes = [], delay = 0.4 }) {
   const last = steps.length - 1;
   const fill = `${(Math.min(current, last) / last) * 100}%`;
 
@@ -121,6 +122,14 @@ export default function JourneyStepper({ steps, current, delay = 0.4 }) {
             >
               {label}
             </Box>
+            {notes[index] && (
+              <Box
+                component="span"
+                sx={{ fontSize: 11, lineHeight: 1.2, mt: -0.75, color: 'text.secondary' }}
+              >
+                {notes[index]}
+              </Box>
+            )}
           </Box>
         );
       })}
