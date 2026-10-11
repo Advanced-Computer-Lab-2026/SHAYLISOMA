@@ -1,4 +1,3 @@
-import { env } from '../config/env.js';
 import { readSessionToken } from '../middleware/auth.js';
 import * as authService from '../services/auth.service.js';
 import { clearAuthCookie, setAuthCookie, signToken } from '../utils/token.js';
@@ -8,9 +7,8 @@ export async function login(req, res) {
   const user = await authService.login(req.body);
   const token = signToken(user);
   setAuthCookie(res, token);
-  // Development only: the client keeps this per tab so each tab can hold its own account
-  const tabSession = env.isProduction ? {} : { tabToken: token };
-  res.json({ data: { user, ...tabSession }, message: `Welcome back, ${user.firstName}` });
+  // The client keeps this per tab, so each tab can hold its own account
+  res.json({ data: { user, tabToken: token }, message: `Welcome back, ${user.firstName}` });
 }
 
 // REQ-3: the token stops working on the server too, so a copy of it can't be reused

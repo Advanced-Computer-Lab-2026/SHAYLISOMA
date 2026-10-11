@@ -62,9 +62,9 @@ npm start                   # builds the React app, then serves everything on ht
 
 Open **http://localhost:5000** (one address: the server hands out the built app and the API).
 `npm start` runs in production mode, so the developer helpers are off: no Demo accounts menu on
-the login page (use the emails above with your `SEED_PASSWORD`), no `/design-system` page, one
-login shared by all tabs (log out before switching accounts), and server errors show a plain
-message. If port 5000 is taken (macOS AirPlay), set `PORT=5050` in `server/.env`.
+the login page (use the emails above with your `SEED_PASSWORD`), no `/design-system` page, and
+server errors show a plain message. Each tab keeps its own login, so a student and an advisor can
+be open side by side; a new tab starts logged out. If port 5000 is taken (macOS AirPlay), set `PORT=5050` in `server/.env`.
 
 **Term dates follow the day you seed** (`server/src/seed/data/calendar.js`): the Winter term
 starts on the next Saturday, week 1 is lectures only with the advising deadline on its

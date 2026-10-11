@@ -7,11 +7,9 @@ import { AuthContext } from './authContext';
 
 export default function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
-  // Development: every tab is its own session, so a tab that hasn't logged in starts logged out
-  // instead of borrowing the shared cookie (see api/tabSession.js)
-  const [status, setStatus] = useState(() =>
-    import.meta.env.DEV && !getTabToken() ? 'anonymous' : 'loading',
-  );
+  // Every tab is its own session, so a tab that hasn't logged in starts logged out instead of
+  // borrowing the shared cookie (see api/tabSession.js)
+  const [status, setStatus] = useState(() => (getTabToken() ? 'loading' : 'anonymous'));
   // true after the user pressed Log out (vs. a session that ended by itself)
   const [signedOut, setSignedOut] = useState(false);
   const statusRef = useRef(status);
@@ -25,7 +23,7 @@ export default function AuthProvider({ children }) {
     setSignedOut(byLogout);
   }, []);
 
-  // Restore the session from the httpOnly cookie on first load
+  // Restore this tab's session on load (a reload keeps the tab's token)
   useEffect(() => {
     if (statusRef.current !== 'loading') return undefined; // nothing to restore in this tab
     let active = true;

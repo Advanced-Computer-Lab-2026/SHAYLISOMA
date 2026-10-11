@@ -22,7 +22,7 @@ const http = axios.create({
   timeout: 20000,
 });
 
-// Development: send this tab's own session (see tabSession.js); the cookie still goes along
+// Send this tab's own session (see tabSession.js); the cookie still goes along
 http.interceptors.request.use((config) => {
   const token = getTabToken();
   if (token) config.headers.Authorization = `Bearer ${token}`;
