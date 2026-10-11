@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import test, { beforeEach } from 'node:test';
 import { once } from 'node:events';
 
 // In-memory accounts only: no database connection or email delivery is performed.
@@ -13,6 +13,11 @@ const { createApp } = await import('../app.js');
 const { User } = await import('../models/User.js');
 const { AdvisorEmail } = await import('../models/AdvisorEmail.js');
 const { signToken } = await import('../utils/token.js');
+beforeEach((t) => {
+  t.mock.method(User.db, 'transaction', async (callback) => callback({}));
+});
+
+
 
 test('REQ-12 HTTP removal preserves accounts and supports REQ-11 adding back', async (t) => {
   t.mock.method(AdvisorEmail, 'create', async (email) => email);

@@ -14,6 +14,7 @@ const { Notification } = await import('../models/Notification.js');
 const { signToken } = await import('../utils/token.js');
 
 test('REQ-13 received email inbox HTTP flow with in-memory persistence', async (t) => {
+  t.mock.method(User.db, 'transaction', async (callback) => callback({}));
   t.mock.method(console, 'info', () => {});
   const accounts = ['COORDINATOR', 'ADVISOR', 'ADVISOR', 'ADMIN', 'STUDENT'].map((role, index) =>
     User.hydrate({

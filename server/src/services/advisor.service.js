@@ -83,7 +83,7 @@ export async function addAdvisor(id) {
  * the Coordinator to reassign them (REQ-14). Their history keeps the assignment: the open entry is
  * closed at the removal time, and a legacy assignment without an entry gets a closed one.
  */
-export async function unassignStudents(advisorId, at = new Date()) {
+export async function unassignStudents(advisorId, at = new Date(), session = null) {
   const assigned = { role: ROLES.STUDENT, 'studentProfile.assignedAdvisor': advisorId };
   await User.updateMany(
     {
@@ -91,6 +91,7 @@ export async function unassignStudents(advisorId, at = new Date()) {
       'studentProfile.advisorHistory': { $not: { $elemMatch: { to: null } } },
     },
     { $push: { 'studentProfile.advisorHistory': { advisor: advisorId, from: null, to: at } } },
+    { session },
   );
   await User.updateMany(
     assigned,
@@ -100,41 +101,32 @@ export async function unassignStudents(advisorId, at = new Date()) {
         'studentProfile.advisorHistory.$[open].to': at,
       },
     },
-    { arrayFilters: [{ 'open.to': null }] },
+    { arrayFilters: [{ 'open.to': null }], session },
   );
 }
 
 // REQ-12: remove membership without deleting the account or past actions.
 export async function removeAdvisor(id) {
-  const removedAt = new Date();
-  const advisor = await User.findOneAndUpdate(
-    { _id: id, role: ROLES.ADVISOR, 'advisorProfile.isInAdvisingSystem': true },
-    {
-      $set: {
-        'advisorProfile.isInAdvisingSystem': false,
-        'advisorProfile.removedAt': removedAt,
-      },
-    },
-    { returnDocument: 'after', runValidators: true },
-  ).select(ADVISOR_FIELDS);
-  if (advisor) {
-    try {
-      await unassignStudents(id, removedAt);
-    } catch (error) {
-      // Never leave a removed advisor with students: undo the removal so the Coordinator can retry
-      await User.updateOne(
-        { _id: id },
-        {
-          $set: { 'advisorProfile.isInAdvisingSystem': true },
-          $unset: { 'advisorProfile.removedAt': 1 },
+  // REQ-12: membership, assignments and history must commit or roll back together.
+  return User.db.transaction(async (session) => {
+    const removedAt = new Date();
+    const advisor = await User.findOneAndUpdate(
+      { _id: id, role: ROLES.ADVISOR, 'advisorProfile.isInAdvisingSystem': true },
+      {
+        $set: {
+          'advisorProfile.isInAdvisingSystem': false,
+          'advisorProfile.removedAt': removedAt,
         },
-      );
-      throw error;
+      },
+      { returnDocument: 'after', runValidators: true, session },
+    ).select(ADVISOR_FIELDS);
+    if (advisor) {
+      await unassignStudents(id, removedAt, session);
+      return advisor;
     }
-    return advisor;
-  }
 
-  const existing = await User.findOne({ _id: id, role: ROLES.ADVISOR }).select('_id');
-  if (!existing) throw new AppError(404, 'Advisor account not found');
-  throw new AppError(409, 'This advisor is not in the advising system. Refresh the advisor list');
+    const existing = await User.findOne({ _id: id, role: ROLES.ADVISOR }, null, { session }).select('_id');
+    if (!existing) throw new AppError(404, 'Advisor account not found');
+    throw new AppError(409, 'This advisor is not in the advising system. Refresh the advisor list');
+  });
 }
