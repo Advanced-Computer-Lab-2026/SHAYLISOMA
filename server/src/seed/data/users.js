@@ -13,7 +13,7 @@ import {
   ROLES,
   STUDENT_TYPES,
 } from '../../constants/enums.js';
-import { demoTerm } from './calendar.js';
+import { daysAgo, HISTORY } from './calendar.js';
 
 const staff = [
   { fullName: 'Nadia El-Sayed', email: 'admin.demo@guc.edu.eg', role: ROLES.ADMIN },
@@ -30,7 +30,7 @@ const staff = [
     role: ROLES.ADVISOR,
     advisorProfile: {
       isInAdvisingSystem,
-      addedAt: isInAdvisingSystem ? demoTerm.daysBefore(46) : null,
+      addedAt: isInAdvisingSystem ? daysAgo(HISTORY.advisorsBack, '10:00') : null,
     },
   })),
 ];
@@ -161,7 +161,8 @@ const demoStudents = (advisors) => [
       major: MAJORS.CS,
       currentSemester: 9,
       academicStanding: ACADEMIC_STANDING.GOOD_STANDING,
-      workflowStatus: NORMAL_WORKFLOW_STATUSES.SWAP_EXPIRED, // has a schedule; the swap window passed
+      // Swap Expired needs a swap deadline in the past; the seed day is before it (calendar.js)
+      workflowStatus: NORMAL_WORKFLOW_STATUSES.SCHEDULE_ASSIGNED,
       blockingStep: null,
     },
   },
@@ -383,8 +384,9 @@ export const usersSeeder = {
 
     // REQ-14: who advised each advising student and since when. Farida was reassigned to Mona
     // after Youssef Ibrahim left the advising system, so her history keeps both advisors.
-    const since = demoTerm.daysBefore(46);
-    const handover = demoTerm.daysBefore(37, '12:00');
+    // Assigned right after Youssef's removal email (10:00 that day)
+    const since = daysAgo(HISTORY.advisorsAssigned, '12:00');
+    const handover = since;
     await User.bulkWrite(
       studentDocs
         .filter((student) => student.studentProfile?.assignedAdvisor)
@@ -398,7 +400,7 @@ export const usersSeeder = {
                     ? [
                         {
                           advisor: advisors[3]._id,
-                          from: demoTerm.daysBefore(58),
+                          from: daysAgo(HISTORY.advisorsFirstAdded, '12:00'),
                           to: handover,
                         },
                         { advisor, from: handover, to: null },

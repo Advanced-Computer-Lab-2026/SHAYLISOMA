@@ -42,9 +42,26 @@ export function termCalendar(today = new Date()) {
     swapDeadline: at(12, '23:59'), // Thursday of the first tutorial week
     teachingEndDate: at((TEACHING_WEEKS - 1) * 7 + 5, '17:15'),
     endDate: at((TEACHING_WEEKS + EXAM_WEEKS - 1) * 7 + 5, '23:59'),
-    // Dates before the term, for histories (advisor assignments and the like)
-    daysBefore: (days, time = '09:00') => at(-days, time),
   };
+}
+
+// What happened before the seed day, in days ago. Notifications, advisor emails and advisor
+// histories all read these, so they tell the same story.
+export const HISTORY = Object.freeze({
+  accountsCreated: 30,
+  advisorsFirstAdded: 28, // every advisor joined the advising system
+  termCreated: 21,
+  advisorsLeft: 18, // the advisors still in the system left once and came back…
+  termSetup: 14,
+  advisorsBack: 12, // …here
+  advisorsRemoved: 10, // the two advisors outside the system left for good
+  advisorsAssigned: 10, // advising students got their Advisor (Farida moved from Youssef to Mona)
+});
+
+/** A moment `days` before now (optionally at a Cairo wall-clock time). */
+export function daysAgo(days, time) {
+  const day = dayjs().tz(TIMEZONE).subtract(days, 'day');
+  return time ? dayjs.tz(`${day.format('YYYY-MM-DD')} ${time}`, TIMEZONE).toDate() : day.toDate();
 }
 
 /** "22 Oct", the app's short date, for notification texts */

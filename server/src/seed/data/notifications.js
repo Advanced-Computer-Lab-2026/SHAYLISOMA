@@ -6,10 +6,11 @@ import { Notification } from '../../models/Notification.js';
 import { StudentSchedule } from '../../models/StudentSchedule.js';
 import { User } from '../../models/User.js';
 import { WALLET_HISTORIES } from './walletTransactions.js';
-import { demoTerm, shortDate } from './calendar.js';
+import { demoTerm, HISTORY, shortDate } from './calendar.js';
 
 const TERM = demoTerm.name;
 const HOUR = 3600 * 1000;
+const DAY = 24;
 const hoursAgo = (hours) => new Date(Date.now() - hours * HOUR);
 const money = (amount) => `EGP ${amount.toLocaleString('en-US')}`;
 
@@ -144,7 +145,7 @@ function studentRows(student, advisor, schedule) {
       'Welcome to Advisa',
       `Your ${advising ? 'advising' : 'student'} account is ready. Check your profile to confirm your details.`,
       'WELCOME',
-      24 * 30,
+      DAY * HISTORY.accountsCreated,
       { link: '/profile', read: true },
     ),
   ];
@@ -156,7 +157,7 @@ function studentRows(student, advisor, schedule) {
         'Advisor assigned',
         `${advisor.fullName} is now your Advisor for ${TERM}. Their name and GUC email are on your profile.`,
         'ADVISOR_ASSIGNED',
-        24 * 6,
+        DAY * HISTORY.advisorsAssigned,
         { link: '/profile', read: true },
       ),
     );
@@ -291,7 +292,7 @@ function advisorRows(advisor, students) {
       'Welcome to Advisa',
       'Your staff account is ready. Check your profile to confirm your details.',
       'WELCOME',
-      24 * 30,
+      DAY * HISTORY.accountsCreated,
       { link: '/profile', read: true },
     ),
   ];
@@ -301,8 +302,8 @@ function advisorRows(advisor, students) {
         'Removed from the advising system',
         'You were removed from the advising system. Your earlier actions stay in the history. The email is in your Inbox.',
         'ADVISOR_MEMBERSHIP',
-        24,
-        { link: '/inbox' },
+        DAY * HISTORY.advisorsRemoved,
+        { link: '/inbox', read: true },
       ),
     );
     return rows;
@@ -312,7 +313,7 @@ function advisorRows(advisor, students) {
       'Added to the advising system',
       `You were added to the advising system for ${TERM}. The email is in your Inbox.`,
       'ADVISOR_MEMBERSHIP',
-      24 * 8,
+      DAY * HISTORY.advisorsBack,
       { link: '/inbox', read: true },
     ),
   );
@@ -325,7 +326,7 @@ function advisorRows(advisor, students) {
         `New advising student: ${student.fullName}`,
         `${student.fullName} (${student.studentProfile.studentId}) was assigned to you.`,
         'ADVISOR_ASSIGNED',
-        24 * 6,
+        DAY * HISTORY.advisorsAssigned,
         { read: true },
       ),
     );
@@ -357,14 +358,14 @@ function coordinatorRows(students, advisors) {
       'Welcome to Advisa',
       'Your staff account is ready. Check your profile to confirm your details.',
       'WELCOME',
-      24 * 30,
+      DAY * HISTORY.accountsCreated,
       { link: '/profile', read: true },
     ),
     row(
       `${TERM} is being set up`,
       'Review schedule groups before they are published.',
       'TERM_SETUP',
-      24 * 4,
+      DAY * HISTORY.termSetup,
       { read: true },
     ),
   ];
@@ -413,7 +414,7 @@ function coordinatorRows(students, advisors) {
         `Advisor not in the advising system: ${advisor.fullName}`,
         `${advisor.fullName} can't be assigned students until you add them again.`,
         'ADVISOR_MEMBERSHIP',
-        24 * 2,
+        DAY * HISTORY.advisorsRemoved,
         { link: '/advisors', read: true },
       ),
     );
@@ -428,29 +429,30 @@ function adminRows(students) {
       'Welcome to Advisa',
       'Your staff account is ready. Check your profile to confirm your details.',
       'WELCOME',
-      24 * 30,
+      DAY * HISTORY.accountsCreated,
       { link: '/profile', read: true },
     ),
     row(
       'Academic term created',
       `${TERM} was created with its advising (${shortDate(demoTerm.advisingDeadline)}) and swap (${shortDate(demoTerm.swapDeadline)}) deadlines.`,
       'TERM_SETUP',
-      72,
+      DAY * HISTORY.termCreated,
       { link: '/academic-terms', read: true },
     ),
+    // The catalogue and offerings exist in the seed, so these report finished steps
     row(
-      'Import the course catalogue',
-      'Upload the MET and DMET curriculum CSV to fill the course catalogue.',
+      'Course catalogue imported',
+      'The MET and DMET curriculum, electives and language courses are in the course catalogue.',
       'TERM_SETUP',
-      20,
-      { link: '/courses' },
+      DAY * (HISTORY.termCreated - 1),
+      { link: '/courses', read: true },
     ),
     row(
-      'Set up course offerings',
-      `Create the ${TERM} course offerings with their lecture, tutorial and lab slots.`,
+      'Course offerings published',
+      `The ${TERM} course offerings are published with their lecture, tutorial and lab slots.`,
       'TERM_SETUP',
-      6,
-      { link: '/course-offerings' },
+      DAY * HISTORY.termSetup,
+      { link: '/course-offerings', read: true },
     ),
     row(
       `${inactive} student ${inactive === 1 ? 'account is' : 'accounts are'} deactivated`,
