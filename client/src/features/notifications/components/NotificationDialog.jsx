@@ -1,0 +1,60 @@
+import ArrowForwardRounded from '@mui/icons-material/ArrowForwardRounded';
+import Button from '@mui/material/Button';
+import Dialog from '@mui/material/Dialog';
+import DialogActions from '@mui/material/DialogActions';
+import DialogContent from '@mui/material/DialogContent';
+import DialogContentText from '@mui/material/DialogContentText';
+import DialogTitle from '@mui/material/DialogTitle';
+import Typography from '@mui/material/Typography';
+import { useNavigate } from 'react-router-dom';
+import { formatDateTime } from '../../../utils/format';
+import { linkLabel } from '../notificationLinks';
+
+/**
+ * REQ-5: one notification opened in full. Opening never leaves the page by itself; when the
+ * notification points somewhere, a "Go to …" button takes the user there.
+ */
+export default function NotificationDialog({ notification, onClose }) {
+  const navigate = useNavigate();
+  const link = notification?.link;
+
+  return (
+    <Dialog open={Boolean(notification)} onClose={onClose} maxWidth="xs" fullWidth>
+      {notification && (
+        <>
+          <DialogTitle>{notification.title}</DialogTitle>
+          <DialogContent>
+            <DialogContentText variant="body2" sx={{ color: 'text.primary' }}>
+              {notification.message}
+            </DialogContentText>
+            <Typography
+              variant="mono"
+              component="p"
+              sx={{ fontSize: 12, color: 'text.secondary', mt: 1.5 }}
+            >
+              {formatDateTime(notification.createdAt)}
+            </Typography>
+          </DialogContent>
+          <DialogActions>
+            <Button onClick={onClose} color="inherit" autoFocus={!link}>
+              Close
+            </Button>
+            {link && (
+              <Button
+                variant="contained"
+                endIcon={<ArrowForwardRounded />}
+                onClick={() => {
+                  onClose();
+                  navigate(link);
+                }}
+                autoFocus
+              >
+                Go to {linkLabel(link)}
+              </Button>
+            )}
+          </DialogActions>
+        </>
+      )}
+    </Dialog>
+  );
+}

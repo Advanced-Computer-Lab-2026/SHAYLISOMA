@@ -204,7 +204,8 @@ function studentRows(student, advisor, schedule) {
           : message,
         'SCHEDULE_STATUS',
         hours,
-        { link: assigned ? '/my-schedule' : '/profile', read },
+        // The schedule page shows the state this message is about (or "not ready yet")
+        { link: advising || schedule ? '/my-schedule' : '/profile', read },
       ),
     );
   }
@@ -216,6 +217,7 @@ function studentRows(student, advisor, schedule) {
         `Your schedule must be finalised by ${shortDate(demoTerm.advisingDeadline)}, 23:59. After that, changes go through the coordinator.`,
         'DEADLINE',
         20,
+        { link: '/preferences' },
       ),
     );
   }
@@ -226,6 +228,7 @@ function studentRows(student, advisor, schedule) {
         `You can request a whole-schedule swap with a student taking the same courses until ${shortDate(demoTerm.swapDeadline)}, 23:59.`,
         'SWAP_WINDOW',
         30,
+        { link: '/eligible-swap-groups' },
       ),
     );
   }
@@ -327,13 +330,18 @@ function advisorRows(advisor, students) {
         `${student.fullName} (${student.studentProfile.studentId}) was assigned to you.`,
         'ADVISOR_ASSIGNED',
         DAY * HISTORY.advisorsAssigned,
-        { read: true },
+        { link: `/advising-students/${student._id}`, read: true },
       ),
     );
     const news = ADVISOR_NEWS[student.studentProfile.workflowStatus];
     if (news) {
       const [title, message, hours] = news(student.fullName);
-      rows.push(row(title, message, 'STUDENT_UPDATE', hours, { read: hours > 24 }));
+      rows.push(
+        row(title, message, 'STUDENT_UPDATE', hours, {
+          link: `/advising-students/${student._id}`,
+          read: hours > 24,
+        }),
+      );
     }
   }
   if (mine.length) {
@@ -343,6 +351,7 @@ function advisorRows(advisor, students) {
         `${mine.length} of your advising students must be finalised by ${shortDate(demoTerm.advisingDeadline)}, 23:59.`,
         'DEADLINE',
         20,
+        { link: '/advising-students' },
       ),
     );
   }
@@ -366,7 +375,7 @@ function coordinatorRows(students, advisors) {
       'Review schedule groups before they are published.',
       'TERM_SETUP',
       DAY * HISTORY.termSetup,
-      { read: true },
+      { link: '/schedule-templates', read: true },
     ),
   ];
   const unassigned = advising.filter((s) => !s.studentProfile.assignedAdvisor);
