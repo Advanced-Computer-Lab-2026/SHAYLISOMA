@@ -12,13 +12,18 @@ const courseCode = z
   .transform(normalizeCourseCode)
   .pipe(z.string().regex(COURSE_CODE_REGEX, 'Use a course code like CSEN 301'));
 const hours = z.number().nonnegative('Hours cannot be negative');
+// Credit hours are whole numbers (component hours may be fractions, e.g. a 1.5-hour lecture)
+const creditHours = z
+  .number()
+  .int('Credit hours must be a whole number')
+  .nonnegative('Hours cannot be negative');
 const unique = (values) => [...new Set(values)];
 
 // REQ-18: electives and HUMA use the same catalogue and validation as core courses.
 export const createCourseSchema = z.strictObject({
   code: courseCode,
   name: z.string().trim().min(1, 'Enter a course name'),
-  creditHours: hours,
+  creditHours,
   lectureHours: hours.default(0),
   tutorialHours: hours.default(0),
   labHours: hours.default(0),

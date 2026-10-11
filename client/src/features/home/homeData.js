@@ -1,5 +1,6 @@
 // Home page copy and groupings (one place, so wording stays consistent).
 import { ROLES } from '../../constants/enums';
+import { formatDate } from '../../utils/format';
 
 // Where each workflow status sits in the advising pipeline (home hero for staff)
 export const PIPELINE_STAGES = [
@@ -67,6 +68,29 @@ export const JOURNEYS = {
     },
   },
 };
+
+// "29 Oct": the app's date format without the year
+const shortDay = (value) => formatDate(value).replace(/ \d{4}$/, '');
+
+/**
+ * A student's journey on the home hero, following both their status and the term's dates
+ * (GET /public/key-dates): a Normal Student with a schedule is in the swap window until the swap
+ * deadline, and their schedule is final after it.
+ */
+export function studentJourney(type, status, term, today = new Date()) {
+  const journey = JOURNEYS[type];
+  let current = journey.stepOf[status] ?? 0;
+  const notes = [];
+  if (type === 'NORMAL' && term?.swapDeadline) {
+    const swapOpen = today <= new Date(term.swapDeadline);
+    if (current >= 1 && current < 3) current = swapOpen ? 2 : 3;
+    notes[2] = `${swapOpen ? 'Until' : 'Closed'} ${shortDay(term.swapDeadline)}`;
+  }
+  if (type === 'ADVISING' && term?.advisingDeadline) {
+    notes[journey.steps.length - 1] = `By ${shortDay(term.advisingDeadline)}`;
+  }
+  return { steps: journey.steps, current, notes };
+}
 
 // Hero title + line per workflow status (students). NOT_STARTED differs by student type.
 export const STUDENT_HERO = {

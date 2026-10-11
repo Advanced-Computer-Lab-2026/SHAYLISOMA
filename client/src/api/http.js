@@ -22,7 +22,7 @@ const http = axios.create({
   timeout: 20000,
 });
 
-// Development: send this tab's own session (see tabSession.js); the cookie still goes along
+// Send this tab's own session (see tabSession.js); the cookie still goes along
 http.interceptors.request.use((config) => {
   const token = getTabToken();
   if (token) config.headers.Authorization = `Bearer ${token}`;
@@ -59,7 +59,10 @@ http.interceptors.response.use(
         ? 'The server is taking too long to answer. Please try again.'
         : status === 0
           ? 'Cannot reach the server. Check your connection and that the API is running.'
-          : 'Something went wrong. Please try again.');
+          : status >= 500
+            ? // No reason in the answer: the API is down or restarting (in development Vite answers for it)
+              "The server isn't responding right now. Make sure it's running, then try again."
+            : 'Something went wrong. Please try again.');
 
     // Pass { skipAuthRedirect: true } in the request config to opt out (login, /me)
     if (status === 401 && handleUnauthorized && !error.config?.skipAuthRedirect) {

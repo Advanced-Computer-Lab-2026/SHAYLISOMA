@@ -2,12 +2,14 @@ import jwt from 'jsonwebtoken';
 import { env } from '../config/env.js';
 import { AUTH_COOKIE_NAME, SESSION_TTL_HOURS } from '../constants/rules.js';
 
-const cookieOptions = {
+// `secure` (HTTPS only) follows the request: on plain http://localhost a secure cookie is
+// dropped by some browsers (Safari), which would make logging in silently fail
+const cookieOptions = (res) => ({
   httpOnly: true, // JavaScript in the browser can never read the token
   sameSite: 'lax',
-  secure: env.isProduction,
+  secure: env.isProduction && Boolean(res.req?.secure),
   path: '/',
-};
+});
 
 export function signToken(user) {
   // `v` = the user's sessionVersion: a password reset bumps it and ends every older session
@@ -26,11 +28,11 @@ export function verifyToken(token) {
 
 export function setAuthCookie(res, token) {
   res.cookie(AUTH_COOKIE_NAME, token, {
-    ...cookieOptions,
+    ...cookieOptions(res),
     maxAge: SESSION_TTL_HOURS * 3600 * 1000,
   });
 }
 
 export function clearAuthCookie(res) {
-  res.clearCookie(AUTH_COOKIE_NAME, cookieOptions);
+  res.clearCookie(AUTH_COOKIE_NAME, cookieOptions(res));
 }

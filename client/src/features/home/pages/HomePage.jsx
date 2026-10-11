@@ -11,6 +11,7 @@ import PageLayout from '../../../components/layout/PageLayout';
 import { ROLES, STUDENT_TYPES } from '../../../constants/enums';
 import { labelFor } from '../../../constants/labels';
 import { useAuth } from '../../../hooks/useAuth';
+import { gucMailComposeUrl } from '../../../utils/gucMail';
 import { useFetch } from '../../../hooks/useFetch';
 import { AnimatedNumber, duration, ease } from '../../../motion';
 import { gradient } from '../../../theme/tokens';
@@ -27,7 +28,14 @@ import Pipeline from '../components/Pipeline';
 import UpdatesCard from '../components/UpdatesCard';
 import WalletCard from '../components/WalletCard';
 import SchedulePreview from '../../schedules/components/SchedulePreview';
-import { ATTENTION_STATUSES, DONE_STATUSES, JOURNEYS, ROLE_LINE, STUDENT_HERO } from '../homeData';
+import {
+  ATTENTION_STATUSES,
+  DONE_STATUSES,
+  ROLE_LINE,
+  STUDENT_HERO,
+  studentJourney,
+} from '../homeData';
+import { welcomeApi } from '../../welcome/api';
 
 const rise = (delay) => ({
   initial: { opacity: 0, y: 6 },
@@ -102,7 +110,9 @@ function StudentHome({ user }) {
   const student = profile?.studentProfile ?? user.studentProfile ?? {};
   const type = student.studentType === STUDENT_TYPES.ADVISING ? 'ADVISING' : 'NORMAL';
   const status = student.workflowStatus ?? 'NOT_STARTED';
-  const journey = JOURNEYS[type];
+  // The term's key dates place the journey (e.g. "Swap window · Until 29 Oct")
+  const { data: term } = useFetch(() => welcomeApi.keyDates(), []);
+  const journey = studentJourney(type, status, term);
   const heroCopy = STUDENT_HERO[status];
   const advisor = student.assignedAdvisor;
   const [title, copy] = Array.isArray(heroCopy) ? heroCopy : (heroCopy?.[type] ?? []);
@@ -120,7 +130,7 @@ function StudentHome({ user }) {
         description={description}
         actions={<StatusChip status={status} />}
       >
-        <JourneyStepper steps={journey.steps} current={journey.stepOf[status] ?? 0} />
+        <JourneyStepper steps={journey.steps} current={journey.current} notes={journey.notes} />
       </Hero>
 
       <HomeCard
@@ -212,7 +222,25 @@ function StudentHome({ user }) {
                 {advisor.email}
               </Typography>
             </Box>
-            <Button variant="contained" size="small" href={`mailto:${advisor.email}`}>
+            {/* Opens a drafted message to the advisor in GUC webmail */}
+            <Button
+              variant="contained"
+              size="small"
+              href={gucMailComposeUrl({
+                to: advisor.email,
+                subject: `Advising: ${user.fullName} (${student.studentId})`,
+                body: [
+                  `Dear ${advisor.fullName},`,
+                  '',
+                  '',
+                  'Best regards,',
+                  user.fullName,
+                  `${student.studentId} · ${student.major} ${student.currentSemester}`,
+                ].join('\n'),
+              })}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
               Email
             </Button>
           </HomeCard>

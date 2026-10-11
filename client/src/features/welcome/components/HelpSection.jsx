@@ -4,6 +4,7 @@ import Typography from '@mui/material/Typography';
 import MailOutlineRounded from '@mui/icons-material/MailOutlineRounded';
 import { useState } from 'react';
 import { glass, palette } from '../../../theme/tokens';
+import { gucMailComposeUrl } from '../../../utils/gucMail';
 import { FAQS, SUPPORT_EMAIL } from '../welcomeData';
 
 /** "Good to know before you log in": contact pill and a one-open-at-a-time accordion. */
@@ -41,11 +42,13 @@ export default function HelpSection() {
           Good to know before you log in
         </Typography>
         <Typography sx={{ m: 0, color: palette.ink[600] }}>
-          Still stuck? The administrator can fix account details.
+          Still stuck? Contact us and we will get back to you.
         </Typography>
         <Box
           component="a"
-          href={`mailto:${SUPPORT_EMAIL}`}
+          href={gucMailComposeUrl({ to: SUPPORT_EMAIL, subject: 'Advisa: help with my account' })}
+          target="_blank"
+          rel="noopener noreferrer"
           sx={{
             alignSelf: 'flex-start',
             mt: 0.75,
@@ -66,7 +69,7 @@ export default function HelpSection() {
           }}
         >
           <MailOutlineRounded sx={{ fontSize: 16 }} />
-          Email the administrator
+          Contact us
         </Box>
       </Box>
 

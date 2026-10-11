@@ -4,8 +4,11 @@ import mongoose from 'mongoose';
 import { WALLET_TX_TYPES } from '../../constants/enums.js';
 import { User } from '../../models/User.js';
 import { WalletTransaction } from '../../models/WalletTransaction.js';
+import { demoTerm } from './calendar.js';
 
 const { CREDIT, DEBIT } = WALLET_TX_TYPES;
+// The Summer term just before the current Winter term
+const SUMMER = `Summer ${demoTerm.startYear}`;
 const daysAgo = (days) => new Date(Date.now() - days * 24 * 3600 * 1000);
 
 // Per student email, oldest first, so each balanceAfter follows from the one before it.
@@ -14,8 +17,8 @@ const daysAgo = (days) => new Date(Date.now() - days * 24 * 3600 * 1000);
 export const WALLET_HISTORIES = {
   // Farida Samir: the main demo account, ends at EGP 1,400
   'advising.student.demo@student.guc.edu.eg': [
-    [CREDIT, 1200, 'Balance carried over from Summer 2026', null, 75],
-    [DEBIT, 800, 'Payment for 1 extra credit hour (Summer 2026)', 'Payment', 70],
+    [CREDIT, 1200, `Balance carried over from ${SUMMER}`, null, 75],
+    [DEBIT, 800, `Payment for 1 extra credit hour (${SUMMER})`, 'Payment', 70],
     [CREDIT, 2000, 'Refund for a cancelled extra-hours request', 'ExtraHoursRequest', 20],
     [DEBIT, 1600, 'Payment for 2 extra credit hours', 'Payment', 12],
     [CREDIT, 400, 'Refund of the late-registration fee', 'Payment', 6],

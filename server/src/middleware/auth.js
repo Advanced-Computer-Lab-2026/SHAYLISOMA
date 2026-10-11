@@ -3,22 +3,20 @@ import { AppError } from '../utils/AppError.js';
 import { clearAuthCookie, verifyToken } from '../utils/token.js';
 import { AUTH_COOKIE_NAME } from '../constants/rules.js';
 import { ROLES } from '../constants/enums.js';
-import { env } from '../config/env.js';
 
-// Development only: a browser tab can send its own session as `Authorization: Bearer <token>`,
-// so several accounts can be open in different tabs while testing. Production uses ONLY the
-// httpOnly cookie (a token readable by page scripts would be easier to steal).
+// Each browser tab sends its own session as `Authorization: Bearer <token>`, so different
+// accounts can be open in different tabs (a student in one, an advisor in another). The httpOnly
+// cookie is the fallback for requests without one.
 const tabToken = (req) => {
-  if (env.isProduction) return null;
   const header = req.get('authorization') ?? '';
   return header.startsWith('Bearer ') ? header.slice(7) : null;
 };
 
-/** The session token this request carries: the tab token (development) or the cookie. */
+/** The session token this request carries: the tab's token, else the cookie. */
 export const readSessionToken = (req) => tabToken(req) ?? req.cookies?.[AUTH_COOKIE_NAME] ?? null;
 
 /**
- * Requires a valid session (cookie, or a tab token in development) and loads `req.user`.
+ * Requires a valid session (the tab's token or the cookie) and loads `req.user`.
  * Deactivated accounts are rejected on EVERY request, not only at login (Req 1, Req 10).
  */
 export async function requireAuth(req, res, next) {

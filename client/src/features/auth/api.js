@@ -5,7 +5,7 @@ export const authApi = {
   // REQ-1
   login: (email, password) =>
     http.post('/auth/login', { email, password }, { skipAuthRedirect: true }).then((res) => {
-      setTabToken(res.data.tabToken); // development only: this tab keeps its own account
+      setTabToken(res.data.tabToken); // this tab keeps its own account
       return res.data.user;
     }),
   // REQ-3

@@ -229,21 +229,23 @@ export const FEATURES = [
 export const FAQS = [
   [
     'How do I get an account?',
-    'You already have one. Accounts are created by the university, so log in with your GUC email (@student.guc.edu.eg). There is no sign-up.',
+    'You already have one. The university creates every account, so there is no sign-up. Log in with your GUC email: @student.guc.edu.eg for students, @guc.edu.eg for staff.',
   ],
   [
     'Am I a normal or an advising student?',
-    'Your profile shows your student type. Advising students have an assigned advisor, usually because of their academic standing. Everyone else is a normal student.',
+    'Your profile shows your student type. Advising students (for example on probation, with failed or unattended courses, or transferring) get an advisor who builds their schedule with them. Everyone else is a normal student with a ready-made schedule group.',
   ],
   [
     'I forgot my password.',
-    'Use "Forgot?" on the login screen and we will send a 6-digit code to your GUC email to set a new one.',
+    'Choose "Forgot?" on the login page. We send a 6-digit code to your GUC email; it works for 10 minutes and lets you set a new password.',
   ],
   [
     'My details are wrong. What do I do?',
-    'Your details come from university records. Email the administrator from your profile page and they will correct them.',
+    'Your details come from university records. Use Contact us on this page and tell us what is wrong; the administrator will correct it.',
   ],
 ];
+
+const LECTURE_WEEK_MS = 7 * 86_400_000;
 
 /** The current term's key dates (from GET /public/key-dates) as tiles, highlighting the next one. */
 export function keyDateTiles(term, today = new Date()) {
@@ -255,9 +257,15 @@ export function keyDateTiles(term, today = new Date()) {
   };
   const start = day(today);
   const diff = (value) => Math.round((day(value) - start) / 86_400_000);
+  // Week 1 is lectures only; tutorials and labs start a week later
+  const tutorialsStart = new Date(new Date(term.teachingStartDate).getTime() + LECTURE_WEEK_MS);
   const items = [
-    ['Term starts', term.startDate],
-    ['Classes start', term.teachingStartDate],
+    // The term and its lectures usually start on the same day: show that day once
+    ...(diff(term.startDate) === diff(term.teachingStartDate)
+      ? []
+      : [['Term starts', term.startDate]]),
+    ['Lectures start', term.teachingStartDate],
+    ['Tutorials start', tutorialsStart],
     ['Advising deadline', term.advisingDeadline],
     ['Swap deadline', term.swapDeadline],
     ['Classes end', term.teachingEndDate],

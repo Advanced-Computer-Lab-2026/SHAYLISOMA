@@ -1,6 +1,7 @@
 // Owner: Person 1. Staff accounts required by the "Evaluation DB" tab + a few demo students
 // so every role can log in from day 1. Person 3 adds the full student list in their own seeder.
-// All emails end in ".demo@…" on purpose so real GUC inboxes are never emailed by accident.
+// All emails end in ".demo@…" on purpose so real GUC inboxes are never emailed by accident
+// (the one exception, Adam Elebiary's, is marked below).
 import bcrypt from 'bcryptjs';
 import { User } from '../../models/User.js';
 import {
@@ -12,6 +13,7 @@ import {
   ROLES,
   STUDENT_TYPES,
 } from '../../constants/enums.js';
+import { daysAgo, HISTORY } from './calendar.js';
 
 const staff = [
   { fullName: 'Nadia El-Sayed', email: 'admin.demo@guc.edu.eg', role: ROLES.ADMIN },
@@ -28,7 +30,7 @@ const staff = [
     role: ROLES.ADVISOR,
     advisorProfile: {
       isInAdvisingSystem,
-      addedAt: isInAdvisingSystem ? new Date('2026-09-01') : null,
+      addedAt: isInAdvisingSystem ? daysAgo(HISTORY.advisorsBack, '10:00') : null,
     },
   })),
 ];
@@ -159,7 +161,8 @@ const demoStudents = (advisors) => [
       major: MAJORS.CS,
       currentSemester: 9,
       academicStanding: ACADEMIC_STANDING.GOOD_STANDING,
-      workflowStatus: NORMAL_WORKFLOW_STATUSES.SWAP_EXPIRED, // has a schedule; the swap window passed
+      // Swap Expired needs a swap deadline in the past; the seed day is before it (calendar.js)
+      workflowStatus: NORMAL_WORKFLOW_STATUSES.SCHEDULE_ASSIGNED,
       blockingStep: null,
     },
   },
@@ -349,6 +352,23 @@ const demoStudents = (advisors) => [
       workflowStatus: ADVISING_WORKFLOW_STATUSES.NOT_STARTED,
     },
   },
+  {
+    // The one REAL inbox in the seed: lets the team check that password-reset codes reach a GUC
+    // Outlook mailbox. List it in EMAIL_REAL_RECIPIENTS so its emails aren't redirected.
+    fullName: 'Adam Elebiary',
+    email: 'adam.elebiary@student.guc.edu.eg',
+    role: ROLES.STUDENT,
+    studentProfile: {
+      studentId: '55-2012',
+      studentType: STUDENT_TYPES.ADVISING,
+      major: MAJORS.CS,
+      currentSemester: 6,
+      academicStanding: ACADEMIC_STANDING.GOOD_STANDING,
+      advisingReason: ADVISING_REASONS.MORE_THAN_TWO_FAILED,
+      assignedAdvisor: advisors[0]._id,
+      workflowStatus: ADVISING_WORKFLOW_STATUSES.NOT_STARTED,
+    },
+  },
 ];
 
 export const usersSeeder = {
@@ -364,8 +384,9 @@ export const usersSeeder = {
 
     // REQ-14: who advised each advising student and since when. Farida was reassigned to Mona
     // after Youssef Ibrahim left the advising system, so her history keeps both advisors.
-    const since = new Date('2026-09-01T09:00:00+03:00');
-    const handover = new Date('2026-09-10T12:00:00+03:00');
+    // Assigned right after Youssef's removal email (10:00 that day)
+    const since = daysAgo(HISTORY.advisorsAssigned, '12:00');
+    const handover = since;
     await User.bulkWrite(
       studentDocs
         .filter((student) => student.studentProfile?.assignedAdvisor)
@@ -379,7 +400,7 @@ export const usersSeeder = {
                     ? [
                         {
                           advisor: advisors[3]._id,
-                          from: new Date('2026-08-20T09:00:00+03:00'),
+                          from: daysAgo(HISTORY.advisorsFirstAdded, '12:00'),
                           to: handover,
                         },
                         { advisor, from: handover, to: null },

@@ -52,6 +52,25 @@ Open http://localhost:5173. In development the login page lists the demo account
 | Advising Student | `advising.student.demo@student.guc.edu.eg` |
 | Deactivated (can't log in) | `inactive.student.demo@student.guc.edu.eg` |
 
+### Final build (evaluation)
+
+```bash
+npm install
+npm run seed                # ⚠️ wipes the database in MONGO_URI and loads the demo data
+npm start                   # builds the React app, then serves everything on http://localhost:5000
+```
+
+Open **http://localhost:5000** (one address: the server hands out the built app and the API).
+`npm start` runs in production mode, so the developer helpers are off: no Demo accounts menu on
+the login page (use the emails above with your `SEED_PASSWORD`), no `/design-system` page, and
+server errors show a plain message. Each tab keeps its own login, so a student and an advisor can
+be open side by side; a new tab starts logged out. If port 5000 is taken (macOS AirPlay), set `PORT=5050` in `server/.env`.
+
+**Term dates follow the day you seed** (`server/src/seed/data/calendar.js`): the Winter term
+starts on the next Saturday, week 1 is lectures only with the advising deadline on its
+Thursday, tutorials start in week 2 and the swap window closes that Thursday. So run
+`npm run seed` within a few days before a demo, and advising is still open during it.
+
 ## Schedule templates and student schedule view (REQ-28–31)
 
 Coordinators open **Schedule groups** to create or edit templates by academic term,
@@ -152,6 +171,7 @@ To send real emails, use one team Gmail account:
    EMAIL_OVERRIDE_TO=yourteam@gmail.com
    ```
 3. `EMAIL_OVERRIDE_TO` sends **every** email to that inbox (the real recipient is shown in the subject), because the seeded accounts use made-up addresses. Remove it only when accounts have real inboxes.
+   One seeded student has a real GUC Outlook address: **Adam Elebiary** (`adam.elebiary@student.guc.edu.eg`, Advising, CS 6). Add `EMAIL_REAL_RECIPIENTS=adam.elebiary@student.guc.edu.eg` and his emails (e.g. **Forgot password?** codes) go straight to that Outlook inbox; everyone else's still go to `EMAIL_OVERRIDE_TO`.
 4. Check it: `npm run email:test -- yourteam@gmail.com` sends a sample code email. When the server starts it also prints whether email is working (`📧 Email: sending through smtp.gmail.com …`).
 
 | Message | Fix |
@@ -170,6 +190,7 @@ To send real emails, use one team Gmail account:
 | `npm run lint` | ESLint for server and client |
 | `npm run format` | Prettier on the whole repo |
 | `npm run build` | Production build of the client |
+| `npm start` | Final build: builds the client and serves the whole app on http://localhost:5000 |
 
 ## Account activation (REQ-10)
 

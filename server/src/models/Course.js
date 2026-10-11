@@ -24,7 +24,12 @@ const courseSchema = new Schema(
       match: [COURSE_CODE_REGEX, 'Course code must look like CSEN 301'],
     },
     name: { type: String, required: true, trim: true },
-    creditHours: { type: Number, required: true, min: 0 },
+    creditHours: {
+      type: Number,
+      required: true,
+      min: 0,
+      validate: { validator: Number.isInteger, message: 'Credit hours must be a whole number' },
+    },
     // 2 hours = 1 weekly meeting (curriculum sheet note)
     lectureHours: { type: Number, min: 0, default: 0 },
     tutorialHours: { type: Number, min: 0, default: 0 },

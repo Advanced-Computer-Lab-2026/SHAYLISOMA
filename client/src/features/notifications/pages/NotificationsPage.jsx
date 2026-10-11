@@ -11,7 +11,6 @@ import ToggleButton from '@mui/material/ToggleButton';
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 import Typography from '@mui/material/Typography';
 import { Fragment, useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import EmptyState from '../../../components/common/EmptyState';
 import ErrorState from '../../../components/common/ErrorState';
 import LoadingState from '../../../components/common/LoadingState';
@@ -19,17 +18,18 @@ import PageLayout from '../../../components/layout/PageLayout';
 import { useFetch } from '../../../hooks/useFetch';
 import { useToast } from '../../../hooks/useToast';
 import { announceNotificationsChanged, notificationsApi, onNotificationsChanged } from '../api';
+import NotificationDialog from '../components/NotificationDialog';
 import NotificationItem from '../components/NotificationItem';
 
 const PAGE_SIZE = 20;
 
 // REQ-5
 export default function NotificationsPage() {
-  const navigate = useNavigate();
   const toast = useToast();
   const [status, setStatus] = useState('all');
   const [page, setPage] = useState(1);
   const [busyId, setBusyId] = useState(null);
+  const [opened, setOpened] = useState(null);
 
   const { data, meta, loading, error, reload } = useFetch(
     () => notificationsApi.list({ status, page, limit: PAGE_SIZE }),
@@ -76,9 +76,10 @@ export default function NotificationsPage() {
     }
   };
 
+  // Every notification opens in full; its "Go to …" button (if any) leads to the page
   const open = (notification) => {
     if (!notification.isRead) markAsRead(notification);
-    if (notification.link) navigate(notification.link);
+    setOpened(notification);
   };
 
   return (
@@ -159,6 +160,8 @@ export default function NotificationsPage() {
           ))}
         </Card>
       )}
+
+      <NotificationDialog notification={opened} onClose={() => setOpened(null)} />
 
       {pageCount > 1 && (
         <Box sx={{ display: 'flex', justifyContent: 'center', mt: 3 }}>

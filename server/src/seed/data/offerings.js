@@ -1,4 +1,4 @@
-// Owner: Person 6 (Course offerings). Evaluation DB: "the current term (Winter 2026/2027) with published
+// Owner: Person 6 (Course offerings). Evaluation DB: "the current term with published
 // offerings, slots …" (AGENTS.md §11). Built by a small deterministic timetabler, so every run gives
 // the same result and these always hold (offerings.test.js checks them):
 // - no room is used twice at the same time (the REQ-22 room rule);

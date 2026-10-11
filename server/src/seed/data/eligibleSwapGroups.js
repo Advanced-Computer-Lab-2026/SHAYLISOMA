@@ -1,8 +1,10 @@
+import dayjs from 'dayjs';
 import { AcademicTerm } from '../../models/AcademicTerm.js';
 import { Course } from '../../models/Course.js';
 import { CourseOffering } from '../../models/CourseOffering.js';
 import { ScheduleTemplate } from '../../models/ScheduleTemplate.js';
 import { Slot } from '../../models/Slot.js';
+import { demoTerm, termCalendar } from './calendar.js';
 
 // REQ-34: additive demo fixtures; never alter a student's schedule or existing slot.
 export const eligibleSwapGroupsSeeder = {
@@ -92,16 +94,18 @@ export const eligibleSwapGroupsSeeder = {
       );
     }
     // A complete historical template with the exact same course codes proves the term boundary.
+    // (the Winter term two years before the current one)
+    const past = termCalendar(dayjs(demoTerm.startDate).subtract(2, 'year').toDate());
     const historical = await AcademicTerm.findOneAndUpdate(
-      { season: 'WINTER', academicYear: '2024/2025' },
+      { season: past.season, academicYear: past.academicYear },
       {
         $setOnInsert: {
-          startDate: '2024-09-01',
-          endDate: '2025-02-01',
-          teachingStartDate: '2024-09-01',
-          teachingEndDate: '2025-01-01',
-          advisingDeadline: '2024-09-15',
-          swapDeadline: '2024-09-20',
+          startDate: past.startDate,
+          endDate: past.endDate,
+          teachingStartDate: past.teachingStartDate,
+          teachingEndDate: past.teachingEndDate,
+          advisingDeadline: past.advisingDeadline,
+          swapDeadline: past.swapDeadline,
           isCurrent: false,
         },
       },

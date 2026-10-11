@@ -82,3 +82,51 @@ test('REQ-16 academic year is two consecutive years and teaching stays inside th
   });
   assert.ok(early.error.issues.some((issue) => issue.path[0] === 'teachingStartDate'));
 });
+
+test('rejects a term that starts outside its academic year and season', () => {
+  for (const startDate of [
+    '2018-10-17T00:00:00+02:00',
+    '2026-07-31T00:00:00+03:00',
+    '2027-03-05T00:00:00+02:00',
+  ]) {
+    const result = createAcademicTermSchema.safeParse({ ...input, startDate });
+    assert.equal(result.success, false);
+    assert.ok(result.error.issues.some((issue) => issue.path[0] === 'startDate'));
+  }
+  const message = createAcademicTermSchema
+    .safeParse({ ...input, startDate: '2018-10-17T00:00:00+02:00' })
+    .error.issues.find((issue) => issue.path[0] === 'startDate').message;
+  assert.equal(message, 'Winter 2026/2027 must start between Aug 2026 and Feb 2027');
+});
+
+test('accepts each season inside its window', () => {
+  const spring = {
+    ...input,
+    season: 'SPRING',
+    startDate: '2027-02-13T00:00:00+02:00',
+    teachingStartDate: '2027-02-13T08:15:00+02:00',
+    advisingDeadline: '2027-02-04T23:59:00+02:00',
+    swapDeadline: '2027-02-25T23:59:00+02:00',
+    teachingEndDate: '2027-05-27T17:15:00+03:00',
+    endDate: '2027-06-24T23:59:00+03:00',
+  };
+  assert.equal(createAcademicTermSchema.safeParse(spring).success, true);
+});
+
+test('rejects a term longer than 8 months and deadlines far from the term', () => {
+  const long = createAcademicTermSchema.safeParse({
+    ...input,
+    endDate: '2027-12-01T00:00:00+02:00',
+  });
+  assert.ok(long.error.issues.some((issue) => issue.path[0] === 'endDate'));
+  for (const [field, value] of [
+    ['advisingDeadline', '2026-01-01T00:00:00+02:00'],
+    ['swapDeadline', '2027-06-01T00:00:00+03:00'],
+  ]) {
+    const result = createAcademicTermSchema.safeParse({ ...input, [field]: value });
+    assert.ok(
+      result.error.issues.some((issue) => issue.path[0] === field),
+      field,
+    );
+  }
+});

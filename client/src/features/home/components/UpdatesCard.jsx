@@ -2,8 +2,7 @@ import Box from '@mui/material/Box';
 import ButtonBase from '@mui/material/ButtonBase';
 import Skeleton from '@mui/material/Skeleton';
 import Typography from '@mui/material/Typography';
-import { useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useEffect, useState } from 'react';
 import { useFetch } from '../../../hooks/useFetch';
 import { formatRelative } from '../../../utils/format';
 import {
@@ -11,11 +10,15 @@ import {
   notificationsApi,
   onNotificationsChanged,
 } from '../../notifications/api';
+import NotificationDialog from '../../notifications/components/NotificationDialog';
 import { HomeCard, HomeCardHeader } from './HomeCard';
 
-/** The latest 3 notifications (REQ-5). A click marks it read and follows its link. */
+/**
+ * The latest 3 notifications (REQ-5). A click marks it read and opens it in full, like on the
+ * Notifications page; its "Go to …" button follows the link.
+ */
 export default function UpdatesCard({ delay, sx }) {
-  const navigate = useNavigate();
+  const [opened, setOpened] = useState(null);
   const { data, loading, reload } = useFetch(() => notificationsApi.list({ limit: 3 }), []);
 
   useEffect(() => onNotificationsChanged(reload), [reload]);
@@ -25,7 +28,7 @@ export default function UpdatesCard({ delay, sx }) {
       await notificationsApi.markAsRead(notification._id).catch(() => {});
       announceNotificationsChanged();
     }
-    navigate(notification.link || '/notifications');
+    setOpened(notification);
   };
 
   return (
@@ -87,6 +90,7 @@ export default function UpdatesCard({ delay, sx }) {
           </Box>
         </ButtonBase>
       ))}
+      <NotificationDialog notification={opened} onClose={() => setOpened(null)} />
     </HomeCard>
   );
 }

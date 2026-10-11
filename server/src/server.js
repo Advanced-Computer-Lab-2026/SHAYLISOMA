@@ -13,6 +13,10 @@ try {
 const app = createApp();
 
 app.listen(env.PORT, () => {
-  console.info(`🚀 API ready on http://localhost:${env.PORT}/api`);
+  console.info(
+    env.isProduction
+      ? `🚀 Advisa (final build) ready on http://localhost:${env.PORT}`
+      : `🚀 API ready on http://localhost:${env.PORT}/api`,
+  );
   checkEmailSetup(); // logs whether password-reset emails are really sent (never blocks startup)
 });

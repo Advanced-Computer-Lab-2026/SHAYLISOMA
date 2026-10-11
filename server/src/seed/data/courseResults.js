@@ -17,6 +17,7 @@ import {
   STUDENT_TYPES,
 } from '../../constants/enums.js';
 import { SEMESTER_OVERRIDES } from './courses.js';
+import { demoTerm } from './calendar.js';
 
 const { PASSED, FAILED, UNATTENDED, IN_PROGRESS } = RESULT_STATUSES;
 
@@ -38,10 +39,10 @@ const GRADE_POINTS = {
 const GOOD_GRADES = ['A', 'A-', 'B+', 'B', 'B-', 'C+', 'A+', 'B'];
 const WEAK_GRADES = ['C', 'C-', 'D+', 'C+', 'D', 'C-'];
 
-// The term a student took semester `k` in, counting back from Spring 2025/2026 (the term before
-// the current Winter 2026/2027). Winter and Spring of one academic year share its name.
+// The term a student took semester `k` in, counting back from the Spring before the current
+// Winter term. Winter and Spring of one academic year share its name.
 function termOf(stepsBack) {
-  const startYear = 2025 - Math.floor(stepsBack / 2);
+  const startYear = demoTerm.startYear - 1 - Math.floor(stepsBack / 2);
   return {
     academicYear: `${startYear}/${startYear + 1}`,
     period: stepsBack % 2 === 0 ? RESULT_PERIODS.SPRING : RESULT_PERIODS.WINTER,
@@ -135,7 +136,7 @@ function historyFor(student, coursesBySemester) {
       results.push({
         student: _id,
         course: course._id,
-        academicYear: '2026/2027',
+        academicYear: demoTerm.academicYear,
         period: RESULT_PERIODS.WINTER,
         grade: null,
         status: IN_PROGRESS,

@@ -54,12 +54,14 @@ test('valid partial edit updates only requested fields and guards concurrent wri
 test('concurrent change and duplicate season/year return 409', async (t) => {
   t.mock.method(AcademicTerm, 'findById', async () => existing);
   const write = t.mock.method(AcademicTerm, 'findOneAndUpdate', async () => null);
-  await assert.rejects(updateAcademicTerm(id, { season: 'SPRING' }), { status: 409 });
+  // A valid edit (a Spring term can't start in September, so the change stays a Winter date)
+  const change = { advisingDeadline: new Date('2026-10-02T00:00:00Z') };
+  await assert.rejects(updateAcademicTerm(id, change), { status: 409 });
   write.mock.mockImplementation(async () => {
     throw Object.assign(new Error('duplicate'), { code: 11000 });
   });
   await assert.rejects(
-    updateAcademicTerm(id, { season: 'SPRING' }),
+    updateAcademicTerm(id, change),
     (error) => error.status === 409 && error.errors[0].field === 'academicYear',
   );
 });
