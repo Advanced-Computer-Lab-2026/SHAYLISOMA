@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import test, { beforeEach } from 'node:test';
 import { User } from '../models/User.js';
 import { assignAdvisor } from './advisorAssignment.service.js';
+
+beforeEach((t) => {
+  t.mock.method(User.db, 'transaction', async (callback) => callback({}));
+  t.mock.method(User, 'updateOne', async () => ({ matchedCount: 1 }));
+});
 
 const studentId = '000000000000000000000001';
 const advisorIds = [2, 3, 4].map((id) => `00000000000000000000000${id}`);
@@ -37,7 +42,7 @@ function setup(t, { legacy = false, conflict = false } = {}) {
           { 'studentProfile.advisorHistory': { $exists: false } },
           { 'studentProfile.advisorHistory': [] },
         ]);
-      assert.deepEqual(options, { returnDocument: 'after', runValidators: true });
+      assert.deepEqual(options, { returnDocument: 'after', runValidators: true, session: {} });
       if (conflict) return null;
       for (const [path, value] of Object.entries(update.$set)) {
         student.studentProfile[path.split('.')[1]] = value;

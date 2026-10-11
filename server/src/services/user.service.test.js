@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import test, { beforeEach } from 'node:test';
 import { User } from '../models/User.js';
 import { getUser, listUsers, setAccountActive } from './user.service.js';
+
+beforeEach((t) => {
+  t.mock.method(User.db, 'transaction', async (callback) => callback({}));
+});
 
 const id = '000000000000000000000001';
 
@@ -23,7 +27,7 @@ test('REQ-10 activation changes only isActive for every role and projects safe f
       assert.deepEqual(write.mock.calls.at(-1).arguments, [
         { _id: id },
         { $set: { isActive } },
-        { returnDocument: 'after', runValidators: true },
+        { returnDocument: 'after', runValidators: true, session: {} },
       ]);
       assert.equal(projection, '_id fullName email role isActive studentProfile.studentId');
     }

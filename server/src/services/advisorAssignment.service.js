@@ -4,72 +4,93 @@ import { AppError } from '../utils/AppError.js';
 
 // REQ-14: reassignment leaves schedules, requests, plans and previous actions untouched.
 export async function assignAdvisor(studentId, advisorId) {
-  const student = await User.findOne({ _id: studentId, role: ROLES.STUDENT }).select(
-    'studentProfile.studentType studentProfile.assignedAdvisor studentProfile.advisorHistory',
-  );
-  if (!student) throw new AppError(404, 'Student not found');
-  if (student.studentProfile?.studentType !== STUDENT_TYPES.ADVISING) {
-    throw new AppError(409, 'Only Advising Students can be assigned an Advisor');
-  }
-  const advisor = await User.findOne({ _id: advisorId, role: ROLES.ADVISOR }).select(
-    'advisorProfile.isInAdvisingSystem isActive',
-  );
-  if (!advisor) throw new AppError(404, 'Advisor not found');
-  if (!advisor.advisorProfile?.isInAdvisingSystem) {
-    throw new AppError(409, 'Add this Advisor to the advising system before assigning them');
-  }
-  if (advisor.isActive === false) {
-    throw new AppError(409, 'This advisor account is deactivated and cannot be assigned students');
-  }
-  const previousAdvisor = student.studentProfile.assignedAdvisor;
-  // REQ-14: choosing the current Advisor again does not end their assignment.
-  if (previousAdvisor && String(previousAdvisor) === String(advisorId)) {
-    return { _id: student._id };
-  }
-  const assignedAt = new Date();
-  const history = Array.from(student.studentProfile.advisorHistory ?? [], (entry) =>
-    entry.toObject ? entry.toObject() : { ...entry },
-  );
-  const openEntries = history.filter((entry) => entry.to === null || entry.to === undefined);
-  if (
-    openEntries.length > 1 ||
-    openEntries.some((entry) => String(entry.advisor) !== String(previousAdvisor))
-  ) {
-    throw new AppError(409, 'The student changed. Refresh and try again');
-  }
-  const nextHistory = history.map((entry) =>
-    entry.to === null || entry.to === undefined ? { ...entry, to: assignedAt } : entry,
-  );
-  // Legacy assignments have no known start; never infer it from User timestamps.
-  if (previousAdvisor && openEntries.length === 0) {
-    nextHistory.push({ advisor: previousAdvisor, from: null, to: assignedAt });
-  }
-  nextHistory.push({ advisor: advisorId, from: assignedAt, to: null });
-  const update = {
-    $set: {
-      'studentProfile.assignedAdvisor': advisorId,
-      'studentProfile.advisorHistory': nextHistory,
-    },
-  };
-  const updated = await User.findOneAndUpdate(
-    {
-      _id: studentId,
-      role: ROLES.STUDENT,
-      'studentProfile.studentType': STUDENT_TYPES.ADVISING,
-      'studentProfile.assignedAdvisor': student.studentProfile.assignedAdvisor ?? null,
-      // Comparing history also catches A -> B -> A races before this write.
-      ...(history.length
-        ? { 'studentProfile.advisorHistory': history }
-        : {
-            $or: [
-              { 'studentProfile.advisorHistory': { $exists: false } },
-              { 'studentProfile.advisorHistory': [] },
-            ],
-          }),
-    },
-    update,
-    { returnDocument: 'after', runValidators: true },
-  ).select('_id');
-  if (!updated) throw new AppError(409, 'The student changed. Refresh and try again');
-  return updated;
+  return User.db.transaction(async (session) => {
+    const student = await User.findOne({ _id: studentId, role: ROLES.STUDENT }, null, {
+      session,
+    }).select(
+      'studentProfile.studentType studentProfile.assignedAdvisor studentProfile.advisorHistory',
+    );
+    if (!student) throw new AppError(404, 'Student not found');
+    if (student.studentProfile?.studentType !== STUDENT_TYPES.ADVISING) {
+      throw new AppError(409, 'Only Advising Students can be assigned an Advisor');
+    }
+    const advisor = await User.findOne({ _id: advisorId, role: ROLES.ADVISOR }, null, {
+      session,
+    }).select('advisorProfile.isInAdvisingSystem isActive');
+    if (!advisor) throw new AppError(404, 'Advisor not found');
+    if (!advisor.advisorProfile?.isInAdvisingSystem) {
+      throw new AppError(409, 'Add this Advisor to the advising system before assigning them');
+    }
+    if (advisor.isActive === false) {
+      throw new AppError(
+        409,
+        'This advisor account is deactivated and cannot be assigned students',
+      );
+    }
+    // REQ-12/14: a real version write serializes assignment with removal/deactivation.
+    const guard = await User.updateOne(
+      {
+        _id: advisorId,
+        role: ROLES.ADVISOR,
+        isActive: true,
+        'advisorProfile.isInAdvisingSystem': true,
+      },
+      { $inc: { __v: 1 } },
+      { session },
+    );
+    if (guard.matchedCount !== 1) {
+      throw new AppError(409, 'This Advisor changed. Refresh and try again');
+    }
+    const previousAdvisor = student.studentProfile.assignedAdvisor;
+    // REQ-14: choosing the current Advisor again does not end their assignment.
+    if (previousAdvisor && String(previousAdvisor) === String(advisorId)) {
+      return { _id: student._id };
+    }
+    const assignedAt = new Date();
+    const history = Array.from(student.studentProfile.advisorHistory ?? [], (entry) =>
+      entry.toObject ? entry.toObject() : { ...entry },
+    );
+    const openEntries = history.filter((entry) => entry.to === null || entry.to === undefined);
+    if (
+      openEntries.length > 1 ||
+      openEntries.some((entry) => String(entry.advisor) !== String(previousAdvisor))
+    ) {
+      throw new AppError(409, 'The student changed. Refresh and try again');
+    }
+    const nextHistory = history.map((entry) =>
+      entry.to === null || entry.to === undefined ? { ...entry, to: assignedAt } : entry,
+    );
+    // Legacy assignments have no known start; never infer it from User timestamps.
+    if (previousAdvisor && openEntries.length === 0) {
+      nextHistory.push({ advisor: previousAdvisor, from: null, to: assignedAt });
+    }
+    nextHistory.push({ advisor: advisorId, from: assignedAt, to: null });
+    const update = {
+      $set: {
+        'studentProfile.assignedAdvisor': advisorId,
+        'studentProfile.advisorHistory': nextHistory,
+      },
+    };
+    const updated = await User.findOneAndUpdate(
+      {
+        _id: studentId,
+        role: ROLES.STUDENT,
+        'studentProfile.studentType': STUDENT_TYPES.ADVISING,
+        'studentProfile.assignedAdvisor': student.studentProfile.assignedAdvisor ?? null,
+        // Comparing history also catches A -> B -> A races before this write.
+        ...(history.length
+          ? { 'studentProfile.advisorHistory': history }
+          : {
+              $or: [
+                { 'studentProfile.advisorHistory': { $exists: false } },
+                { 'studentProfile.advisorHistory': [] },
+              ],
+            }),
+      },
+      update,
+      { returnDocument: 'after', runValidators: true, session },
+    ).select('_id');
+    if (!updated) throw new AppError(409, 'The student changed. Refresh and try again');
+    return updated;
+  });
 }

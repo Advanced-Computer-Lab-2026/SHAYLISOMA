@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import test, { beforeEach } from 'node:test';
 import { User } from '../models/User.js';
 import { addAdvisor, listAdvisors, lookupAdvisor, removeAdvisor } from './advisor.service.js';
+
+
+beforeEach((t) => {
+  t.mock.method(User.db, 'transaction', async (callback) => callback({}));
+});
 
 const id = '000000000000000000000011';
 
@@ -29,7 +34,7 @@ test('REQ-12 removal updates only membership and removedAt with a safe projectio
   ]);
   assert.equal(update.$set['advisorProfile.isInAdvisingSystem'], false);
   assert.ok(update.$set['advisorProfile.removedAt'] instanceof Date);
-  assert.deepEqual(options, { returnDocument: 'after', runValidators: true });
+  assert.deepEqual(options, { returnDocument: 'after', runValidators: true, session: {} });
   assert.equal(projection, '_id fullName email isActive advisorProfile');
 });
 
@@ -57,6 +62,7 @@ test("REQ-12 removal unassigns the advisor's students and keeps their history", 
   assert.deepEqual(unassign.mock.calls[0].arguments, [
     { ...assigned, 'studentProfile.advisorHistory': { $not: { $elemMatch: { to: null } } } },
     { $push: { 'studentProfile.advisorHistory': { advisor: id, from: null, to: removedAt } } },
+    { session: {} },
   ]);
   // 2) every student of this advisor becomes unassigned; the open entry ends now (never deleted)
   assert.deepEqual(unassign.mock.calls[1].arguments, [
@@ -67,7 +73,7 @@ test("REQ-12 removal unassigns the advisor's students and keeps their history", 
         'studentProfile.advisorHistory.$[open].to': removedAt,
       },
     },
-    { arrayFilters: [{ 'open.to': null }] },
+    { arrayFilters: [{ 'open.to': null }], session: {} },
   ]);
 });
 
@@ -76,7 +82,7 @@ test('REQ-12 repeated removal is 409 and missing or non-Advisor accounts are 404
   const unassign = t.mock.method(User, 'updateMany', async () => ({ modifiedCount: 0 }));
   const find = t.mock.method(User, 'findOne', () => ({ select: async () => ({ _id: id }) }));
   await assert.rejects(removeAdvisor(id), { status: 409 });
-  assert.deepEqual(find.mock.calls[0].arguments, [{ _id: id, role: 'ADVISOR' }]);
+  assert.deepEqual(find.mock.calls[0].arguments, [{ _id: id, role: 'ADVISOR' }, null, { session: {} }]);
   find.mock.mockImplementation(() => ({ select: async () => null }));
   await assert.rejects(removeAdvisor(id), { status: 404 });
   assert.equal(unassign.mock.callCount(), 0);
@@ -211,4 +217,99 @@ test('REQ-11 membership list includes only Advisors in the system', async (t) =>
   assert.deepEqual(find.mock.calls[0].arguments, [
     { role: 'ADVISOR', 'advisorProfile.isInAdvisingSystem': true },
   ]);
+});
+
+// REQ-12: model transaction-local state so only a completed callback commits writes.
+function removalState(t, failurePoint) {
+  const original = {
+    advisor: { _id: id, isActive: true, passwordHash: 'unchanged', advisorProfile: {
+      isInAdvisingSystem: true, addedAt: new Date('2026-09-01'), removedAt: new Date('2026-08-01'),
+    } },
+    students: [
+      { assignedAdvisor: id, advisorHistory: [{ advisor: id, from: new Date('2026-09-02'), to: null }], major: 'CS' },
+      { assignedAdvisor: id, advisorHistory: [], major: 'DMET' },
+    ],
+  };
+  let committed = structuredClone(original);
+  let staged;
+  const session = {};
+  const stages = [];
+  t.mock.method(User.db, 'transaction', async (callback) => {
+    staged = structuredClone(committed);
+    const result = await callback(session);
+    if (failurePoint === 'commit') throw new Error('commit failed');
+    committed = structuredClone(staged);
+    stages.push('commit');
+    return result;
+  });
+  t.mock.method(User, 'findOneAndUpdate', (_filter, update, options) => ({
+    select: async () => {
+      assert.equal(options.session, session);
+      staged.advisor.advisorProfile.isInAdvisingSystem = false;
+      staged.advisor.advisorProfile.removedAt = update.$set['advisorProfile.removedAt'];
+      stages.push('membership');
+      return staged.advisor;
+    },
+  }));
+  t.mock.method(User, 'updateMany', async (_filter, update, options) => {
+    assert.equal(options.session, session);
+    if (update.$push) {
+      staged.students[1].advisorHistory.push(update.$push['studentProfile.advisorHistory']);
+      stages.push('legacy history');
+      return { modifiedCount: 1 };
+    }
+    if (failurePoint === 'after legacy' || failurePoint === 'no compensation') {
+      throw new Error('student write failed');
+    }
+    for (const student of staged.students) {
+      student.assignedAdvisor = null;
+      for (const entry of student.advisorHistory) {
+        if (entry.to === null) entry.to = update.$set['studentProfile.advisorHistory.$[open].to'];
+      }
+      stages.push('unassigned');
+      if (failurePoint === 'after first student') throw new Error('student write failed');
+    }
+    return { modifiedCount: 2 };
+  });
+  const compensation = t.mock.method(User, 'updateOne', async () => {
+    throw new Error('compensation must never run');
+  });
+  return { original, current: () => committed, stages, compensation };
+}
+
+for (const [name, failurePoint] of [
+  ['TEST 1: failure after legacy history write restores exact original documents', 'after legacy'],
+  ['TEST 2: failure after partial unassignment restores every student', 'after first student'],
+  ['TEST 3: student failure aborts without a compensating membership write', 'no compensation'],
+]) {
+  test('REQ-12 ' + name, async (t) => {
+    const fixture = removalState(t, failurePoint);
+    await assert.rejects(removeAdvisor(id), /student write failed/);
+    assert.deepEqual(fixture.current(), fixture.original);
+    assert.ok(fixture.stages.includes('legacy history'));
+    if (failurePoint === 'after first student') assert.ok(fixture.stages.includes('unassigned'));
+    assert.equal(fixture.compensation.mock.callCount(), 0);
+  });
+}
+
+test('REQ-12 successful transaction preserves unrelated fields and closes both history forms', async (t) => {
+  const fixture = removalState(t);
+  const result = await removeAdvisor(id);
+  const state = fixture.current();
+  assert.equal(state.advisor.advisorProfile.isInAdvisingSystem, false);
+  assert.ok(state.advisor.advisorProfile.removedAt instanceof Date);
+  const at = state.advisor.advisorProfile.removedAt;
+  assert.deepEqual(result, state.advisor);
+  for (let i = 0; i < state.students.length; i++) {
+    assert.equal(state.students[i].assignedAdvisor, null);
+    assert.equal(state.students[i].advisorHistory.length, 1);
+    assert.deepEqual(state.students[i].advisorHistory[0].to, at);
+    assert.equal(state.students[i].major, fixture.original.students[i].major);
+  }
+  assert.equal(state.students[1].advisorHistory[0].from, null);
+  assert.deepEqual(state.students[0].advisorHistory[0].from, fixture.original.students[0].advisorHistory[0].from);
+  assert.equal(state.advisor.passwordHash, fixture.original.advisor.passwordHash);
+  assert.equal(state.advisor.isActive, true);
+  assert.deepEqual(state.advisor.advisorProfile.addedAt, fixture.original.advisor.advisorProfile.addedAt);
+  assert.equal(fixture.compensation.mock.callCount(), 0);
 });

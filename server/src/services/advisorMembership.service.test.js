@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import test, { beforeEach } from 'node:test';
 import { User } from '../models/User.js';
 import { AdvisorEmail } from '../models/AdvisorEmail.js';
 
@@ -11,6 +11,11 @@ process.env.EMAIL_OVERRIDE_TO = '';
 
 const { addAdvisorWithEmail, removeAdvisorWithEmail } =
   await import('./advisorMembership.service.js');
+
+
+beforeEach((t) => {
+  t.mock.method(User.db, 'transaction', async (callback) => callback({}));
+});
 
 const id = '000000000000000000000013';
 
@@ -123,4 +128,39 @@ test('REQ-13 inbox storage failure reports failure safely and still attempts SMT
   assert.match(result.message, /could not be saved/);
   assert.equal(result.message.includes('private database error'), false);
   assert.equal(result.advisor.advisorProfile.isInAdvisingSystem, true);
+});
+
+test('REQ-12/13 removal notifications follow commit and never follow student or commit failure', async (t) => {
+  let committed = false;
+  let failStudent = false;
+  let failCommit = false;
+  t.mock.method(User.db, 'transaction', async (callback) => {
+    committed = false;
+    const result = await callback({});
+    if (failCommit) throw new Error('commit failed');
+    committed = true;
+    return result;
+  });
+  t.mock.method(User, 'findOneAndUpdate', () => ({ select: async () => ({
+    _id: id, fullName: 'Advisor', email: 'advisor@guc.edu.eg',
+    advisorProfile: { isInAdvisingSystem: false },
+  }) }));
+  t.mock.method(User, 'updateMany', async () => {
+    if (failStudent) throw new Error('student failed');
+    return { modifiedCount: 0 };
+  });
+  let sends = 0;
+  let stores = 0;
+  const send = async () => { assert.equal(committed, true); sends++; return { delivered: true }; };
+  const store = async () => { assert.equal(committed, true); stores++; };
+  await removeAdvisorWithEmail(id, send, store);
+  assert.equal(sends, 1);
+  assert.equal(stores, 1);
+  failStudent = true;
+  await assert.rejects(removeAdvisorWithEmail(id, send, store), /student failed/);
+  failStudent = false;
+  failCommit = true;
+  await assert.rejects(removeAdvisorWithEmail(id, send, store), /commit failed/);
+  assert.equal(sends, 1);
+  assert.equal(stores, 1);
 });

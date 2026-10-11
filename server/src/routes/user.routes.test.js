@@ -12,6 +12,8 @@ const { User } = await import('../models/User.js');
 const { signToken } = await import('../utils/token.js');
 
 test('REQ-10 HTTP permissions, history preservation, and existing auth/profile routes', async (t) => {
+  t.mock.method(User.db, 'transaction', async (callback) => callback({}));
+
   const accounts = new Map();
   for (const [index, role] of ['ADMIN', 'COORDINATOR', 'ADVISOR', 'STUDENT'].entries()) {
     const account = User.hydrate({
