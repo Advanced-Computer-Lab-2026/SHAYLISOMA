@@ -42,7 +42,7 @@ export default function HelpSection() {
           Good to know before you log in
         </Typography>
         <Typography sx={{ m: 0, color: palette.ink[600] }}>
-          Still stuck? The administrator can fix account details.
+          Still stuck? Contact us and we will get back to you.
         </Typography>
         <Box
           component="a"

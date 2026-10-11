@@ -229,19 +229,19 @@ export const FEATURES = [
 export const FAQS = [
   [
     'How do I get an account?',
-    'You already have one. Accounts are created by the university, so log in with your GUC email (@student.guc.edu.eg). There is no sign-up.',
+    'You already have one. The university creates every account, so there is no sign-up. Log in with your GUC email: @student.guc.edu.eg for students, @guc.edu.eg for staff.',
   ],
   [
     'Am I a normal or an advising student?',
-    'Your profile shows your student type. Advising students have an assigned advisor, usually because of their academic standing. Everyone else is a normal student.',
+    'Your profile shows your student type. Advising students (for example on probation, with failed or unattended courses, or transferring) get an advisor who builds their schedule with them. Everyone else is a normal student with a ready-made schedule group.',
   ],
   [
     'I forgot my password.',
-    'Use "Forgot?" on the login screen and we will send a 6-digit code to your GUC email to set a new one.',
+    'Choose "Forgot?" on the login page. We send a 6-digit code to your GUC email; it works for 10 minutes and lets you set a new password.',
   ],
   [
     'My details are wrong. What do I do?',
-    'Your details come from university records. Email the administrator from your profile page and they will correct them.',
+    'Your details come from university records. Use Contact us on this page and tell us what is wrong; the administrator will correct it.',
   ],
 ];
 
