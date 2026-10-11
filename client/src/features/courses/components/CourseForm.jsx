@@ -3,7 +3,9 @@ import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Card from '@mui/material/Card';
+import Checkbox from '@mui/material/Checkbox';
 import CircularProgress from '@mui/material/CircularProgress';
+import ListItemText from '@mui/material/ListItemText';
 import MenuItem from '@mui/material/MenuItem';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
@@ -196,22 +198,35 @@ export default function CourseForm({ course, onCreated, onSaved }) {
         {[
           ['majors', 'Majors', MAJORS],
           ['offeringSeasons', 'Offering seasons', SEASONS],
-        ].map(([field, label, enumValues]) => (
-          <TextField
-            {...fieldProps(field)}
-            key={field}
-            select
-            required
-            label={label}
-            slotProps={{ ...labelAbove.slotProps, select: { multiple: true } }}
-          >
-            {optionsFor(enumValues).map(({ value, label: optionLabel }) => (
-              <MenuItem key={value} value={value}>
-                {optionLabel}
-              </MenuItem>
-            ))}
-          </TextField>
-        ))}
+        ].map(([field, label, enumValues]) => {
+          // Several can be picked, so each option has a checkbox and the menu stays open
+          const options = optionsFor(enumValues);
+          const nameOf = (value) =>
+            options.find((option) => option.value === value)?.label ?? value;
+          return (
+            <TextField
+              {...fieldProps(field)}
+              key={field}
+              select
+              required
+              label={label}
+              slotProps={{
+                ...labelAbove.slotProps,
+                select: {
+                  multiple: true,
+                  renderValue: (selected) => selected.map(nameOf).join(', '),
+                },
+              }}
+            >
+              {options.map(({ value, label: optionLabel }) => (
+                <MenuItem key={value} value={value} sx={{ py: 0.25 }}>
+                  <Checkbox size="small" checked={values[field].includes(value)} sx={{ ml: -1 }} />
+                  <ListItemText primary={optionLabel} />
+                </MenuItem>
+              ))}
+            </TextField>
+          );
+        })}
         <TextField
           {...fieldProps('recommendedSemester')}
           select
