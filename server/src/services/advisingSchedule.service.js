@@ -49,7 +49,7 @@ const READABLE_STATUS = {
   [S.PROCESSED]: 'processed',
 };
 
-function assertStaffViewer(viewer) {
+export function assertStaffViewer(viewer) {
   if (![ROLES.ADVISOR, ROLES.COORDINATOR].includes(viewer.role)) {
     throw new AppError(
       403,
@@ -58,7 +58,7 @@ function assertStaffViewer(viewer) {
   }
 }
 
-async function getCurrentTerm() {
+export async function getCurrentTerm() {
   const term = await AcademicTerm.findOne({ isCurrent: true }).select(
     'season academicYear teachingStartDate teachingEndDate advisingDeadline',
   );
@@ -70,7 +70,7 @@ async function getCurrentTerm() {
   return term;
 }
 
-async function getAdvisingStudent(studentId) {
+export async function getAdvisingStudent(studentId) {
   const student = await User.findOne({
     _id: studentId,
     role: ROLES.STUDENT,

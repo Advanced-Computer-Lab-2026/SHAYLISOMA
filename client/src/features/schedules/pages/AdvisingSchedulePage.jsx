@@ -24,6 +24,7 @@ import { schedulesApi } from '../api.js';
 
 import WeeklySchedule from '../components/WeeklySchedule.jsx';
 import MandatoryCoursesCard from '../components/advising/MandatoryCoursesCard.jsx';
+import EligibleCoursesCard from '../components/advising/EligibleCoursesCard.jsx';
 import {
   componentOrder,
   isFull,
@@ -432,6 +433,9 @@ export default function AdvisingSchedulePage() {
           allowance={allowance}
           readOnly={readOnly || !hasDraft}
         />
+
+        {/* REQ-70: what else this student may take; "In draft" follows the picks live */}
+        <EligibleCoursesCard studentId={id} draftCourseIds={selectedCourses} />
 
         <Card>
           <CardContent>

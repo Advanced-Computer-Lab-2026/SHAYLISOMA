@@ -24,6 +24,13 @@ router.get(
   controller.options,
 );
 
+// REQ-70: the other courses the student is eligible to take this term (and why others aren't)
+router.get(
+  '/:id/eligible-courses',
+  validate(advisingScheduleStudentParams, 'params'),
+  controller.eligibleCourses,
+);
+
 // REQ-58: view an advising student's draft schedule
 router.get(
   '/:id',
