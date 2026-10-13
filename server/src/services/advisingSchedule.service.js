@@ -304,21 +304,38 @@ async function resolveMandatorySelection(student, termId, slotCourses, courseIds
   return { courses: [...selected.values()], mandatoryIds: new Set(mandatoryById.keys()) };
 }
 
-// REQ-59/63: mandatory courses use the allowance first, so the message says which rule was hit
-function validateCreditHours(student, courses, mandatoryIds = new Set()) {
-  const totalCreditHours = courses.reduce(
-    (total, course) => total + (course.creditHours ?? 0),
-    0,
-  );
+/**
+ * REQ-73: extra credit hours that are active for this student this term. Extra hours count only
+ * once a Coordinator-approved request is paid or deferred to the next installment (REQ-87, 91,
+ * 92); that flow (ExtraHoursRequest, Persons 6 and 10) plugs in here. Until it exists no student
+ * has any, so every limit below is the standard allowance.
+ */
+export async function activeExtraHours(_studentId, _termId) {
+  return 0;
+}
 
+/** REQ-59/73: the selected, allowed, extra and remaining credit hours of a draft. */
+export function creditHourSummary(student, courses, extra = 0) {
   const isOnProbation =
-    student.studentProfile.academicStanding ===
-    ACADEMIC_STANDING.PROBATION;
-
-  const allowance = creditHourAllowance(
-    student.studentProfile.currentSemester,
+    student.studentProfile.academicStanding === ACADEMIC_STANDING.PROBATION;
+  const allowed = creditHourAllowance(student.studentProfile.currentSemester, isOnProbation);
+  const selected = courses.reduce((total, course) => total + (course?.creditHours ?? 0), 0);
+  return {
+    selected,
+    allowed,
+    extra,
+    // null before semester 3, which has no allowance (REQ-59)
+    remaining: allowed === null ? null : allowed + extra - selected,
     isOnProbation,
-  );
+  };
+}
+
+// REQ-59/63/73: mandatory courses use the limit (allowance + active extra hours) first, so the
+// message says which rule was hit. Returns the credit-hour summary of the saved draft.
+function validateCreditHours(student, courses, mandatoryIds = new Set(), extra = 0) {
+  const summary = creditHourSummary(student, courses, extra);
+  const totalCreditHours = summary.selected;
+  const allowance = summary.allowed === null ? null : summary.allowed + extra;
 
   if (allowance === null) {
     throw new AppError(
@@ -349,7 +366,7 @@ function validateCreditHours(student, courses, mandatoryIds = new Set()) {
     );
   }
 
-  return totalCreditHours;
+  return summary;
 }
 
 function serializeSchedule(schedule) {
@@ -485,12 +502,20 @@ export async function getAdvisingSchedule(studentId, viewer) {
     term._id,
   );
 
+  // REQ-73: every course in the draft counts, including mandatory ones without groups yet
+  const creditHours = creditHourSummary(
+    student,
+    (schedule?.items ?? []).map((item) => item.course),
+    await activeExtraHours(student._id, term._id),
+  );
+
   return {
     student,
     term,
     schedule: serializeSchedule(schedule),
     preference,
     lock: editLock(student, term, schedule),
+    creditHours,
   };
 }
 
@@ -625,10 +650,11 @@ export async function saveAdvisingSchedule(
     selectedCourses,
   );
 
-  const totalCreditHours = validateCreditHours(
+  const creditHours = validateCreditHours(
     student,
     selectedCourses,
     mandatoryIds,
+    await activeExtraHours(student._id, term._id),
   );
 
   const items = scheduleItems(slots);
@@ -710,7 +736,8 @@ export async function saveAdvisingSchedule(
     term,
     schedule: serializeSchedule(schedule),
     preference,
-    totalCreditHours,
+    totalCreditHours: creditHours.selected,
+    creditHours,
   };
 }
 const meetingsOverlap = (a, b) =>

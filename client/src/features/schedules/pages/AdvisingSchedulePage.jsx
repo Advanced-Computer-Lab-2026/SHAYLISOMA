@@ -25,6 +25,7 @@ import { schedulesApi } from '../api.js';
 import WeeklySchedule from '../components/WeeklySchedule.jsx';
 import MandatoryCoursesCard from '../components/advising/MandatoryCoursesCard.jsx';
 import EligibleCoursesCard from '../components/advising/EligibleCoursesCard.jsx';
+import CreditHoursSummary from '../components/advising/CreditHoursSummary.jsx';
 import {
   componentOrder,
   isFull,
@@ -226,13 +227,18 @@ export default function AdvisingSchedulePage() {
   const missingMandatory = mandatoryCourses.filter(
     (entry) => entry.offered && !includedMandatory.has(String(entry.course?._id)),
   );
+  // REQ-73: the limit is the allowance plus any active extra hours
+  const extraHours = data?.creditHours?.extra ?? 0;
+  const hourLimit = allowance === null ? null : allowance + extraHours;
+  const remainingHours = hourLimit === null ? null : hourLimit - totalCreditHours;
+
   const otherCoursesLock =
     missingMandatory.length > 0
       ? `Select the mandatory courses first (${missingMandatory
           .map((entry) => entry.course?.code)
           .join(', ')}). Other courses can be added after them.`
-      : allowance !== null && mandatoryHours >= allowance
-        ? `Mandatory courses use all ${allowance} allowed credit hours. Other courses need approved extra hours.`
+      : hourLimit !== null && mandatoryHours >= hourLimit
+        ? `Mandatory courses use all ${hourLimit} allowed credit hours. Other courses need approved extra hours.`
         : null;
 
   function handleMandatoryToggle(courseId, include) {
@@ -430,7 +436,7 @@ export default function AdvisingSchedulePage() {
           includedIds={includedMandatory}
           onToggle={handleMandatoryToggle}
           mandatoryHours={mandatoryHours}
-          allowance={allowance}
+          allowance={hourLimit}
           readOnly={readOnly || !hasDraft}
         />
 
@@ -479,6 +485,17 @@ export default function AdvisingSchedulePage() {
           </CardContent>
         </Card>
 
+        {hasDraft && (
+          // REQ-73: selected follows the picks live; allowed and extra come from the server
+          <CreditHoursSummary
+            selected={totalCreditHours}
+            allowed={allowance}
+            extra={extraHours}
+            isOnProbation={data?.creditHours?.isOnProbation}
+            semester={profile?.currentSemester}
+          />
+        )}
+
         {!hasDraft ? (
           // REQ-62: open an empty draft first; the preferences above stay in view while it's built
           <Card>
@@ -519,11 +536,26 @@ export default function AdvisingSchedulePage() {
                   </Typography>
                 </Box>
 
+                {/* REQ-73: repeated next to the group pickers, which can be far down the page */}
                 <Alert
-                  severity={allowance !== null && totalCreditHours > allowance ? 'warning' : 'info'}
+                  severity={remainingHours !== null && remainingHours < 0 ? 'warning' : 'info'}
                 >
                   Selected credit hours: <strong>{totalCreditHours}</strong>
-                  {allowance !== null && <> of {allowance} allowed</>}
+                  {hourLimit !== null && (
+                    <>
+                      {' '}
+                      of {hourLimit} ·{' '}
+                      {remainingHours < 0 ? (
+                        <>
+                          over by <strong>{-remainingHours}</strong>
+                        </>
+                      ) : (
+                        <>
+                          <strong>{remainingHours}</strong> remaining
+                        </>
+                      )}
+                    </>
+                  )}
                 </Alert>
 
                 {!readOnly && otherCoursesLock && <Alert severity="info">{otherCoursesLock}</Alert>}

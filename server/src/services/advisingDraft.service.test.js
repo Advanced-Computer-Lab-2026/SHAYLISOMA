@@ -5,7 +5,11 @@ import { AcademicTerm } from '../models/AcademicTerm.js';
 import { SchedulingPreference } from '../models/SchedulingPreference.js';
 import { StudentSchedule } from '../models/StudentSchedule.js';
 import { User } from '../models/User.js';
-import { createAdvisingDraft } from './advisingSchedule.service.js';
+import {
+  createAdvisingDraft,
+  creditHourSummary,
+  getAdvisingSchedule,
+} from './advisingSchedule.service.js';
 
 const advisor = { _id: 'a1', role: 'ADVISOR', advisorProfile: { isInAdvisingSystem: true } };
 const later = new Date(Date.now() + 86_400_000);
@@ -109,5 +113,74 @@ test('REQ-62 a simultaneous second create is a clear conflict, not a server erro
     assert.equal(error.status, 409);
     assert.match(error.message, /just created/);
     return true;
+  });
+});
+
+const withProfile = (studentProfile) => ({ studentProfile });
+const hours = (...values) => values.map((creditHours) => ({ creditHours }));
+
+test('REQ-73 selected, allowed, extra and remaining credit hours', () => {
+  assert.deepEqual(
+    creditHourSummary(
+      withProfile({ currentSemester: 5, academicStanding: 'GOOD_STANDING' }),
+      hours(6, 4, 2),
+    ),
+    { selected: 12, allowed: 30, extra: 0, remaining: 18, isOnProbation: false },
+  );
+  // active extra hours raise the limit; going over shows as a negative remainder
+  assert.deepEqual(
+    creditHourSummary(
+      withProfile({ currentSemester: 3, academicStanding: 'GOOD_STANDING' }),
+      hours(30, 6),
+      3,
+    ),
+    { selected: 36, allowed: 34, extra: 3, remaining: 1, isOnProbation: false },
+  );
+  assert.equal(
+    creditHourSummary(
+      withProfile({ currentSemester: 3, academicStanding: 'GOOD_STANDING' }),
+      hours(36),
+    ).remaining,
+    -2,
+  );
+});
+
+test('REQ-59/73 probation is 25% fewer hours, rounded up', () => {
+  const probation = (currentSemester) =>
+    creditHourSummary(withProfile({ currentSemester, academicStanding: 'PROBATION' }), []).allowed;
+  assert.deepEqual([3, 5, 7, 8, 10].map(probation), [26, 23, 21, 18, 18]);
+});
+
+test('REQ-73 there is no allowance (or remainder) before semester 3', () => {
+  const summary = creditHourSummary(
+    withProfile({ currentSemester: 2, academicStanding: 'GOOD_STANDING' }),
+    hours(4),
+  );
+  assert.equal(summary.allowed, null);
+  assert.equal(summary.remaining, null);
+  assert.equal(summary.selected, 4);
+});
+
+test('REQ-73 the saved draft returns its credit hours, mandatory courses without groups included', async (t) => {
+  setup(t);
+  t.mock.method(StudentSchedule, 'findOne', () =>
+    chain({
+      _id: 'draft',
+      source: 'ADVISING',
+      version: 3,
+      items: [
+        { course: { _id: 'c1', creditHours: 6 }, slots: ['l1'] },
+        // REQ-63: ticked, no group picked yet
+        { course: { _id: 'c2', creditHours: 2 }, slots: [] },
+      ],
+    }),
+  );
+  const data = await getAdvisingSchedule('s1', advisor);
+  assert.deepEqual(data.creditHours, {
+    selected: 8,
+    allowed: 30,
+    extra: 0,
+    remaining: 22,
+    isOnProbation: false,
   });
 });
