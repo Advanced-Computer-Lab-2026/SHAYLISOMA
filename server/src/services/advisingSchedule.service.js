@@ -176,7 +176,7 @@ async function mandatoryCourseIds(studentId) {
 // advisor needs to find them (the latest attempt of each course not passed since).
 async function mandatoryCourseResults(studentId) {
   const results = await CourseResult.find({ student: studentId })
-    .populate('course', 'code name creditHours')
+    .populate('course', 'code name creditHours prerequisites')
     .select('course status academicYear period grade')
     .lean();
   return mandatoryCandidates(results);
@@ -240,7 +240,72 @@ async function validateMandatoryCourses(studentId, selectedCourses, termId) {
   }
 }
 
-function validateCreditHours(student, courses) {
+/**
+ * REQ-63: the advisor ticks which failed/unattended courses go into the draft. A ticked course is
+ * kept even before its groups are picked, and other courses wait until every mandatory course
+ * that can be taken this term is in ("mandatory courses are selected before other courses").
+ * Returns every course in the draft and which of them are mandatory.
+ */
+async function resolveMandatorySelection(student, termId, slotCourses, courseIds) {
+  const mandatory = await mandatoryCourseResults(student._id);
+  const mandatoryById = new Map(
+    mandatory.map((result) => [String(result.course._id), result.course]),
+  );
+
+  // Only real mandatory courses (from the transcript, never from the client) join without groups
+  for (const id of courseIds) {
+    if (!mandatoryById.has(String(id))) {
+      throw new AppError(
+        409,
+        'Only failed or unattended courses can be added before their groups. Other courses join the draft through their groups',
+      );
+    }
+  }
+
+  // REQ-27/61: a mandatory course can only be taken with a published offering for the major
+  const offeredIds = new Set(
+    (
+      await CourseOffering.find({
+        term: termId,
+        isPublished: true,
+        course: { $in: [...mandatoryById.keys()] },
+        eligibleGroups: { $elemMatch: { major: student.studentProfile.major } },
+      })
+        .select('course')
+        .lean()
+    ).map((offering) => String(offering.course)),
+  );
+  for (const id of courseIds) {
+    if (!offeredIds.has(String(id))) {
+      throw new AppError(
+        409,
+        `${mandatoryById.get(String(id)).code} has no published offering for this student this term`,
+      );
+    }
+  }
+
+  const selected = new Map(slotCourses.map((course) => [String(course._id), course]));
+  for (const id of courseIds) {
+    if (!selected.has(String(id))) selected.set(String(id), mandatoryById.get(String(id)));
+  }
+
+  const hasOtherCourses = [...selected.keys()].some((id) => !mandatoryById.has(id));
+  const missing = [...offeredIds]
+    .filter((id) => !selected.has(id))
+    .map((id) => mandatoryById.get(id).code)
+    .sort();
+  if (hasOtherCourses && missing.length) {
+    throw new AppError(
+      409,
+      `Select the mandatory courses first (${missing.join(', ')}). Other courses can be added after them`,
+    );
+  }
+
+  return { courses: [...selected.values()], mandatoryIds: new Set(mandatoryById.keys()) };
+}
+
+// REQ-59/63: mandatory courses use the allowance first, so the message says which rule was hit
+function validateCreditHours(student, courses, mandatoryIds = new Set()) {
   const totalCreditHours = courses.reduce(
     (total, course) => total + (course.creditHours ?? 0),
     0,
@@ -263,6 +328,21 @@ function validateCreditHours(student, courses) {
   }
 
   if (totalCreditHours > allowance) {
+    const mandatoryHours = courses
+      .filter((course) => mandatoryIds.has(String(course._id)))
+      .reduce((total, course) => total + (course.creditHours ?? 0), 0);
+    if (mandatoryHours > allowance) {
+      throw new AppError(
+        409,
+        `The selected mandatory courses total ${mandatoryHours} credit hours, more than the allowed ${allowance}. Request a mandatory-course removal or approved extra hours`,
+      );
+    }
+    if (mandatoryHours >= allowance) {
+      throw new AppError(
+        409,
+        `Mandatory courses use all ${allowance} allowed credit hours. Other courses need approved extra hours`,
+      );
+    }
     throw new AppError(
       409,
       `The selected courses total ${totalCreditHours} credit hours, exceeding the allowed ${allowance} credit hours`,
@@ -523,7 +603,7 @@ export async function saveAdvisingSchedule(
   validateScheduleSlots(slots, { term: term._id, complete: false });
   validateAdvisingEligibility(student, slots, await mandatoryCourseIds(student._id));
 
-  const selectedCourses = [
+  const slotCourses = [
     ...new Map(
       slots.map((slot) => [
         String(slot.course._id),
@@ -531,6 +611,14 @@ export async function saveAdvisingSchedule(
       ]),
     ).values(),
   ];
+
+  // REQ-63: ticked mandatory courses stay in the draft even before their groups are picked
+  const { courses: selectedCourses, mandatoryIds } = await resolveMandatorySelection(
+    student,
+    term._id,
+    slotCourses,
+    [...new Set((input.courseIds ?? []).map(String))],
+  );
 
   await validatePrerequisites(
     student._id,
@@ -540,9 +628,14 @@ export async function saveAdvisingSchedule(
   const totalCreditHours = validateCreditHours(
     student,
     selectedCourses,
+    mandatoryIds,
   );
 
   const items = scheduleItems(slots);
+  for (const course of selectedCourses) {
+    if (!items.some((item) => String(item.course) === String(course._id)))
+      items.push({ course: course._id, slots: [] });
+  }
 
   // REQ-22/26: a draft holds its seats, like the seeded drafts and template assignments do.
   // Seats move with the draft in one transaction, so counts never drift.

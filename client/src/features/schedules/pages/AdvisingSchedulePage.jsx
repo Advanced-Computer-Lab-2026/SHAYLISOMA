@@ -68,6 +68,8 @@ export default function AdvisingSchedulePage() {
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState(null);
   const [selectedSlotIds, setSelectedSlotIds] = useState([]);
+  // REQ-63: the mandatory courses ticked for the draft (they may not have groups yet)
+  const [includedMandatoryIds, setIncludedMandatoryIds] = useState([]);
   const [version, setVersion] = useState(undefined);
 
   // Each load gets a ticket; answers for an older load (another student, or a reload that was
@@ -93,6 +95,14 @@ export default function AdvisingSchedulePage() {
       const existingItems = scheduleResponse.data?.schedule?.items ?? [];
       setSelectedSlotIds(
         existingItems.flatMap((item) => (item.slots ?? []).map((slot) => String(slot._id ?? slot))),
+      );
+      const mandatoryOnLoad = new Set(
+        (optionsResponse.data?.mandatoryCourses ?? []).map((entry) => String(entry.course?._id)),
+      );
+      setIncludedMandatoryIds(
+        existingItems
+          .map((item) => String(item.course?._id ?? item.course))
+          .filter((courseId) => mandatoryOnLoad.has(courseId)),
       );
       setVersion(scheduleResponse.data?.schedule?.version);
     } catch (requestError) {
@@ -155,12 +165,21 @@ export default function AdvisingSchedulePage() {
       ),
     [data?.schedule?.items],
   );
+  const savedCourseIds = useMemo(
+    () => (data?.schedule?.items ?? []).map((item) => String(item.course?._id ?? item.course)),
+    [data?.schedule?.items],
+  );
   const hasUnsavedChanges = useMemo(() => {
-    const saved = new Set(savedSlotIds);
-    return (
-      selectedSlotIds.length !== saved.size || selectedSlotIds.some((slotId) => !saved.has(slotId))
+    const differs = (current, savedList) => {
+      const saved = new Set(savedList);
+      return current.length !== saved.size || current.some((value) => !saved.has(value));
+    };
+    // REQ-63: a ticked mandatory course without groups yet is a change too
+    const savedMandatory = savedCourseIds.filter((courseId) =>
+      mandatoryCourses.some((entry) => String(entry.course?._id) === courseId),
     );
-  }, [savedSlotIds, selectedSlotIds]);
+    return differs(selectedSlotIds, savedSlotIds) || differs(includedMandatoryIds, savedMandatory);
+  }, [savedSlotIds, selectedSlotIds, savedCourseIds, includedMandatoryIds, mandatoryCourses]);
 
   // REQ-74: reloading or closing the tab would drop the unsaved picks, so the browser asks first
   useEffect(() => {
@@ -175,23 +194,59 @@ export default function AdvisingSchedulePage() {
     [slotPool, selectedSlotIds],
   );
 
-  const selectedCourseIds = useMemo(
-    () => new Set(selectedSlots.map((slot) => String(slot.course?._id))),
-    [selectedSlots],
-  );
-
-  const totalCreditHours = useMemo(() => {
-    const courses = new Map(selectedSlots.map((slot) => [String(slot.course?._id), slot.course]));
-    return [...courses.values()].reduce(
-      (total, course) => total + Number(course?.creditHours ?? 0),
-      0,
-    );
-  }, [selectedSlots]);
-
   const mandatoryIds = useMemo(
     () => new Set(mandatoryCourses.map((entry) => String(entry.course?._id))),
     [mandatoryCourses],
   );
+  const includedMandatory = useMemo(() => new Set(includedMandatoryIds), [includedMandatoryIds]);
+
+  // Every course in the draft: those with a picked group plus ticked mandatory ones (REQ-63)
+  const selectedCourses = useMemo(() => {
+    const courses = new Map(selectedSlots.map((slot) => [String(slot.course?._id), slot.course]));
+    for (const entry of mandatoryCourses) {
+      const courseId = String(entry.course?._id);
+      if (includedMandatory.has(courseId) && !courses.has(courseId))
+        courses.set(courseId, entry.course);
+    }
+    return courses;
+  }, [selectedSlots, mandatoryCourses, includedMandatory]);
+
+  const sumHours = (courses) =>
+    courses.reduce((total, course) => total + Number(course?.creditHours ?? 0), 0);
+  const totalCreditHours = sumHours([...selectedCourses.values()]);
+  const mandatoryHours = sumHours(
+    [...selectedCourses.entries()]
+      .filter(([courseId]) => mandatoryIds.has(courseId))
+      .map(([, course]) => course),
+  );
+
+  // REQ-63: other courses wait until every mandatory course offered this term is ticked, and
+  // until the mandatory courses leave some of the allowance (more needs approved extra hours)
+  const missingMandatory = mandatoryCourses.filter(
+    (entry) => entry.offered && !includedMandatory.has(String(entry.course?._id)),
+  );
+  const otherCoursesLock =
+    missingMandatory.length > 0
+      ? `Select the mandatory courses first (${missingMandatory
+          .map((entry) => entry.course?.code)
+          .join(', ')}). Other courses can be added after them.`
+      : allowance !== null && mandatoryHours >= allowance
+        ? `Mandatory courses use all ${allowance} allowed credit hours. Other courses need approved extra hours.`
+        : null;
+
+  function handleMandatoryToggle(courseId, include) {
+    setIncludedMandatoryIds((current) =>
+      include ? [...new Set([...current, courseId])] : current.filter((id) => id !== courseId),
+    );
+    // Leaving a mandatory course out also drops the groups picked for it
+    if (!include)
+      setSelectedSlotIds((current) =>
+        current.filter((slotId) => {
+          const slot = slotPool.find((candidate) => String(candidate._id) === slotId);
+          return String(slot?.course?._id) !== courseId;
+        }),
+      );
+  }
 
   // One card per course, mandatory (REQ-61) courses first, then by code. A processed schedule
   // only shows the courses it holds.
@@ -223,6 +278,8 @@ export default function AdvisingSchedulePage() {
   }
 
   function handleComponentSlotChange(courseId, componentType, slotId) {
+    // REQ-63: picking a group of a mandatory course includes that course
+    if (slotId && mandatoryIds.has(String(courseId))) handleMandatoryToggle(String(courseId), true);
     setSelectedSlotIds((current) => {
       const withoutComponent = current.filter((selectedId) => {
         const selectedSlot = slotPool.find((slot) => String(slot._id) === String(selectedId));
@@ -241,6 +298,7 @@ export default function AdvisingSchedulePage() {
     try {
       const response = await schedulesApi.saveAdvising(id, {
         slotIds: selectedSlotIds,
+        courseIds: includedMandatoryIds,
         ...(version !== undefined ? { version } : {}),
       });
 
@@ -368,8 +426,11 @@ export default function AdvisingSchedulePage() {
 
         <MandatoryCoursesCard
           courses={mandatoryCourses}
-          selectedCourseIds={selectedCourseIds}
-          readOnly={readOnly}
+          includedIds={includedMandatory}
+          onToggle={handleMandatoryToggle}
+          mandatoryHours={mandatoryHours}
+          allowance={allowance}
+          readOnly={readOnly || !hasDraft}
         />
 
         <Card>
@@ -461,6 +522,8 @@ export default function AdvisingSchedulePage() {
                   {allowance !== null && <> of {allowance} allowed</>}
                 </Alert>
 
+                {!readOnly && otherCoursesLock && <Alert severity="info">{otherCoursesLock}</Alert>}
+
                 {groupedOptions.length === 0 ? (
                   <Alert severity="warning">
                     No published course groups are currently available for this student.
@@ -490,6 +553,11 @@ export default function AdvisingSchedulePage() {
 
                         {getComponentTypes(slots).map((componentType) => {
                           const componentSlots = getSlotsForComponent(slots, componentType);
+                          // REQ-63: a course already in the draft stays editable (or removable)
+                          const locked =
+                            Boolean(otherCoursesLock) &&
+                            !mandatoryIds.has(String(course?._id)) &&
+                            !selectedCourses.has(String(course?._id));
                           const selectedSlot = selectedSlots.find(
                             (slot) =>
                               String(slot.course?._id) === String(course?._id) &&
@@ -498,7 +566,7 @@ export default function AdvisingSchedulePage() {
                           const labelId = `group-${course?._id}-${componentType}`;
 
                           return (
-                            <FormControl key={labelId} fullWidth disabled={readOnly}>
+                            <FormControl key={labelId} fullWidth disabled={readOnly || locked}>
                               <InputLabel id={labelId}>{labelFor(componentType)}</InputLabel>
                               <Select
                                 labelId={labelId}

@@ -64,14 +64,21 @@ function query(raw, populated = raw) {
 
 const groupMatches = (offeringDoc, match) =>
   offeringDoc.eligibleGroups.some(
-    (g) => g.major === match.major && (match.semester === undefined || g.semester === match.semester),
+    (g) =>
+      g.major === match.major && (match.semester === undefined || g.semester === match.semester),
   );
 
 function setup(
   t,
   {
     history = [
-      { student: 'reem', status: 'UNATTENDED', course, academicYear: '2024/2025', period: 'WINTER' },
+      {
+        student: 'reem',
+        status: 'UNATTENDED',
+        course,
+        academicYear: '2024/2025',
+        period: 'WINTER',
+      },
       { student: 'reem', status: 'FAILED', course, academicYear: '2025/2026', period: 'SPRING' },
     ],
     available = [offering],
@@ -110,7 +117,9 @@ function setup(
   t.mock.method(Slot, 'find', (filter) =>
     query(
       filter.offering
-        ? selected.filter((s) => filter.offering.$in.includes(s.offering._id) && s.term === filter.term)
+        ? selected.filter(
+            (s) => filter.offering.$in.includes(s.offering._id) && s.term === filter.term,
+          )
         : selected.filter((s) => filter._id.$in.includes(s._id) && s.term === filter.term),
     ),
   );
@@ -144,9 +153,22 @@ for (const [name, overrides] of [
   ['nonmandatory repeat', { history: [] }],
   [
     "another student's history",
-    { history: [{ student: 'other', status: 'UNATTENDED', course, academicYear: '2024/2025', period: 'WINTER' }] },
+    {
+      history: [
+        {
+          student: 'other',
+          status: 'UNATTENDED',
+          course,
+          academicYear: '2024/2025',
+          period: 'WINTER',
+        },
+      ],
+    },
   ],
-  ['wrong major', { available: [{ ...offering, eligibleGroups: [{ major: 'DMET', semester: 3 }] }] }],
+  [
+    'wrong major',
+    { available: [{ ...offering, eligibleGroups: [{ major: 'DMET', semester: 3 }] }] },
+  ],
   ['unpublished', { available: [{ ...offering, isPublished: false }] }],
   ['wrong term', { available: [{ ...offering, term: 'old-term' }] }],
 ]) {
@@ -168,23 +190,133 @@ test('REQ-61 save accepts a complete CSEN 301 repeat with prerequisites and capa
   assert.equal(StudentSchedule.findOneAndUpdate.mock.callCount(), 1);
 });
 
-test('REQ-74 save keeps a draft that does not include mandatory CSEN 301 yet', async (t) => {
-  const otherCourse = { ...course, _id: 'other-course', code: 'OTHER', prerequisites: [] };
-  const otherOffering = {
-    ...offering,
-    _id: 'other-offering',
-    course: otherCourse._id,
-    eligibleGroups: [{ major: 'CS', semester: 5 }],
-  };
-  const selected = slots.map((s) => ({ ...s, course: otherCourse, offering: otherOffering }));
-  setup(t, { selected, available: [offering, otherOffering] });
-  // missing mandatory courses are a validation issue for review (REQ-79/80), not a save blocker
+// A semester course that is not mandatory for Reem, with the same groups as CSEN 301
+const otherCourse = { ...course, _id: 'other-course', code: 'OTHER', prerequisites: [] };
+const otherOffering = {
+  ...offering,
+  _id: 'other-offering',
+  course: otherCourse._id,
+  eligibleGroups: [{ major: 'CS', semester: 5 }],
+};
+const otherSlots = slots.map((s) => ({
+  ...s,
+  _id: `other-${s._id}`,
+  course: otherCourse,
+  offering: otherOffering,
+}));
+
+test('REQ-63 other courses wait until the offered mandatory courses are selected', async (t) => {
+  setup(t, { selected: otherSlots, available: [offering, otherOffering] });
+  await assert.rejects(
+    saveAdvisingSchedule('reem', viewer, { slotIds: [otherSlots[0]._id], version: 1 }),
+    (error) =>
+      error.status === 409 &&
+      error.message ===
+        'Select the mandatory courses first (CSEN 301). Other courses can be added after them',
+  );
+  assert.equal(StudentSchedule.findOneAndUpdate.mock.callCount(), 0);
+});
+
+test('REQ-63 a ticked mandatory course is kept before its groups are picked', async (t) => {
+  setup(t);
   const result = await saveAdvisingSchedule('reem', viewer, {
-    slotIds: selected.map((s) => s._id),
+    slotIds: [],
+    courseIds: [course._id],
     version: 1,
   });
-  assert.equal(result.schedule.items[0].course, otherCourse._id);
-  assert.equal(StudentSchedule.findOneAndUpdate.mock.callCount(), 1);
+  assert.deepEqual(result.schedule.items, [{ course: course._id, slots: [] }]);
+  // it already uses its credit hours
+  assert.equal(result.totalCreditHours, course.creditHours);
+});
+
+test('REQ-63 once the mandatory courses are in, other courses can be added', async (t) => {
+  setup(t, { selected: [...slots, ...otherSlots], available: [offering, otherOffering] });
+  const result = await saveAdvisingSchedule('reem', viewer, {
+    slotIds: [otherSlots[0]._id],
+    courseIds: [course._id],
+    version: 1,
+  });
+  assert.deepEqual(
+    result.schedule.items.map((item) => [item.course, item.slots.length]),
+    [
+      [otherCourse._id, 1],
+      [course._id, 0],
+    ],
+  );
+  assert.equal(result.totalCreditHours, course.creditHours + otherCourse.creditHours);
+});
+
+test('REQ-63 only real mandatory courses can be added without their groups', async (t) => {
+  setup(t, { available: [offering, otherOffering] });
+  await assert.rejects(
+    saveAdvisingSchedule('reem', viewer, {
+      slotIds: [],
+      courseIds: [course._id, otherCourse._id],
+      version: 1,
+    }),
+    (error) => error.status === 409 && /Only failed or unattended courses/.test(error.message),
+  );
+  assert.equal(StudentSchedule.findOneAndUpdate.mock.callCount(), 0);
+});
+
+test('REQ-63 a mandatory course without a published offering cannot be included', async (t) => {
+  setup(t, { available: [{ ...offering, isPublished: false }] });
+  await assert.rejects(
+    saveAdvisingSchedule('reem', viewer, { slotIds: [], courseIds: [course._id], version: 1 }),
+    (error) => error.status === 409 && /CSEN 301 has no published offering/.test(error.message),
+  );
+});
+
+test('REQ-63 mandatory courses using the whole allowance leave no room for others', async (t) => {
+  // Reem (semester 5, good standing) is allowed 30 hours; the mandatory course takes all 30
+  const fullCourse = { ...course, creditHours: 30 };
+  setup(t, {
+    history: [
+      {
+        student: 'reem',
+        status: 'FAILED',
+        course: fullCourse,
+        academicYear: '2025/2026',
+        period: 'SPRING',
+      },
+    ],
+    selected: otherSlots,
+    available: [offering, otherOffering],
+  });
+  await assert.rejects(
+    saveAdvisingSchedule('reem', viewer, {
+      slotIds: [otherSlots[0]._id],
+      courseIds: [course._id],
+      version: 1,
+    }),
+    (error) =>
+      error.status === 409 &&
+      error.message ===
+        'Mandatory courses use all 30 allowed credit hours. Other courses need approved extra hours',
+  );
+});
+
+test('REQ-63 mandatory courses alone over the allowance are refused with what to do', async (t) => {
+  const heavyCourse = { ...course, creditHours: 31 };
+  setup(t, {
+    history: [
+      {
+        student: 'reem',
+        status: 'FAILED',
+        course: heavyCourse,
+        academicYear: '2025/2026',
+        period: 'SPRING',
+      },
+    ],
+  });
+  await assert.rejects(
+    saveAdvisingSchedule('reem', viewer, { slotIds: [], courseIds: [course._id], version: 1 }),
+    (error) =>
+      error.status === 409 &&
+      /total 31 credit hours, more than the allowed 30\. Request a mandatory-course removal or approved extra hours/.test(
+        error.message,
+      ),
+  );
 });
 
 test('REQ-74 save keeps an unfinished course with only some of its groups', async (t) => {
@@ -224,11 +356,15 @@ test('REQ-74 save refuses an outdated version so one editor cannot overwrite ano
 
 for (const [name, overrides, message] of [
   ['missing prerequisites', { passed: [] }, /requires prerequisite CSEN 102/],
-  ['full capacity', { selected: slots.map((s) => ({ ...s, assignedCount: s.capacity })) }, /is full/],
+  [
+    'full capacity',
+    { selected: slots.map((s) => ({ ...s, assignedCount: s.capacity })) },
+    /is full/,
+  ],
   [
     'credit limit',
     { selected: slots.map((s) => ({ ...s, course: { ...course, creditHours: 31 } })) },
-    /exceeding the allowed 30/,
+    /more than the allowed 30/,
   ],
   [
     'two groups of the same component',
