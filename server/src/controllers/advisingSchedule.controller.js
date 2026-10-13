@@ -1,5 +1,6 @@
 // REQ-58
 import {
+  createAdvisingDraft,
   getAdvisingSchedule,
   getAdvisingScheduleOptions,
   saveAdvisingSchedule,
@@ -33,5 +34,13 @@ export async function options(req, res) {
       req.valid.params.id,
       req.user,
     ),
+  });
+}
+
+// REQ-62
+export async function create(req, res) {
+  res.status(201).json({
+    data: await createAdvisingDraft(req.valid.params.id, req.user),
+    message: 'Draft schedule created',
   });
 }

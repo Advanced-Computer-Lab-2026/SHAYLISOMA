@@ -6,6 +6,7 @@ import { requireAdvisingMember, requireAuth, requireRole } from '../middleware/a
 import { validate } from '../middleware/validate.js';
 import {
   advisingScheduleBody,
+  createAdvisingDraftBody,
   advisingScheduleStudentParams,
 } from '../validators/advisingSchedule.validators.js';
 const router = Router();
@@ -28,6 +29,14 @@ router.get(
   '/:id',
   validate(advisingScheduleStudentParams, 'params'),
   controller.get,
+);
+
+// REQ-62: create an open (empty) draft schedule for the current term
+router.post(
+  '/:id',
+  validate(advisingScheduleStudentParams, 'params'),
+  validate(createAdvisingDraftBody),
+  controller.create,
 );
 
 // REQ-58: create/update an advising student's draft schedule

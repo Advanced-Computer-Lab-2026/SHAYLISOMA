@@ -76,7 +76,7 @@ async function getAdvisingStudent(studentId) {
     role: ROLES.STUDENT,
     'studentProfile.studentType': STUDENT_TYPES.ADVISING,
   }).select(
-    'fullName email studentProfile.studentId studentProfile.studentType studentProfile.major studentProfile.currentSemester studentProfile.academicStanding studentProfile.workflowStatus',
+    'fullName email isActive studentProfile.studentId studentProfile.studentType studentProfile.major studentProfile.currentSemester studentProfile.academicStanding studentProfile.workflowStatus',
   );
 
   if (!student) {
@@ -412,6 +412,53 @@ export async function getAdvisingSchedule(studentId, viewer) {
     preference,
     lock: editLock(student, term, schedule),
   };
+}
+
+// REQ-62: an empty open draft for the current term. The advisor then fills it step by step
+// (mandatory courses first, REQ-63); preferences are shown alongside but never required.
+export async function createAdvisingDraft(studentId, viewer) {
+  assertStaffViewer(viewer);
+
+  const student = await getAdvisingStudent(studentId);
+  const term = await getCurrentTerm();
+
+  if (!student.isActive) {
+    throw new AppError(409, 'Activate this student before creating a draft schedule');
+  }
+
+  const existing = await StudentSchedule.exists({ student: student._id, term: term._id });
+  if (existing) {
+    throw new AppError(
+      409,
+      'This student already has a schedule for this term. Open it to continue editing',
+    );
+  }
+
+  const lock = editLock(student, term, null);
+  if (lock) throw new AppError(409, lock);
+
+  try {
+    await StudentSchedule.create({
+      student: student._id,
+      term: term._id,
+      source: SCHEDULE_SOURCES.ADVISING,
+      template: null,
+      items: [],
+      version: 1,
+      processedAt: null,
+    });
+  } catch (error) {
+    // Two staff members pressed "Create draft" at the same moment: the unique index keeps one
+    if (error?.code === 11000) {
+      throw new AppError(409, 'A draft was just created for this student. Reload to open it');
+    }
+    throw error;
+  }
+
+  // REQ-6: Not Started -> Draft (the workflow service is the only writer of the status)
+  await markAdvisingDraftSaved(student._id);
+
+  return getAdvisingSchedule(student._id, viewer);
 }
 
 // REQ-58

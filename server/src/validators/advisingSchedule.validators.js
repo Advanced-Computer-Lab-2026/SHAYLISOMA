@@ -9,3 +9,6 @@ export const advisingScheduleBody = z.strictObject({
   slotIds: z.array(z.string().min(1)).max(100),
   version: z.number().int().positive().optional(),
 });
+
+// REQ-62: nothing to send; the draft starts empty for the current term
+export const createAdvisingDraftBody = z.strictObject({});

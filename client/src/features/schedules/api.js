@@ -16,6 +16,10 @@ export const schedulesApi = {
   advising: (id) =>
     http.get(`/advising-schedules/${id}`),
 
+  // REQ-62
+  createAdvisingDraft: (id) =>
+    http.post(`/advising-schedules/${id}`, {}),
+
   advisingOptions: (id) =>
     http.get(`/advising-schedules/${id}/options`),
 

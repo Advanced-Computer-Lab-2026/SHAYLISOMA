@@ -17,6 +17,7 @@ import {
   Stack,
   Typography,
 } from '@mui/material';
+import EditCalendarRounded from '@mui/icons-material/EditCalendarRounded';
 import { useParams } from 'react-router-dom';
 
 import { schedulesApi } from '../api.js';
@@ -30,6 +31,7 @@ import {
   slotShortLabel,
 } from '../components/advising/slotOptions.js';
 import DetailsCard from '../../../components/common/DetailsCard.jsx';
+import EmptyState from '../../../components/common/EmptyState.jsx';
 import ErrorState from '../../../components/common/ErrorState.jsx';
 import LoadingState from '../../../components/common/LoadingState.jsx';
 import StatusChip from '../../../components/common/StatusChip.jsx';
@@ -63,6 +65,7 @@ export default function AdvisingSchedulePage() {
   const [allowance, setAllowance] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [creating, setCreating] = useState(false);
   const [error, setError] = useState(null);
   const [selectedSlotIds, setSelectedSlotIds] = useState([]);
   const [version, setVersion] = useState(undefined);
@@ -120,6 +123,8 @@ export default function AdvisingSchedulePage() {
   // advising deadline): shown read-only with that reason, without Save
   const lock = data?.lock ?? null;
   const readOnly = Boolean(processedAt) || Boolean(lock);
+  // REQ-62: nothing is built until a staff member opens a draft for this term
+  const hasDraft = Boolean(data?.schedule);
 
   // The published groups, plus any group already in the saved schedule that isn't offered any
   // more, so a saved (or processed) schedule always shows in full
@@ -228,6 +233,20 @@ export default function AdvisingSchedulePage() {
     }
   }
 
+  // REQ-62
+  async function handleCreateDraft() {
+    setCreating(true);
+    try {
+      await schedulesApi.createAdvisingDraft(id);
+      toast.success('Draft schedule created');
+      await loadPage();
+    } catch (requestError) {
+      toast.error(requestError?.message ?? 'Failed to create the draft schedule');
+    } finally {
+      setCreating(false);
+    }
+  }
+
   // Back to the student: Advisors come from the advising list, Coordinators from the directory
   const [listLabel, listPath] =
     user?.role === ROLES.ADVISOR
@@ -240,7 +259,7 @@ export default function AdvisingSchedulePage() {
     { label: 'Advising schedule' },
   ];
 
-  const saveButton = !readOnly && !loading && !error && (
+  const saveButton = hasDraft && !readOnly && !loading && !error && (
     <Button variant="contained" onClick={handleSave} disabled={saving}>
       {saving ? <CircularProgress size={22} color="inherit" /> : 'Save draft schedule'}
     </Button>
@@ -363,123 +382,156 @@ export default function AdvisingSchedulePage() {
           </CardContent>
         </Card>
 
-        <Card>
-          <CardContent>
-            <Stack spacing={2.5}>
-              <Box>
-                <Typography variant="h6">
-                  {processedAt ? 'Processed schedule' : 'Draft schedule'}
-                </Typography>
-                <Typography variant="body2" sx={{ color: 'text.secondary', mt: 0.5 }}>
-                  {readOnly
-                    ? `The groups in the ${processedAt ? 'processed schedule' : 'draft'}.`
-                    : 'Pick the lecture, tutorial and lab group for each course. Full groups can’t be picked.'}
-                </Typography>
-              </Box>
-
-              <Alert severity={allowance !== null && totalCreditHours > allowance ? 'warning' : 'info'}>
-                Selected credit hours: <strong>{totalCreditHours}</strong>
-                {allowance !== null && <> of {allowance} allowed</>}
-              </Alert>
-
-              {groupedOptions.length === 0 ? (
-                <Alert severity="warning">
-                  No published course groups are currently available for this student.
-                </Alert>
-              ) : (
-                groupedOptions.map(({ course, slots }) => (
-                  <Paper key={String(course?._id)} variant="outlined" sx={{ p: 2 }}>
-                    <Stack spacing={2}>
-                      <Box
-                        sx={{
-                          display: 'flex',
-                          flexWrap: 'wrap',
-                          alignItems: 'center',
-                          gap: 1,
-                        }}
-                      >
-                        <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
-                          {course?.code} · {course?.name}
-                        </Typography>
-                        <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-                          {course?.creditHours ?? '—'} credit hours
-                        </Typography>
-                        {mandatoryIds.has(String(course?._id)) && (
-                          <StatusChip status="PENDING" label="Mandatory" size="small" />
-                        )}
-                      </Box>
-
-                      {getComponentTypes(slots).map((componentType) => {
-                        const componentSlots = getSlotsForComponent(slots, componentType);
-                        const selectedSlot = selectedSlots.find(
-                          (slot) =>
-                            String(slot.course?._id) === String(course?._id) &&
-                            slot.type === componentType,
-                        );
-                        const labelId = `group-${course?._id}-${componentType}`;
-
-                        return (
-                          <FormControl key={labelId} fullWidth disabled={readOnly}>
-                            <InputLabel id={labelId}>{labelFor(componentType)}</InputLabel>
-                            <Select
-                              labelId={labelId}
-                              label={labelFor(componentType)}
-                              value={selectedSlot ? String(selectedSlot._id) : ''}
-                              onChange={(event) =>
-                                handleComponentSlotChange(
-                                  course?._id,
-                                  componentType,
-                                  event.target.value,
-                                )
-                              }
-                            >
-                              <MenuItem value="">
-                                <em>Do not include</em>
-                              </MenuItem>
-                              {componentSlots.map((slot) => (
-                                <MenuItem
-                                  key={String(slot._id)}
-                                  value={String(slot._id)}
-                                  // a full group can't be added, but one already chosen stays shown
-                                  disabled={isFull(slot) && slot._id !== selectedSlot?._id}
-                                  sx={{ whiteSpace: 'normal' }}
-                                >
-                                  {slotOptionLabel(slot)}
-                                </MenuItem>
-                              ))}
-                            </Select>
-                          </FormControl>
-                        );
-                      })}
-                    </Stack>
-                  </Paper>
-                ))
-              )}
-
-              <Divider />
-
-              <Box>
-                <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
-                  Selected groups
-                </Typography>
-
-                {selectedSlots.length === 0 ? (
-                  <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-                    No groups selected.
+        {!hasDraft ? (
+          // REQ-62: open an empty draft first; the preferences above stay in view while it's built
+          <Card>
+            <EmptyState
+              icon={EditCalendarRounded}
+              title="No draft schedule yet"
+              description={
+                lock
+                  ? lock
+                  : `Create an open draft for ${labelFor(term?.season)} ${term?.academicYear ?? ''}, then add the mandatory courses first. Preferences are optional.`
+              }
+              action={
+                !lock && (
+                  <Button
+                    variant="contained"
+                    onClick={handleCreateDraft}
+                    disabled={creating}
+                    startIcon={creating ? <CircularProgress size={16} color="inherit" /> : null}
+                  >
+                    Create draft
+                  </Button>
+                )
+              }
+            />
+          </Card>
+        ) : (
+          <Card>
+            <CardContent>
+              <Stack spacing={2.5}>
+                <Box>
+                  <Typography variant="h6">
+                    {processedAt ? 'Processed schedule' : 'Draft schedule'}
                   </Typography>
-                ) : (
-                  <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap', mt: 1 }}>
-                    {selectedSlots.map((slot) => (
-                      <Chip key={String(slot._id)} label={slotShortLabel(slot)} variant="outlined" />
-                    ))}
-                  </Stack>
-                )}
-              </Box>
+                  <Typography variant="body2" sx={{ color: 'text.secondary', mt: 0.5 }}>
+                    {readOnly
+                      ? `The groups in the ${processedAt ? 'processed schedule' : 'draft'}.`
+                      : 'Pick the lecture, tutorial and lab group for each course. Full groups can’t be picked.'}
+                  </Typography>
+                </Box>
 
-              {saveButton && <Box>{saveButton}</Box>}
-            </Stack>
-          </CardContent>
-        </Card>
+                <Alert
+                  severity={allowance !== null && totalCreditHours > allowance ? 'warning' : 'info'}
+                >
+                  Selected credit hours: <strong>{totalCreditHours}</strong>
+                  {allowance !== null && <> of {allowance} allowed</>}
+                </Alert>
+
+                {groupedOptions.length === 0 ? (
+                  <Alert severity="warning">
+                    No published course groups are currently available for this student.
+                  </Alert>
+                ) : (
+                  groupedOptions.map(({ course, slots }) => (
+                    <Paper key={String(course?._id)} variant="outlined" sx={{ p: 2 }}>
+                      <Stack spacing={2}>
+                        <Box
+                          sx={{
+                            display: 'flex',
+                            flexWrap: 'wrap',
+                            alignItems: 'center',
+                            gap: 1,
+                          }}
+                        >
+                          <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
+                            {course?.code} · {course?.name}
+                          </Typography>
+                          <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+                            {course?.creditHours ?? '—'} credit hours
+                          </Typography>
+                          {mandatoryIds.has(String(course?._id)) && (
+                            <StatusChip status="PENDING" label="Mandatory" size="small" />
+                          )}
+                        </Box>
+
+                        {getComponentTypes(slots).map((componentType) => {
+                          const componentSlots = getSlotsForComponent(slots, componentType);
+                          const selectedSlot = selectedSlots.find(
+                            (slot) =>
+                              String(slot.course?._id) === String(course?._id) &&
+                              slot.type === componentType,
+                          );
+                          const labelId = `group-${course?._id}-${componentType}`;
+
+                          return (
+                            <FormControl key={labelId} fullWidth disabled={readOnly}>
+                              <InputLabel id={labelId}>{labelFor(componentType)}</InputLabel>
+                              <Select
+                                labelId={labelId}
+                                label={labelFor(componentType)}
+                                value={selectedSlot ? String(selectedSlot._id) : ''}
+                                onChange={(event) =>
+                                  handleComponentSlotChange(
+                                    course?._id,
+                                    componentType,
+                                    event.target.value,
+                                  )
+                                }
+                              >
+                                <MenuItem value="">
+                                  <em>Do not include</em>
+                                </MenuItem>
+                                {componentSlots.map((slot) => (
+                                  <MenuItem
+                                    key={String(slot._id)}
+                                    value={String(slot._id)}
+                                    // a full group can't be added, but one already chosen stays shown
+                                    disabled={isFull(slot) && slot._id !== selectedSlot?._id}
+                                    sx={{ whiteSpace: 'normal' }}
+                                  >
+                                    {slotOptionLabel(slot)}
+                                  </MenuItem>
+                                ))}
+                              </Select>
+                            </FormControl>
+                          );
+                        })}
+                      </Stack>
+                    </Paper>
+                  ))
+                )}
+
+                <Divider />
+
+                <Box>
+                  <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
+                    Selected groups
+                  </Typography>
+
+                  {selectedSlots.length === 0 ? (
+                    <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+                      No groups selected.
+                    </Typography>
+                  ) : (
+                    <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap', mt: 1 }}>
+                      {selectedSlots.map((slot) => (
+                        <Chip
+                          key={String(slot._id)}
+                          label={slotShortLabel(slot)}
+                          variant="outlined"
+                        />
+                      ))}
+                    </Stack>
+                  )}
+                </Box>
+
+                {saveButton && <Box>{saveButton}</Box>}
+              </Stack>
+            </CardContent>
+          </Card>
+        )}
 
         {selectedSlots.length > 0 && (
           <Box>
