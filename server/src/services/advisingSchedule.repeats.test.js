@@ -115,9 +115,15 @@ function setup(
     ),
   );
   t.mock.method(Slot, 'findOneAndUpdate', async () => ({}));
-  t.mock.method(StudentSchedule, 'findOne', async () => null);
+  // REQ-62/74: saving continues the open draft created beforehand
+  const draft = { _id: 'schedule', source: 'ADVISING', version: 1, items: [], processedAt: null };
+  t.mock.method(StudentSchedule, 'findOne', async () => draft);
   t.mock.method(StudentSchedule.db, 'transaction', async (callback) => callback({}));
-  t.mock.method(StudentSchedule, 'create', async ([input]) => [{ _id: 'schedule', ...input }]);
+  t.mock.method(StudentSchedule, 'findOneAndUpdate', async (_filter, update) => ({
+    ...draft,
+    ...update.$set,
+    version: draft.version + 1,
+  }));
   t.mock.method(SchedulingPreference, 'findOne', () => query(null));
 }
 
@@ -152,14 +158,17 @@ for (const [name, overrides] of [
 
 test('REQ-61 save accepts a complete CSEN 301 repeat with prerequisites and capacity', async (t) => {
   setup(t);
-  const result = await saveAdvisingSchedule('reem', viewer, { slotIds: slots.map((s) => s._id) });
+  const result = await saveAdvisingSchedule('reem', viewer, {
+    slotIds: slots.map((s) => s._id),
+    version: 1,
+  });
   assert.equal(result.totalCreditHours, course.creditHours);
   assert.equal(result.schedule.items.length, 1);
   assert.equal(result.schedule.items[0].course, course._id);
-  assert.equal(StudentSchedule.create.mock.callCount(), 1);
+  assert.equal(StudentSchedule.findOneAndUpdate.mock.callCount(), 1);
 });
 
-test('REQ-61 save rejects an otherwise valid selection omitting mandatory CSEN 301', async (t) => {
+test('REQ-74 save keeps a draft that does not include mandatory CSEN 301 yet', async (t) => {
   const otherCourse = { ...course, _id: 'other-course', code: 'OTHER', prerequisites: [] };
   const otherOffering = {
     ...offering,
@@ -169,12 +178,48 @@ test('REQ-61 save rejects an otherwise valid selection omitting mandatory CSEN 3
   };
   const selected = slots.map((s) => ({ ...s, course: otherCourse, offering: otherOffering }));
   setup(t, { selected, available: [offering, otherOffering] });
+  // missing mandatory courses are a validation issue for review (REQ-79/80), not a save blocker
+  const result = await saveAdvisingSchedule('reem', viewer, {
+    slotIds: selected.map((s) => s._id),
+    version: 1,
+  });
+  assert.equal(result.schedule.items[0].course, otherCourse._id);
+  assert.equal(StudentSchedule.findOneAndUpdate.mock.callCount(), 1);
+});
+
+test('REQ-74 save keeps an unfinished course with only some of its groups', async (t) => {
+  setup(t);
+  const result = await saveAdvisingSchedule('reem', viewer, {
+    slotIds: [slots[0]._id],
+    version: 1,
+  });
+  assert.deepEqual(result.schedule.items[0].slots, [slots[0]._id]);
+});
+
+test('REQ-74 save keeps an empty draft', async (t) => {
+  setup(t);
+  const result = await saveAdvisingSchedule('reem', viewer, { slotIds: [], version: 1 });
+  assert.deepEqual(result.schedule.items, []);
+  assert.equal(result.totalCreditHours, 0);
+});
+
+test('REQ-62/74 save needs a draft created first', async (t) => {
+  setup(t);
+  t.mock.method(StudentSchedule, 'findOne', async () => null);
   await assert.rejects(
-    saveAdvisingSchedule('reem', viewer, { slotIds: selected.map((s) => s._id) }),
-    (error) =>
-      error.status === 409 && error.message === 'CSEN 301 must be included in the advising schedule',
+    saveAdvisingSchedule('reem', viewer, { slotIds: [], version: 1 }),
+    (error) => error.status === 409 && /Create the draft schedule first/.test(error.message),
   );
-  assert.equal(StudentSchedule.create.mock.callCount(), 0);
+  assert.equal(StudentSchedule.findOneAndUpdate.mock.callCount(), 0);
+});
+
+test('REQ-74 save refuses an outdated version so one editor cannot overwrite another', async (t) => {
+  setup(t);
+  await assert.rejects(
+    saveAdvisingSchedule('reem', viewer, { slotIds: [], version: 7 }),
+    (error) => error.status === 409 && /updated by someone else/.test(error.message),
+  );
+  assert.equal(StudentSchedule.findOneAndUpdate.mock.callCount(), 0);
 });
 
 for (const [name, overrides, message] of [
@@ -185,17 +230,22 @@ for (const [name, overrides, message] of [
     { selected: slots.map((s) => ({ ...s, course: { ...course, creditHours: 31 } })) },
     /exceeding the allowed 30/,
   ],
-  ['incomplete components', { selected: slots.slice(0, 1) }, /tutorial meetings/],
+  [
+    'two groups of the same component',
+    { selected: [...slots, { ...slots[1], _id: 'second-tutorial', groupNumber: 4 }] },
+    /Choose one tutorial group/,
+  ],
 ]) {
   test(`REQ-61 save still rejects ${name}`, async (t) => {
     setup(t, overrides);
     await assert.rejects(
       saveAdvisingSchedule('reem', viewer, {
         slotIds: (overrides.selected ?? slots).map((s) => s._id),
+        version: 1,
       }),
       (error) => error.status === 409 && message.test(error.message),
     );
-    assert.equal(StudentSchedule.create.mock.callCount(), 0);
+    assert.equal(StudentSchedule.findOneAndUpdate.mock.callCount(), 0);
   });
 }
 
@@ -212,8 +262,9 @@ test('REQ-61 save derives retake eligibility from history even if a caller suppl
     saveAdvisingSchedule('reem', viewer, {
       slotIds: slots.map((s) => s._id),
       mandatoryCourseIds: [course._id],
+      version: 1,
     }),
     (error) => error.status === 409 && /not offered/.test(error.message),
   );
-  assert.equal(StudentSchedule.create.mock.callCount(), 0);
+  assert.equal(StudentSchedule.findOneAndUpdate.mock.callCount(), 0);
 });

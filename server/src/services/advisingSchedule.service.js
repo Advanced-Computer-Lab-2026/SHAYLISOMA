@@ -461,7 +461,10 @@ export async function createAdvisingDraft(studentId, viewer) {
   return getAdvisingSchedule(student._id, viewer);
 }
 
-// REQ-58
+// REQ-58, REQ-74: saves the draft as it is, even unfinished, so the advisor can continue later.
+// Anything *wrong* is still refused (clashes, full groups, prerequisites, credit hours, offerings);
+// anything *missing* (mandatory courses, a course's other components) is reported by the
+// validation and review steps (REQ-79/80) instead of blocking the save.
 export async function saveAdvisingSchedule(
   studentId,
   viewer,
@@ -477,10 +480,12 @@ export async function saveAdvisingSchedule(
     term: term._id,
   });
 
-  if (
-    existingSchedule &&
-    existingSchedule.source !== SCHEDULE_SOURCES.ADVISING
-  ) {
+  // REQ-62/74: saving continues an open draft; creating one is its own step
+  if (!existingSchedule) {
+    throw new AppError(409, 'Create the draft schedule first, then save your changes to it');
+  }
+
+  if (existingSchedule.source !== SCHEDULE_SOURCES.ADVISING) {
     throw new AppError(
       409,
       'The existing schedule is not an advising schedule',
@@ -497,10 +502,7 @@ export async function saveAdvisingSchedule(
   const lock = editLock(student, term, existingSchedule);
   if (lock) throw new AppError(409, lock);
 
-  if (
-    existingSchedule &&
-    input.version !== existingSchedule.version
-  ) {
+  if (input.version !== existingSchedule.version) {
     throw new AppError(
       409,
       'The advising schedule was updated by someone else. Reload it before saving again',
@@ -517,7 +519,8 @@ export async function saveAdvisingSchedule(
   );
   validateCapacity(slots, heldSlotIds);
 
-  validateScheduleSlots(slots, { term: term._id, complete: true });
+  // REQ-74: complete: false, a course may hold only some of its lecture/tutorial/lab groups
+  validateScheduleSlots(slots, { term: term._id, complete: false });
   validateAdvisingEligibility(student, slots, await mandatoryCourseIds(student._id));
 
   const selectedCourses = [
@@ -532,12 +535,6 @@ export async function saveAdvisingSchedule(
   await validatePrerequisites(
     student._id,
     selectedCourses,
-  );
-
-  await validateMandatoryCourses(
-    student._id,
-    selectedCourses,
-    term._id,
   );
 
   const totalCreditHours = validateCreditHours(
@@ -573,24 +570,6 @@ export async function saveAdvisingSchedule(
         { $inc: { assignedCount: -1 } },
         { session },
       );
-    }
-
-    if (!existingSchedule) {
-      const [created] = await StudentSchedule.create(
-        [
-          {
-            student: student._id,
-            term: term._id,
-            source: SCHEDULE_SOURCES.ADVISING,
-            template: null,
-            items,
-            version: 1,
-            processedAt: null,
-          },
-        ],
-        { session },
-      );
-      return created;
     }
 
     const updated = await StudentSchedule.findOneAndUpdate(

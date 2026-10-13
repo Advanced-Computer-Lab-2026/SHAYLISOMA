@@ -147,6 +147,29 @@ export default function AdvisingSchedulePage() {
     return [...pool.values()];
   }, [options, data?.schedule?.items]);
 
+  // REQ-74: what the server has saved, so the page knows when there is something new to save
+  const savedSlotIds = useMemo(
+    () =>
+      (data?.schedule?.items ?? []).flatMap((item) =>
+        (item.slots ?? []).map((slot) => String(slot._id ?? slot)),
+      ),
+    [data?.schedule?.items],
+  );
+  const hasUnsavedChanges = useMemo(() => {
+    const saved = new Set(savedSlotIds);
+    return (
+      selectedSlotIds.length !== saved.size || selectedSlotIds.some((slotId) => !saved.has(slotId))
+    );
+  }, [savedSlotIds, selectedSlotIds]);
+
+  // REQ-74: reloading or closing the tab would drop the unsaved picks, so the browser asks first
+  useEffect(() => {
+    if (!hasUnsavedChanges) return undefined;
+    const warn = (event) => event.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [hasUnsavedChanges]);
+
   const selectedSlots = useMemo(
     () => slotPool.filter((slot) => selectedSlotIds.includes(String(slot._id))),
     [slotPool, selectedSlotIds],
@@ -222,7 +245,7 @@ export default function AdvisingSchedulePage() {
       });
 
       setVersion(response.data?.schedule?.version);
-      toast.success('Advising schedule saved successfully');
+      toast.success('Draft saved. You can continue editing it later');
       // Reload so seat counts, the saved groups and the lock state match the server
       await loadPage();
     } catch (requestError) {
@@ -259,10 +282,19 @@ export default function AdvisingSchedulePage() {
     { label: 'Advising schedule' },
   ];
 
+  // REQ-74: an unfinished draft can be saved; the button wakes up once something changed
   const saveButton = hasDraft && !readOnly && !loading && !error && (
-    <Button variant="contained" onClick={handleSave} disabled={saving}>
-      {saving ? <CircularProgress size={22} color="inherit" /> : 'Save draft schedule'}
-    </Button>
+    <>
+      {hasUnsavedChanges && <StatusChip status="PENDING" label="Unsaved changes" size="small" />}
+      <Button
+        variant="contained"
+        onClick={handleSave}
+        disabled={saving || !hasUnsavedChanges}
+        startIcon={saving ? <CircularProgress size={16} color="inherit" /> : null}
+      >
+        Save draft
+      </Button>
+    </>
   );
 
   if (loading) {
@@ -418,7 +450,7 @@ export default function AdvisingSchedulePage() {
                   <Typography variant="body2" sx={{ color: 'text.secondary', mt: 0.5 }}>
                     {readOnly
                       ? `The groups in the ${processedAt ? 'processed schedule' : 'draft'}.`
-                      : 'Pick the lecture, tutorial and lab group for each course. Full groups can’t be picked.'}
+                      : 'Pick the lecture, tutorial and lab group for each course. Full groups can’t be picked. You can save an unfinished draft and continue later.'}
                   </Typography>
                 </Box>
 
@@ -527,7 +559,11 @@ export default function AdvisingSchedulePage() {
                   )}
                 </Box>
 
-                {saveButton && <Box>{saveButton}</Box>}
+                {saveButton && (
+                  <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+                    {saveButton}
+                  </Stack>
+                )}
               </Stack>
             </CardContent>
           </Card>
