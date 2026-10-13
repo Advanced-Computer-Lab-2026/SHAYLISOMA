@@ -5,7 +5,10 @@ import {
   getAdvisingScheduleOptions,
   saveAdvisingSchedule,
 } from '../services/advisingSchedule.service.js';
-import { getEligibleCourses } from '../services/advisingEligibility.service.js';
+import {
+  getAdvisingSummary,
+  getEligibleCourses,
+} from '../services/advisingEligibility.service.js';
 
 export async function get(req, res) {
   res.json({
@@ -49,4 +52,9 @@ export async function create(req, res) {
 // REQ-70
 export async function eligibleCourses(req, res) {
   res.json({ data: await getEligibleCourses(req.valid.params.id, req.user) });
+}
+
+// REQ-59
+export async function summary(req, res) {
+  res.json({ data: await getAdvisingSummary(req.valid.params.id, req.user) });
 }

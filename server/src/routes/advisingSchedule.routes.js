@@ -11,6 +11,17 @@ import {
 } from '../validators/advisingSchedule.validators.js';
 const router = Router();
 
+// REQ-59: read-only advising summary. Registered BEFORE the router-wide check below, because the
+// Administrator may view it too (the draft routes stay Advisor / Coordinator only).
+router.get(
+  '/:id/summary',
+  requireAuth,
+  requireRole(ROLES.ADVISOR, ROLES.COORDINATOR, ROLES.ADMIN),
+  requireAdvisingMember,
+  validate(advisingScheduleStudentParams, 'params'),
+  controller.summary,
+);
+
 router.use(
   requireAuth,
   requireRole(ROLES.ADVISOR, ROLES.COORDINATOR),

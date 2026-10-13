@@ -13,6 +13,7 @@ import { formatDateTime } from '../../../utils/format';
 import { advisorStudentsApi } from '../api';
 import { getStudentSchedulingPreferences } from '../../preferences/api.js';
 import { preferenceLabel } from '../../preferences/preferenceLabels.js';
+import AdvisingSummaryCard from '../../schedules/components/advising/AdvisingSummaryCard.jsx';
 
 // REQ-53: the advising details of a student opened from the list. Read only.
 export default function AdvisorStudentDetailsPage() {
@@ -127,6 +128,8 @@ export default function AdvisorStudentDetailsPage() {
               { label: 'Last update', value: formatDateTime(profile?.workflowUpdatedAt) },
             ]}
           />
+          {/* REQ-59 */}
+          <AdvisingSummaryCard studentId={id} />
           <DetailsCard
             title="Scheduling preferences"
             columns={2}
