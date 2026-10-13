@@ -233,6 +233,19 @@ export function bachelorEligibility(major, curriculum, results) {
   };
 }
 
+/** REQ-59/60: bachelor-project eligibility from the student's whole history and curriculum. */
+export async function getBachelorEligibility(student) {
+  const major = student.studentProfile.major;
+  const [results, curriculum] = await Promise.all([
+    CourseResult.find({ student: student._id })
+      .populate('course', 'code')
+      .select('course status')
+      .lean(),
+    Course.find({ majors: major }).select('code name type recommendedSemester').lean(),
+  ]);
+  return bachelorEligibility(major, curriculum, results);
+}
+
 const SUMMARY_FIELDS = [
   'fullName',
   'email',
@@ -271,14 +284,6 @@ export async function getAdvisingSummary(studentId, viewer) {
   if (!student) throw new AppError(404, 'Advising student not found');
 
   const profile = student.studentProfile;
-  const [results, curriculum] = await Promise.all([
-    CourseResult.find({ student: student._id })
-      .populate('course', 'code')
-      .select('course status')
-      .lean(),
-    Course.find({ majors: profile.major }).select('code name type recommendedSemester').lean(),
-  ]);
-
   // REQ-59: probation students get 25% fewer hours (rounded up) and can't receive an increase
   const isOnProbation = profile.academicStanding === ACADEMIC_STANDING.PROBATION;
   const band = CREDIT_HOUR_ALLOWANCE.find(
@@ -314,6 +319,6 @@ export async function getAdvisingSummary(studentId, viewer) {
       blockingStep: profile.blockingStep ?? null,
       updatedAt: profile.workflowUpdatedAt ?? null,
     },
-    bachelorProject: bachelorEligibility(profile.major, curriculum, results),
+    bachelorProject: await getBachelorEligibility(student),
   };
 }

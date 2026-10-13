@@ -26,6 +26,8 @@ import WeeklySchedule from '../components/WeeklySchedule.jsx';
 import MandatoryCoursesCard from '../components/advising/MandatoryCoursesCard.jsx';
 import EligibleCoursesCard from '../components/advising/EligibleCoursesCard.jsx';
 import CreditHoursSummary from '../components/advising/CreditHoursSummary.jsx';
+import BachelorProjectCard from '../components/advising/BachelorProjectCard.jsx';
+import { BACHELOR_LIMITS, companionCounts } from '../components/advising/bachelorLimits.js';
 import {
   componentOrder,
   isFull,
@@ -38,7 +40,7 @@ import ErrorState from '../../../components/common/ErrorState.jsx';
 import LoadingState from '../../../components/common/LoadingState.jsx';
 import StatusChip from '../../../components/common/StatusChip.jsx';
 import PageLayout from '../../../components/layout/PageLayout.jsx';
-import { ROLES } from '../../../constants/enums.js';
+import { COURSE_TYPES, ROLES } from '../../../constants/enums.js';
 import { labelFor } from '../../../constants/labels.js';
 import { useAuth } from '../../../hooks/useAuth.js';
 import { useToast } from '../../../hooks/useToast.js';
@@ -72,6 +74,9 @@ export default function AdvisingSchedulePage() {
   const [selectedSlotIds, setSelectedSlotIds] = useState([]);
   // REQ-63: the mandatory courses ticked for the draft (they may not have groups yet)
   const [includedMandatoryIds, setIncludedMandatoryIds] = useState([]);
+  // REQ-60: '' (no project), 'WINTER' or 'SPRING', and the student's eligibility (REQ-59)
+  const [bachelorSeason, setBachelorSeason] = useState('');
+  const [bachelorEligibility, setBachelorEligibility] = useState(null);
   const [version, setVersion] = useState(undefined);
 
   // Each load gets a ticket; answers for an older load (another student, or a reload that was
@@ -83,9 +88,10 @@ export default function AdvisingSchedulePage() {
     setLoading(true);
     setError(null);
     try {
-      const [scheduleResponse, optionsResponse] = await Promise.all([
+      const [scheduleResponse, optionsResponse, summaryResponse] = await Promise.all([
         schedulesApi.advising(id),
         schedulesApi.advisingOptions(id),
+        schedulesApi.advisingSummary(id),
       ]);
       if (ticket !== latestLoad.current) return;
 
@@ -107,6 +113,8 @@ export default function AdvisingSchedulePage() {
           .filter((courseId) => mandatoryOnLoad.has(courseId)),
       );
       setVersion(scheduleResponse.data?.schedule?.version);
+      setBachelorEligibility(summaryResponse.data?.bachelorProject ?? null);
+      setBachelorSeason(scheduleResponse.data?.schedule?.bachelorProject?.season ?? '');
     } catch (requestError) {
       // the http client rejects with an ApiError whose message is the server's reason
       if (ticket === latestLoad.current) setError(requestError);
@@ -180,8 +188,21 @@ export default function AdvisingSchedulePage() {
     const savedMandatory = savedCourseIds.filter((courseId) =>
       mandatoryCourses.some((entry) => String(entry.course?._id) === courseId),
     );
-    return differs(selectedSlotIds, savedSlotIds) || differs(includedMandatoryIds, savedMandatory);
-  }, [savedSlotIds, selectedSlotIds, savedCourseIds, includedMandatoryIds, mandatoryCourses]);
+    const savedSeason = data?.schedule?.bachelorProject?.season ?? '';
+    return (
+      differs(selectedSlotIds, savedSlotIds) ||
+      differs(includedMandatoryIds, savedMandatory) ||
+      bachelorSeason !== savedSeason // REQ-60
+    );
+  }, [
+    savedSlotIds,
+    selectedSlotIds,
+    savedCourseIds,
+    includedMandatoryIds,
+    mandatoryCourses,
+    bachelorSeason,
+    data?.schedule?.bachelorProject,
+  ]);
 
   // REQ-74: reloading or closing the tab would drop the unsaved picks, so the browser asks first
   useEffect(() => {
@@ -240,6 +261,15 @@ export default function AdvisingSchedulePage() {
       : hourLimit !== null && mandatoryHours >= hourLimit
         ? `Mandatory courses use all ${hourLimit} allowed credit hours. Other courses need approved extra hours.`
         : null;
+
+  // REQ-60: with the project, at most 4 courses (2 core, 2 humanities)
+  const bachelorCounts = companionCounts([...selectedCourses.values()]);
+  const bachelorFull = (course) =>
+    Boolean(bachelorSeason) &&
+    (bachelorCounts.total >= BACHELOR_LIMITS.total ||
+      (course?.type === COURSE_TYPES.HUMA
+        ? bachelorCounts.humanities >= BACHELOR_LIMITS.humanities
+        : bachelorCounts.core >= BACHELOR_LIMITS.core));
 
   function handleMandatoryToggle(courseId, include) {
     setIncludedMandatoryIds((current) =>
@@ -306,6 +336,7 @@ export default function AdvisingSchedulePage() {
       const response = await schedulesApi.saveAdvising(id, {
         slotIds: selectedSlotIds,
         courseIds: includedMandatoryIds,
+        bachelorProject: bachelorSeason ? { season: bachelorSeason } : null, // REQ-60
         ...(version !== undefined ? { version } : {}),
       });
 
@@ -442,6 +473,17 @@ export default function AdvisingSchedulePage() {
 
         {/* REQ-70: what else this student may take; "In draft" follows the picks live */}
         <EligibleCoursesCard studentId={id} draftCourseIds={selectedCourses} />
+
+        {hasDraft && (
+          // REQ-60
+          <BachelorProjectCard
+            eligibility={bachelorEligibility}
+            season={bachelorSeason}
+            onChange={setBachelorSeason}
+            counts={bachelorCounts}
+            readOnly={readOnly}
+          />
+        )}
 
         <Card>
           <CardContent>
@@ -590,10 +632,13 @@ export default function AdvisingSchedulePage() {
                         {getComponentTypes(slots).map((componentType) => {
                           const componentSlots = getSlotsForComponent(slots, componentType);
                           // REQ-63: a course already in the draft stays editable (or removable)
+                          const inDraft = selectedCourses.has(String(course?._id));
                           const locked =
-                            Boolean(otherCoursesLock) &&
-                            !mandatoryIds.has(String(course?._id)) &&
-                            !selectedCourses.has(String(course?._id));
+                            (Boolean(otherCoursesLock) &&
+                              !mandatoryIds.has(String(course?._id)) &&
+                              !inDraft) ||
+                            // REQ-60: no new course past the project's limits
+                            (!inDraft && bachelorFull(course));
                           const selectedSlot = selectedSlots.find(
                             (slot) =>
                               String(slot.course?._id) === String(course?._id) &&

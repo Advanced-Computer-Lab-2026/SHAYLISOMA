@@ -7,6 +7,7 @@ import { CourseResult } from '../models/CourseResult.js';
 import { CourseOffering } from '../models/CourseOffering.js';
 import { Slot } from '../models/Slot.js';
 import { StudentSchedule } from '../models/StudentSchedule.js';
+import { Course } from '../models/Course.js';
 import { SchedulingPreference } from '../models/SchedulingPreference.js';
 import { COURSES } from '../seed/data/courses.js';
 import { planWinterOfferings } from '../seed/data/offerings.js';
@@ -403,4 +404,167 @@ test('REQ-61 save derives retake eligibility from history even if a caller suppl
     (error) => error.status === 409 && /not offered/.test(error.message),
   );
   assert.equal(StudentSchedule.findOneAndUpdate.mock.callCount(), 0);
+});
+
+// --- REQ-60: the bachelor project in the draft ---
+const english = ['SM 101', 'AS 102', 'CPS 402', 'RPW 401'].map((code) => ({
+  _id: `en-${code}`,
+  code,
+  name: code,
+  type: 'CORE',
+  recommendedSemester: 1,
+}));
+const passedEnglish = english.map((c) => ({
+  student: 'reem',
+  status: 'PASSED',
+  course: c,
+  academicYear: '2023/2024',
+  period: 'WINTER',
+}));
+const failedOnce = (c) => ({
+  student: 'reem',
+  status: 'FAILED',
+  course: c,
+  academicYear: '2025/2026',
+  period: 'SPRING',
+});
+// Eligible: the English courses are complete and the only semester 1–6 course is the failed CSEN 301
+function eligibleSetup(t, overrides = {}) {
+  setup(t, { history: [...passedEnglish, failedOnce(course)], ...overrides });
+  t.mock.method(Course, 'find', () => query([...english, course]));
+}
+
+test('REQ-60 adds the bachelor project for an eligible student with the chosen season', async (t) => {
+  eligibleSetup(t);
+  const result = await saveAdvisingSchedule('reem', viewer, {
+    slotIds: [],
+    courseIds: [course._id],
+    bachelorProject: { season: 'SPRING' },
+    version: 1,
+  });
+  assert.equal(result.schedule.bachelorProject.season, 'SPRING');
+  assert.ok(result.schedule.bachelorProject.addedAt instanceof Date);
+});
+
+test('REQ-60 refuses the bachelor project for a student who is not eligible', async (t) => {
+  // RPW 401 was never passed: English must be complete
+  setup(t, { history: [...passedEnglish.slice(0, 3), failedOnce(course)] });
+  t.mock.method(Course, 'find', () => query([...english, course]));
+  await assert.rejects(
+    saveAdvisingSchedule('reem', viewer, {
+      slotIds: [],
+      courseIds: [course._id],
+      bachelorProject: { season: 'WINTER' },
+      version: 1,
+    }),
+    (error) =>
+      error.status === 409 &&
+      /not eligible for the bachelor project\. English courses not complete: RPW 401/.test(
+        error.message,
+      ),
+  );
+  assert.equal(StudentSchedule.findOneAndUpdate.mock.callCount(), 0);
+});
+
+// Three failed courses of one type, all offered: ticking them all goes past a limit
+function threeOf(type) {
+  const courses = [1, 2, 3].map((n) => ({
+    ...course,
+    _id: `${type}-${n}`,
+    code: `${type === 'HUMA' ? 'DE' : 'CSEN'} ${300 + n}`,
+    type,
+    prerequisites: [],
+  }));
+  return {
+    courses,
+    history: [...passedEnglish, ...courses.map(failedOnce)],
+    available: courses.map((c) => ({ ...offering, _id: `offering-${c._id}`, course: c._id })),
+  };
+}
+
+for (const [type, message] of [
+  ['CORE', /at most 2 core courses are allowed \(CSEN 301, CSEN 302, CSEN 303\)/],
+  ['HUMA', /at most 2 humanities courses are allowed \(DE 301, DE 302, DE 303\)/],
+]) {
+  test(`REQ-60 with the project, a third ${type === 'HUMA' ? 'humanities' : 'core'} course is refused`, async (t) => {
+    const { courses, history, available } = threeOf(type);
+    // eligible only through English here; the three failed courses are not in the curriculum
+    setup(t, { history, available });
+    t.mock.method(Course, 'find', () => query(english));
+    await assert.rejects(
+      saveAdvisingSchedule('reem', viewer, {
+        slotIds: [],
+        courseIds: courses.map((c) => c._id),
+        bachelorProject: { season: 'WINTER' },
+        version: 1,
+      }),
+      (error) => error.status === 409 && message.test(error.message),
+    );
+  });
+}
+
+test('REQ-60 two core and two humanities courses fit with the project', async (t) => {
+  const core = threeOf('CORE');
+  const humanities = threeOf('HUMA');
+  setup(t, {
+    history: [
+      ...passedEnglish,
+      ...core.courses.slice(0, 2).map(failedOnce),
+      ...humanities.courses.slice(0, 2).map(failedOnce),
+    ],
+    available: [...core.available, ...humanities.available],
+  });
+  t.mock.method(Course, 'find', () => query(english));
+  const result = await saveAdvisingSchedule('reem', viewer, {
+    slotIds: [],
+    courseIds: [...core.courses.slice(0, 2), ...humanities.courses.slice(0, 2)].map((c) => c._id),
+    bachelorProject: { season: 'WINTER' },
+    version: 1,
+  });
+  assert.equal(result.schedule.items.length, 4);
+  assert.equal(result.schedule.bachelorProject.season, 'WINTER');
+});
+
+const savedProject = { season: 'WINTER', addedBy: 'mona', addedAt: new Date('2026-10-10') };
+const withSavedProject = (t) =>
+  t.mock.method(StudentSchedule, 'findOne', async () => ({
+    _id: 'schedule',
+    source: 'ADVISING',
+    version: 1,
+    items: [],
+    processedAt: null,
+    bachelorProject: savedProject,
+  }));
+
+test('REQ-60 a saved project is kept when the save does not mention it, without re-checking', async (t) => {
+  setup(t); // Reem is not eligible here, but the saved choice is only re-checked when changed
+  withSavedProject(t);
+  const result = await saveAdvisingSchedule('reem', viewer, {
+    slotIds: [],
+    courseIds: [course._id],
+    version: 1,
+  });
+  assert.deepEqual(result.schedule.bachelorProject, savedProject);
+});
+
+test('REQ-60 null removes the project', async (t) => {
+  setup(t);
+  withSavedProject(t);
+  const result = await saveAdvisingSchedule('reem', viewer, {
+    slotIds: [],
+    courseIds: [course._id],
+    bachelorProject: null,
+    version: 1,
+  });
+  assert.equal(result.schedule.bachelorProject, null);
+});
+
+test('REQ-60 the project is taken in Winter or Spring only', () => {
+  const parse = (bachelorProject) =>
+    advisingScheduleBody.safeParse({ slotIds: [], version: 1, bachelorProject }).success;
+  assert.equal(parse({ season: 'WINTER' }), true);
+  assert.equal(parse({ season: 'SPRING' }), true);
+  assert.equal(parse(null), true);
+  assert.equal(parse({ season: 'SUMMER' }), false);
+  assert.equal(parse({ season: 'WINTER', addedBy: 'someone' }), false);
 });

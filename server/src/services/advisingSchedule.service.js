@@ -8,6 +8,7 @@ import { StudentSchedule } from '../models/StudentSchedule.js';
 import {
   ACADEMIC_STANDING,
   ADVISING_WORKFLOW_STATUSES,
+  COURSE_TYPES,
   RESULT_STATUSES,
   ROLES,
   SCHEDULE_SOURCES,
@@ -19,6 +20,8 @@ import { scheduleItems, validateScheduleSlots } from './scheduleValidation.js';
 import { mandatoryCandidates } from './transcript.service.js';
 import { markAdvisingDraftSaved } from './workflow.service.js';
 import { CourseOffering } from '../models/CourseOffering.js';
+// Used inside functions only, so the two services may import each other
+import { getBachelorEligibility } from './advisingEligibility.service.js';
 
 const S = ADVISING_WORKFLOW_STATUSES;
 // The advisor builds or reworks the draft only in these statuses (REQ-6, REQ-58)
@@ -102,7 +105,7 @@ async function getSelectedSlots(slotIds, termId) {
 })
     .populate(
       'course',
-      'code name creditHours lectureHours tutorialHours labHours prerequisites',
+      'code name type creditHours lectureHours tutorialHours labHours prerequisites',
     )
     .populate(
       'offering',
@@ -176,7 +179,7 @@ async function mandatoryCourseIds(studentId) {
 // advisor needs to find them (the latest attempt of each course not passed since).
 async function mandatoryCourseResults(studentId) {
   const results = await CourseResult.find({ student: studentId })
-    .populate('course', 'code name creditHours prerequisites')
+    .populate('course', 'code name type creditHours prerequisites')
     .select('course status academicYear period grade')
     .lean();
   return mandatoryCandidates(results);
@@ -369,6 +372,40 @@ function validateCreditHours(student, courses, mandatoryIds = new Set(), extra =
   return summary;
 }
 
+// REQ-60: "up to four courses with the project: at most two core courses and two humanities"
+export const BACHELOR_COMPANION_LIMITS = Object.freeze({ total: 4, core: 2, humanities: 2 });
+
+/**
+ * REQ-60: with the bachelor project the draft may hold at most four courses, at most two of them
+ * humanities (German, Seminar, Introduction to Management, Project Management: catalogue type
+ * Humanities) and at most two others. Electives are not humanities, so they count with the core
+ * courses. These courses are extra hours (REQ-83–92), which that flow approves and charges.
+ */
+function validateBachelorCompanions(courses) {
+  const { total, core, humanities } = BACHELOR_COMPANION_LIMITS;
+  const humanitiesCourses = courses.filter((course) => course.type === COURSE_TYPES.HUMA);
+  const coreCourses = courses.filter((course) => course.type !== COURSE_TYPES.HUMA);
+  const codes = (list) => list.map((course) => course.code).join(', ');
+  if (courses.length > total) {
+    throw new AppError(
+      409,
+      `With the bachelor project a student takes at most ${total} courses; this draft has ${courses.length}. Remove some first`,
+    );
+  }
+  if (coreCourses.length > core) {
+    throw new AppError(
+      409,
+      `With the bachelor project at most ${core} core courses are allowed (${codes(coreCourses)})`,
+    );
+  }
+  if (humanitiesCourses.length > humanities) {
+    throw new AppError(
+      409,
+      `With the bachelor project at most ${humanities} humanities courses are allowed (${codes(humanitiesCourses)})`,
+    );
+  }
+}
+
 function serializeSchedule(schedule) {
   if (!schedule) return null;
 
@@ -381,6 +418,7 @@ function serializeSchedule(schedule) {
     items: schedule.items,
     version: schedule.version,
     processedAt: schedule.processedAt,
+    bachelorProject: schedule.bachelorProject ?? null, // REQ-60
     createdAt: schedule.createdAt,
     updatedAt: schedule.updatedAt,
   };
@@ -425,7 +463,7 @@ export async function getAdvisingScheduleOptions(studentId, viewer) {
   })
     .populate(
       'course',
-      'code name creditHours lectureHours tutorialHours labHours prerequisites',
+      'code name type creditHours lectureHours tutorialHours labHours prerequisites',
     )
     .populate(
       'offering',
@@ -476,7 +514,7 @@ export async function getAdvisingSchedule(studentId, viewer) {
   })
     .populate(
       'items.course',
-      'code name creditHours lectureHours tutorialHours labHours prerequisites',
+      'code name type creditHours lectureHours tutorialHours labHours prerequisites',
     )
     .populate({
       path: 'items.slots',
@@ -650,6 +688,33 @@ export async function saveAdvisingSchedule(
     selectedCourses,
   );
 
+  // REQ-60: undefined keeps the saved choice, null removes the project, { season } adds or
+  // changes it. Eligibility is re-checked on the server whenever it is added or changed.
+  const savedProject = existingSchedule.bachelorProject ?? null;
+  let bachelorProject = savedProject
+    ? {
+        season: savedProject.season,
+        addedBy: savedProject.addedBy,
+        addedAt: savedProject.addedAt,
+      }
+    : null;
+  if (input.bachelorProject === null) bachelorProject = null;
+  else if (input.bachelorProject && input.bachelorProject.season !== savedProject?.season) {
+    const eligibility = await getBachelorEligibility(student);
+    if (!eligibility.isEligible) {
+      throw new AppError(
+        409,
+        `This student is not eligible for the bachelor project. ${eligibility.explanation}`,
+      );
+    }
+    bachelorProject = {
+      season: input.bachelorProject.season,
+      addedBy: viewer._id,
+      addedAt: new Date(),
+    };
+  }
+  if (bachelorProject) validateBachelorCompanions(selectedCourses);
+
   const creditHours = validateCreditHours(
     student,
     selectedCourses,
@@ -700,6 +765,7 @@ export async function saveAdvisingSchedule(
       {
         $set: {
           items,
+          bachelorProject,
           source: SCHEDULE_SOURCES.ADVISING,
           template: null,
           processedAt: null,
