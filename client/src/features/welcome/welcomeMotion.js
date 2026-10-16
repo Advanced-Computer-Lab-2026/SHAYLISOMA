@@ -24,9 +24,9 @@ export const grow = keyframes`
   to { transform: scaleX(1); }
 `;
 export const pulse = keyframes`
-  0% { box-shadow: 0 0 0 0 rgba(10,132,255,.45); }
-  70% { box-shadow: 0 0 0 12px rgba(10,132,255,0); }
-  100% { box-shadow: 0 0 0 0 rgba(10,132,255,0); }
+  0% { box-shadow: 0 0 0 0 rgba(34,160,90,.45); }
+  70% { box-shadow: 0 0 0 12px rgba(34,160,90,0); }
+  100% { box-shadow: 0 0 0 0 rgba(34,160,90,0); }
 `;
 
 const ARRIVE = 'cubic-bezier(.2,.8,.2,1)';

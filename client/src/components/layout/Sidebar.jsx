@@ -13,7 +13,7 @@ const isActivePath = (pathname, path) =>
   path === '/' ? pathname === '/' : pathname === path || pathname.startsWith(`${path}/`);
 
 /**
- * The glass side rail: brand, one row per page the role can open (the active row's white pill
+ * The side rail: brand, one row per page the role can open (the active row's iris pill
  * slides between rows), the live unread badge on Notifications, then the user and Log out.
  * Rendered inside a glass card on desktop and inside the drawer on phones.
  */
@@ -51,16 +51,17 @@ export default function Sidebar({ onNavigate }) {
               gap: 1.25,
               height: 36,
               px: 1.25,
-              borderRadius: '10px',
+              borderRadius: '9999px',
               textDecoration: 'none',
               fontSize: 14,
               fontWeight: active ? 600 : 400,
-              color: active ? 'accent.600' : 'grey.700',
+              letterSpacing: '-0.01em',
+              color: active ? 'accent.700' : 'grey.700',
               transition: 'background-color 150ms, color 150ms',
               '&:hover': {
-                bgcolor: active ? undefined : 'rgba(255,255,255,.6)',
+                bgcolor: active ? undefined : 'grey.50',
                 textDecoration: 'none',
-                color: active ? 'accent.600' : 'grey.900',
+                color: active ? 'accent.700' : 'grey.900',
               },
               '&:active .nav-icon': { transform: 'scale(0.9)' },
             }}
@@ -73,9 +74,8 @@ export default function Sidebar({ onNavigate }) {
                 sx={{
                   position: 'absolute',
                   inset: 0,
-                  borderRadius: '10px',
-                  bgcolor: 'rgba(255,255,255,.95)',
-                  boxShadow: '0 1px 4px rgba(0,0,0,.06)',
+                  borderRadius: '9999px',
+                  bgcolor: 'rgba(86,131,218,.11)',
                 }}
               />
             )}
@@ -103,7 +103,7 @@ export default function Sidebar({ onNavigate }) {
                     px: '5px',
                     boxSizing: 'border-box',
                     borderRadius: '9px',
-                    bgcolor: 'accent.500',
+                    bgcolor: 'accent.600',
                     color: '#FFFFFF',
                     fontSize: 11,
                     fontWeight: 600,

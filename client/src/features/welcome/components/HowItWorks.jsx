@@ -165,11 +165,9 @@ export default function HowItWorks({ narrow }) {
       component="section"
       id="how"
       sx={{
-        maxWidth: 1120,
-        mx: 'auto',
-        px: 2,
-        pt: 1, // shown in the Welcome dialog, under its title
-        pb: 4,
+        // Sits inside a Welcome band, which gives it the heading and the page margins
+        px: 0,
+        py: 0,
         display: 'flex',
         flexDirection: 'column',
         gap: '28px',
@@ -185,19 +183,6 @@ export default function HowItWorks({ narrow }) {
           textAlign: 'center',
         }}
       >
-        {/* No "How it works" eyebrow: the Welcome dialog's title already says it */}
-        <Typography
-          component="h2"
-          sx={{
-            m: 0,
-            fontSize: 'clamp(32px, 4.5vw, 48px)',
-            fontWeight: 600,
-            letterSpacing: '-0.04em',
-            lineHeight: 1.05,
-          }}
-        >
-          Four steps to a confirmed schedule
-        </Typography>
         <Typography sx={{ m: 0, color: palette.ink[600], fontSize: 15, maxWidth: 560 }}>
           How it works depends on your student type. Not sure which you are? Answer two questions.
         </Typography>

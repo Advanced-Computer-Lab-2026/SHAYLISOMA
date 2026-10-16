@@ -1,113 +1,85 @@
 import Box from '@mui/material/Box';
 import { keyframes } from '@emotion/react';
+import { dotGrid, gradient } from '../../theme/tokens';
 
-// Slow drifting colour blobs behind every glass surface (AGENTS.md §7.5: one of the few
-// infinite animations). The static colour field itself is the body background (theme.js).
-const drift1 = keyframes`
-  0%, 100% { transform: translate(0, 0) scale(1); }
-  33% { transform: translate(12vw, 8vh) scale(1.15); }
-  66% { transform: translate(-6vw, 14vh) scale(0.9); }
+// The beam breathes very slowly (AGENTS.md §7.5: one of the few infinite animations)
+const breathe = keyframes`
+  0%, 100% { opacity: .85; transform: translateX(-50%) scaleX(1); }
+  50% { opacity: 1; transform: translateX(-50%) scaleX(1.08); }
 `;
-const drift2 = keyframes`
-  0%, 100% { transform: translate(0, 0) scale(1); }
-  50% { transform: translate(-14vw, -10vh) scale(1.2); }
-`;
-const drift3 = keyframes`
-  0%, 100% { transform: translate(0, 0) rotate(0deg); }
-  50% { transform: translate(8vw, -12vh) rotate(40deg); }
-`;
-
-const BLOBS = [
-  {
-    size: 560,
-    color: '80,140,255',
-    alpha: 0.42,
-    pos: { left: '10%', top: '-12%' },
-    anim: drift1,
-    secs: 26,
-  },
-  {
-    size: 520,
-    color: '180,110,255',
-    alpha: 0.36,
-    pos: { right: '-6%', top: '22%' },
-    anim: drift2,
-    secs: 30,
-  },
-  {
-    size: 520,
-    color: '40,200,180',
-    alpha: 0.32,
-    pos: { left: '36%', bottom: '-18%' },
-    anim: drift3,
-    secs: 34,
-  },
-  {
-    size: 380,
-    color: '255,160,100',
-    alpha: 0.28,
-    pos: { left: '-6%', bottom: '6%' },
-    anim: drift2,
-    secs: 28,
-    reverse: true,
-  },
-];
-
-// The login page: three softer blobs
-const LOGIN_BLOBS = [
-  {
-    size: 420,
-    color: '80,140,255',
-    alpha: 0.45,
-    pos: { left: '8%', top: '6%' },
-    anim: drift1,
-    secs: 24,
-  },
-  {
-    size: 380,
-    color: '180,110,255',
-    alpha: 0.38,
-    pos: { right: '6%', top: '30%' },
-    anim: drift2,
-    secs: 28,
-  },
-  {
-    size: 360,
-    color: '40,200,180',
-    alpha: 0.32,
-    pos: { left: '42%', bottom: '-6%' },
-    anim: drift3,
-    secs: 32,
-  },
-];
 
 /**
  * Fixed, behind everything (z-index 0). Put page content in a sibling with z-index 1.
- * `variant`: "app" (four blobs) or "login" (three).
+ * `variant`: "app" (a calm dot grid with a faint iris/ember haze) or "login" (the aurora beam).
+ * The file keeps its old name so existing imports still work.
  */
 export default function GlassBackdrop({ variant = 'app' }) {
-  const blobs = variant === 'login' ? LOGIN_BLOBS : BLOBS;
   return (
     <Box
       aria-hidden
       sx={{ position: 'fixed', inset: 0, zIndex: 0, overflow: 'hidden', pointerEvents: 'none' }}
     >
-      {blobs.map((blob) => (
-        <Box
-          key={blob.color}
-          sx={{
-            position: 'absolute',
-            ...blob.pos,
-            width: blob.size,
-            height: blob.size,
-            borderRadius: '50%',
-            background: `radial-gradient(circle, rgba(${blob.color},${blob.alpha}), rgba(${blob.color},0) 70%)`,
-            animation: `${blob.anim} ${blob.secs}s ease-in-out infinite${blob.reverse ? ' reverse' : ''}`,
-            willChange: 'transform',
-            '@media (prefers-reduced-motion: reduce)': { animation: 'none' },
-          }}
-        />
-      ))}
+      {/* Huly's texture: a faint dot grid, fading out from the top */}
+      <Box
+        sx={{
+          position: 'absolute',
+          inset: 0,
+          ...dotGrid,
+          maskImage:
+            variant === 'login'
+              ? 'radial-gradient(60% 70% at 50% 40%, #000 0%, transparent 75%)'
+              : 'radial-gradient(70% 60% at 85% 0%, #000 0%, transparent 70%)',
+          WebkitMaskImage:
+            variant === 'login'
+              ? 'radial-gradient(60% 70% at 50% 40%, #000 0%, transparent 75%)'
+              : 'radial-gradient(70% 60% at 85% 0%, #000 0%, transparent 70%)',
+        }}
+      />
+      {variant === 'login' && (
+        <>
+          {/* The aurora: a narrow iris→ember beam with a warm sunburst at its foot */}
+          <Box
+            sx={{
+              position: 'absolute',
+              left: '50%',
+              top: '-10%',
+              width: { xs: 90, md: 140 },
+              height: '78%',
+              background: gradient.aurora,
+              filter: 'blur(28px)',
+              borderRadius: '50%',
+              animation: `${breathe} 9s ease-in-out infinite`,
+              '@media (prefers-reduced-motion: reduce)': { animation: 'none' },
+            }}
+          />
+          <Box
+            sx={{
+              position: 'absolute',
+              left: '50%',
+              top: '-10%',
+              width: 3,
+              height: '74%',
+              transform: 'translateX(-50%)',
+              background:
+                'linear-gradient(180deg, rgba(86,131,218,0), rgba(86,131,218,.9) 35%, rgba(255,137,100,.95) 75%, #FFFFFF)',
+              filter: 'blur(1px)',
+            }}
+          />
+          <Box
+            sx={{
+              position: 'absolute',
+              left: '50%',
+              top: '58%',
+              width: { xs: 360, md: 620 },
+              height: { xs: 220, md: 320 },
+              transform: 'translate(-50%, -50%)',
+              background: gradient.sunburst,
+              opacity: 0.7,
+              filter: 'blur(10px)',
+            }}
+          />
+        </>
+      )}
     </Box>
   );
 }

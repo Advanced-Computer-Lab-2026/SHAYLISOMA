@@ -3,47 +3,21 @@ import Typography from '@mui/material/Typography';
 import { glass, palette } from '../../../theme/tokens';
 import { FEATURES } from '../welcomeData';
 
-/** "What you can do": six glass cards that lift on hover. */
+/** "What you can do": six cards with a soft corner glow (cool or warm) that lift on hover. */
 export default function FeatureGrid() {
   return (
     <Box
       component="section"
       id="can"
       sx={{
-        maxWidth: 1120,
-        mx: 'auto',
-        px: 2,
-        pt: 5,
-        pb: 10,
+        // Sits inside a Welcome band, which gives it the heading and the page margins
+        p: 0,
         display: 'flex',
         flexDirection: 'column',
         gap: '28px',
         scrollMarginTop: '80px',
       }}
     >
-      <Box
-        sx={{
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          gap: 1.5,
-          textAlign: 'center',
-        }}
-      >
-        {/* No "What you can do" eyebrow: the Welcome dialog's title already says it */}
-        <Typography
-          component="h2"
-          sx={{
-            m: 0,
-            fontSize: 'clamp(32px, 4.5vw, 48px)',
-            fontWeight: 600,
-            letterSpacing: '-0.04em',
-            lineHeight: 1.05,
-          }}
-        >
-          Everything for your semester
-        </Typography>
-      </Box>
       <Box
         sx={{
           display: 'grid',
@@ -87,8 +61,8 @@ export default function FeatureGrid() {
                   px: 1.25,
                   py: '3px',
                   borderRadius: 999,
-                  bgcolor: 'rgba(118,118,128,.12)',
-                  color: '#4a4a50',
+                  bgcolor: palette.ink[100],
+                  color: palette.ink[700],
                 }}
               >
                 {who}
