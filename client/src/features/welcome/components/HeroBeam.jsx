@@ -1,10 +1,12 @@
 import Box from '@mui/material/Box';
 import { useEffect, useRef, useState } from 'react';
 
-// Fragment shader from the design handoff (README "WebGL beam"), verbatim
+// Fragment shader from the design handoff (README "WebGL beam"), with one change: hash() is a
+// sin-free hash. The original fract(sin(x)*43758.5) loses precision on Direct3D GPUs (Intel
+// laptops), which turned the smoke and halo noise into visible blocks.
 const FRAGMENT = `precision highp float;
 uniform vec2 R;uniform float S;uniform float T;uniform vec2 B;uniform vec4 Q;uniform vec2 V;uniform vec2 M;
-float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float hash(vec2 p){vec3 p3=fract(vec3(p.xyx)*.1031);p3+=dot(p3,p3.yzx+33.33);return fract((p3.x+p3.y)*p3.z);}
 float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+vec2(1.,1.)),f.x),f.y);}
 float fbm(vec2 p){float v=0.,a=.5;for(int i=0;i<5;i++){v+=a*noise(p);p=p*2.03+vec2(1.7,9.2);a*=.5;}return v;}
 void main(){
