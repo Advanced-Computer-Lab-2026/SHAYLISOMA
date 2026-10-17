@@ -32,7 +32,7 @@ const REVIEW = [
 ];
 const TOASTS = [
   ['Schedule ready for review', 'Dr. Nada Hamed shared it · 1h', ICON.check, 'rgba(226,0,26,.14)', '#B8001A'],
-  ['Your swap was matched', 'You move to Group 3 · 25m', ICON.swap, 'rgba(255,194,14,.2)', '#7A5300'],
+  ['Your swap was matched', 'You move to Group 4 · Tutorial 1 · 25m', ICON.swap, 'rgba(255,194,14,.2)', '#7A5300'],
   ['Refund received', 'EGP 1,500 added to wallet', ICON.wallet, 'rgba(16,163,140,.16)', '#0B6E62'],
   ['Review deadline tomorrow', 'Accept or request a change', ICON.bell, 'rgba(232,88,120,.14)', '#A12D4A'],
 ];
@@ -336,20 +336,20 @@ export default function FeatureMosaic() {
         </Scene>
 
         {/* Swap schedule groups */}
-        <Scene span="span 3" glow="rgba(255,194,14,.16)" minHeight={320} caption={['Swap groups.', 'Pick another group with exactly your courses and swap whole schedules with a student in it.']}>
+        <Scene span="span 3" glow="rgba(255,194,14,.16)" minHeight={320} caption={['Swap tutorials.', 'Pick another tutorial with exactly your courses and trade whole schedules with a student in it.']}>
           <Box aria-hidden sx={{ position: 'relative', flex: 1, p: '28px 26px 0', display: 'flex', flexDirection: 'column', gap: 1.75 }}>
             <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
               <Box component="span" sx={{ display: 'flex', alignItems: 'center', gap: 1, fontSize: 12, fontWeight: 500, whiteSpace: 'nowrap' }}>
                 <Box component="span" sx={{ width: 26, height: 26, borderRadius: '50%', background: 'linear-gradient(140deg,#e7e7e7,#fff2c4)', display: 'grid', placeItems: 'center', fontSize: 9, fontWeight: 600 }}>
                   You
                 </Box>
-                Group 7
+                G2 · Tutorial 3
               </Box>
               <Box component="span" sx={{ fontSize: 10, fontWeight: 600, p: '3px 9px', borderRadius: 999, bgcolor: 'rgba(31,191,117,.14)', color: '#137A4B' }}>
                 Same 6 courses · Matched
               </Box>
               <Box component="span" sx={{ display: 'flex', alignItems: 'center', gap: 1, fontSize: 12, fontWeight: 500, whiteSpace: 'nowrap' }}>
-                Group 3
+                G4 · Tutorial 1
                 <Box component="span" sx={{ width: 26, height: 26, borderRadius: '50%', background: 'linear-gradient(140deg,#d8f2ec,#e7e7e7)', display: 'grid', placeItems: 'center', fontSize: 10, fontWeight: 600 }}>
                   OK
                 </Box>
@@ -366,8 +366,8 @@ export default function FeatureMosaic() {
               }}
             >
               {[
-                ['mine', 'Your schedule · Group 7', '8%', '6%', swapA, 2],
-                ['theirs', "Omar's schedule · Group 3", '20%', '58%', swapB, 1],
+                ['mine', 'Your tutorial · G2 T3', '8%', '6%', swapA, 2],
+                ['theirs', "Omar's tutorial · G4 T1", '20%', '58%', swapB, 1],
               ].map(([key, label, top, left, move, z]) => (
                 <Box
                   key={key}

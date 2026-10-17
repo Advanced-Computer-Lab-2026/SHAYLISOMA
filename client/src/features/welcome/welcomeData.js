@@ -88,9 +88,9 @@ export const FLOW = {
       pv: { eyebrow: 'This week', title: 'Next: Sat 08:15', chip: 'CSEN 501 Lecture', tone: 'blue', grid: 6, rows: [['5 courses', '18 hours', '#E2001A']], actions: [] },
     },
     {
-      title: 'Swap your group',
-      body: 'During the swap window, pick another group with exactly your courses. When a student in that group wants yours, you swap whole schedules.',
-      pv: { eyebrow: 'Swap window · Group 7 → Group 3', title: 'Looking for a match', chip: 'Swap Request Open', tone: 'amber', grid: 6, rows: [["Group 3's whole schedule", 'same 6 courses', '#FFC20E']], actions: [['Withdraw', false]] },
+      title: 'Swap your tutorial',
+      body: 'During the swap window, pick another tutorial with exactly your courses. When a student in it wants yours, you trade whole tutorial schedules.',
+      pv: { eyebrow: 'Swap window · G2 T3 → G4 T1', title: 'Looking for a match', chip: 'Swap Request Open', tone: 'amber', grid: 6, rows: [["Group 4 · Tutorial 1's whole week", 'same 6 courses', '#FFC20E']], actions: [['Withdraw', false]] },
     },
     {
       title: 'Stay updated',
