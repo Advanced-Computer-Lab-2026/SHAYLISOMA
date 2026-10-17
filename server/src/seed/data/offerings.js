@@ -2,8 +2,10 @@
 // offerings, slots …" (AGENTS.md §11). Built by a small deterministic timetabler, so every run gives
 // the same result and these always hold (offerings.test.js checks them):
 // - no room is used twice at the same time (the REQ-22 room rule);
-// - every study group (major + semester + group number) has a week with no clashes, so Person 7's
-//   schedule templates can simply take "the lectures + this group's tutorials and labs";
+// - GUC structure: every major + semester has GROUPS_PER_COHORT groups, and every group has
+//   TUTORIALS_PER_GROUP tutorials. A group's tutorials share its lectures; each tutorial has its own
+//   tutorial and lab classes. Every tutorial (a "study group" below) has a week with no clashes, so
+//   Person 7's schedule templates can simply take "its group's lectures + its own classes";
 // - 2 hours on the curriculum sheet = 1 weekly meeting of 1.5 hours.
 // Every semester's courses are offered (not only odd ones) so every seeded student can be scheduled.
 import { CourseOffering } from '../../models/CourseOffering.js';
@@ -13,7 +15,9 @@ import { COURSE_TYPES, DAYS, MAJORS, SLOT_TYPES } from '../../constants/enums.js
 import { createOfferingSchema } from '../../validators/courseOffering.validators.js';
 import { COURSES, LANGUAGES, SEMESTER_OVERRIDES } from './courses.js';
 
-export const GROUPS_PER_COHORT = 3; // study groups per major + semester
+export const GROUPS_PER_COHORT = 2; // groups per major + semester (each with its own lectures)
+export const TUTORIALS_PER_GROUP = 3; // tutorials per group (each with its own tutorials and labs)
+export const STUDY_GROUPS_PER_COHORT = GROUPS_PER_COHORT * TUTORIALS_PER_GROUP;
 const GROUP_SIZE = 25;
 const ELECTIVE_TUTORIALS = 2;
 const DRAFT_OFFERINGS = ['DMET 911', 'DMET 913']; // left unpublished to demo REQ-27
@@ -69,8 +73,9 @@ const LANGUAGE_CODES = new Set(LANGUAGES.map(([code]) => code));
 const isLanguage = (course) => LANGUAGE_CODES.has(course.code); // taught in small per-group classes
 const semesterFor = (course, major) =>
   SEMESTER_OVERRIDES[course.code]?.[major] ?? course.recommendedSemester;
-const groupKey = (major, semester, group) => `${major}${semester}-${group}`;
-const lecturesKey = ({ major, semester }) => `${major}${semester}-lectures`;
+const groupKey = (major, semester, group, tutorial) => `${major}${semester}-G${group}-T${tutorial}`;
+const lecturesKey = ({ major, semester }, group) => `${major}${semester}-G${group}-lectures`;
+const GROUPS = Array.from({ length: GROUPS_PER_COHORT }, (_, i) => i + 1);
 
 /** Pure: plans every Winter offering, its slots and meetings, plus each study group's slots. */
 export function planWinterOfferings(courses = COURSES) {
@@ -87,8 +92,15 @@ export function planWinterOfferings(courses = COURSES) {
     [MAJORS.CS, MAJORS.DMET]
       .filter((major) => course.majors.includes(major))
       .map((major) => ({ major, semester: semesterFor(course, major) }));
-  const groupsOf = ({ major, semester }) =>
-    Array.from({ length: GROUPS_PER_COHORT }, (_, i) => groupKey(major, semester, i + 1));
+  // A group's tutorials: [{ key, group, tutorial }]
+  const tutorialsOf = ({ major, semester }, group) =>
+    Array.from({ length: TUTORIALS_PER_GROUP }, (_, i) => ({
+      key: groupKey(major, semester, group, i + 1),
+      group,
+      tutorial: i + 1,
+    }));
+  // Every tutorial of a cohort, group by group
+  const groupsOf = (cohort) => GROUPS.flatMap((group) => tutorialsOf(cohort, group));
 
   /** Picks `count` cells free for all `keys` with a free room; prefers a different day per meeting. */
   function place(keys, type, count, start = 0, avoid = new Set()) {
@@ -127,31 +139,36 @@ export function planWinterOfferings(courses = COURSES) {
     slots: [],
   }));
   const studyGroups = new Map();
-  const addToGroup = (key, cohort, group, slot) => {
-    if (!studyGroups.has(key)) studyGroups.set(key, { ...cohort, groupNumber: group, slots: [] });
+  const addToGroup = ({ key, group, tutorial }, cohort, slot) => {
+    if (!studyGroups.has(key))
+      studyGroups.set(key, { ...cohort, groupNumber: group, tutorialNumber: tutorial, slots: [] });
     studyGroups.get(key).slots.push(slot);
   };
 
-  // 1) Shared lectures first: they need a period that is free for every group that attends
+  // 1) Lectures first, one per group: group N of every cohort taking the course attends it, so it
+  //    needs a period that is free for all of that group's tutorials
   for (const plan of plans) {
     const { course, cohorts } = plan;
     if (!course.lectureHours || isLanguage(course)) continue;
-    const keys = cohorts.flatMap(groupsOf);
-    const meetings = place(
-      [...keys, ...cohorts.map(lecturesKey)],
-      SLOT_TYPES.LECTURE,
-      meetingsFor(course.lectureHours),
-    );
-    const slot = {
-      type: SLOT_TYPES.LECTURE,
-      groupNumber: 1,
-      capacity: keys.length * GROUP_SIZE,
-      meetings,
-    };
-    plan.slots.push(slot);
-    for (const cohort of cohorts) {
-      groupsOf(cohort).forEach((key, i) =>
-        addToGroup(key, cohort, i + 1, { code: course.code, ...slot }),
+    for (const group of GROUPS) {
+      const members = cohorts.flatMap((cohort) =>
+        tutorialsOf(cohort, group).map((t) => ({ ...t, cohort })),
+      );
+      const meetings = place(
+        [...members.map((m) => m.key), ...cohorts.map((c) => lecturesKey(c, group))],
+        SLOT_TYPES.LECTURE,
+        meetingsFor(course.lectureHours),
+        (group - 1) * 3,
+      );
+      const slot = {
+        type: SLOT_TYPES.LECTURE,
+        groupNumber: group,
+        capacity: members.length * GROUP_SIZE,
+        meetings,
+      };
+      plan.slots.push(slot);
+      members.forEach((member) =>
+        addToGroup(member, member.cohort, { code: course.code, ...slot }),
       );
     }
   }
@@ -167,14 +184,14 @@ export function planWinterOfferings(courses = COURSES) {
     for (const [type, hours] of parts) {
       let groupNumber = 0;
       for (const cohort of cohorts) {
-        groupsOf(cohort).forEach((key, i) => {
+        groupsOf(cohort).forEach((member, i) => {
           groupNumber += 1;
           const start = (i * 7 + courseIndex * 5 + 6) % CELLS.length;
           const room = type === SLOT_TYPES.LECTURE ? SLOT_TYPES.TUTORIAL : type;
-          const meetings = place([key], room, meetingsFor(hours), start);
+          const meetings = place([member.key], room, meetingsFor(hours), start);
           const slot = { type, groupNumber, capacity: GROUP_SIZE, meetings };
           plan.slots.push(slot);
-          addToGroup(key, cohort, i + 1, { code: course.code, ...slot });
+          addToGroup(member, cohort, { code: course.code, ...slot });
         });
       }
     }
@@ -183,7 +200,7 @@ export function planWinterOfferings(courses = COURSES) {
   // 3) Electives: chosen individually, so they avoid semesters 9 and 10's shared lectures, and offer two
   //    tutorial times so each student can pick the one that fits their group's tutorials
   const seniorLectures = [MAJORS.CS, MAJORS.DMET].flatMap((major) =>
-    [9, 10].map((semester) => lecturesKey({ major, semester })),
+    [9, 10].flatMap((semester) => GROUPS.map((group) => lecturesKey({ major, semester }, group))),
   );
   const electiveCells = new Set();
   const electivePlans = electives.map((course, i) => {
@@ -278,15 +295,16 @@ export const offeringsSeeder = {
     const slotIds = new Map(
       slots.map((s) => [slotKey(codeOf.get(String(s.offering)), s.type, s.groupNumber), s._id]),
     );
-    // A cohort's study groups share their lectures, so in GUC terms they are the tutorials of one
-    // group: Group 1 · Tutorial 1, 2, 3 (ScheduleTemplate.tutorialNumber)
-    context.studyGroups = studyGroups.map(({ major, semester, groupNumber, slots: list }) => ({
-      major,
-      semester,
-      groupNumber: 1,
-      tutorialNumber: groupNumber,
-      slotIds: list.map((s) => slotIds.get(slotKey(s.code, s.type, s.groupNumber))),
-    }));
+    // One study group per tutorial: Group N · Tutorial T (ScheduleTemplate.tutorialNumber)
+    context.studyGroups = studyGroups.map(
+      ({ major, semester, groupNumber, tutorialNumber, slots: list }) => ({
+        major,
+        semester,
+        groupNumber,
+        tutorialNumber,
+        slotIds: list.map((s) => slotIds.get(slotKey(s.code, s.type, s.groupNumber))),
+      }),
+    );
 
     const published = inputs.filter((o) => o.isPublished).length;
     return `${docs.length} offerings (${published} published), ${slots.length} slots, ${context.studyGroups.length} study groups`;
