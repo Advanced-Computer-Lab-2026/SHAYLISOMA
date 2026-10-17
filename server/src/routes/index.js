@@ -20,6 +20,7 @@ import advisorStudentsRoutes from './advisorStudents.routes.js';
 import transcriptRoutes from './transcript.routes.js';
 import schedulingPreferenceRoutes from './schedulingPreference.routes.js';
 import advisingScheduleRoutes from './advisingSchedule.routes.js';
+import calendarConnectionRoutes from './calendarConnection.routes.js';
 
 const router = Router();
 
@@ -47,5 +48,6 @@ router.use('/registrations', registrationRoutes); // Person 8 — REQ-32
 router.use('/advisor/students', advisorStudentsRoutes); // Person 9 — REQ-50–53
 router.use('/transcripts', transcriptRoutes);
 router.use('/advising-schedules', advisingScheduleRoutes);
+router.use('/calendar-connections', calendarConnectionRoutes); // REQ-116
 
 export default router;
