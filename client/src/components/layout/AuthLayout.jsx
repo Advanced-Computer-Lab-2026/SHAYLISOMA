@@ -1,14 +1,18 @@
 import Box from '@mui/material/Box';
 import { ThemeProvider } from '@mui/material/styles';
 import { motion } from 'motion/react';
+import { useEffect, useState } from 'react';
 import { ease, wordIn } from '../../motion';
 import { authTheme } from '../../theme/authTheme';
 import { displayFamily, layout } from '../../theme/tokens';
 import BrandMark from '../common/BrandMark';
 
-// The scene behind the auth pages. Drop the generated image at client/public/auth-background.jpg;
-// until it exists the red/gold dusk gradient underneath shows instead.
+// The scene behind the auth pages (client/public/auth-background.jpg, 16:9). Until it loads the
+// red/gold dusk gradient shows instead.
 const BACKGROUND = '/auth-background.jpg';
+// Where the CRT screen is in that image, as fractions of its width/height (centre). The Advisa
+// mark glows on it like a boot screen. Update these if the image changes.
+const SCREEN = { x: 0.585, y: 0.476 };
 const DUSK = [
   'radial-gradient(60% 45% at 68% 58%, rgba(255,190,90,.55), rgba(255,120,40,.18) 45%, transparent 70%)',
   'radial-gradient(120% 60% at 30% 108%, #1F140E 0%, #2B1A10 40%, transparent 70%)',
@@ -46,10 +50,11 @@ export default function AuthLayout({
         position: 'relative',
         minHeight: layout.screenHeight,
         overflow: 'hidden',
-        background: `url(${BACKGROUND}) center / cover no-repeat, ${DUSK}`,
+        background: DUSK,
         bgcolor: '#1C1A22',
       }}
     >
+      <Scene mark={mark} />
       {/* A soft vignette so the card's edges read on any photo */}
       <Box
         aria-hidden
@@ -93,8 +98,6 @@ export default function AuthLayout({
             boxShadow:
               'inset 0 1px 0 rgba(255,255,255,.28), inset 0 0 0 1px rgba(255,255,255,.04), 0 40px 120px rgba(0,0,0,.5)',
             background: 'linear-gradient(135deg, rgba(255,255,255,.10), rgba(255,255,255,.02) 45%, rgba(255,255,255,.06))',
-            backdropFilter: 'blur(2px) saturate(120%)',
-            WebkitBackdropFilter: 'blur(2px) saturate(120%)',
           }}
         >
           <ThemeProvider theme={authTheme}>
@@ -137,7 +140,7 @@ export default function AuthLayout({
                 position: 'relative',
                 display: { xs: 'none', md: 'flex' },
                 flexDirection: 'column',
-                justifyContent: 'flex-end',
+                justifyContent: 'flex-start',
                 p: '40px 44px',
                 // Clear glass: the photo shows through, with a diagonal sheen and a bright top edge
                 background:
@@ -147,6 +150,77 @@ export default function AuthLayout({
               {caption}
             </Box>
           )}
+        </Box>
+      </Box>
+    </Box>
+  );
+}
+
+/** The background photo, cropped like `cover`, with the Advisa mark glowing on the CRT screen */
+function Scene({ mark }) {
+  const [loaded, setLoaded] = useState(false);
+  useEffect(() => {
+    const image = new Image();
+    image.onload = () => setLoaded(true);
+    image.src = BACKGROUND;
+  }, []);
+  if (!loaded) return null;
+
+  const state = mark?.state ?? 'idle';
+  const pulse = mark?.pulse ?? 0;
+  const lit = (i) => state !== 'idle' || (pulse > 0 ? pulse % 4 === i : i === 0 || i === 3);
+
+  return (
+    <Box aria-hidden sx={{ position: 'absolute', inset: 0, overflow: 'hidden', containerType: 'size' }}>
+      <Box
+        component={motion.div}
+        initial={{ opacity: 0, scale: 1.03 }}
+        animate={{ opacity: 1, scale: 1 }}
+        transition={{ duration: 1.2, ease: ease.standard }}
+        sx={{
+          position: 'absolute',
+          left: '50%',
+          top: '50%',
+          // Same crop as background-size: cover, so the screen position stays put
+          width: 'max(100cqw, calc(100cqh * 16 / 9))',
+          aspectRatio: '16 / 9',
+          translate: '-50% -50%',
+          background: `url(${BACKGROUND}) center / 100% 100% no-repeat`,
+          containerType: 'inline-size',
+        }}
+      >
+        <Box
+          sx={{
+            position: 'absolute',
+            left: `${SCREEN.x * 100}%`,
+            top: `${SCREEN.y * 100}%`,
+            translate: '-50% -50%',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '0.6cqw',
+            color: '#3A1400',
+            opacity: 0.78,
+            mixBlendMode: 'multiply',
+            filter: 'blur(0.35px)',
+            transform: 'perspective(400px) rotateY(-6deg)',
+          }}
+        >
+          <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.18cqw', width: '1.7cqw', height: '1.7cqw' }}>
+            {[0, 1, 2, 3].map((i) => (
+              <Box
+                key={i}
+                sx={{
+                  borderRadius: '0.1cqw',
+                  bgcolor: 'currentColor',
+                  opacity: lit(i) ? 1 : 0.25,
+                  transition: 'opacity .25s',
+                }}
+              />
+            ))}
+          </Box>
+          <Box component="span" sx={{ fontFamily: displayFamily, fontWeight: 700, fontSize: '1.45cqw', letterSpacing: '-0.04em' }}>
+            Advisa
+          </Box>
         </Box>
       </Box>
     </Box>

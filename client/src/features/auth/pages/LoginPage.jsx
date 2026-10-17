@@ -61,7 +61,7 @@ const caption = (
       </Box>
     </Typography>
     <Box component={motion.span} {...word(0.7)} sx={{ fontSize: 15, color: 'rgba(255,255,255,.8)', maxWidth: 360 }}>
-      Your schedule, your advisor and every step until the semester is confirmed.
+      Your schedule, your advisor, every step.
     </Box>
   </Box>
 );
