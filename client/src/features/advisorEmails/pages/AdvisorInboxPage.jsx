@@ -7,9 +7,24 @@ import Typography from '@mui/material/Typography';
 import DataTable from '../../../components/common/DataTable';
 import PageLayout from '../../../components/layout/PageLayout';
 import { useFetch } from '../../../hooks/useFetch';
-import { focusRing, glass } from '../../../theme/tokens';
+import { focusRing, liquid, palette } from '../../../theme/tokens';
 import { formatDateTime, formatShortDateTime } from '../../../utils/format';
 import { advisorEmailsApi } from '../api';
+
+// The sender's avatar: a small glossy ink bead (like the contained button)
+const senderBead = {
+  width: 32,
+  height: 32,
+  flexShrink: 0,
+  borderRadius: '50%',
+  display: 'grid',
+  placeItems: 'center',
+  color: '#FFFFFF',
+  fontSize: '0.8125rem',
+  fontWeight: 700,
+  backgroundImage: `${liquid.gloss}, linear-gradient(180deg, ${palette.ink[700]}, ${palette.ink[900]} 55%, #000000)`,
+  boxShadow: `${liquid.glossInset}, 0 4px 10px -4px rgba(0,0,0,.4)`,
+};
 
 const inboxColumns = (total) => [
   {
@@ -32,7 +47,7 @@ const inboxColumns = (total) => [
           gridTemplateColumns: {
             xs: 'minmax(0, 1fr)',
             sm: 'minmax(0, 1fr) auto',
-            md: '72px minmax(0, 1fr) auto',
+            md: '112px minmax(0, 1fr) auto',
           },
           columnGap: 1.5,
           rowGap: 0.5,
@@ -41,13 +56,16 @@ const inboxColumns = (total) => [
           minHeight: { md: 36 },
         }}
       >
-        <Typography variant="body1" sx={{ fontWeight: 700, gridColumn: 1, gridRow: 1 }}>
-          Advisa
-        </Typography>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, gridColumn: 1, gridRow: 1 }}>
+          <Box aria-hidden sx={senderBead}>
+            A
+          </Box>
+          <Typography sx={{ fontSize: '0.9375rem', fontWeight: 700 }}>Advisa</Typography>
+        </Box>
         <Typography
-          variant="body1"
           title={email.subject}
           sx={{
+            fontSize: '0.9375rem',
             fontWeight: 400,
             overflowWrap: 'anywhere',
             whiteSpace: { xs: 'normal', md: 'nowrap' },
@@ -101,15 +119,10 @@ export default function AdvisorInboxPage() {
     >
       <Box
         sx={{
-          '& .MuiCard-root': { background: glass.sheet.background },
           '& .MuiTable-root': { tableLayout: 'fixed' },
           '& .MuiTableCell-root': { px: { xs: 2, sm: 2.5 }, py: 1.5 },
           '& .MuiTableCell-head': { py: 1.5 },
-          '& .MuiTableRow-root:focus-visible': {
-            boxShadow: `inset ${focusRing}`,
-            bgcolor: 'grey.50',
-          },
-          '& .MuiTableRow-hover:hover': { bgcolor: 'grey.50' },
+          '& .MuiTableRow-root:focus-visible': { boxShadow: `inset ${focusRing}` },
         }}
       >
         <DataTable

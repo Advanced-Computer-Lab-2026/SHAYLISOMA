@@ -9,6 +9,7 @@ import { Link as RouterLink } from 'react-router-dom';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
 import { RevealText } from '../../motion';
 import SearchPill from './SearchPill';
+import { glassBead } from './shellGlass';
 
 /**
  * Every page: breadcrumbs + Back button + title, then actions and the ⌘K search pill on the
@@ -57,13 +58,17 @@ export default function PageLayout({
               to={back}
               aria-label="Back"
               sx={{
-                width: 34,
-                height: 34,
-                bgcolor: 'rgba(118,118,128,.12)',
-                '&:hover': { bgcolor: 'rgba(255,255,255,.85)' },
+                ...glassBead,
+                width: 38,
+                height: 38,
+                borderRadius: '50%',
+                color: 'text.primary',
+                // The arrow nudges back on hover
+                '& svg': { transition: 'transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1)' },
+                '&:hover svg': { transform: 'translateX(-2px)' },
               }}
             >
-              <ArrowBackRounded sx={{ fontSize: 18 }} />
+              <ArrowBackRounded sx={{ fontSize: 19 }} />
             </IconButton>
           </Tooltip>
         )}
@@ -80,7 +85,7 @@ export default function PageLayout({
                   listStyle: 'none',
                   m: 0,
                   p: 0,
-                  fontSize: 12,
+                  fontSize: 13,
                 }}
               >
                 {breadcrumbs.map((crumb, index) => {
@@ -93,7 +98,7 @@ export default function PageLayout({
                             component={RouterLink}
                             to={crumb.to}
                             sx={{
-                              fontSize: 12,
+                              fontSize: 13,
                               color: 'text.disabled',
                               '&:hover': { color: 'text.primary' },
                             }}

@@ -5,8 +5,9 @@ import PageLayout from '../../../components/layout/PageLayout';
 import DataTable from '../../../components/common/DataTable';
 import ErrorState from '../../../components/common/ErrorState';
 import FilterBar from '../../../components/common/FilterBar';
+import StatusChip from '../../../components/common/StatusChip';
 import { ADVISING_REASONS, ADVISING_WORKFLOW_STATUSES, MAJORS } from '../../../constants/enums';
-import { labelFor, optionsFor } from '../../../constants/labels';
+import { optionsFor } from '../../../constants/labels';
 import { useFetch } from '../../../hooks/useFetch';
 import { formatDateTime } from '../../../utils/format';
 import { advisorStudentsApi } from '../api';
@@ -18,6 +19,7 @@ const FILTER_KEYS = Object.keys(EMPTY_FILTERS);
 // REQ-51: search by student ID, name or GUC email. REQ-52: combinable filters.
 // REQ-53: click a row to open the student's details.
 // Search, filters and page live in the URL, so coming back from a student keeps the results.
+// The list pages with DataTable's glass pager (the server's page size).
 export default function AdvisorStudentsPage() {
   const navigate = useNavigate();
   const location = useLocation();
@@ -121,7 +123,9 @@ export default function AdvisorStudentsPage() {
             headerName: 'Student',
             render: (student) => (
               <>
-                <Typography variant="body2">{student.fullName}</Typography>
+                <Typography sx={{ fontSize: '0.9375rem', fontWeight: 600 }}>
+                  {student.fullName}
+                </Typography>
                 <Typography variant="mono" sx={{ color: 'text.secondary' }}>
                   {student.studentProfile.studentId}
                 </Typography>
@@ -131,12 +135,17 @@ export default function AdvisorStudentsPage() {
           {
             field: 'assignedAdvisor',
             headerName: 'Assigned advisor',
-            render: (s) => s.studentProfile.assignedAdvisor?.fullName ?? 'Unassigned',
+            render: (s) =>
+              s.studentProfile.assignedAdvisor?.fullName ?? (
+                <Typography component="span" sx={{ color: 'text.secondary', fontSize: 'inherit' }}>
+                  Unassigned
+                </Typography>
+              ),
           },
           {
             field: 'workflowStatus',
             headerName: 'Workflow status',
-            render: (s) => labelFor(s.studentProfile.workflowStatus),
+            render: (s) => <StatusChip status={s.studentProfile.workflowStatus} size="small" />,
           },
           {
             field: 'blockingStep',

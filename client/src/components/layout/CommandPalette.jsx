@@ -13,6 +13,7 @@ import { useAuth } from '../../hooks/useAuth';
 import { useDebounce } from '../../hooks/useDebounce';
 import { studentsApi } from '../../features/students/api';
 import { duration, ease } from '../../motion';
+import { liquid } from '../../theme/tokens';
 import { PaletteContext } from './commandPaletteContext';
 
 const MAX_RESULTS = 8;
@@ -22,6 +23,7 @@ const STUDENT_SEARCH_ROLES = [ROLES.COORDINATOR, ROLES.ADMIN];
 /**
  * ⌘/Ctrl + K anywhere: jump to a page, or (staff) to a student. Wraps the logged-in app.
  * ↑/↓ moves the highlight, Enter opens, Esc or a click outside closes.
+ * A liquid-glass sheet; the highlighted result is a glossy glass bead with a faint red glow.
  */
 export function CommandPaletteProvider({ children }) {
   const [open, setOpen] = useState(false);
@@ -50,6 +52,10 @@ export function CommandPaletteProvider({ children }) {
         slotProps={{
           paper: {
             sx: {
+              ...liquid.card,
+              // More white under the glass so results stay readable over any page
+              background: `${liquid.card.background}, rgba(255,255,255,.74)`,
+              borderRadius: '22px',
               width: 560,
               maxWidth: 'calc(100vw - 32px)',
               alignSelf: 'flex-start',
@@ -133,11 +139,12 @@ function PaletteBody({ onClose }) {
           alignItems: 'center',
           gap: 1.25,
           px: 2.25,
-          height: 54,
-          borderBottom: '1px solid rgba(0,0,0,.06)',
+          height: 56,
+          borderBottom: '1px solid rgba(17,17,17,.06)',
+          boxShadow: '0 1px 0 rgba(255,255,255,.8)',
         }}
       >
-        <SearchRounded sx={{ fontSize: 18, color: 'text.disabled' }} />
+        <SearchRounded sx={{ fontSize: 19, color: 'text.secondary' }} />
         <InputBase
           autoFocus
           fullWidth
@@ -148,7 +155,7 @@ function PaletteBody({ onClose }) {
             setActive(0);
           }}
           slotProps={{ input: { 'aria-label': 'Search pages', role: 'combobox' } }}
-          sx={{ fontSize: '1rem' }}
+          sx={{ fontSize: '1.0625rem' }}
         />
       </Box>
 
@@ -174,21 +181,30 @@ function PaletteBody({ onClose }) {
             onMouseEnter={() => setActive(index)}
             onClick={() => go(result)}
             sx={{
+              position: 'relative',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
               gap: 1.5,
               px: 1.5,
               py: 1.25,
-              borderRadius: '10px',
+              borderRadius: '12px',
               cursor: 'pointer',
-              fontSize: '0.875rem',
-              bgcolor: index === selected ? 'rgba(226,0,26,.10)' : 'transparent',
-              transition: 'background-color 150ms',
+              fontSize: '0.9375rem',
+              border: '1px solid transparent',
+              transition: 'background 150ms, box-shadow 150ms, color 150ms',
+              ...(index === selected && {
+                ...liquid.tile,
+                color: 'accent.700',
+                fontWeight: 500,
+                background:
+                  'linear-gradient(160deg, rgba(255,255,255,.95), rgba(255,240,242,.7) 60%, rgba(255,255,255,.85))',
+                boxShadow: `${liquid.tile.boxShadow}, 0 8px 18px -12px rgba(226,0,26,.45)`,
+              }),
             }}
           >
             <span>{result.label}</span>
-            <Typography component="span" sx={{ fontSize: 12, color: 'text.disabled' }}>
+            <Typography component="span" sx={{ fontSize: 12, color: 'text.secondary' }}>
               {result.kind}
             </Typography>
           </Box>

@@ -6,15 +6,18 @@ import { getNavigation } from '../../constants/navigation';
 import { useUnreadCount } from '../../features/notifications/useUnreadCount';
 import { useAuth } from '../../hooks/useAuth';
 import { spring } from '../../motion';
+import { liquid, palette } from '../../theme/tokens';
 import BrandMark from '../common/BrandMark';
+import { navBead, navHoverTile } from './shellGlass';
 import { RailUser } from './UserMenu';
 
 const isActivePath = (pathname, path) =>
   path === '/' ? pathname === '/' : pathname === path || pathname.startsWith(`${path}/`);
 
 /**
- * The side rail: brand, one row per page the role can open (the active row's iris pill
- * slides between rows), the live unread badge on Notifications, then the user and Log out.
+ * The side rail: brand, one row per page the role can open (the active row is a glossy glass
+ * bead that slides between rows; hovering a row raises a glass tile under it), the live unread
+ * badge on Notifications (a red liquid bead), then the user and Log out.
  * Rendered inside a glass card on desktop and inside the drawer on phones.
  */
 export default function Sidebar({ onNavigate }) {
@@ -27,7 +30,14 @@ export default function Sidebar({ onNavigate }) {
     <Box
       component="nav"
       aria-label="Main navigation"
-      sx={{ height: '100%', display: 'flex', flexDirection: 'column', gap: 0.5, p: '14px 10px' }}
+      sx={{
+        position: 'relative', // above the rail's specular streak
+        height: '100%',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 0.5,
+        p: '14px 10px',
+      }}
     >
       <Box sx={{ px: 1, pt: 0.5, pb: 1.75 }}>
         <BrandMark size={24} />
@@ -49,20 +59,22 @@ export default function Sidebar({ onNavigate }) {
               display: 'flex',
               alignItems: 'center',
               gap: 1.25,
-              height: 36,
+              height: 38,
               px: 1.25,
-              borderRadius: '10px',
+              borderRadius: '12px',
               textDecoration: 'none',
               fontSize: 14,
               fontWeight: active ? 600 : 400,
               letterSpacing: '-0.01em',
               color: active ? 'accent.700' : 'grey.700',
-              transition: 'background-color 150ms, color 150ms',
+              transition: 'color 150ms',
+              // Hover: a clear glass tile fades in under the row
+              '&::before': navHoverTile,
               '&:hover': {
-                bgcolor: active ? undefined : 'rgba(255,255,255,.7)',
                 textDecoration: 'none',
                 color: active ? 'accent.700' : 'grey.900',
               },
+              '&:hover::before': { opacity: active ? 0 : 1 },
               '&:active .nav-icon': { transform: 'scale(0.9)' },
             }}
           >
@@ -71,13 +83,7 @@ export default function Sidebar({ onNavigate }) {
                 component={motion.span}
                 layoutId="rail-active"
                 transition={spring.snappy}
-                sx={{
-                  position: 'absolute',
-                  inset: 0,
-                  borderRadius: '10px',
-                  bgcolor: 'rgba(255,255,255,.95)',
-                  boxShadow: '0 1px 4px rgba(0,0,0,.06)',
-                }}
+                sx={navBead}
               />
             )}
             <Icon
@@ -104,7 +110,9 @@ export default function Sidebar({ onNavigate }) {
                     px: '5px',
                     boxSizing: 'border-box',
                     borderRadius: '9px',
-                    bgcolor: 'accent.600',
+                    // A red liquid bead
+                    backgroundImage: `${liquid.gloss}, linear-gradient(180deg, ${palette.accent[300]}, ${palette.accent[600]} 55%, ${palette.accent[700]})`,
+                    boxShadow: `${liquid.glossInset}, 0 3px 8px -2px rgba(226,0,26,.45)`,
                     color: '#FFFFFF',
                     fontSize: 11,
                     fontWeight: 600,

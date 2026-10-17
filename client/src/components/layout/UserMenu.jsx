@@ -9,8 +9,9 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { roleLabelOf } from '../../constants/labels';
 import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../hooks/useToast';
-import { glass, gradient } from '../../theme/tokens';
+import { gradient, liquid } from '../../theme/tokens';
 import { initials } from '../../utils/format';
+import { navBead, navHoverTile } from './shellGlass';
 
 /**
  * Initials avatar. `ring` adds the rotating blue → violet → teal ring (profile hero).
@@ -97,7 +98,7 @@ export function RailUser({ onNavigate }) {
         aria-label={`My profile: ${user.fullName}, ${roleLabelOf(user)}`}
         aria-current={onProfile ? 'page' : undefined}
         sx={{
-          ...glass.tile,
+          ...liquid.tile,
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'flex-start',
@@ -105,12 +106,19 @@ export function RailUser({ onNavigate }) {
           p: '8px 8px 8px 8px',
           borderRadius: '14px',
           textAlign: 'left',
-          bgcolor: onProfile ? 'rgba(255,255,255,.95)' : 'rgba(255,255,255,.55)',
-          boxShadow: onProfile ? '0 1px 4px rgba(0,0,0,.06)' : glass.tile.boxShadow,
-          transition: 'background-color 200ms, box-shadow 200ms, transform 200ms',
+          // On My profile the tile is the rail's active bead
+          ...(onProfile && {
+            ...navBead,
+            position: 'relative',
+            inset: 'auto',
+            borderRadius: '14px',
+          }),
+          transition: 'background 200ms, box-shadow 200ms, transform 200ms',
+          '&::after': liquid.rim(onProfile ? 1 : 0.8),
           '&:hover': {
-            bgcolor: 'rgba(255,255,255,.95)',
-            boxShadow: '0 4px 14px rgba(30,40,80,.08)',
+            background:
+              'linear-gradient(160deg, rgba(255,255,255,.95), rgba(255,255,255,.55) 60%, rgba(255,255,255,.75))',
+            boxShadow: `${liquid.tile.boxShadow}, 0 10px 22px -12px rgba(20,20,30,.22)`,
           },
           '&:hover .rail-user-arrow': { transform: 'translateX(2px)', color: 'text.primary' },
           '&:active': { transform: 'scale(.98)' },
@@ -153,17 +161,26 @@ export function RailUser({ onNavigate }) {
         onClick={handleLogout}
         disabled={leaving}
         sx={{
+          position: 'relative',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'flex-start',
           gap: 1.25,
-          height: 36,
+          height: 38,
           px: 1.25,
-          borderRadius: '10px',
+          borderRadius: '12px',
           fontSize: 14,
           color: 'grey.700',
-          transition: 'background-color 150ms, color 150ms',
-          '&:hover': { bgcolor: 'rgba(255,59,48,.08)', color: '#C4140B' },
+          transition: 'color 150ms, transform 150ms',
+          // Hover: a red-tinted glass tile, like the rail rows above
+          '&::before': {
+            ...navHoverTile,
+            background:
+              'linear-gradient(160deg, rgba(255,235,233,.85), rgba(255,59,48,.08) 60%, rgba(255,255,255,.4))',
+          },
+          '&:hover': { color: '#C4140B' },
+          '&:hover::before': { opacity: 1 },
+          '& > *': { position: 'relative' },
           '&:active': { transform: 'scale(.98)' },
         }}
       >
@@ -172,7 +189,7 @@ export function RailUser({ onNavigate }) {
         ) : (
           <LogoutRounded sx={{ fontSize: 18 }} />
         )}
-        {leaving ? 'Logging out…' : 'Log out'}
+        <span>{leaving ? 'Logging out…' : 'Log out'}</span>
       </ButtonBase>
     </Box>
   );

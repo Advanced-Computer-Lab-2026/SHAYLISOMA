@@ -10,9 +10,25 @@ import GlassBackdrop from './GlassBackdrop';
 import Sidebar from './Sidebar';
 import TopBar from './TopBar';
 
+// The rail's liquid glass: the card recipe plus a soft specular streak across its top, like
+// light caught on a curved pane (`::before`; the rim is `::after`)
+const railGlass = {
+  ...liquid.card,
+  '&::before': {
+    content: '""',
+    position: 'absolute',
+    inset: '0 0 auto 0',
+    height: 220,
+    borderRadius: 'inherit',
+    pointerEvents: 'none',
+    background:
+      'linear-gradient(165deg, rgba(255,255,255,.75) 0%, rgba(255,255,255,.18) 38%, rgba(255,255,255,0) 62%)',
+  },
+};
+
 /**
- * Every logged-in page renders inside this: drifting colour backdrop, the glass side rail
- * (a drawer on phones), and the animated page area. ⌘K works everywhere inside.
+ * Every logged-in page renders inside this: drifting colour backdrop, the liquid-glass side rail
+ * (a liquid-glass drawer on phones), and the animated page area. ⌘K works everywhere inside.
  */
 export default function AppShell() {
   const theme = useTheme();
@@ -40,7 +56,7 @@ export default function AppShell() {
           <Box
             component="aside"
             sx={{
-              ...liquid.card,
+              ...railGlass,
               position: 'sticky',
               top: gap,
               alignSelf: 'start',
@@ -60,6 +76,10 @@ export default function AppShell() {
             slotProps={{
               paper: {
                 sx: {
+                  ...railGlass,
+                  // A little more white under the glass: the drawer floats over page content
+                  background: `${liquid.card.background}, rgba(255,255,255,.55)`,
+                  position: 'fixed',
                   width: 260,
                   m: 1.5,
                   height: 'calc(100% - 24px)',

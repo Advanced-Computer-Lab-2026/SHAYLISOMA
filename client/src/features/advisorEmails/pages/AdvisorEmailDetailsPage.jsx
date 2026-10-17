@@ -1,18 +1,35 @@
 import { useParams } from 'react-router-dom';
-import Avatar from '@mui/material/Avatar';
 import Box from '@mui/material/Box';
 import Card from '@mui/material/Card';
-import Divider from '@mui/material/Divider';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
+import DetailsCard from '../../../components/common/DetailsCard';
 import ErrorState from '../../../components/common/ErrorState';
 import LoadingState from '../../../components/common/LoadingState';
 import PageLayout from '../../../components/layout/PageLayout';
 import { useFetch } from '../../../hooks/useFetch';
+import { Stagger, StaggerItem } from '../../../motion';
+import { liquid, palette } from '../../../theme/tokens';
 import { formatDateTime } from '../../../utils/format';
 import { advisorEmailsApi } from '../api';
 
+// The sender's avatar: a small glossy ink bead (as in the inbox)
+const senderBead = {
+  width: 28,
+  height: 28,
+  flexShrink: 0,
+  borderRadius: '50%',
+  display: 'grid',
+  placeItems: 'center',
+  color: '#FFFFFF',
+  fontSize: '0.75rem',
+  fontWeight: 700,
+  backgroundImage: `${liquid.gloss}, linear-gradient(180deg, ${palette.ink[700]}, ${palette.ink[900]} 55%, #000000)`,
+  boxShadow: `${liquid.glossInset}, 0 4px 10px -4px rgba(0,0,0,.4)`,
+};
+
 // REQ-13: plain-text rendering keeps received content safe without inserting raw HTML.
+// The subject heads a DetailsCard (from / to / received as glass tiles); the body reads below it.
 export default function AdvisorEmailDetailsPage() {
   const { id } = useParams();
   const { data, loading, error, reload } = useFetch(() => advisorEmailsApi.getById(id), [id]);
@@ -28,81 +45,72 @@ export default function AdvisorEmailDetailsPage() {
       {loading ? (
         <LoadingState variant="details" />
       ) : error ? (
-        <ErrorState error={error} onRetry={reload} />
-      ) : (
-        <Card component="article" sx={{ p: { xs: 2.5, sm: 3.5 } }}>
-          <Stack spacing={2.5}>
-            <Typography component="h2" variant="h5" sx={{ overflowWrap: 'anywhere' }}>
-              {data.subject}
-            </Typography>
-            <Stack
-              direction={{ xs: 'column', md: 'row' }}
-              spacing={2}
-              sx={{ justifyContent: 'space-between', alignItems: { md: 'center' } }}
-            >
-              <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center', minWidth: 0 }}>
-                <Avatar
-                  aria-hidden="true"
-                  sx={{
-                    width: 40,
-                    height: 40,
-                    bgcolor: 'grey.100',
-                    color: 'text.primary',
-                    fontWeight: 600,
-                    typography: 'h6',
-                  }}
-                >
-                  A
-                </Avatar>
-                <Box sx={{ minWidth: 0 }}>
-                  <Typography variant="body1" sx={{ fontWeight: 600 }}>
-                    Advisa
-                  </Typography>
-                  <Typography
-                    variant="body2"
-                    sx={{ color: 'text.secondary', overflowWrap: 'anywhere' }}
-                  >
-                    to{' '}
-                    <Typography component="span" variant="mono">
-                      {data.recipientEmail}
-                    </Typography>
-                  </Typography>
-                </Box>
-              </Stack>
-              <Box sx={{ flexShrink: 0, textAlign: { xs: 'left', md: 'right' } }}>
-                <Typography variant="overline" sx={{ display: 'block', color: 'text.secondary' }}>
-                  Received
-                </Typography>
-                <Typography
-                  component="time"
-                  dateTime={data.createdAt}
-                  variant="mono"
-                  sx={{ color: 'text.secondary' }}
-                >
-                  {formatDateTime(data.createdAt)}
-                </Typography>
-              </Box>
-            </Stack>
-            <Divider />
-            <Box sx={{ width: '100%', maxWidth: 700, mx: 'auto', py: 1 }}>
-              <Typography component="h3" variant="h5" sx={{ mb: 3 }}>
-                Advisa
-              </Typography>
-              <Stack spacing={2}>
-                {data.text.split(/\r?\n[\t ]*\r?\n/).map((paragraph, index) => (
-                  <Typography
-                    key={index}
-                    component="p"
-                    variant="body1"
-                    sx={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', lineHeight: 1.8 }}
-                  >
-                    {paragraph}
-                  </Typography>
-                ))}
-              </Stack>
-            </Box>
-          </Stack>
+        <Card>
+          <ErrorState error={error} onRetry={reload} />
         </Card>
+      ) : (
+        <Stagger stagger={0.08} sx={{ display: 'grid', gap: 2 }}>
+          <StaggerItem index={0} variant="drop">
+            <DetailsCard
+              title={
+                <Box component="span" sx={{ overflowWrap: 'anywhere' }}>
+                  {data.subject}
+                </Box>
+              }
+              columns={3}
+              items={[
+                {
+                  label: 'From',
+                  value: (
+                    <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+                      <Box aria-hidden sx={senderBead}>
+                        A
+                      </Box>
+                      <span>Advisa</span>
+                    </Stack>
+                  ),
+                },
+                {
+                  label: 'To',
+                  value: <Typography variant="mono">{data.recipientEmail}</Typography>,
+                },
+                {
+                  label: 'Received',
+                  value: (
+                    <Typography component="time" dateTime={data.createdAt} variant="mono">
+                      {formatDateTime(data.createdAt)}
+                    </Typography>
+                  ),
+                },
+              ]}
+            />
+          </StaggerItem>
+          <StaggerItem index={1} variant="drop">
+            <Card component="article" sx={{ p: { xs: 2.5, sm: 4 } }}>
+              <Box sx={{ width: '100%', maxWidth: 720 }}>
+                <Typography component="h3" variant="h5" sx={{ mb: 2.5 }}>
+                  Advisa
+                </Typography>
+                <Stack spacing={2}>
+                  {data.text.split(/\r?\n[\t ]*\r?\n/).map((paragraph, index) => (
+                    <Typography
+                      key={index}
+                      component="p"
+                      sx={{
+                        fontSize: '1rem',
+                        whiteSpace: 'pre-wrap',
+                        overflowWrap: 'anywhere',
+                        lineHeight: 1.8,
+                      }}
+                    >
+                      {paragraph}
+                    </Typography>
+                  ))}
+                </Stack>
+              </Box>
+            </Card>
+          </StaggerItem>
+        </Stagger>
       )}
     </PageLayout>
   );

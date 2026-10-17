@@ -231,16 +231,14 @@ export default function LoginPage() {
           fullWidth
           color={phase === 'success' ? 'success' : 'primary'}
           aria-busy={phase === 'submitting'}
+          // The theme's liquid ink bead (12px corners from authTheme); on success it becomes the
+          // glossy green bead (color="success")
           sx={{
             mt: 0.5,
             minHeight: 46,
-            borderRadius: '12px',
             fontSize: 15,
             fontWeight: 500,
-            boxShadow: 'inset 0 1px 0 rgba(255,255,255,.18), 0 8px 20px rgba(0,0,0,.18)',
-            ...(phase === 'success' && { bgcolor: '#1FBF75', backgroundImage: 'none', '&:hover': { bgcolor: '#1FBF75' } }),
             pointerEvents: busy ? 'none' : 'auto',
-            transition: 'transform .15s, background-color .35s, box-shadow .35s',
           }}
         >
           <AnimatePresence mode="wait" initial={false}>
