@@ -31,6 +31,17 @@ const schema = z.object({
   EMAIL_FROM: optional,
   EMAIL_OVERRIDE_TO: optional,
   EMAIL_REAL_RECIPIENTS: optional,
+  // REQ-116: optional until calendar integration is configured; never use JWT_SECRET for encryption.
+  GOOGLE_CLIENT_ID: optional,
+  GOOGLE_CLIENT_SECRET: optional,
+  GOOGLE_REDIRECT_URI: z.preprocess(emptyToUndefined, z.url().optional()),
+  CALENDAR_ENCRYPTION_KEY: z.preprocess(
+    emptyToUndefined,
+    z
+      .string()
+      .regex(/^[a-f\d]{64}$/i, 'Use a random 32-byte hex encryption key')
+      .optional(),
+  ),
 });
 
 const parsed = schema.safeParse(process.env);

@@ -10,3 +10,5 @@ export { StudentSchedule } from './StudentSchedule.js';
 export { CourseResult } from './CourseResult.js';
 export { SchedulingPreference } from './SchedulingPreference.js';
 export { WalletTransaction } from './WalletTransaction.js';
+export { CalendarConnection } from './CalendarConnection.js';
+export { NotificationDelivery } from './NotificationDelivery.js';
