@@ -56,11 +56,11 @@ test('Seeded schedules are ready for the whole team', databaseOptions, async (t)
   );
 
   await t.test(
-    'At least ten Normal Students have identical courses across two study groups',
+    'At least ten Normal Students have identical courses across two tutorials',
     async () => {
       const schedules = await models.StudentSchedule.find({ source: 'TEMPLATE' })
         .populate('student', 'studentProfile')
-        .populate('template', 'groupNumber')
+        .populate('template', 'groupNumber tutorialNumber')
         .lean();
       const cohorts = new Map();
       for (const schedule of schedules) {
@@ -73,7 +73,8 @@ test('Seeded schedules are ready for the whole team', databaseOptions, async (t)
         if (!cohorts.has(key)) cohorts.set(key, { students: 0, groups: new Set() });
         const cohort = cohorts.get(key);
         cohort.students += 1;
-        cohort.groups.add(schedule.template.groupNumber);
+        // A swap destination is another tutorial (any group), so count group + tutorial pairs
+        cohort.groups.add(`${schedule.template.groupNumber}.${schedule.template.tutorialNumber}`);
         assert.equal(profile.studentType, 'NORMAL');
         // REQ-6: a seeded Swap status also comes after an assigned schedule
         assert.ok(
@@ -85,7 +86,7 @@ test('Seeded schedules are ready for the whole team', databaseOptions, async (t)
       }
       assert.ok(
         [...cohorts.values()].some((cohort) => cohort.students >= 10 && cohort.groups.size >= 2),
-        'Swap demos need ten Normal Students with the same courses across at least two groups',
+        'Swap demos need ten Normal Students with the same courses across at least two tutorials',
       );
     },
   );

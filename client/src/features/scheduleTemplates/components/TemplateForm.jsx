@@ -19,7 +19,7 @@ import { templatesApi } from '../api';
 
 // The number inputs keep what was typed (a string) so an empty or partial value can be
 // explained instead of silently becoming 0.
-function cohortIssues({ semester, groupNumber }) {
+function cohortIssues({ semester, groupNumber, tutorialNumber }) {
   const issues = {};
   // Number('') is 0, so an empty field fails the range check too.
   const semesterValue = Number(semester);
@@ -28,6 +28,9 @@ function cohortIssues({ semester, groupNumber }) {
   const groupValue = Number(groupNumber);
   if (!Number.isInteger(groupValue) || groupValue < 1)
     issues.groupNumber = 'Use a positive whole number, e.g. 1';
+  const tutorialValue = Number(tutorialNumber);
+  if (!Number.isInteger(tutorialValue) || tutorialValue < 1)
+    issues.tutorialNumber = 'Use a positive whole number, e.g. 1';
   return issues;
 }
 
@@ -38,6 +41,7 @@ export default function TemplateForm({ template, terms, onClose, onSaved }) {
     major: template?.major ?? MAJORS.CS,
     semester: String(template?.semester ?? 3),
     groupNumber: String(template?.groupNumber ?? 1),
+    tutorialNumber: String(template?.tutorialNumber ?? 1),
     slots: template?.slots.map((s) => s._id) ?? [],
   });
   const [saving, setSaving] = useState(false);
@@ -89,6 +93,7 @@ export default function TemplateForm({ template, terms, onClose, onSaved }) {
       ...values,
       semester: Number(values.semester),
       groupNumber: Number(values.groupNumber),
+      tutorialNumber: Number(values.tutorialNumber),
       // the version this editor opened: a save from an outdated tab is refused instead of
       // silently erasing the other change
       ...(template && template.version !== undefined && { version: template.version }),
@@ -155,12 +160,12 @@ export default function TemplateForm({ template, terms, onClose, onSaved }) {
               </MenuItem>
             ))}
           </TextField>
-          {['semester', 'groupNumber'].map((field) => (
+          {['semester', 'groupNumber', 'tutorialNumber'].map((field) => (
             <TextField
               {...labelAbove}
               key={field}
               type="number"
-              label={field === 'semester' ? 'Semester' : 'Study group'}
+              label={{ semester: 'Semester', groupNumber: 'Group', tutorialNumber: 'Tutorial' }[field]}
               value={values[field]}
               disabled={saving}
               onChange={(e) => change(field, e.target.value)}

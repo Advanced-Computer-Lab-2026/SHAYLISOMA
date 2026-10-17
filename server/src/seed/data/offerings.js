@@ -278,10 +278,13 @@ export const offeringsSeeder = {
     const slotIds = new Map(
       slots.map((s) => [slotKey(codeOf.get(String(s.offering)), s.type, s.groupNumber), s._id]),
     );
+    // A cohort's study groups share their lectures, so in GUC terms they are the tutorials of one
+    // group: Group 1 · Tutorial 1, 2, 3 (ScheduleTemplate.tutorialNumber)
     context.studyGroups = studyGroups.map(({ major, semester, groupNumber, slots: list }) => ({
       major,
       semester,
-      groupNumber,
+      groupNumber: 1,
+      tutorialNumber: groupNumber,
       slotIds: list.map((s) => slotIds.get(slotKey(s.code, s.type, s.groupNumber))),
     }));
 

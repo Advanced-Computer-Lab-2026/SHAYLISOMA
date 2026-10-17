@@ -1,4 +1,5 @@
 import Accordion from '@mui/material/Accordion';
+import { tutorialLabel } from '../../../utils/scheduleGroup';
 import AccordionSummary from '@mui/material/AccordionSummary';
 import AccordionDetails from '@mui/material/AccordionDetails';
 import ExpandMoreRounded from '@mui/icons-material/ExpandMoreRounded';
@@ -56,7 +57,7 @@ export default function EligibleSwapGroupsPage() {
             <Accordion key={group._id}>
               <AccordionSummary expandIcon={<ExpandMoreRounded />}>
                 <Typography>
-                  Group {group.groupNumber} — {group.major}, semester {group.semester} — View weekly
+                  {tutorialLabel(group)} — {group.major}, semester {group.semester} — View weekly
                   schedule
                 </Typography>
               </AccordionSummary>

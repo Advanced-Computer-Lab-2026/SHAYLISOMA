@@ -1,10 +1,12 @@
 import { env } from './config/env.js';
 import { connectDB } from './config/db.js';
+import { dropLegacyGroupIndex } from './models/ScheduleTemplate.js';
 import { createApp } from './app.js';
 import { checkEmailSetup } from './utils/email.js';
 
 try {
   await connectDB();
+  await dropLegacyGroupIndex();
 } catch (error) {
   console.error('❌ Could not connect to MongoDB. Check MONGO_URI in server/.env\n', error.message);
   process.exit(1);

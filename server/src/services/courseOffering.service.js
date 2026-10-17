@@ -54,15 +54,17 @@ async function checkRoomConflict(slotId, meeting, termId, session = null, { fiel
   }
 }
 
-// Schedule groups (templates) that use any of these slots, e.g. "CS 5 group 2"
+// Schedule groups (templates) that use any of these slots, e.g. "CS 5 group 2 tutorial 3"
 async function templatesUsing(slotIds, session, extra = {}) {
   return ScheduleTemplate.find({ slots: { $in: slotIds }, ...extra })
-    .select('major semester groupNumber')
+    .select('major semester groupNumber tutorialNumber')
     .session(session);
 }
 
 const groupNames = (templates) =>
-  templates.map((t) => `${t.major} ${t.semester} group ${t.groupNumber}`).join(', ');
+  templates
+    .map((t) => `${t.major} ${t.semester} group ${t.groupNumber} tutorial ${t.tutorialNumber ?? 1}`)
+    .join(', ');
 
 async function validatePublicationChange(offeringId, nextState, session) {
   // REQ-27 / REQ-30: schedules now exist; unpublishing must not invalidate them.
@@ -118,7 +120,7 @@ async function assertSchedulesStayValid(slot, input) {
   }
   if (!input.meetings) return;
   const sets = [
-    ...templates.map((t) => ({ ids: t.slots, term: t.term, where: `${t.major} ${t.semester} group ${t.groupNumber}` })),
+    ...templates.map((t) => ({ ids: t.slots, term: t.term, where: `${t.major} ${t.semester} group ${t.groupNumber} tutorial ${t.tutorialNumber ?? 1}` })),
     ...schedules.map((s) => ({ ids: s.items.flatMap((item) => item.slots), term: s.term, where: 'a student schedule' })),
   ];
   const allIds = [...new Set(sets.flatMap((set) => set.ids.map(String)))];
