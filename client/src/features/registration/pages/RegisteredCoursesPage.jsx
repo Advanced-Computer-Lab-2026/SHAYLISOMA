@@ -1,3 +1,5 @@
+import SchoolRounded from '@mui/icons-material/SchoolRounded';
+import Box from '@mui/material/Box';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import Button from '@mui/material/Button';
@@ -7,7 +9,9 @@ import PageLayout from '../../../components/layout/PageLayout';
 import DataTable from '../../../components/common/DataTable';
 import LoadingState from '../../../components/common/LoadingState';
 import ErrorState from '../../../components/common/ErrorState';
+import StatCard from '../../../components/common/StatCard';
 import { useFetch } from '../../../hooks/useFetch';
+import { FadeIn } from '../../../motion';
 import ScheduleNotReady from '../../schedules/components/ScheduleNotReady';
 import { isScheduleNotReady } from '../../schedules/scheduleErrors';
 import StackedRows from '../../schedules/components/StackedRows';
@@ -18,6 +22,8 @@ function DetailsButton({ course }) {
     <Button
       component={RouterLink}
       to={`/registered-courses/${course._id}`}
+      variant="outlined"
+      size="small"
       aria-label={`View details for ${course.code}`}
     >
       View details
@@ -25,17 +31,27 @@ function DetailsButton({ course }) {
   );
 }
 
+// The course name leads; the code sits under it, smaller
 const columns = [
-  { field: 'code', headerName: 'Course code' },
   {
     field: 'name',
-    headerName: 'Course name',
-    render: (course) => course.name || 'Name unavailable',
+    headerName: 'Course',
+    render: (course) => (
+      <>
+        <Typography variant="body2" sx={{ fontWeight: 600 }}>
+          {course.name || 'Name unavailable'}
+        </Typography>
+        <Typography variant="mono" component="p" sx={{ color: 'text.secondary' }}>
+          {course.code}
+        </Typography>
+      </>
+    ),
   },
-  { field: 'creditHours', headerName: 'Credit hours' },
+  { field: 'creditHours', headerName: 'Credit hours', align: 'right', numeric: true },
   {
     field: 'details',
     headerName: 'Assigned slots',
+    align: 'right',
     render: (course) => <DetailsButton course={course} />,
   }, // REQ-33
 ];
@@ -63,6 +79,17 @@ export default function RegisteredCoursesPage() {
         <ErrorState error={error} onRetry={reload} />
       ) : (
         <Stack spacing={2}>
+          <FadeIn variant="drop">
+            <Box sx={{ maxWidth: { sm: 360 } }}>
+              <StatCard
+                icon={SchoolRounded}
+                label="Total registered credit hours"
+                value={data?.totalCreditHours ?? 0}
+                sub={`${data?.courses?.length ?? 0} registered courses`}
+                tone="live"
+              />
+            </Box>
+          </FadeIn>
           {phone && data?.courses.length ? (
             // Phones: one stacked row per course so no column hides off-screen.
             <StackedRows
@@ -70,8 +97,10 @@ export default function RegisteredCoursesPage() {
               rows={data.courses}
               renderRow={(course) => (
                 <>
-                  <Typography variant="mono">{course.code}</Typography>
                   <Typography variant="body1">{course.name || 'Name unavailable'}</Typography>
+                  <Typography variant="mono" sx={{ color: 'text.secondary' }}>
+                    {course.code}
+                  </Typography>
                   <Stack
                     direction="row"
                     sx={{ alignItems: 'center', justifyContent: 'space-between' }}
@@ -92,9 +121,6 @@ export default function RegisteredCoursesPage() {
               emptyDescription={emptyDescription}
             />
           )}
-          <Typography variant="h6">
-            Total registered credit hours: {data?.totalCreditHours ?? 0}
-          </Typography>
         </Stack>
       )}
     </PageLayout>

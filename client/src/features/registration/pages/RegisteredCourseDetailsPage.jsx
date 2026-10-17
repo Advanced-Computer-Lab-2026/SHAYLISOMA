@@ -1,3 +1,4 @@
+import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
@@ -11,18 +12,63 @@ import EmptyState from '../../../components/common/EmptyState';
 import ErrorState from '../../../components/common/ErrorState';
 import { useFetch } from '../../../hooks/useFetch';
 import { labelFor } from '../../../constants/labels';
+import { liquid, sessionTone } from '../../../theme/tokens';
 import ScheduleNotReady from '../../schedules/components/ScheduleNotReady';
 import { isScheduleNotReady } from '../../schedules/scheduleErrors';
 import StackedRows from '../../schedules/components/StackedRows';
 import { registrationApi } from '../api';
 
 const columns = [
+  {
+    field: 'day',
+    headerName: 'Day',
+    render: (row) => (
+      <Typography variant="body2" sx={{ fontWeight: 600 }}>
+        {labelFor(row.day)}
+      </Typography>
+    ),
+  },
   { field: 'groupNumber', headerName: 'Group' },
-  { field: 'day', headerName: 'Day', render: (row) => labelFor(row.day) },
-  { field: 'startTime', headerName: 'Start time' },
-  { field: 'endTime', headerName: 'End time' },
-  { field: 'room', headerName: 'Room', render: (row) => row.room || 'Not specified' },
+  {
+    field: 'startTime',
+    headerName: 'Start time',
+    render: (row) => <Typography variant="mono">{row.startTime}</Typography>,
+  },
+  {
+    field: 'endTime',
+    headerName: 'End time',
+    render: (row) => <Typography variant="mono">{row.endTime}</Typography>,
+  },
+  {
+    field: 'room',
+    headerName: 'Room',
+    render: (row) =>
+      row.room ? <Typography variant="mono">{row.room}</Typography> : 'Not specified',
+  },
 ];
+
+// Section heading with a glossy bead of the session colour (lecture red, tutorial rose, lab gold)
+function SessionHeading({ type }) {
+  const tone = sessionTone(type);
+  return (
+    <Stack direction="row" spacing={1.25} sx={{ alignItems: 'center' }}>
+      <Box
+        aria-hidden
+        sx={{
+          width: 14,
+          height: 14,
+          borderRadius: '5px',
+          bgcolor: tone.bg,
+          backgroundImage: liquid.gloss,
+          boxShadow: `${liquid.glossInset}, 0 4px 10px -4px ${tone.bg}`,
+        }}
+      />
+      <Typography variant="h5" component="h2">
+        {labelFor(type)}
+      </Typography>
+    </Stack>
+  );
+}
 
 // REQ-33: display every meeting of the selected course's assigned slots only.
 export default function RegisteredCourseDetailsPage() {
@@ -60,8 +106,11 @@ export default function RegisteredCourseDetailsPage() {
         <Stack spacing={2}>
           <DetailsCard
             items={[
-              { label: 'Course code', value: data.course.code },
               { label: 'Course name', value: data.course.name || 'Name unavailable' },
+              {
+                label: 'Course code',
+                value: <Typography variant="mono">{data.course.code}</Typography>,
+              },
             ]}
           />
           {['LECTURE', 'TUTORIAL', 'LAB'].map((type) => {
@@ -78,8 +127,8 @@ export default function RegisteredCourseDetailsPage() {
             const hours = data.course[`${type.toLowerCase()}Hours`];
             if (!rows.length && !hours) return null;
             return (
-              <Stack key={type} spacing={1}>
-                <Typography variant="h6">{labelFor(type)}</Typography>
+              <Stack key={type} spacing={1.25} sx={{ pt: 1 }}>
+                <SessionHeading type={type} />
                 {phone && rows.length ? (
                   // Phones: one stacked row per meeting so the room never hides off-screen.
                   <StackedRows

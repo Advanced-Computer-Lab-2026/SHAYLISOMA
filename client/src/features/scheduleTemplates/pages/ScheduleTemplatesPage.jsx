@@ -29,6 +29,21 @@ const seatsLabel = ({ remainingSeats }) =>
       ? `${remainingSeats} free seats`
       : 'Full';
 
+// Free seats as a glass pill: green while there's room, red when full, grey before any slots
+const SeatsChip = ({ template }) => (
+  <StatusChip
+    size="small"
+    status={
+      template.remainingSeats === null || template.remainingSeats === undefined
+        ? 'DRAFT'
+        : template.remainingSeats > 0
+          ? 'ACTIVE'
+          : 'INACTIVE'
+    }
+    label={seatsLabel(template)}
+  />
+);
+
 // REQ-28, REQ-29
 export default function ScheduleTemplatesPage() {
   const phone = useMediaQuery((theme) => theme.breakpoints.down('sm'));
@@ -57,13 +72,15 @@ export default function ScheduleTemplatesPage() {
   const actions = (t) => (
     <Stack direction="row" spacing={1}>
       <Button
+        variant="outlined"
+        size="small"
         disabled={Boolean(busy)}
         startIcon={busy === t._id ? <CircularProgress size={16} /> : null}
         onClick={() => edit(t)}
       >
         Edit
       </Button>
-      <Button disabled={Boolean(busy)} onClick={() => setConfirm(t)}>
+      <Button size="small" disabled={Boolean(busy)} onClick={() => setConfirm(t)}>
         {t.isPublished ? 'Unpublish' : 'Publish'}
       </Button>
     </Stack>
@@ -138,14 +155,13 @@ export default function ScheduleTemplatesPage() {
                   spacing={1}
                   sx={{ alignItems: 'center', justifyContent: 'space-between' }}
                 >
-                  <Typography variant="body1">
-                    {t.major} · Semester {t.semester} · {tutorialLabel(t)}
-                  </Typography>
-                  <StatusChip status={t.isPublished ? 'PUBLISHED' : 'DRAFT'} />
+                  <Typography variant="body1">{tutorialLabel(t)}</Typography>
+                  <StatusChip status={t.isPublished ? 'PUBLISHED' : 'DRAFT'} size="small" />
                 </Stack>
                 <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-                  {t.term.name} · {seatsLabel(t)}
+                  {t.major} · Semester {t.semester} · {t.term.name}
                 </Typography>
+                <SeatsChip template={t} />
                 {actions(t)}
               </>
             )}
@@ -174,13 +190,31 @@ export default function ScheduleTemplatesPage() {
             { field: 'term', headerName: 'Academic term', render: (t) => t.term.name },
             { field: 'major', headerName: 'Major' },
             { field: 'semester', headerName: 'Semester' },
-            { field: 'groupNumber', headerName: 'Group' },
-            { field: 'tutorialNumber', headerName: 'Tutorial', render: (t) => t.tutorialNumber ?? 1 },
-            { field: 'remainingSeats', headerName: 'Free seats', render: seatsLabel },
+            {
+              field: 'groupNumber',
+              headerName: 'Group',
+              render: (t) => (
+                <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                  Group {t.groupNumber}
+                </Typography>
+              ),
+            },
+            {
+              field: 'tutorialNumber',
+              headerName: 'Tutorial',
+              render: (t) => t.tutorialNumber ?? 1,
+            },
+            {
+              field: 'remainingSeats',
+              headerName: 'Free seats',
+              render: (t) => <SeatsChip template={t} />,
+            },
             {
               field: 'isPublished',
               headerName: 'Status',
-              render: (t) => <StatusChip status={t.isPublished ? 'PUBLISHED' : 'DRAFT'} />,
+              render: (t) => (
+                <StatusChip status={t.isPublished ? 'PUBLISHED' : 'DRAFT'} size="small" />
+              ),
             },
             { field: 'actions', headerName: 'Actions', render: actions },
           ]}

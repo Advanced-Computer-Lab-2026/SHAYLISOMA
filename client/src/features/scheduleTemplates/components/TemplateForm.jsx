@@ -15,6 +15,7 @@ import { useFetch } from '../../../hooks/useFetch';
 import { useToast } from '../../../hooks/useToast';
 import { useShake } from '../../../motion';
 import { labelAbove } from '../../../theme/fieldProps';
+import { liquid, sessionTone } from '../../../theme/tokens';
 import { templatesApi } from '../api';
 
 // The number inputs keep what was typed (a string) so an empty or partial value can be
@@ -165,7 +166,9 @@ export default function TemplateForm({ template, terms, onClose, onSaved }) {
               {...labelAbove}
               key={field}
               type="number"
-              label={{ semester: 'Semester', groupNumber: 'Group', tutorialNumber: 'Tutorial' }[field]}
+              label={
+                { semester: 'Semester', groupNumber: 'Group', tutorialNumber: 'Tutorial' }[field]
+              }
               value={values[field]}
               disabled={saving}
               onChange={(e) => change(field, e.target.value)}
@@ -188,7 +191,7 @@ export default function TemplateForm({ template, terms, onClose, onSaved }) {
         ) : error ? (
           <ErrorState error={error} onRetry={reload} />
         ) : (
-          <Box sx={{ maxHeight: 360, overflowY: 'auto', display: 'grid', gap: 1 }}>
+          <Box sx={{ maxHeight: 360, overflowY: 'auto', display: 'grid', gap: 1, p: 0.5 }}>
             {data?.slots.length === 0 && (
               <Typography sx={{ color: 'text.secondary' }}>
                 No published offerings for this cohort. Ask the Administrator to publish the term’s
@@ -199,6 +202,19 @@ export default function TemplateForm({ template, terms, onClose, onSaved }) {
               <FormControlLabel
                 key={slot._id}
                 disabled={saving}
+                // Each group is a glass tile, edged with its session colour once picked
+                sx={{
+                  ...liquid.tile,
+                  m: 0,
+                  pr: 2,
+                  py: 0.75,
+                  borderRadius: '14px',
+                  alignItems: 'flex-start',
+                  '& .MuiCheckbox-root': { mt: 0.25 },
+                  ...(values.slots.includes(slot._id) && {
+                    boxShadow: `${liquid.tile.boxShadow}, inset 4px 0 0 ${sessionTone(slot.type).bg}`,
+                  }),
+                }}
                 control={
                   <Checkbox
                     checked={values.slots.includes(slot._id)}
@@ -213,12 +229,21 @@ export default function TemplateForm({ template, terms, onClose, onSaved }) {
                   />
                 }
                 label={
-                  <Box>
-                    <Typography variant="body2">
-                      {slot.course.code} · {slot.course.name} · {labelFor(slot.type)} group{' '}
-                      {slot.groupNumber}
+                  <Box sx={{ py: 0.75 }}>
+                    <Typography sx={{ fontSize: '0.9375rem', fontWeight: 600 }}>
+                      {slot.course.name}
                     </Typography>
-                    <Typography variant="mono" sx={{ color: 'text.secondary' }}>
+                    <Typography sx={{ fontSize: '0.8125rem', color: 'text.secondary' }}>
+                      <Typography component="span" variant="mono" sx={{ fontSize: 'inherit' }}>
+                        {slot.course.code}
+                      </Typography>{' '}
+                      · {labelFor(slot.type)} group {slot.groupNumber}
+                    </Typography>
+                    <Typography
+                      variant="mono"
+                      component="p"
+                      sx={{ color: 'text.secondary', fontSize: '0.75rem', mt: 0.25 }}
+                    >
                       {slot.meetings
                         .map(
                           (m) =>

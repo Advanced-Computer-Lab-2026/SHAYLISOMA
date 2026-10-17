@@ -1,3 +1,4 @@
+import PrintRounded from '@mui/icons-material/PrintRounded';
 import SearchOffRounded from '@mui/icons-material/SearchOffRounded';
 import { tutorialLabel } from '../../../utils/scheduleGroup';
 import Button from '@mui/material/Button';
@@ -36,7 +37,12 @@ export default function SchedulePage() {
         // REQ-49: only a processed schedule can be printed.
         !id &&
         schedule?.processedAt && (
-          <Button component={RouterLink} to="/processed-schedule">
+          <Button
+            component={RouterLink}
+            to="/processed-schedule"
+            variant="outlined"
+            startIcon={<PrintRounded />}
+          >
             Print processed schedule
           </Button>
         )

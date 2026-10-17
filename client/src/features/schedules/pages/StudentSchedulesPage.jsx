@@ -62,8 +62,10 @@ export default function StudentSchedulesPage() {
             headerName: 'Student',
             render: (student) => (
               <>
-                <Typography variant="body2">{student.fullName}</Typography>
-                <Typography variant="mono" sx={{ color: 'text.secondary' }}>
+                <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                  {student.fullName}
+                </Typography>
+                <Typography variant="mono" component="p" sx={{ color: 'text.secondary' }}>
                   {student.studentProfile.studentId}
                 </Typography>
               </>
@@ -84,7 +86,13 @@ export default function StudentSchedulesPage() {
             field: 'actions',
             headerName: 'Schedule',
             render: (s) => (
-              <Button onClick={() => navigate(`/student-schedules/${s._id}`)}>View schedule</Button>
+              <Button
+                variant="outlined"
+                size="small"
+                onClick={() => navigate(`/student-schedules/${s._id}`)}
+              >
+                View schedule
+              </Button>
             ),
           },
         ]}
