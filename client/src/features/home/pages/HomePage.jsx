@@ -74,7 +74,7 @@ const STEP_HINTS = {
   NORMAL: [
     'Your group schedule is published',
     'Check your week',
-    'Swap a tutorial if you need to',
+    'Swap your whole group if you need to',
     'No more changes',
   ],
 };
@@ -307,7 +307,7 @@ function StudentHome({ user, term }) {
                   : 'Closed'
                 : '—'
             }
-            note="Ask to move a tutorial to another group."
+            note="Swap your whole schedule with a student in another group."
           />
         )}
 

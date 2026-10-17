@@ -18,6 +18,13 @@ const WEEK = [
   ['CSEN 501', 'Tutorial', 2, 0], ['HUMA 101', 'Lecture', 2, 3], ['DMET 502', 'Lecture', 3, 1],
   ['MATH 501', 'Tutorial', 4, 2], ['CSEN 503', 'Lab', 4, 0], ['DMET 504', 'Lab', 5, 1],
 ];
+// Two groups' whole weeks for the swap scene: the same courses at different times
+const GROUP_WEEKS = {
+  mine: [[0, 0, 'L'], [0, 1, 'T'], [1, 2, 'L'], [2, 0, 'T'], [3, 1, 'B'], [4, 0, 'L'], [4, 2, 'T'], [5, 1, 'L']],
+  theirs: [[0, 1, 'L'], [1, 0, 'T'], [1, 2, 'B'], [2, 1, 'L'], [3, 0, 'T'], [3, 2, 'L'], [4, 1, 'T'], [5, 0, 'L']],
+};
+const CELL = { L: '#E2001A', T: '#F5A3AD', B: '#FFC20E' };
+
 const REVIEW = [
   ['CSEN 501', 'Data Bases II', 4, '#E2001A'],
   ['DMET 502', 'Computer Graphics', 4, '#FFC20E'],
@@ -25,7 +32,7 @@ const REVIEW = [
 ];
 const TOASTS = [
   ['Schedule ready for review', 'Dr. Nada Hamed shared it · 1h', ICON.check, 'rgba(226,0,26,.14)', '#B8001A'],
-  ['Your swap was matched', 'CSEN 501 Tut moved to Tue · 25m', ICON.swap, 'rgba(255,194,14,.2)', '#7A5300'],
+  ['Your swap was matched', 'You move to Group 3 · 25m', ICON.swap, 'rgba(255,194,14,.2)', '#7A5300'],
   ['Refund received', 'EGP 1,500 added to wallet', ICON.wallet, 'rgba(16,163,140,.16)', '#0B6E62'],
   ['Review deadline tomorrow', 'Accept or request a change', ICON.bell, 'rgba(232,88,120,.14)', '#A12D4A'],
 ];
@@ -328,21 +335,21 @@ export default function FeatureMosaic() {
           </Box>
         </Scene>
 
-        {/* Swap tutorials */}
-        <Scene span="span 3" glow="rgba(255,194,14,.16)" minHeight={320} caption={['Swap tutorials.', 'Ask to move a tutorial and get matched with a classmate automatically.']}>
+        {/* Swap schedule groups */}
+        <Scene span="span 3" glow="rgba(255,194,14,.16)" minHeight={320} caption={['Swap groups.', 'Pick another group with exactly your courses and swap whole schedules with a student in it.']}>
           <Box aria-hidden sx={{ position: 'relative', flex: 1, p: '28px 26px 0', display: 'flex', flexDirection: 'column', gap: 1.75 }}>
             <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
               <Box component="span" sx={{ display: 'flex', alignItems: 'center', gap: 1, fontSize: 12, fontWeight: 500, whiteSpace: 'nowrap' }}>
                 <Box component="span" sx={{ width: 26, height: 26, borderRadius: '50%', background: 'linear-gradient(140deg,#e7e7e7,#fff2c4)', display: 'grid', placeItems: 'center', fontSize: 9, fontWeight: 600 }}>
                   You
                 </Box>
-                Sun 10:00
+                Group 7
               </Box>
               <Box component="span" sx={{ fontSize: 10, fontWeight: 600, p: '3px 9px', borderRadius: 999, bgcolor: 'rgba(31,191,117,.14)', color: '#137A4B' }}>
-                Matched
+                Same 6 courses · Matched
               </Box>
               <Box component="span" sx={{ display: 'flex', alignItems: 'center', gap: 1, fontSize: 12, fontWeight: 500, whiteSpace: 'nowrap' }}>
-                Tue 11:45
+                Group 3
                 <Box component="span" sx={{ width: 26, height: 26, borderRadius: '50%', background: 'linear-gradient(140deg,#d8f2ec,#e7e7e7)', display: 'grid', placeItems: 'center', fontSize: 10, fontWeight: 600 }}>
                   OK
                 </Box>
@@ -352,42 +359,46 @@ export default function FeatureMosaic() {
               sx={{
                 position: 'relative',
                 flex: 1,
-                minHeight: 150,
+                minHeight: 170,
                 borderRadius: '16px',
-                background: 'repeating-linear-gradient(90deg, rgba(17,17,17,.04) 0 1px, transparent 1px 50%), rgba(255,255,255,.5)',
+                background: 'rgba(255,255,255,.5)',
                 border: '1px dashed rgba(17,17,17,.1)',
               }}
             >
               {[
-                ['18%', '6%', 'rgba(226,0,26,.16)', '#B8001A', 'Your tutorial', swapA],
-                ['54%', '58%', 'rgba(255,194,14,.2)', '#7A5300', "Omar's tutorial", swapB],
-              ].map(([top, left, bg, fg, label, move]) => (
+                ['mine', 'Your schedule · Group 7', '8%', '6%', swapA, 2],
+                ['theirs', "Omar's schedule · Group 3", '20%', '58%', swapB, 1],
+              ].map(([key, label, top, left, move, z]) => (
                 <Box
-                  key={label}
+                  key={key}
                   sx={{
                     position: 'absolute',
                     top,
                     left,
+                    zIndex: z,
                     width: '36%',
-                    height: '30%',
                     boxSizing: 'border-box',
-                    p: '8px 10px',
+                    p: '8px 9px 9px',
                     borderRadius: '12px',
-                    bgcolor: bg,
-                    color: fg,
-                    border: '1px solid #FFFFFF',
-                    boxShadow: '0 8px 20px rgba(20,20,20,.1)',
+                    bgcolor: '#FFFFFF',
+                    border: '1px solid rgba(17,17,17,.06)',
+                    boxShadow: '0 10px 24px rgba(20,20,20,.12)',
                     display: 'flex',
                     flexDirection: 'column',
-                    justifyContent: 'space-between',
+                    gap: 0.75,
                     ...onHover(`${move} 5s cubic-bezier(.65,0,.2,1) infinite`),
                   }}
                 >
-                  <Box component="b" sx={{ fontFamily: monoFamily, fontSize: 11, fontWeight: 600 }}>
-                    CSEN 501
-                  </Box>
-                  <Box component="span" sx={{ fontSize: 10, opacity: 0.75 }}>
+                  <Box component="span" sx={{ fontSize: 10, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                     {label}
+                  </Box>
+                  <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(6, minmax(0,1fr))', gap: '3px' }}>
+                    {Array.from({ length: 18 }, (_, i) => {
+                      const day = i % 6;
+                      const slot = Math.floor(i / 6);
+                      const cell = GROUP_WEEKS[key].find(([d, s2]) => d === day && s2 === slot);
+                      return <Box key={i} component="span" sx={{ height: 12, borderRadius: '3px', bgcolor: cell ? CELL[cell[2]] : '#ECE9E9' }} />;
+                    })}
                   </Box>
                 </Box>
               ))}

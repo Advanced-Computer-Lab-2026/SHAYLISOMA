@@ -93,11 +93,7 @@ function StepPreview({ pv, index, narrow }) {
             times={SLOT_TIMES}
             cellHeight={40}
             delay={120}
-            blocks={PREVIEW_BLOCKS.slice(0, pv.grid).map(([code, kind, day, slot], i) => {
-              // The swap step outlines the requested slot (CSEN 501 Tut, Tuesday) in gold
-              const requested = pv.swap && i === 3;
-              return { code, kind, day, slot, dashed: requested };
-            })}
+            blocks={PREVIEW_BLOCKS.slice(0, pv.grid).map(([code, kind, day, slot]) => ({ code, kind, day, slot }))}
           />
         </Box>
       )}

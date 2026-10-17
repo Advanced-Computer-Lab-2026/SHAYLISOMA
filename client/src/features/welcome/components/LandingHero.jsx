@@ -292,8 +292,8 @@ export default function LandingHero({ status, frameRef }) {
           component="p"
           sx={{ m: 0, maxWidth: 520, fontSize: 19, color: '#BDBDBD', textWrap: 'pretty', ...enter('word', 450) }}
         >
-          Advisa is where GUC students see their schedule, work with their advisor, swap tutorials
-          and follow every step until the semester is confirmed.
+          Advisa is where GUC students see their schedule, work with their advisor, swap schedule
+          groups and follow every step until the semester is confirmed.
         </Box>
         <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap', alignItems: 'center', ...enter('word', 600) }}>
           <Box

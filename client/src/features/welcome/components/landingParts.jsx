@@ -89,9 +89,9 @@ const EASE_POP = 'cubic-bezier(.3,1.4,.5,1)';
 
 /**
  * A week as the app's heat-grid: `times` rows x `days` columns. `blocks` = [{ code, kind, day,
- * slot, ring?, dashed? }] (kind: Lecture/Lec, Tutorial/Tut, Lab). Filled cells pop in one after
+ * slot, ring? }] (kind: Lecture/Lec, Tutorial/Tut, Lab). Filled cells pop in one after
  * another from `delay` ms; `ring` pulses a cell while its card is hovered (the next class);
- * `dashed` outlines one in gold (a swap); `today` colours that day's header.
+ * `today` colours that day's header.
  */
 export function WeekGrid({ blocks, times, days, cellHeight = 30, labelWidth = 44, today = -1, delay = 0 }) {
   const columns = `repeat(${days.length}, minmax(0, 1fr))`;
@@ -141,8 +141,6 @@ export function WeekGrid({ blocks, times, days, cellHeight = 30, labelWidth = 44
                     overflow: 'hidden',
                     bgcolor: bg,
                     color: fg,
-                    outline: block.dashed ? '2px dashed #FFC20E' : 'none',
-                    outlineOffset: '2px',
                     animation: block.ring
                       ? `${pop} .5s ${EASE_POP} ${start}ms both, ${pulse} 2.2s ease-out ${start + 500}ms infinite`
                       : `${pop} .5s ${EASE_POP} ${start}ms both`,
