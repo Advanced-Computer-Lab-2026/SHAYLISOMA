@@ -1,6 +1,7 @@
 import { ROLES, STUDENT_TYPES } from '../constants/enums.js';
 import { User } from '../models/User.js';
 import { AppError } from '../utils/AppError.js';
+import { queueDelivery } from './notificationPublisher.service.js';
 
 // REQ-14: reassignment leaves schedules, requests, plans and previous actions untouched.
 export async function assignAdvisor(studentId, advisorId) {
@@ -8,7 +9,7 @@ export async function assignAdvisor(studentId, advisorId) {
     const student = await User.findOne({ _id: studentId, role: ROLES.STUDENT }, null, {
       session,
     }).select(
-      'studentProfile.studentType studentProfile.assignedAdvisor studentProfile.advisorHistory',
+      'fullName studentProfile.studentId studentProfile.studentType studentProfile.assignedAdvisor studentProfile.advisorHistory',
     );
     if (!student) throw new AppError(404, 'Student not found');
     if (student.studentProfile?.studentType !== STUDENT_TYPES.ADVISING) {
@@ -91,6 +92,23 @@ export async function assignAdvisor(studentId, advisorId) {
       { returnDocument: 'after', runValidators: true, session },
     ).select('_id');
     if (!updated) throw new AppError(409, 'The student changed. Refresh and try again');
+    // REQ-119: the assignment and its alert commit together; same-advisor no-op returns above.
+    await queueDelivery(
+      {
+        eventKey: `ADVISOR_ASSIGNED:${studentId}:${nextHistory.length}:${advisorId}`,
+        recipient: advisorId,
+        channel: 'IN_APP',
+        eventType: 'ADVISOR_ASSIGNED',
+        payload: {
+          title: 'Advising student assigned',
+          message: `${student.fullName} (${student.studentProfile.studentId}) has been assigned to you.`,
+          studentId: String(studentId),
+          expectedAdvisorId: String(advisorId),
+          link: `/advising-students/${studentId}`,
+        },
+      },
+      session,
+    );
     return updated;
   });
 }

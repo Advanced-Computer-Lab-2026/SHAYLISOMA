@@ -8,6 +8,7 @@ import { AppError } from '../utils/AppError.js';
 import { loadTemplateSlots, lockSlotSources } from './scheduleTemplate.service.js';
 import { scheduleItems } from './scheduleValidation.js';
 import { recomputeWorkflowStatus } from './workflow.service.js';
+import { publishNotificationEvent } from './notificationPublisher.service.js';
 
 // REQ-30: all seat moves, the processed record and workflow status commit together.
 export async function assignTemplate({ studentId, templateId }) {
@@ -91,6 +92,16 @@ export async function assignTemplate({ studentId, templateId }) {
         : (await StudentSchedule.create([record], { session }))[0];
       if (!schedule) throw new AppError(409, 'This schedule changed. Reload and try again');
       await recomputeWorkflowStatus(studentId, session);
+      // REQ-117: notify only after the persisted assignment and seat reservation succeed.
+      await publishNotificationEvent(
+        {
+          type: 'SCHEDULE_PROCESSED',
+          studentId: String(studentId),
+          resourceId: String(schedule._id),
+          transitionId: String(schedule.version),
+        },
+        { session },
+      );
       return {
         _id: schedule._id,
         template: schedule.template,

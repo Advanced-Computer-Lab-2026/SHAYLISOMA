@@ -1,0 +1,36 @@
+// REQ-117, REQ-119, REQ-120: internal event contract, never a client-writable endpoint.
+// Missing workflow owners publish from their successful transition's database transaction.
+export const notificationEvents = Object.freeze({
+  SWAP_OPENED: { audience: 'NORMAL', title: 'Schedule swap open' },
+  SWAP_COMPLETED: { audience: 'NORMAL', title: 'Schedule swap completed' },
+  SCHEDULE_REVIEW_READY: { audience: 'ADVISING', title: 'Schedule ready for review' },
+  SLOT_CHANGE_APPROVED: { audience: 'ADVISING', title: 'Slot-change request approved' },
+  SLOT_CHANGE_REJECTED: { audience: 'ADVISING', title: 'Slot-change request rejected' },
+  SCHEDULE_PROCESSED: { audience: 'STUDENT', title: 'Schedule processed' },
+  SCHEDULE_REOPENED: { audience: 'ADVISING', title: 'Schedule reopened' },
+  EXTRA_HOURS_APPROVED: { audience: 'ADVISING', title: 'Extra-hours request approved' },
+  EXTRA_HOURS_REJECTED: { audience: 'ADVISING', title: 'Extra-hours request rejected' },
+  PAYMENT_COMPLETED: { audience: 'ADVISING', title: 'Payment completed' },
+  PAYMENT_FAILED: { audience: 'ADVISING', title: 'Payment unsuccessful' },
+  DEFERRED_CHARGE_CREATED: { audience: 'ADVISING', title: 'Charge deferred' },
+  DEFERRED_CHARGE_SETTLED: { audience: 'ADVISING', title: 'Deferred charge settled' },
+  REFUND_COMPLETED: { audience: 'ADVISING', title: 'Refund completed' },
+  GRADUATION_PLAN_ACCEPTED: { audience: 'ADVISING', title: 'Graduation plan accepted' },
+  GRADUATION_PLAN_REJECTED: { audience: 'ADVISING', title: 'Graduation plan rejected' },
+  EXIT_EXAM_APPROVED: { audience: 'ADVISING', title: 'Exit-exam request approved' },
+  EXIT_EXAM_REJECTED: { audience: 'ADVISING', title: 'Exit-exam request rejected' },
+  ADVISOR_ASSIGNED: { audience: 'ADVISOR', title: 'Advising student assigned' },
+  SLOT_CHANGE_SUBMITTED: { audience: 'ADVISOR', title: 'Slot-change request submitted' },
+  SLOT_CHANGE_WITHDRAWN: { audience: 'ADVISOR', title: 'Slot-change request withdrawn' },
+  GRADUATION_PLAN_SUBMITTED: { audience: 'COORDINATOR', title: 'Graduation plan submitted' },
+  EXIT_EXAM_SUBMITTED: { audience: 'COORDINATOR', title: 'Exit-exam request requires action' },
+  MANDATORY_REMOVAL_SUBMITTED: {
+    audience: 'COORDINATOR',
+    title: 'Mandatory-course removal requires action',
+  },
+  EXTRA_HOURS_SUBMITTED: { audience: 'COORDINATOR', title: 'Extra-hours request requires action' },
+  FINANCIAL_REVERSAL_SUBMITTED: {
+    audience: 'COORDINATOR',
+    title: 'Financial-reversal request requires action',
+  },
+});
