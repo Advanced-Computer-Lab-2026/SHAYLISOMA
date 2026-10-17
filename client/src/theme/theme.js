@@ -211,26 +211,40 @@ export const theme = createTheme({
         sizeLarge: { minHeight: 50, paddingInline: 26, fontSize: '0.9375rem', fontWeight: 600 },
         startIcon: { position: 'relative', zIndex: 1 },
         endIcon: { position: 'relative', zIndex: 1 },
-        // Ink bead; hover warms the halo underneath to GUC red → gold
-        containedPrimary: liquidButton(
-          'linear-gradient(180deg, #34343A 0%, #16161A 52%, #050506 100%)',
-          '0 12px 26px -10px rgba(226,0,26,.55), 0 6px 18px -6px rgba(255,176,0,.40), 0 2px 4px rgba(0,0,0,.25)',
-        ),
-        containedSecondary: liquidButton(
-          'linear-gradient(180deg, #FF3347 0%, #E2001A 55%, #A80014 100%)',
-          '0 12px 26px -8px rgba(226,0,26,.6)',
-          '0 8px 18px -8px rgba(226,0,26,.55)',
-        ),
-        containedError: liquidButton(
-          'linear-gradient(180deg, #FF5A4E 0%, #E0261B 55%, #A8130B 100%)',
-          '0 12px 26px -8px rgba(255,59,48,.6)',
-          '0 8px 18px -8px rgba(255,59,48,.5)',
-        ),
-        containedSuccess: liquidButton(
-          'linear-gradient(180deg, #3EDB8C 0%, #1FBF75 55%, #128A52 100%)',
-          '0 12px 26px -8px rgba(31,191,117,.6)',
-          '0 8px 18px -8px rgba(31,191,117,.5)',
-        ),
+        // MUI 9 only applies per-variant keys (contained / outlined / text), so colours are
+        // `variants` inside them. Contained: an ink bead; hover warms the halo to red → gold.
+        contained: {
+          ...liquidButton(
+            'linear-gradient(180deg, #34343A 0%, #16161A 52%, #050506 100%)',
+            '0 12px 26px -10px rgba(226,0,26,.55), 0 6px 18px -6px rgba(255,176,0,.40), 0 2px 4px rgba(0,0,0,.25)',
+          ),
+          variants: [
+            {
+              props: { color: 'secondary' },
+              style: liquidButton(
+                'linear-gradient(180deg, #FF3347 0%, #E2001A 55%, #A80014 100%)',
+                '0 12px 26px -8px rgba(226,0,26,.6)',
+                '0 8px 18px -8px rgba(226,0,26,.55)',
+              ),
+            },
+            {
+              props: { color: 'error' },
+              style: liquidButton(
+                'linear-gradient(180deg, #FF5A4E 0%, #E0261B 55%, #A8130B 100%)',
+                '0 12px 26px -8px rgba(255,59,48,.6)',
+                '0 8px 18px -8px rgba(255,59,48,.5)',
+              ),
+            },
+            {
+              props: { color: 'success' },
+              style: liquidButton(
+                'linear-gradient(180deg, #3EDB8C 0%, #1FBF75 55%, #128A52 100%)',
+                '0 12px 26px -8px rgba(31,191,117,.6)',
+                '0 8px 18px -8px rgba(31,191,117,.5)',
+              ),
+            },
+          ],
+        },
         // Clear glass pill: see-through, rim-lit, a red rim glow on hover
         outlined: {
           position: 'relative',
@@ -250,13 +264,18 @@ export const theme = createTheme({
             boxShadow:
               'inset 0 1px 0 #FFFFFF, inset 0 -6px 12px -8px rgba(17,17,17,.10), 0 0 0 1px rgba(226,0,26,.22), 0 10px 22px -10px rgba(226,0,26,.35)',
           },
-        },
-        outlinedError: {
-          color: palette.error,
-          '&:hover': {
-            boxShadow:
-              'inset 0 1px 0 #FFFFFF, 0 0 0 1px rgba(255,59,48,.35), 0 10px 22px -10px rgba(255,59,48,.4)',
-          },
+          variants: [
+            {
+              props: { color: 'error' },
+              style: {
+                color: palette.error,
+                '&:hover': {
+                  boxShadow:
+                    'inset 0 1px 0 #FFFFFF, 0 0 0 1px rgba(255,59,48,.35), 0 10px 22px -10px rgba(255,59,48,.4)',
+                },
+              },
+            },
+          ],
         },
         // Text button: red, a glass pill fades in behind it on hover
         text: {
@@ -265,8 +284,8 @@ export const theme = createTheme({
             backgroundColor: 'rgba(255,255,255,.55)',
             boxShadow: 'inset 0 1px 0 #FFFFFF, 0 0 0 1px rgba(226,0,26,.14)',
           },
+          variants: [{ props: { color: 'inherit' }, style: { color: 'inherit' } }],
         },
-        textInherit: { color: 'inherit' },
       },
     },
     MuiIconButton: {
@@ -514,33 +533,27 @@ export const theme = createTheme({
         },
       },
     },
+    // Alerts: a tinted glass strip (MUI 9 only applies the `standard` key, so severities are variants)
     MuiAlert: {
       styleOverrides: {
         root: {
           borderRadius: radius.tile,
           alignItems: 'center',
-          fontSize: '0.8125rem',
+          fontSize: '0.875rem',
           border: '1px solid transparent',
         },
-        standardError: {
-          backgroundColor: 'rgba(255,59,48,.08)',
-          borderColor: 'rgba(255,59,48,.18)',
-          color: palette.error,
-        },
-        standardSuccess: {
-          backgroundColor: 'rgba(52,199,89,.08)',
-          borderColor: 'rgba(52,199,89,.20)',
-          color: palette.success,
-        },
-        standardInfo: {
-          backgroundColor: 'rgba(226,0,26,.06)',
-          borderColor: 'rgba(226,0,26,.16)',
-          color: palette.accent[700],
-        },
-        standardWarning: {
-          backgroundColor: 'rgba(255,149,0,.10)',
-          borderColor: 'rgba(255,149,0,.26)',
-          color: palette.warning,
+        standard: {
+          backgroundImage: 'linear-gradient(180deg, rgba(255,255,255,.55), rgba(255,255,255,.15))',
+          boxShadow: 'inset 0 1px 0 rgba(255,255,255,.9)',
+          variants: [
+            ['error', 'rgba(255,59,48,.10)', 'rgba(255,59,48,.22)', palette.error],
+            ['success', 'rgba(52,199,89,.10)', 'rgba(52,199,89,.24)', palette.success],
+            ['info', 'rgba(226,0,26,.07)', 'rgba(226,0,26,.18)', palette.accent[700]],
+            ['warning', 'rgba(255,149,0,.12)', 'rgba(255,149,0,.30)', palette.warning],
+          ].map(([severity, backgroundColor, borderColor, color]) => ({
+            props: { severity },
+            style: { backgroundColor, borderColor, color },
+          })),
         },
       },
     },
