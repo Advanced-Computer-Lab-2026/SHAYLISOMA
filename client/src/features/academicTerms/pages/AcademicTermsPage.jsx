@@ -1,11 +1,12 @@
 import { Fragment, useState } from 'react';
 import AddRounded from '@mui/icons-material/AddRounded';
+import CalendarMonthRounded from '@mui/icons-material/CalendarMonthRounded';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
-import Chip from '@mui/material/Chip';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import DataTable from '../../../components/common/DataTable';
+import StatusChip from '../../../components/common/StatusChip';
 import PageLayout from '../../../components/layout/PageLayout';
 import { useFetch } from '../../../hooks/useFetch';
 import { useToast } from '../../../hooks/useToast';
@@ -19,16 +20,39 @@ const columns = [
     headerName: 'Term',
     render: (row) => (
       <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-        <span>{row.name}</span>
-        {row.isCurrent && <Chip label="Current" color="success" size="small" />}
+        <Typography component="span" sx={{ fontWeight: 600, fontSize: '0.9375rem' }}>
+          {row.name}
+        </Typography>
+        {row.isCurrent && <StatusChip status="ACTIVE" label="Current" size="small" />}
       </Stack>
     ),
   },
   // Two dates per column (labelled lines) so the Actions column fits next to them at 1440px
   ...[
-    ['dates', 'Term dates', [['startDate', 'Start'], ['endDate', 'End']]],
-    ['teaching', 'Teaching', [['teachingStartDate', 'Start'], ['teachingEndDate', 'End']]],
-    ['deadlines', 'Deadlines', [['advisingDeadline', 'Advising'], ['swapDeadline', 'Swap']]],
+    [
+      'dates',
+      'Term dates',
+      [
+        ['startDate', 'Start'],
+        ['endDate', 'End'],
+      ],
+    ],
+    [
+      'teaching',
+      'Teaching',
+      [
+        ['teachingStartDate', 'Start'],
+        ['teachingEndDate', 'End'],
+      ],
+    ],
+    [
+      'deadlines',
+      'Deadlines',
+      [
+        ['advisingDeadline', 'Advising'],
+        ['swapDeadline', 'Swap'],
+      ],
+    ],
   ].map(([field, headerName, dates]) => ({
     field,
     headerName,
@@ -42,7 +66,7 @@ const columns = [
             <Typography component="dt" variant="caption" sx={{ color: 'text.secondary' }}>
               {label}
             </Typography>
-            <Typography component="dd" variant="mono" sx={{ m: 0, fontSize: 13 }}>
+            <Typography component="dd" variant="mono" sx={{ m: 0, fontSize: 14 }}>
               {formatDateTime(row[dateField])}
             </Typography>
           </Fragment>
@@ -97,12 +121,18 @@ export default function AcademicTermsPage() {
             headerName: 'Actions',
             render: (term) => (
               <Stack direction="row" spacing={1}>
-                <Button size="small" onClick={() => setEditingTerm(term)} aria-label={`Edit ${term.name}`}>
+                <Button
+                  size="small"
+                  variant="outlined"
+                  onClick={() => setEditingTerm(term)}
+                  aria-label={`Edit ${term.name}`}
+                >
                   Edit
                 </Button>
                 {!term.isCurrent && (
                   <Button
                     size="small"
+                    variant="outlined"
                     onClick={() => makeCurrent(term)}
                     disabled={Boolean(switchingId)}
                     aria-label={`Make ${term.name} the current term`}
@@ -121,6 +151,7 @@ export default function AcademicTermsPage() {
         page={page}
         total={meta?.total}
         onPageChange={setPage}
+        emptyIcon={CalendarMonthRounded}
         emptyTitle="No academic terms yet"
         emptyDescription="Create a term to define its dates and deadlines."
       />

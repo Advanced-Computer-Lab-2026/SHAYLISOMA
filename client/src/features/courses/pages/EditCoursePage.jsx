@@ -1,5 +1,6 @@
 import { Link as RouterLink, useNavigate, useParams } from 'react-router-dom';
 import Button from '@mui/material/Button';
+import Card from '@mui/material/Card';
 import EmptyState from '../../../components/common/EmptyState';
 import ErrorState from '../../../components/common/ErrorState';
 import LoadingState from '../../../components/common/LoadingState';
@@ -26,17 +27,21 @@ export default function EditCoursePage() {
       {loading ? (
         <LoadingState variant="details" rows={6} />
       ) : error?.status === 400 || error?.status === 404 ? (
-        <EmptyState
-          title="Course not found"
-          description="The course may have been removed or the link is invalid."
-          action={
-            <Button component={RouterLink} to="/courses">
-              Return to catalogue
-            </Button>
-          }
-        />
+        <Card>
+          <EmptyState
+            title="Course not found"
+            description="The course may have been removed or the link is invalid."
+            action={
+              <Button component={RouterLink} to="/courses">
+                Return to catalogue
+              </Button>
+            }
+          />
+        </Card>
       ) : error ? (
-        <ErrorState error={error} onRetry={reload} />
+        <Card>
+          <ErrorState error={error} onRetry={reload} />
+        </Card>
       ) : (
         course && (
           <CourseForm

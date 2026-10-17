@@ -9,11 +9,14 @@ import ListItemText from '@mui/material/ListItemText';
 import MenuItem from '@mui/material/MenuItem';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
+import Typography from '@mui/material/Typography';
 import { Link as RouterLink } from 'react-router-dom';
 import { COURSE_TYPES, FACULTY, MAJORS, SEASONS } from '../../../constants/enums';
 import { optionsFor } from '../../../constants/labels';
 import { useToast } from '../../../hooks/useToast';
+import { Stagger, StaggerItem } from '../../../motion';
 import { labelAbove } from '../../../theme/fieldProps';
+import { liquid } from '../../../theme/tokens';
 import { coursesApi } from '../api';
 
 const initialValues = {
@@ -43,6 +46,39 @@ const normalizeCode = (value) =>
     .replace(/\s+/g, ' ')
     .replace(/^([A-Z]+)(\d)/, '$1 $2');
 const codePattern = /^[A-Z]{2,5} \d{3,4}$/;
+
+// A group of related fields on a glass tile inside the form card
+function FormSection({ index, title, columns = 2, children }) {
+  return (
+    <StaggerItem
+      index={index}
+      component="fieldset"
+      sx={{ ...liquid.tile, m: 0, minWidth: 0, borderRadius: '18px', p: { xs: 2, md: 2.5 } }}
+    >
+      <Typography
+        component="legend"
+        variant="overline"
+        sx={{ float: 'left', width: '100%', p: 0, mb: 1.5, color: 'text.primary', fontWeight: 600 }}
+      >
+        {title}
+      </Typography>
+      <Box
+        sx={{
+          clear: 'both',
+          display: 'grid',
+          gap: 2,
+          gridTemplateColumns: {
+            xs: '1fr',
+            sm: columns > 2 ? '1fr 1fr' : '1fr',
+            md: `repeat(${columns}, minmax(0, 1fr))`,
+          },
+        }}
+      >
+        {children}
+      </Box>
+    </StaggerItem>
+  );
+}
 
 // REQ-18
 // REQ-20
@@ -181,90 +217,102 @@ export default function CourseForm({ course, onCreated, onSaved }) {
           {message}
         </Alert>
       )}
-      <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' } }}>
-        <TextField {...fieldProps('code')} required label="Course code" placeholder="CSEN 301" />
-        <TextField {...fieldProps('name')} required label="Course name" />
-        <TextField {...fieldProps('type')} select required label="Course type">
-          {optionsFor(COURSE_TYPES).map(({ value, label }) => (
-            <MenuItem key={value} value={value}>
-              {label}
-            </MenuItem>
-          ))}
-        </TextField>
-        <TextField
-          {...labelAbove}
-          label="Faculty"
-          value={FACULTY}
-          slotProps={{ ...labelAbove.slotProps, input: { readOnly: true } }}
-        />
-        {[
-          ['majors', 'Majors', MAJORS],
-          ['offeringSeasons', 'Offering seasons', SEASONS],
-        ].map(([field, label, enumValues]) => {
-          // Several can be picked, so each option has a checkbox and the menu stays open
-          const options = optionsFor(enumValues);
-          const nameOf = (value) =>
-            options.find((option) => option.value === value)?.label ?? value;
-          return (
+      <Stagger sx={{ display: 'grid', gap: 2 }}>
+        <FormSection index={0} title="Course">
+          <TextField {...fieldProps('code')} required label="Course code" placeholder="CSEN 301" />
+          <TextField {...fieldProps('name')} required label="Course name" />
+          <TextField {...fieldProps('type')} select required label="Course type">
+            {optionsFor(COURSE_TYPES).map(({ value, label }) => (
+              <MenuItem key={value} value={value}>
+                {label}
+              </MenuItem>
+            ))}
+          </TextField>
+          <TextField
+            {...labelAbove}
+            label="Faculty"
+            value={FACULTY}
+            slotProps={{ ...labelAbove.slotProps, input: { readOnly: true } }}
+          />
+        </FormSection>
+        <FormSection index={1} title="Programme" columns={3}>
+          {[
+            ['majors', 'Majors', MAJORS],
+            ['offeringSeasons', 'Offering seasons', SEASONS],
+          ].map(([field, label, enumValues]) => {
+            // Several can be picked, so each option has a checkbox and the menu stays open
+            const options = optionsFor(enumValues);
+            const nameOf = (value) =>
+              options.find((option) => option.value === value)?.label ?? value;
+            return (
+              <TextField
+                {...fieldProps(field)}
+                key={field}
+                select
+                required
+                label={label}
+                slotProps={{
+                  ...labelAbove.slotProps,
+                  select: {
+                    multiple: true,
+                    renderValue: (selected) => selected.map(nameOf).join(', '),
+                  },
+                }}
+              >
+                {options.map(({ value, label: optionLabel }) => (
+                  <MenuItem key={value} value={value} sx={{ py: 0.25 }}>
+                    <Checkbox
+                      size="small"
+                      checked={values[field].includes(value)}
+                      sx={{ ml: -1 }}
+                    />
+                    <ListItemText primary={optionLabel} />
+                  </MenuItem>
+                ))}
+              </TextField>
+            );
+          })}
+          <TextField
+            {...fieldProps('recommendedSemester')}
+            select
+            required
+            label="Recommended semester"
+          >
+            {Array.from({ length: 10 }, (_, index) => index + 1).map((semester) => (
+              <MenuItem key={semester} value={String(semester)}>
+                {semester}
+              </MenuItem>
+            ))}
+          </TextField>
+        </FormSection>
+        <FormSection index={2} title="Hours" columns={4}>
+          {hourFields.map(([field, label]) => (
             <TextField
               {...fieldProps(field)}
               key={field}
-              select
               required
+              type="number"
               label={label}
               slotProps={{
                 ...labelAbove.slotProps,
-                select: {
-                  multiple: true,
-                  renderValue: (selected) => selected.map(nameOf).join(', '),
-                },
+                // credit hours are whole numbers; component hours may be fractions
+                htmlInput: { min: 0, step: field === 'creditHours' ? 1 : 'any' },
               }}
-            >
-              {options.map(({ value, label: optionLabel }) => (
-                <MenuItem key={value} value={value} sx={{ py: 0.25 }}>
-                  <Checkbox size="small" checked={values[field].includes(value)} sx={{ ml: -1 }} />
-                  <ListItemText primary={optionLabel} />
-                </MenuItem>
-              ))}
-            </TextField>
-          );
-        })}
-        <TextField
-          {...fieldProps('recommendedSemester')}
-          select
-          required
-          label="Recommended semester"
-        >
-          {Array.from({ length: 10 }, (_, index) => index + 1).map((semester) => (
-            <MenuItem key={semester} value={String(semester)}>
-              {semester}
-            </MenuItem>
+            />
           ))}
-        </TextField>
-        {hourFields.map(([field, label]) => (
+        </FormSection>
+        <FormSection index={3} title="Prerequisites" columns={1}>
           <TextField
-            {...fieldProps(field)}
-            key={field}
-            required
-            type="number"
-            label={label}
-            slotProps={{
-              ...labelAbove.slotProps,
-              // credit hours are whole numbers; component hours may be fractions
-              htmlInput: { min: 0, step: field === 'creditHours' ? 1 : 'any' },
-            }}
+            {...fieldProps('prerequisites')}
+            label="Prerequisite course codes"
+            placeholder="CSEN 102, CSEN 202"
+            helperText={
+              errors.prerequisites ??
+              'Separate codes with commas. Leave blank if there are no prerequisites.'
+            }
           />
-        ))}
-        <TextField
-          {...fieldProps('prerequisites')}
-          label="Prerequisite course codes"
-          placeholder="CSEN 102, CSEN 202"
-          helperText={
-            errors.prerequisites ??
-            'Separate codes with commas. Leave blank if there are no prerequisites.'
-          }
-        />
-      </Box>
+        </FormSection>
+      </Stagger>
       <Stack direction="row" spacing={1.5} sx={{ mt: 3, justifyContent: 'flex-end' }}>
         <Button
           component={RouterLink}

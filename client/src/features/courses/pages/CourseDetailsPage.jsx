@@ -4,6 +4,7 @@ import Alert from '@mui/material/Alert';
 import ConfirmDialog from '../../../components/common/ConfirmDialog';
 import { useToast } from '../../../hooks/useToast';
 import Button from '@mui/material/Button';
+import Card from '@mui/material/Card';
 import Typography from '@mui/material/Typography';
 import DetailsCard from '../../../components/common/DetailsCard';
 import EmptyState from '../../../components/common/EmptyState';
@@ -96,21 +97,26 @@ export default function CourseDetailsPage() {
       {loading ? (
         <LoadingState variant="details" rows={6} />
       ) : error?.status === 404 || error?.status === 400 ? (
-        <EmptyState
-          title="Course not found"
-          description="The course may have been removed or the link is invalid."
-          action={
-            <Button variant="contained" component={RouterLink} to="/courses">
-              Return to catalogue
-            </Button>
-          }
-        />
+        <Card>
+          <EmptyState
+            title="Course not found"
+            description="The course may have been removed or the link is invalid."
+            action={
+              <Button variant="contained" component={RouterLink} to="/courses">
+                Return to catalogue
+              </Button>
+            }
+          />
+        </Card>
       ) : error ? (
-        <ErrorState error={error} onRetry={reload} />
+        <Card>
+          <ErrorState error={error} onRetry={reload} />
+        </Card>
       ) : (
         course && (
           <DetailsCard
             title={course.name}
+            columns={3}
             items={[
               { label: 'Code', value: mono(course.code) },
               { label: 'Type', value: labelFor(course.type) },

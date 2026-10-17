@@ -1,10 +1,16 @@
+import PersonSearchRounded from '@mui/icons-material/PersonSearchRounded';
+import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
+import Card from '@mui/material/Card';
+import Pagination from '@mui/material/Pagination';
 import { tutorialLabel } from '../../../utils/scheduleGroup';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
+import { useState } from 'react';
 import { Link as RouterLink, useParams } from 'react-router-dom';
 import DetailsCard from '../../../components/common/DetailsCard';
 import EmptyState from '../../../components/common/EmptyState';
+import HistoryRail from '../../../components/common/HistoryRail';
 import ErrorState from '../../../components/common/ErrorState';
 import LoadingState from '../../../components/common/LoadingState';
 import StatusChip from '../../../components/common/StatusChip';
@@ -70,17 +76,22 @@ export default function StudentDetailsPage() {
         <LoadingState variant="details" rows={6} />
       ) : error?.status === 404 || error?.status === 400 ? (
         // 400 = the id in the link isn't a valid id at all: for the user that's "not found" too
-        <EmptyState
-          title="Student not found"
-          description="This student record may have been removed or the link may be invalid."
-          action={
-            <Button variant="contained" component={RouterLink} to="/students">
-              Return to Students
-            </Button>
-          }
-        />
+        <Card>
+          <EmptyState
+            icon={PersonSearchRounded}
+            title="Student not found"
+            description="This student record may have been removed or the link may be invalid."
+            action={
+              <Button variant="contained" component={RouterLink} to="/students">
+                Return to Students
+              </Button>
+            }
+          />
+        </Card>
       ) : error ? (
-        <ErrorState error={error} onRetry={reload} />
+        <Card>
+          <ErrorState error={error} onRetry={reload} />
+        </Card>
       ) : (
         <Stack spacing={2}>
           <DetailsCard
@@ -134,19 +145,47 @@ export default function StudentDetailsPage() {
           />
           {profile?.advisorHistory?.length > 0 && (
             // REQ-14: reassignment keeps the history; newest assignment first
-            <DetailsCard
-              title="Advisor history"
-              columns={1}
-              items={[...profile.advisorHistory].reverse().map((entry) => ({
-                label: entry.advisor?.fullName ?? 'Removed account',
-                value: `${entry.from ? formatDateTime(entry.from) : 'Before records'} → ${
-                  entry.to ? formatDateTime(entry.to) : 'now'
-                }`,
-              }))}
-            />
+            <AdvisorHistory history={profile.advisorHistory} />
           )}
         </Stack>
       )}
     </PageLayout>
+  );
+}
+
+const HISTORY_PER_PAGE = 10;
+
+// REQ-14: every advisor the student has had, newest first, on a glass rail; the current one glows
+function AdvisorHistory({ history }) {
+  const [page, setPage] = useState(1);
+  const entries = [...history].reverse();
+  const pages = Math.ceil(entries.length / HISTORY_PER_PAGE);
+  const visible = entries.slice((page - 1) * HISTORY_PER_PAGE, page * HISTORY_PER_PAGE);
+  return (
+    <Card sx={{ p: 3 }}>
+      <Typography variant="h5" component="h2" sx={{ mb: 2.25 }}>
+        Advisor history
+      </Typography>
+      <HistoryRail
+        key={page}
+        items={visible.map((entry) => ({
+          title: entry.advisor?.fullName ?? 'Removed account',
+          detail: `${entry.from ? formatDateTime(entry.from) : 'Before records'} → ${
+            entry.to ? formatDateTime(entry.to) : 'now'
+          }`,
+          tone: entry.to ? 'ink' : 'live',
+        }))}
+      />
+      {pages > 1 && (
+        <Box sx={{ mt: 2, display: 'flex', justifyContent: 'flex-end' }}>
+          <Pagination
+            count={pages}
+            page={page}
+            onChange={(_event, next) => setPage(next)}
+            aria-label="Advisor history pages"
+          />
+        </Box>
+      )}
+    </Card>
   );
 }

@@ -13,7 +13,7 @@ import StatusChip from '../../../components/common/StatusChip';
 import { labelFor } from '../../../constants/labels';
 import { useFetch } from '../../../hooks/useFetch';
 import { FadeIn } from '../../../motion';
-import { glass } from '../../../theme/tokens';
+import { glass, liquid } from '../../../theme/tokens';
 import { formatDateTime } from '../../../utils/format';
 import AccountStatusAction from '../../users/components/AccountStatusAction';
 import AssignAdvisorAction from '../../advisors/components/AssignAdvisorAction';
@@ -129,7 +129,7 @@ function DrawerBody({ studentId, position, onClose, onUpdated }) {
           <FadeIn
             delay={0.05}
             sx={{
-              ...glass.tile,
+              ...liquid.tile,
               borderRadius: '16px',
               p: 1.75,
               display: 'flex',
@@ -143,18 +143,19 @@ function DrawerBody({ studentId, position, onClose, onUpdated }) {
             <span>
               <StatusChip status={profile?.workflowStatus} size="small" />
             </span>
-            <Typography sx={{ fontSize: 13 }}>
+            <Typography sx={{ fontSize: 14 }}>
               Blocking step:{' '}
               <Box component="b" sx={{ fontWeight: 500 }}>
                 {labelFor(profile?.blockingStep)}
               </Box>
             </Typography>
-            <Typography sx={{ fontSize: 12, color: 'text.disabled' }}>
+            <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
               Updated {formatDateTime(profile?.workflowUpdatedAt)}
             </Typography>
           </FadeIn>
 
-          <Box>
+          {/* Label / value rows on one glass tile */}
+          <Box sx={{ ...liquid.tile, borderRadius: '16px', px: 1.75, py: 0.5 }}>
             {[
               ['Student type', labelFor(profile?.studentType)],
               ['Major', labelFor(profile?.major)],
@@ -170,7 +171,7 @@ function DrawerBody({ studentId, position, onClose, onUpdated }) {
                         component="span"
                         sx={{
                           display: 'block',
-                          fontSize: 12,
+                          fontSize: 13,
                           fontWeight: 400,
                           color: 'text.secondary',
                           overflowWrap: 'anywhere',
@@ -207,8 +208,9 @@ function DrawerBody({ studentId, position, onClose, onUpdated }) {
                   gap: 2,
                   py: 1.25,
                   px: 0.25,
-                  borderBottom: '1px solid rgba(0,0,0,.05)',
-                  fontSize: 13,
+                  borderBottom: index < 5 ? '1px solid' : 0,
+                  borderColor: 'divider',
+                  fontSize: 14,
                 }}
               >
                 <Box component="span" sx={{ color: 'text.secondary' }}>

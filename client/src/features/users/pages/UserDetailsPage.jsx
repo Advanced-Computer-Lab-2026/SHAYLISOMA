@@ -1,4 +1,5 @@
 import Button from '@mui/material/Button';
+import Card from '@mui/material/Card';
 import Typography from '@mui/material/Typography';
 import { Link as RouterLink, useParams } from 'react-router-dom';
 import DetailsCard from '../../../components/common/DetailsCard';
@@ -29,17 +30,21 @@ export default function UserDetailsPage() {
       {loading ? (
         <LoadingState variant="details" rows={4} />
       ) : error?.status === 404 || error?.status === 400 ? (
-        <EmptyState
-          title="User account not found"
-          description="Check the account link or return to the user list."
-          action={
-            <Button component={RouterLink} to="/users" variant="contained">
-              Return to Users
-            </Button>
-          }
-        />
+        <Card>
+          <EmptyState
+            title="User account not found"
+            description="Check the account link or return to the user list."
+            action={
+              <Button component={RouterLink} to="/users" variant="contained">
+                Return to Users
+              </Button>
+            }
+          />
+        </Card>
       ) : error ? (
-        <ErrorState error={error} onRetry={reload} />
+        <Card>
+          <ErrorState error={error} onRetry={reload} />
+        </Card>
       ) : account ? (
         <DetailsCard
           title="Account information"

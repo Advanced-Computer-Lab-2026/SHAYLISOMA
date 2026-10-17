@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
 import { Link as RouterLink, useParams, useNavigate } from 'react-router-dom';
 import Typography from '@mui/material/Typography';
-import Grid from '@mui/material/Grid';
+import Box from '@mui/material/Box';
 import Card from '@mui/material/Card';
 import Stack from '@mui/material/Stack';
-import Divider from '@mui/material/Divider';
 import Button from '@mui/material/Button';
 import IconButton from '@mui/material/IconButton';
+import Pagination from '@mui/material/Pagination';
 import EditRounded from '@mui/icons-material/EditRounded';
 import DeleteRounded from '@mui/icons-material/DeleteRounded';
 import PageLayout from '../../../components/layout/PageLayout';
@@ -21,6 +21,8 @@ import { coursesApi } from '../../courses/api';
 import { academicTermsApi } from '../../academicTerms/api';
 import { useFetch } from '../../../hooks/useFetch';
 import { useToast } from '../../../hooks/useToast';
+import { Stagger, StaggerItem } from '../../../motion';
+import { gradient, liquid, sessionTone } from '../../../theme/tokens';
 import OfferingForm from '../components/OfferingForm';
 import SlotForm from '../components/SlotForm';
 
@@ -55,7 +57,7 @@ export default function OfferingDetailsPage() {
 
       try {
         const termsRes = await academicTermsApi.list();
-        const term = termsRes.data?.find(t => t._id === offering.term);
+        const term = termsRes.data?.find((t) => t._id === offering.term);
         if (active) setTermInfo(term ?? null);
       } catch {
         if (active) setTermInfo(null);
@@ -157,20 +159,28 @@ export default function OfferingDetailsPage() {
     return (
       <PageLayout
         title="Offering details"
-        breadcrumbs={[{ label: 'Home', to: '/' }, { label: 'Course offerings', to: '/course-offerings' }, { label: 'Details' }]}
+        breadcrumbs={[
+          { label: 'Home', to: '/' },
+          { label: 'Course offerings', to: '/course-offerings' },
+          { label: 'Details' },
+        ]}
       >
         {notFound ? (
-          <EmptyState
-            title="Offering not found"
-            description="This course offering may have been deleted, or the link is invalid."
-            action={
-              <Button variant="contained" component={RouterLink} to="/course-offerings">
-                Back to course offerings
-              </Button>
-            }
-          />
+          <Card>
+            <EmptyState
+              title="Offering not found"
+              description="This course offering may have been deleted, or the link is invalid."
+              action={
+                <Button variant="contained" component={RouterLink} to="/course-offerings">
+                  Back to course offerings
+                </Button>
+              }
+            />
+          </Card>
         ) : error ? (
-          <ErrorState error={error} onRetry={reload} />
+          <Card>
+            <ErrorState error={error} onRetry={reload} />
+          </Card>
         ) : (
           <LoadingState variant="details" rows={6} />
         )}
@@ -184,7 +194,11 @@ export default function OfferingDetailsPage() {
     <PageLayout
       title="Offering details"
       subtitle={courseLabel ? `${courseLabel}${termInfo ? `, ${termInfo.name}` : ''}` : undefined}
-      breadcrumbs={[{ label: 'Home', to: '/' }, { label: 'Course offerings', to: '/course-offerings' }, { label: 'Details' }]}
+      breadcrumbs={[
+        { label: 'Home', to: '/' },
+        { label: 'Course offerings', to: '/course-offerings' },
+        { label: 'Details' },
+      ]}
       actions={
         <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', rowGap: 1 }}>
           <Button
@@ -215,7 +229,8 @@ export default function OfferingDetailsPage() {
             { label: 'Instructors', value: offering.instructors?.join(', ') || '—' },
             {
               label: 'Eligible groups',
-              value: offering.eligibleGroups?.map(g => `${g.major} S${g.semester}`).join(', ') || '—',
+              value:
+                offering.eligibleGroups?.map((g) => `${g.major} S${g.semester}`).join(', ') || '—',
             },
             {
               label: 'Publication status',
@@ -225,11 +240,7 @@ export default function OfferingDetailsPage() {
                     status={offering.isPublished ? 'PUBLISHED' : 'UNPUBLISHED'}
                     label={offering.isPublished ? 'Published' : 'Draft'}
                   />
-                  <Button
-                    size="small"
-                    onClick={handleTogglePublish}
-                    disabled={saving}
-                  >
+                  <Button size="small" onClick={handleTogglePublish} disabled={saving}>
                     {offering.isPublished ? 'Unpublish' : 'Publish'}
                   </Button>
                 </Stack>
@@ -238,67 +249,20 @@ export default function OfferingDetailsPage() {
           ]}
         />
 
-        <Typography variant="h6" sx={{ mt: 2 }}>Course slots</Typography>
+        <Typography variant="h5" component="h2" sx={{ mt: 1 }}>
+          Course slots
+        </Typography>
 
         {SLOT_TYPES.map(([type, label]) => (
-          <Card key={type} sx={{ p: 3, mb: 2 }}>
-            <Typography component="h3" variant="subtitle2" sx={{ color: 'text.secondary', mb: 2 }}>
-              {label} slots
-            </Typography>
-            <Grid container spacing={2}>
-              {offering.slots?.filter(s => s.type === type).map(slot => (
-                <Grid size={{ xs: 12, sm: 6, md: 4 }} key={slot._id}>
-                  <Card variant="outlined" sx={{ p: 2, bgcolor: 'background.paper', position: 'relative' }}>
-                    <IconButton
-                      size="small"
-                      onClick={() => setSlotToEdit(slot)}
-                      aria-label={`Edit ${label.toLowerCase()} group ${slot.groupNumber}`}
-                      sx={{ position: 'absolute', top: 8, right: 8 }}
-                    >
-                      <EditRounded fontSize="small" />
-                    </IconButton>
-                    <IconButton
-                      size="small"
-                      onClick={() => setSlotToDelete(slot)}
-                      disabled={saving}
-                      aria-label={`Delete ${label.toLowerCase()} group ${slot.groupNumber}`}
-                      color="error"
-                      sx={{ position: 'absolute', top: 8, right: 32 }}
-                    >
-                      <DeleteRounded fontSize="small" />
-                    </IconButton>
-                    <Stack spacing={0.5} sx={{ pr: 6 }}>
-                      <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                        Group {slot.groupNumber}
-                      </Typography>
-                      {slot.meetings.map((m, i) => (
-                        <Typography key={i} variant="mono" sx={{ fontSize: 12 }}>
-                          {m.day} {m.startTime} - {m.endTime} | {m.room || 'No room'}
-                        </Typography>
-                      ))}
-                      <Divider sx={{ my: 1 }} />
-                      <Stack direction="row" spacing={2} sx={{ justifyContent: 'space-between' }}>
-                        <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-                          Cap: {slot.capacity}
-                        </Typography>
-                        <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-                          Filled: {slot.assignedCount}
-                        </Typography>
-                        <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                          Free: {slot.remainingCapacity}
-                        </Typography>
-                      </Stack>
-                    </Stack>
-                  </Card>
-                </Grid>
-              ))}
-              {offering.slots?.filter(s => s.type === type).length === 0 && (
-                <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-                  No {label.toLowerCase()} slots defined.
-                </Typography>
-              )}
-            </Grid>
-          </Card>
+          <SlotSection
+            key={type}
+            type={type}
+            label={label}
+            slots={offering.slots?.filter((s) => s.type === type) ?? []}
+            saving={saving}
+            onEdit={setSlotToEdit}
+            onDelete={setSlotToDelete}
+          />
         ))}
       </Stack>
 
@@ -340,11 +304,169 @@ export default function OfferingDetailsPage() {
         onClose={() => setSlotToDelete(null)}
         onConfirm={handleDeleteSlot}
         title="Delete slot"
-        message={slotToDelete ? `Delete ${typeLabel(slotToDelete.type).toLowerCase()} group ${slotToDelete.groupNumber}? This cannot be undone.` : ''}
+        message={
+          slotToDelete
+            ? `Delete ${typeLabel(slotToDelete.type).toLowerCase()} group ${slotToDelete.groupNumber}? This cannot be undone.`
+            : ''
+        }
         confirmLabel="Delete"
         destructive
         loading={saving}
       />
     </PageLayout>
+  );
+}
+
+const SLOTS_PER_PAGE = 10;
+
+// One card per session type: every group is a glass tile with its meetings and a capacity tube.
+// Many groups are split into pages of 10.
+function SlotSection({ type, label, slots, saving, onEdit, onDelete }) {
+  const [page, setPage] = useState(1);
+  const tone = sessionTone(type);
+  const pages = Math.ceil(slots.length / SLOTS_PER_PAGE);
+  // A deleted slot can leave the last page empty
+  const current = Math.min(page, Math.max(pages, 1));
+  const visible = slots.slice((current - 1) * SLOTS_PER_PAGE, current * SLOTS_PER_PAGE);
+
+  return (
+    <Card sx={{ p: 3 }}>
+      <Stack direction="row" spacing={1.25} sx={{ mb: 2.25, alignItems: 'center' }}>
+        <Box
+          aria-hidden
+          sx={{
+            width: 12,
+            height: 12,
+            borderRadius: '50%',
+            bgcolor: tone.bg,
+            backgroundImage: liquid.gloss,
+            boxShadow: `${liquid.glossInset}, 0 0 0 3px rgba(255,255,255,.7)`,
+          }}
+        />
+        <Typography component="h3" variant="h6">
+          {label} slots
+        </Typography>
+        <Typography variant="mono" sx={{ color: 'text.secondary' }}>
+          {slots.length}
+        </Typography>
+      </Stack>
+      {slots.length === 0 ? (
+        <EmptyState
+          title={`No ${label.toLowerCase()} slots defined.`}
+          sx={{ py: 2, '& .MuiTypography-h5': { fontSize: '1rem' } }}
+        />
+      ) : (
+        <Stagger
+          key={current}
+          sx={{
+            display: 'grid',
+            gap: 1.5,
+            gridTemplateColumns: 'repeat(auto-fill, minmax(250px, 1fr))',
+          }}
+        >
+          {visible.map((slot, index) => {
+            const filled = slot.capacity ? Math.min(1, slot.assignedCount / slot.capacity) : 0;
+            return (
+              <StaggerItem
+                key={slot._id}
+                index={index}
+                variant="drop"
+                sx={{ ...liquid.tile, borderRadius: '18px', p: 2 }}
+              >
+                <Stack direction="row" sx={{ alignItems: 'center', mb: 1 }}>
+                  <Typography sx={{ fontWeight: 600, fontSize: '1rem', flex: 1 }}>
+                    Group {slot.groupNumber}
+                  </Typography>
+                  <IconButton
+                    size="small"
+                    onClick={() => onDelete(slot)}
+                    disabled={saving}
+                    aria-label={`Delete ${label.toLowerCase()} group ${slot.groupNumber}`}
+                    color="error"
+                  >
+                    <DeleteRounded fontSize="small" />
+                  </IconButton>
+                  <IconButton
+                    size="small"
+                    onClick={() => onEdit(slot)}
+                    aria-label={`Edit ${label.toLowerCase()} group ${slot.groupNumber}`}
+                  >
+                    <EditRounded fontSize="small" />
+                  </IconButton>
+                </Stack>
+                <Stack spacing={0.5}>
+                  {slot.meetings.map((m, i) => (
+                    <Stack key={i} direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+                      <Box
+                        aria-hidden
+                        sx={{
+                          width: 6,
+                          height: 6,
+                          borderRadius: '50%',
+                          bgcolor: tone.bg,
+                          flexShrink: 0,
+                        }}
+                      />
+                      <Typography variant="mono" sx={{ fontSize: 13 }}>
+                        {m.day} {m.startTime}–{m.endTime} · {m.room || 'No room'}
+                      </Typography>
+                    </Stack>
+                  ))}
+                </Stack>
+                {/* Seats taken, as liquid in a glass tube */}
+                <Box
+                  sx={{
+                    mt: 1.75,
+                    height: 10,
+                    p: '2px',
+                    borderRadius: 999,
+                    boxSizing: 'border-box',
+                    ...liquid.groove,
+                  }}
+                >
+                  <Box
+                    sx={{
+                      height: '100%',
+                      width: `${filled * 100}%`,
+                      borderRadius: 999,
+                      backgroundImage: `${liquid.gloss}, ${gradient.progress}`,
+                    }}
+                  />
+                </Box>
+                <Stack
+                  direction="row"
+                  spacing={2}
+                  sx={{
+                    mt: 1,
+                    justifyContent: 'space-between',
+                    fontVariantNumeric: 'tabular-nums',
+                  }}
+                >
+                  <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+                    Cap: {slot.capacity}
+                  </Typography>
+                  <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+                    Filled: {slot.assignedCount}
+                  </Typography>
+                  <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                    Free: {slot.remainingCapacity}
+                  </Typography>
+                </Stack>
+              </StaggerItem>
+            );
+          })}
+        </Stagger>
+      )}
+      {pages > 1 && (
+        <Stack direction="row" sx={{ mt: 2, justifyContent: 'flex-end' }}>
+          <Pagination
+            count={pages}
+            page={current}
+            onChange={(_event, next) => setPage(next)}
+            aria-label={`${label} slot pages`}
+          />
+        </Stack>
+      )}
+    </Card>
   );
 }

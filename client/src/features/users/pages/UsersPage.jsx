@@ -11,7 +11,13 @@ import { useFetch } from '../../../hooks/useFetch';
 import { usersApi } from '../api';
 
 const columns = [
-  { field: 'fullName', headerName: 'Full name' },
+  {
+    field: 'fullName',
+    headerName: 'Full name',
+    render: (row) => (
+      <Typography sx={{ fontWeight: 600, fontSize: '0.9375rem' }}>{row.fullName}</Typography>
+    ),
+  },
   {
     field: 'email',
     headerName: 'GUC email',
