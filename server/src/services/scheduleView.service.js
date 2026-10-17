@@ -72,7 +72,7 @@ export async function getCurrentSchedule(studentId, viewer) {
   );
   const schedule = term
     ? await StudentSchedule.findOne({ student: studentId, term: term._id })
-        .populate('template', 'groupNumber major semester')
+        .populate('template', 'groupNumber tutorialNumber major semester')
         .populate('items.course', 'code name creditHours lectureHours tutorialHours labHours')
         .populate({ path: 'items.slots', populate: slotPopulation })
     : null;

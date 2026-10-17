@@ -1,4 +1,5 @@
 import Button from '@mui/material/Button';
+import { tutorialLabel } from '../../../utils/scheduleGroup';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import { Link as RouterLink, useParams } from 'react-router-dom';
@@ -27,7 +28,7 @@ function scheduleGroupLabel({ data, loading, error }) {
   if (!schedule) return 'No schedule';
   const group = schedule.template;
   if (group) {
-    return `${labelFor(group.major)} ${group.semester} · Group ${group.groupNumber}`;
+    return `${labelFor(group.major)} ${group.semester} · ${tutorialLabel(group)}`;
   }
   return schedule.source === SCHEDULE_SOURCES.ADVISING ? 'Advising schedule (no group)' : '—';
 }

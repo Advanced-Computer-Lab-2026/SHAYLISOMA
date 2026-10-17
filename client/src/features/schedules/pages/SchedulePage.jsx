@@ -1,4 +1,5 @@
 import SearchOffRounded from '@mui/icons-material/SearchOffRounded';
+import { tutorialLabel } from '../../../utils/scheduleGroup';
 import Button from '@mui/material/Button';
 import Stack from '@mui/material/Stack';
 import { Link as RouterLink, useParams } from 'react-router-dom';
@@ -98,8 +99,8 @@ export default function SchedulePage() {
               { label: 'Student ID', value: data.student.studentProfile.studentId },
               { label: 'Academic term', value: data.term.name },
               {
-                label: 'Study group',
-                value: schedule.template?.groupNumber ?? 'Advising schedule',
+                label: 'Group and tutorial',
+                value: schedule.template ? tutorialLabel(schedule.template) : 'Advising schedule',
               },
               {
                 label: 'Schedule state',

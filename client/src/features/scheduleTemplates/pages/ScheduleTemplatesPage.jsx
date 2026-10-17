@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { tutorialLabel } from '../../../utils/scheduleGroup';
 import AddRounded from '@mui/icons-material/AddRounded';
 import Button from '@mui/material/Button';
 import CircularProgress from '@mui/material/CircularProgress';
@@ -138,7 +139,7 @@ export default function ScheduleTemplatesPage() {
                   sx={{ alignItems: 'center', justifyContent: 'space-between' }}
                 >
                   <Typography variant="body1">
-                    {t.major} · Semester {t.semester} · Group {t.groupNumber}
+                    {t.major} · Semester {t.semester} · {tutorialLabel(t)}
                   </Typography>
                   <StatusChip status={t.isPublished ? 'PUBLISHED' : 'DRAFT'} />
                 </Stack>
@@ -173,7 +174,8 @@ export default function ScheduleTemplatesPage() {
             { field: 'term', headerName: 'Academic term', render: (t) => t.term.name },
             { field: 'major', headerName: 'Major' },
             { field: 'semester', headerName: 'Semester' },
-            { field: 'groupNumber', headerName: 'Study group' },
+            { field: 'groupNumber', headerName: 'Group' },
+            { field: 'tutorialNumber', headerName: 'Tutorial', render: (t) => t.tutorialNumber ?? 1 },
             { field: 'remainingSeats', headerName: 'Free seats', render: seatsLabel },
             {
               field: 'isPublished',

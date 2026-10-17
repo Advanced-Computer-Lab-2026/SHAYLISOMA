@@ -84,9 +84,9 @@ export const scheduleTemplatesSeeder = {
             t.major === student.studentProfile.major &&
             t.semester === student.studentProfile.currentSemester,
         )
-        .sort((a, b) => a.groupNumber - b.groupNumber);
+        .sort((a, b) => a.groupNumber - b.groupNumber || a.tutorialNumber - b.tutorialNumber);
       if (student.isActive && matching.length) {
-        // Alternate groups 1 and 2; group 3 remains available for reassignments.
+        // Alternate tutorials 1 and 2; tutorial 3 remains available for reassignments.
         await assignTemplate({
           studentId: String(student._id),
           templateId: String(matching[assigned % Math.min(2, matching.length)]._id),
