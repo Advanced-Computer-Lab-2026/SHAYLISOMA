@@ -65,7 +65,8 @@ export const gradient = {
   aurora:
     'linear-gradient(180deg, rgba(226,0,26,0) 0%, rgba(226,0,26,.85) 30%, #FFC20E 70%, #FFFFFF 100%)',
   // Warm glow for card corners
-  sunburst: 'radial-gradient(circle, rgba(255,194,14,.45), rgba(255,194,14,.15) 45%, transparent 70%)',
+  sunburst:
+    'radial-gradient(circle, rgba(255,194,14,.45), rgba(255,194,14,.15) 45%, transparent 70%)',
   // The page's neutral field (body background, fixed): soft white light, no colour glows
   page: [
     'radial-gradient(1000px 700px at 15% -10%, #FFFFFF, rgba(255,255,255,0) 60%)',
@@ -82,12 +83,35 @@ export const dotGrid = {
 
 // Status pills: the hue at ~12% behind its own dark text (StatusChip only).
 // "blue" is the name of the in-review tone; in this palette it is GUC red.
+// `glow` is the solid hue at low alpha (status dot halos, coloured shadows); `live` tones pulse.
 export const tones = {
-  green: { bg: 'rgba(52,199,89,.14)', fg: '#1F7A3A', solid: '#30D158' },
-  blue: { bg: 'rgba(226,0,26,.12)', fg: '#B8001A', solid: '#E2001A' },
-  orange: { bg: 'rgba(255,149,0,.15)', fg: '#A54D00', solid: '#FF9F0A' },
-  red: { bg: 'rgba(255,59,48,.12)', fg: '#C4140B', solid: '#FF453A' },
-  gray: { bg: 'rgba(118,118,128,.13)', fg: '#4A4A50', solid: 'rgba(118,118,128,.45)' },
+  green: {
+    bg: 'rgba(52,199,89,.14)',
+    fg: '#1F7A3A',
+    solid: '#30D158',
+    glow: 'rgba(48,209,88,.45)',
+  },
+  blue: {
+    bg: 'rgba(226,0,26,.12)',
+    fg: '#B8001A',
+    solid: '#E2001A',
+    glow: 'rgba(226,0,26,.40)',
+    live: true,
+  },
+  orange: {
+    bg: 'rgba(255,149,0,.15)',
+    fg: '#A54D00',
+    solid: '#FF9F0A',
+    glow: 'rgba(255,159,10,.50)',
+    live: true,
+  },
+  red: { bg: 'rgba(255,59,48,.12)', fg: '#C4140B', solid: '#FF453A', glow: 'rgba(255,69,58,.45)' },
+  gray: {
+    bg: 'rgba(118,118,128,.13)',
+    fg: '#4A4A50',
+    solid: '#9A9AA2',
+    glow: 'rgba(118,118,128,.30)',
+  },
 };
 // `dot` is the solid hue (status dots, rail markers)
 Object.values(tones).forEach((tone) => {
@@ -179,6 +203,69 @@ export const glass = {
     boxShadow: `${glassInset}, 0 30px 60px rgba(30,40,80,.18)`,
   },
   scrim: 'rgba(20,20,30,.15)',
+};
+
+// Liquid glass: the app's surfaces (cards, the side rail, stat cards, tables, states). Thinner and
+// clearer than frosted glass: a see-through fill with a specular sheen in the top-left, bright rim
+// light along the top edge, light pooling along the bottom (refraction), and a gradient rim
+// (`::after`) that is brightest at opposite corners. Spread into sx; it sets position: relative,
+// so put your own `position` after the spread.
+const liquidRim = (strength = 1) => ({
+  content: '""',
+  position: 'absolute',
+  inset: 0,
+  borderRadius: 'inherit',
+  padding: '1.25px',
+  pointerEvents: 'none',
+  background: `linear-gradient(135deg, rgba(255,255,255,${strength}) 0%, rgba(255,255,255,${0.3 * strength}) 22%, rgba(255,255,255,0) 45%, rgba(255,255,255,0) 60%, rgba(255,255,255,${0.35 * strength}) 82%, rgba(255,255,255,${0.85 * strength}) 100%)`,
+  WebkitMask: 'linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0)',
+  WebkitMaskComposite: 'xor',
+  maskComposite: 'exclude',
+});
+export const liquidInset = [
+  'inset 0 1px 0 rgba(255,255,255,.95)', // top rim light
+  'inset 0 -1px 0 rgba(255,255,255,.35)',
+  'inset 0 12px 24px -16px rgba(255,255,255,.95)', // light catching the top edge
+  'inset 0 -18px 30px -20px rgba(255,255,255,.75)', // light pooling at the bottom
+  'inset 0 0 0 1px rgba(255,255,255,.14)',
+].join(', ');
+const liquidBlur = 'blur(20px) saturate(210%) brightness(1.05)';
+export const liquid = {
+  card: {
+    position: 'relative',
+    background: [
+      'radial-gradient(130% 90% at 0% 0%, rgba(255,255,255,.62), rgba(255,255,255,0) 52%)',
+      'radial-gradient(90% 60% at 100% 100%, rgba(255,255,255,.30), rgba(255,255,255,0) 60%)',
+      'linear-gradient(160deg, rgba(255,255,255,.40), rgba(255,255,255,.12) 45%, rgba(255,255,255,.24))',
+    ].join(', '),
+    backdropFilter: liquidBlur,
+    WebkitBackdropFilter: liquidBlur,
+    border: '1px solid rgba(255,255,255,.38)',
+    boxShadow: `${liquidInset}, 0 1px 2px rgba(20,20,30,.05), 0 26px 50px -22px rgba(20,20,30,.24)`,
+    '&::after': liquidRim(1),
+  },
+  // A glass tile or bead inside a liquid card: clearer, smaller rim
+  tile: {
+    position: 'relative',
+    background:
+      'linear-gradient(160deg, rgba(255,255,255,.62), rgba(255,255,255,.22) 55%, rgba(255,255,255,.38))',
+    backdropFilter: 'blur(12px) saturate(180%)',
+    WebkitBackdropFilter: 'blur(12px) saturate(180%)',
+    border: '1px solid rgba(255,255,255,.55)',
+    boxShadow:
+      'inset 0 1px 0 rgba(255,255,255,.95), inset 0 -8px 16px -12px rgba(255,255,255,.8), 0 6px 16px -10px rgba(20,20,30,.22)',
+  },
+  // A glass tube (progress tracks, rail lines): pressed into the surface
+  groove: {
+    background: 'linear-gradient(180deg, rgba(17,17,17,.07), rgba(255,255,255,.35))',
+    border: '1px solid rgba(255,255,255,.6)',
+    boxShadow: 'inset 0 1px 2px rgba(17,17,17,.12), inset 0 -1px 0 rgba(255,255,255,.7)',
+  },
+  // Gloss over any coloured fill (buttons, beads, timetable blocks): a highlight on top, depth below
+  gloss:
+    'radial-gradient(120% 90% at 30% -30%, rgba(255,255,255,.6), rgba(255,255,255,0) 55%), linear-gradient(180deg, rgba(255,255,255,.30), rgba(255,255,255,.06) 48%, rgba(255,255,255,0) 52%, rgba(0,0,0,.12))',
+  glossInset: 'inset 0 1px 0 rgba(255,255,255,.55), inset 0 -2px 6px rgba(0,0,0,.14)',
+  rim: liquidRim,
 };
 
 // Featured card / framed screenshot: a glowing red → gold edge (sx spread)

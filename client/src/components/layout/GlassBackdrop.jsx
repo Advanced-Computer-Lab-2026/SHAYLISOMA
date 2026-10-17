@@ -1,7 +1,7 @@
 import Box from '@mui/material/Box';
 import { keyframes } from '@emotion/react';
 
-// Soft white highlights drifting over the neutral page (AGENTS.md §7.5: one of the few
+// Soft white highlights and faint GUC colour drifting over the neutral page (AGENTS.md §7.5: one of the few
 // infinite animations). They give the frosted glass something to blur.
 const drift1 = keyframes`
   0%, 100% { transform: translate(0, 0) scale(1); }
@@ -18,14 +18,22 @@ const drift3 = keyframes`
 `;
 
 const WHITE = 'radial-gradient(circle, rgba(255,255,255,.95), rgba(255,255,255,0) 70%)';
+// Faint GUC colour for the liquid glass to bend and tint (red, gold, rose)
+const glow = (rgb, alpha) => `radial-gradient(circle, rgba(${rgb},${alpha}), rgba(${rgb},0) 68%)`;
+const RED = glow('226,0,26', 0.16);
+const GOLD = glow('255,194,14', 0.26);
+const ROSE = glow('245,163,173', 0.34);
 
-// [size, position, animation]
+// [size, position, animation, background]
 const LIGHTS = {
   app: [
     [560, { left: '10%', top: '-12%' }, `${drift1} 26s ease-in-out infinite`],
     [520, { right: '-6%', top: '22%' }, `${drift2} 30s ease-in-out infinite`],
     [520, { left: '36%', bottom: '-18%' }, `${drift3} 34s ease-in-out infinite`],
     [380, { left: '-6%', bottom: '6%' }, `${drift2} 28s ease-in-out infinite reverse`],
+    [620, { right: '-12%', top: '-18%' }, `${drift3} 38s ease-in-out infinite`, GOLD],
+    [540, { left: '18%', top: '38%' }, `${drift1} 42s ease-in-out infinite reverse`, ROSE],
+    [460, { right: '14%', bottom: '-14%' }, `${drift2} 36s ease-in-out infinite`, RED],
   ],
   login: [
     [420, { left: '8%', top: '6%' }, `${drift1} 24s ease-in-out infinite`],
@@ -61,7 +69,7 @@ export default function GlassBackdrop({ variant = 'app' }) {
           }}
         />
       )}
-      {lights.map(([size, position, animation], i) => (
+      {lights.map(([size, position, animation, background = WHITE], i) => (
         <Box
           key={i}
           sx={{
@@ -70,7 +78,7 @@ export default function GlassBackdrop({ variant = 'app' }) {
             height: size,
             ...position,
             borderRadius: '50%',
-            background: WHITE,
+            background,
             animation,
             '@media (prefers-reduced-motion: reduce)': { animation: 'none' },
           }}

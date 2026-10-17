@@ -11,7 +11,10 @@ export const authTheme = createTheme(theme, {
           borderRadius: 12,
           backgroundColor: '#F2F0EF',
           '&:hover .MuiOutlinedInput-notchedOutline': { borderColor: 'rgba(17,17,17,.10)' },
-          '&.Mui-focused': { backgroundColor: '#FFFFFF', boxShadow: '0 0 0 4px rgba(226,0,26,.10)' },
+          '&.Mui-focused': {
+            backgroundColor: '#FFFFFF',
+            boxShadow: '0 0 0 4px rgba(226,0,26,.10)',
+          },
           '&.Mui-focused .MuiOutlinedInput-notchedOutline': { borderColor: 'rgba(226,0,26,.45)' },
         },
         input: { paddingBlock: 12, '&::placeholder': { color: '#8A8A8A', opacity: 1 } },

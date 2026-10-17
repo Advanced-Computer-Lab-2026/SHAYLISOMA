@@ -5,6 +5,7 @@ import {
   fontFamily,
   glass,
   gradient,
+  liquid,
   monoFamily,
   palette,
   radius,
@@ -31,6 +32,41 @@ const press = {
     '&:hover, &:active': { transform: 'none' },
   },
 };
+
+// Liquid buttons: a glossy bead of colour with a rim of light, a shine that sweeps across on
+// hover, and a coloured glow underneath. `fill` is the base gradient, `glow` the hover halo.
+const shine = {
+  content: '""',
+  position: 'absolute',
+  top: 0,
+  bottom: 0,
+  left: '-60%',
+  width: '45%',
+  pointerEvents: 'none',
+  background:
+    'linear-gradient(105deg, rgba(255,255,255,0) 0%, rgba(255,255,255,.45) 50%, rgba(255,255,255,0) 100%)',
+  transform: 'skewX(-20deg)',
+  transition: 'left 650ms cubic-bezier(0.2, 0.8, 0.2, 1)',
+};
+const liquidButton = (fill, glow, rest = '0 8px 18px -8px rgba(0,0,0,.45)') => ({
+  position: 'relative',
+  overflow: 'hidden',
+  isolation: 'isolate',
+  color: '#FFFFFF',
+  backgroundColor: 'transparent',
+  backgroundImage: `${liquid.gloss}, ${fill}`,
+  border: '1px solid rgba(255,255,255,.18)',
+  boxShadow: `${liquid.glossInset}, ${rest}`,
+  '&::before': liquid.rim(0.7),
+  '&::after': shine,
+  '&:hover': {
+    backgroundColor: 'transparent',
+    boxShadow: `${liquid.glossInset}, ${glow}`,
+  },
+  '&:hover::after': { left: '120%' },
+  '&.Mui-disabled': { color: '#FFFFFF', opacity: 0.42 },
+  '@media (prefers-reduced-motion: reduce)': { '&::after': { display: 'none' } },
+});
 
 // Display headings: Sora, tight tracking that tightens with size
 const display = (size, lineHeight, tracking) => ({
@@ -170,32 +206,65 @@ export const theme = createTheme({
           whiteSpace: 'nowrap',
           fontSize: '0.875rem',
         },
-        sizeSmall: { minHeight: 32, paddingInline: 14, fontSize: '0.8125rem' },
-        sizeMedium: { minHeight: 40 },
-        sizeLarge: { minHeight: 48, paddingInline: 24, fontSize: '0.9375rem' },
-        containedPrimary: {
-          boxShadow: shadows.ink,
-          backgroundImage: 'linear-gradient(135deg, #262626, #111111)',
-          '&:hover': {
-            backgroundColor: palette.ink[900],
-            boxShadow: '0 12px 26px rgba(0,0,0,.22)',
-          },
-          '&.Mui-disabled': {
-            backgroundColor: palette.ink[900],
-            color: '#FFFFFF',
-            opacity: 0.4,
-          },
-        },
-        containedSuccess: { backgroundColor: palette.successSolid },
+        sizeSmall: { minHeight: 34, paddingInline: 15, fontSize: '0.8125rem' },
+        sizeMedium: { minHeight: 42, fontWeight: 600 },
+        sizeLarge: { minHeight: 50, paddingInline: 26, fontSize: '0.9375rem', fontWeight: 600 },
+        startIcon: { position: 'relative', zIndex: 1 },
+        endIcon: { position: 'relative', zIndex: 1 },
+        // Ink bead; hover warms the halo underneath to GUC red → gold
+        containedPrimary: liquidButton(
+          'linear-gradient(180deg, #34343A 0%, #16161A 52%, #050506 100%)',
+          '0 12px 26px -10px rgba(226,0,26,.55), 0 6px 18px -6px rgba(255,176,0,.40), 0 2px 4px rgba(0,0,0,.25)',
+        ),
+        containedSecondary: liquidButton(
+          'linear-gradient(180deg, #FF3347 0%, #E2001A 55%, #A80014 100%)',
+          '0 12px 26px -8px rgba(226,0,26,.6)',
+          '0 8px 18px -8px rgba(226,0,26,.55)',
+        ),
+        containedError: liquidButton(
+          'linear-gradient(180deg, #FF5A4E 0%, #E0261B 55%, #A8130B 100%)',
+          '0 12px 26px -8px rgba(255,59,48,.6)',
+          '0 8px 18px -8px rgba(255,59,48,.5)',
+        ),
+        containedSuccess: liquidButton(
+          'linear-gradient(180deg, #3EDB8C 0%, #1FBF75 55%, #128A52 100%)',
+          '0 12px 26px -8px rgba(31,191,117,.6)',
+          '0 8px 18px -8px rgba(31,191,117,.5)',
+        ),
+        // Clear glass pill: see-through, rim-lit, a red rim glow on hover
         outlined: {
-          background: '#FFFFFF',
-          border: `1px solid ${palette.ink[300]}`,
+          position: 'relative',
+          isolation: 'isolate',
           color: palette.text.primary,
-          '&:hover': { background: '#FFFFFF', borderColor: palette.ink[400] },
+          background:
+            'linear-gradient(180deg, rgba(255,255,255,.85), rgba(255,255,255,.38) 60%, rgba(255,255,255,.55))',
+          backdropFilter: 'blur(14px) saturate(190%)',
+          WebkitBackdropFilter: 'blur(14px) saturate(190%)',
+          border: '1px solid rgba(255,255,255,.75)',
+          boxShadow:
+            'inset 0 1px 0 #FFFFFF, inset 0 -6px 12px -8px rgba(17,17,17,.10), 0 0 0 1px rgba(17,17,17,.06), 0 6px 16px -8px rgba(20,20,30,.22)',
+          '&:hover': {
+            border: '1px solid rgba(255,255,255,.9)',
+            background:
+              'linear-gradient(180deg, #FFFFFF, rgba(255,255,255,.6) 60%, rgba(255,255,255,.75))',
+            boxShadow:
+              'inset 0 1px 0 #FFFFFF, inset 0 -6px 12px -8px rgba(17,17,17,.10), 0 0 0 1px rgba(226,0,26,.22), 0 10px 22px -10px rgba(226,0,26,.35)',
+          },
         },
+        outlinedError: {
+          color: palette.error,
+          '&:hover': {
+            boxShadow:
+              'inset 0 1px 0 #FFFFFF, 0 0 0 1px rgba(255,59,48,.35), 0 10px 22px -10px rgba(255,59,48,.4)',
+          },
+        },
+        // Text button: red, a glass pill fades in behind it on hover
         text: {
           color: palette.accent.link,
-          '&:hover': { backgroundColor: 'rgba(226,0,26,.06)' },
+          '&:hover': {
+            backgroundColor: 'rgba(255,255,255,.55)',
+            boxShadow: 'inset 0 1px 0 #FFFFFF, 0 0 0 1px rgba(226,0,26,.14)',
+          },
         },
         textInherit: { color: 'inherit' },
       },
@@ -204,7 +273,11 @@ export const theme = createTheme({
       styleOverrides: {
         root: {
           transition: 'transform 200ms, background-color 200ms',
-          '&:hover': { backgroundColor: 'rgba(17,17,17,.05)' },
+          '&:hover': {
+            backgroundColor: 'rgba(255,255,255,.6)',
+            boxShadow:
+              'inset 0 1px 0 #FFFFFF, 0 0 0 1px rgba(17,17,17,.06), 0 4px 10px -4px rgba(20,20,30,.2)',
+          },
           '&:active': { transform: 'scale(0.94)' },
         },
       },
@@ -221,7 +294,7 @@ export const theme = createTheme({
     MuiCard: {
       defaultProps: { variant: 'outlined' },
       styleOverrides: {
-        root: { ...glass.card, borderRadius: radius.card },
+        root: { ...liquid.card, borderRadius: radius.card },
       },
     },
     MuiCardContent: {
@@ -339,7 +412,7 @@ export const theme = createTheme({
           padding: 3,
           gap: 0,
           borderRadius: radius.pill,
-          backgroundColor: palette.ink[100],
+          ...liquid.groove,
         },
       },
     },
@@ -357,10 +430,12 @@ export const theme = createTheme({
           transition: 'background-color 200ms, box-shadow 200ms, color 200ms',
           '&:hover': { backgroundColor: 'rgba(255,255,255,.7)', color: palette.text.primary },
           '&.Mui-selected, &.Mui-selected:hover': {
-            backgroundColor: '#FFFFFF',
+            backgroundColor: 'transparent',
+            backgroundImage: 'linear-gradient(180deg, #FFFFFF, rgba(255,255,255,.72))',
             color: palette.text.primary,
             fontWeight: 600,
-            boxShadow: '0 1px 3px rgba(16,24,40,.10)',
+            boxShadow:
+              'inset 0 1px 0 #FFFFFF, inset 0 -3px 6px -3px rgba(17,17,17,.10), 0 2px 8px -2px rgba(20,20,30,.22)',
           },
         },
       },
@@ -369,11 +444,18 @@ export const theme = createTheme({
     // Tables: sentence-case grey headers, hairline rows, white hover, red wash when selected
     MuiTableCell: {
       styleOverrides: {
-        root: { borderColor: 'rgba(0,0,0,.05)', padding: '12px 20px', fontSize: '0.875rem' },
+        root: {
+          borderColor: 'rgba(17,17,17,.06)',
+          padding: '15px 22px',
+          fontSize: '0.9375rem',
+          // Pages render cells with body2 / mono; lists read larger everywhere
+          '& .MuiTypography-body2': { fontSize: '0.9375rem' },
+          '& .MuiTypography-mono': { fontSize: '0.8125rem' },
+        },
         head: {
-          fontSize: '0.75rem',
-          fontWeight: 500,
-          color: palette.text.muted,
+          fontSize: '0.8125rem',
+          fontWeight: 600,
+          color: palette.text.secondary,
           backgroundColor: 'transparent',
           whiteSpace: 'nowrap',
           paddingBlock: 12,
@@ -384,7 +466,10 @@ export const theme = createTheme({
       styleOverrides: {
         root: {
           transition: 'background-color 200ms',
-          '&.MuiTableRow-hover:hover': { backgroundColor: 'rgba(255,255,255,.7)' },
+          '&.MuiTableRow-hover:hover': {
+            backgroundColor: 'rgba(255,255,255,.55)',
+            boxShadow: 'inset 3px 0 0 #E2001A',
+          },
           '&.Mui-selected, &.Mui-selected:hover': { backgroundColor: 'rgba(226,0,26,.08)' },
           '&:last-child td': { borderBottom: 0 },
         },
@@ -461,7 +546,19 @@ export const theme = createTheme({
     },
     MuiSkeleton: {
       defaultProps: { animation: 'wave' },
-      styleOverrides: { root: { borderRadius: 6, backgroundColor: palette.ink[100] } },
+      styleOverrides: {
+        root: {
+          borderRadius: 8,
+          backgroundColor: 'rgba(17,17,17,.07)',
+          boxShadow: 'inset 0 1px 0 rgba(255,255,255,.7), inset 0 -1px 0 rgba(255,255,255,.4)',
+        },
+        wave: {
+          '&::after': {
+            background:
+              'linear-gradient(90deg, transparent, rgba(255,255,255,.85), rgba(255,194,14,.10), transparent)',
+          },
+        },
+      },
     },
     MuiAppBar: { defaultProps: { elevation: 0, color: 'transparent' } },
     MuiBadge: {
@@ -471,12 +568,36 @@ export const theme = createTheme({
     },
     MuiLinearProgress: {
       styleOverrides: {
-        root: { borderRadius: 4, height: 8, backgroundColor: palette.ink[100] },
-        bar: { borderRadius: 4, background: gradient.progress },
+        root: { borderRadius: 999, height: 10, ...liquid.groove },
+        bar: {
+          borderRadius: 999,
+          backgroundImage: `${liquid.gloss}, ${gradient.progress}`,
+          boxShadow: '0 0 10px rgba(255,140,0,.45)',
+        },
       },
     },
     MuiDivider: { styleOverrides: { root: { borderColor: palette.ink[100] } } },
     MuiPagination: { defaultProps: { shape: 'circular' } },
+    MuiPaginationItem: {
+      styleOverrides: {
+        root: {
+          fontWeight: 500,
+          fontSize: '0.875rem',
+          minWidth: 36,
+          height: 36,
+          transition: 'transform 200ms, box-shadow 200ms, background 200ms',
+        },
+        page: {
+          '&:hover': { ...liquid.tile, transform: 'translateY(-1px)' },
+          '&.Mui-selected, &.Mui-selected:hover': {
+            color: '#FFFFFF',
+            backgroundColor: 'transparent',
+            backgroundImage: `${liquid.gloss}, linear-gradient(180deg, #34343A, #111114)`,
+            boxShadow: `${liquid.glossInset}, 0 8px 16px -8px rgba(226,0,26,.5)`,
+          },
+        },
+      },
+    },
     MuiFab: {
       styleOverrides: {
         root: { boxShadow: shadows.ink, '&:hover': { boxShadow: '0 12px 26px rgba(0,0,0,.22)' } },

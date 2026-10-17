@@ -4,7 +4,7 @@ import useMediaQuery from '@mui/material/useMediaQuery';
 import { useTheme } from '@mui/material/styles';
 import { useState } from 'react';
 import { PageTransition, ScrollProgress } from '../../motion';
-import { glass, layout, radius } from '../../theme/tokens';
+import { liquid, layout, radius } from '../../theme/tokens';
 import { CommandPaletteProvider } from './CommandPalette';
 import GlassBackdrop from './GlassBackdrop';
 import Sidebar from './Sidebar';
@@ -40,7 +40,7 @@ export default function AppShell() {
           <Box
             component="aside"
             sx={{
-              ...glass.card,
+              ...liquid.card,
               position: 'sticky',
               top: gap,
               alignSelf: 'start',
