@@ -250,7 +250,7 @@ export default function DesignSystemPage() {
 
       <Section
         title="Actions"
-        description="Liquid buttons: a glossy bead with a rim of light. Hover sends a shine across it and warms the glow underneath; press sinks to 0.97. One ink primary per page, top right; clear glass for the rest."
+        description="Flat liquid glass, no 3D: a see-through tint over a blur with a hairline edge. No gloss, bevel, shadow or lift; hover deepens the tint, press dips to 0.98. One ink primary per page, top right; clear glass for the rest."
       >
         <Stack direction="row" useFlexGap sx={{ flexWrap: 'wrap', gap: 1.5, alignItems: 'center' }}>
           <Button variant="contained">Process schedule</Button>
