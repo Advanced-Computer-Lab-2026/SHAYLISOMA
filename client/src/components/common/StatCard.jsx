@@ -2,7 +2,7 @@ import Box from '@mui/material/Box';
 import Card from '@mui/material/Card';
 import Typography from '@mui/material/Typography';
 import { AnimatedNumber } from '../../motion';
-import { palette, tones } from '../../theme/tokens';
+import { gradient, palette, tones } from '../../theme/tokens';
 
 const ICON_TONES = {
   ink: { bg: palette.ink[900], fg: '#FFFFFF' },
@@ -73,7 +73,7 @@ export default function StatCard({
               height: '100%',
               width: `${Math.min(1, Math.max(0, progress)) * 100}%`,
               borderRadius: 999,
-              background: 'linear-gradient(90deg, #6B4BFF, #3B7BF6)',
+              background: gradient.progress,
               transformOrigin: 'left',
               animation: 'statGrow 900ms cubic-bezier(0.2, 0, 0, 1) both',
               '@keyframes statGrow': {

@@ -3,7 +3,7 @@ import Card from '@mui/material/Card';
 import Typography from '@mui/material/Typography';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { labelFor } from '../../../constants/labels';
-import { glass, subjectFor } from '../../../theme/tokens';
+import { glass, sessionTone } from '../../../theme/tokens';
 import {
   weeklyMeetings,
   calendarBounds,
@@ -40,11 +40,11 @@ function DayList({ meetings }) {
           <Typography variant="h6">{labelFor(day)}</Typography>
           {dayMeetings.length ? (
             dayMeetings.map((meeting) => {
-              const tint = subjectFor(meeting.course?.code);
+              const tint = sessionTone(meeting.type);
               return (
                 <Box
                   key={meeting.key}
-                  sx={{ ...glass.tile, p: 1.5, bgcolor: tint.bg, color: tint.fg }}
+                  sx={{ ...glass.tile, border: 'none', p: 1.5, bgcolor: tint.bg, color: tint.fg }}
                 >
                   <MeetingDetails meeting={meeting} />
                 </Box>
@@ -116,7 +116,7 @@ export default function WeeklySchedule({ items }) {
                 {meetings
                   .filter((m) => m.day === day)
                   .map((meeting) => {
-                    const tint = subjectFor(meeting.course?.code);
+                    const tint = sessionTone(meeting.type);
                     return (
                       <Box
                         key={meeting.key}
@@ -129,6 +129,8 @@ export default function WeeklySchedule({ items }) {
                           minHeight:
                             (minutes(meeting.endTime) - minutes(meeting.startTime)) * scale - 4,
                           p: 1,
+                          border: 'none',
+                          borderRadius: '10px',
                           bgcolor: tint.bg,
                           color: tint.fg,
                         }}

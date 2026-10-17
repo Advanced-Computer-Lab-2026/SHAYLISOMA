@@ -156,7 +156,7 @@ export default function DesignSystemPage() {
   return (
     <PageLayout
       title="Design system"
-      subtitle="Liquid Glass: every shared component, token and motion pattern. Development builds only. Full style guide: the Advisa project in Claude Design."
+      subtitle="GUC Glass: every shared component, token and motion pattern. Development builds only. Full style guide: the Advisa projects in Claude Design."
       breadcrumbs={[{ label: 'Home', to: '/' }, { label: 'Design system' }]}
       actions={
         <Button variant="contained" startIcon={<AddRounded />} onClick={() => setFormOpen(true)}>
@@ -166,14 +166,15 @@ export default function DesignSystemPage() {
     >
       <Section
         title="Colour"
-        description="Ink and greys carry the interface. Blue is the only action colour; the blue → violet gradient marks progress. Every surface is glass over the drifting colour field."
+        description="Ink and greys carry the interface; primary buttons are ink. GUC red marks links, focus, the active page and anything new; gold is warm punctuation; the red → gold gradient marks progress. Every surface is frosted glass over a neutral grey page."
       >
         <Stack direction="row" useFlexGap sx={{ flexWrap: 'wrap', gap: 2 }}>
           <Swatch name="Ink" value={palette.ink[900]} dark />
           <Swatch name="Surface" value={palette.background} />
           <Swatch name="Glass" value={glass.card.background} />
           <Swatch name="Text 2" value={palette.text.secondary} dark />
-          <Swatch name="Blue" value={palette.accent[500]} dark />
+          <Swatch name="GUC red" value={palette.accent[500]} dark />
+          <Swatch name="Gold" value={palette.ember[500]} />
           <Swatch name="Link" value={palette.accent.link} dark />
           <Swatch name="Progress" value={liveGradient} dark />
         </Stack>
@@ -311,7 +312,7 @@ export default function DesignSystemPage() {
 
       <Section
         title="The grid"
-        description="Timetable blocks are tinted by subject (CSEN blue, DMET violet, MATH teal). The GUC week runs Sat–Thu."
+        description="Timetable blocks are coloured by session type: lecture red, tutorial rose, lab gold. The GUC week runs Sat–Thu."
       >
         <Card sx={{ p: 3 }}>
           <Box

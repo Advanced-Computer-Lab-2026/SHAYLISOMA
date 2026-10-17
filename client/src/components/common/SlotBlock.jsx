@@ -42,7 +42,7 @@ export default function SlotBlock({ code, type = 'LECTURE', room, time, state, o
         bgcolor: next ? 'primary.main' : tone.bg,
         color: next ? '#FFFFFF' : tone.fg,
         opacity: state === 'past' ? 0.5 : 1,
-        boxShadow: next ? '0 0 0 2px #FFFFFF, 0 0 0 4px #7C5CFF' : 'none',
+        boxShadow: next ? '0 0 0 2px #FFFFFF, 0 0 0 4px #E2001A' : 'none',
         ...sx,
       }}
     >
@@ -64,7 +64,7 @@ export default function SlotBlock({ code, type = 'LECTURE', room, time, state, o
             height: 6,
             borderRadius: '50%',
             flexShrink: 0,
-            bgcolor: next ? '#D4F56A' : tone.dot,
+            bgcolor: next ? '#FFC20E' : tone.dot,
           }}
         />
         {code}

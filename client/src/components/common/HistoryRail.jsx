@@ -1,11 +1,11 @@
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import { Stagger, StaggerItem } from '../../motion';
-import { palette, tones } from '../../theme/tokens';
+import { gradient, palette, tones } from '../../theme/tokens';
 
 const DOT = {
   ink: { background: palette.ink[900] },
-  live: { background: 'linear-gradient(135deg, #7C5CFF, #3B82F6)' },
+  live: { background: gradient.progress },
   success: { background: tones.success.dot },
   warning: { background: '#FFFFFF', border: `2px solid ${tones.warning.dot}` },
   error: { background: tones.error.dot },

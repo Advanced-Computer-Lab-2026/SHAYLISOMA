@@ -89,6 +89,10 @@ export const tones = {
   red: { bg: 'rgba(255,59,48,.12)', fg: '#C4140B', solid: '#FF453A' },
   gray: { bg: 'rgba(118,118,128,.13)', fg: '#4A4A50', solid: 'rgba(118,118,128,.45)' },
 };
+// `dot` is the solid hue (status dots, rail markers)
+Object.values(tones).forEach((tone) => {
+  tone.dot = tone.solid;
+});
 // Older names, so existing components keep working
 tones.neutral = tones.gray;
 tones.info = tones.blue;
@@ -106,12 +110,16 @@ export const subjects = {
 };
 export const subjectFor = (code = '') => subjects[String(code).split(' ')[0]] ?? subjects.OTHER;
 
-// Kept for SlotBlock (Lecture / Tutorial / Lab when no course code is known)
-export const slotTones = {
-  LECTURE: { bg: subjects.CSEN.bg, fg: subjects.CSEN.fg, dot: subjects.CSEN.solid },
-  TUTORIAL: { bg: subjects.DMET.bg, fg: subjects.DMET.fg, dot: subjects.DMET.solid },
-  LAB: { bg: subjects.MATH.bg, fg: subjects.MATH.fg, dot: subjects.MATH.solid },
+// Timetables colour every session by its TYPE, solid, the same everywhere (Home "This week",
+// My schedule, the Welcome page): lecture red, tutorial rose, lab gold
+export const sessionTones = {
+  LECTURE: { bg: '#E2001A', fg: '#FFFFFF', dot: '#FFFFFF' },
+  TUTORIAL: { bg: '#F5A3AD', fg: '#7D0011', dot: '#B8001A' },
+  LAB: { bg: '#FFC20E', fg: '#5A3D00', dot: '#7A5300' },
 };
+export const sessionTone = (type) => sessionTones[type] ?? sessionTones.LECTURE;
+// Older name for SlotBlock
+export const slotTones = sessionTones;
 
 export const shadows = {
   xs: '0 1px 2px rgba(20,20,20,.04)',

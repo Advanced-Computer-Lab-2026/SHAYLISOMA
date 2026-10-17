@@ -63,7 +63,7 @@ export default function HoverLift({
           opacity: 0,
           transition: 'opacity 260ms',
           background:
-            'radial-gradient(360px circle at var(--spot-x, 50%) var(--spot-y, 50%), rgba(124,92,255,0.10), transparent 60%)',
+            'radial-gradient(360px circle at var(--spot-x, 50%) var(--spot-y, 50%), rgba(226,0,26,0.08), transparent 60%)',
         },
         '&:hover': { boxShadow: shadows.md, borderColor: 'grey.300' },
         '&:hover::before': { opacity: 1 },
