@@ -5,6 +5,7 @@ import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import LockResetRounded from '@mui/icons-material/LockResetRounded';
 import AuthLayout from '../../../components/layout/AuthLayout';
 import { isGucEmail } from '../../../constants/app';
 import { useDocumentTitle } from '../../../hooks/useDocumentTitle';
@@ -53,7 +54,7 @@ export default function ForgotPasswordPage() {
   };
 
   return (
-    <AuthLayout>
+    <AuthLayout icon={LockResetRounded}>
       <FadeIn>
         <BackToLogin email={email.trim()} />
         <Typography variant="h4" component="h1">

@@ -112,8 +112,8 @@ export default function ResetPasswordPage() {
   };
 
   return (
-    // The longest auth form: no logo in the card so it fits a laptop screen at 100% zoom
-    <AuthLayout showMark={false}>
+    // The longest auth form: no icon tile in the card so it fits a laptop screen at 100% zoom
+    <AuthLayout>
       <FadeIn>
         <BackToLogin email={email.trim()} />
         <Typography variant="h4" component="h1">

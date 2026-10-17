@@ -22,7 +22,7 @@ const chipsIn = {
   visible: { ...wordIn.visible, transition: { ...wordIn.visible.transition, delay: 0.8 } },
 };
 
-/** Chips at the foot of the login panel: one click fills a seeded account's email + password. */
+/** Buttons at the foot of the login card: one click fills a seeded account's email + password. */
 export default function DemoAccounts({ onPick }) {
   return (
     <Box
@@ -30,28 +30,37 @@ export default function DemoAccounts({ onPick }) {
       variants={chipsIn}
       initial="hidden"
       animate="visible"
-      sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1 }}
+      sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}
     >
-      <Typography sx={{ fontSize: 12, color: 'text.disabled' }}>
-        Demo accounts
-        {DEMO_PASSWORD ? ` · password ${DEMO_PASSWORD}` : ' · password = SEED_PASSWORD'}
-      </Typography>
-      <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75, justifyContent: 'center' }}>
+      {/* A dotted rule with the label in the middle, like "Or sign in with" */}
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25 }}>
+        <Box sx={{ flex: 1, borderTop: '1.5px dotted rgba(17,17,17,.14)' }} />
+        <Typography sx={{ fontSize: 12, color: 'text.secondary', whiteSpace: 'nowrap' }}>
+          Demo accounts{DEMO_PASSWORD ? ` · ${DEMO_PASSWORD}` : ' · SEED_PASSWORD'}
+        </Typography>
+        <Box sx={{ flex: 1, borderTop: '1.5px dotted rgba(17,17,17,.14)' }} />
+      </Box>
+      <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 1 }}>
         {ACCOUNTS.map((account) => (
           <ButtonBase
             key={account.email}
             onClick={() => onPick(account.email, DEMO_PASSWORD)}
             title={account.email}
             sx={{
-              height: 32,
-              px: 1.5,
-              borderRadius: 999,
+              height: 36,
+              px: 1,
+              borderRadius: '10px',
               fontSize: 12,
+              fontWeight: 500,
               color: 'text.primary',
-              bgcolor: 'rgba(255,255,255,.06)',
-              border: '1px solid rgba(255,255,255,.10)',
-              transition: 'background 200ms, transform 200ms',
-              '&:hover': { bgcolor: 'rgba(255,255,255,.14)', transform: 'translateY(-1px)' },
+              bgcolor: '#FFFFFF',
+              border: '1px solid rgba(17,17,17,.07)',
+              boxShadow: '0 1px 2px rgba(120,70,40,.06)',
+              whiteSpace: 'nowrap',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              transition: 'box-shadow 200ms, transform 200ms',
+              '&:hover': { boxShadow: '0 6px 14px rgba(120,70,40,.12)', transform: 'translateY(-1px)' },
               '&:active': { transform: 'scale(.97)' },
             }}
           >
