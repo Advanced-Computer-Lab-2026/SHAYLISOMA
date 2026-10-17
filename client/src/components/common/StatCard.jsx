@@ -1,18 +1,15 @@
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import { AnimatedNumber, MotionCard, spring } from '../../motion';
+import { AnimatedNumber, MotionCard } from '../../motion';
 import { displayFamily, gradient, liquid, palette, tones } from '../../theme/tokens';
 
 // [bead fill, glow behind the glass]
 const ICON_TONES = {
-  ink: ['linear-gradient(180deg, #3A3A40, #0B0B0D)', 'rgba(17,17,17,.18)'],
-  neutral: ['linear-gradient(180deg, #8A8A92, #4A4A50)', 'rgba(118,118,128,.22)'],
+  ink: ['#111111', 'rgba(17,17,17,.18)'],
+  neutral: ['#6E6E76', 'rgba(118,118,128,.22)'],
   live: ['linear-gradient(135deg, #E2001A, #FF7A00 60%, #FFC20E)', 'rgba(255,120,0,.30)'],
   ...Object.fromEntries(
-    Object.entries(tones).map(([name, tone]) => [
-      name,
-      [`linear-gradient(180deg, ${tone.solid}, ${tone.fg})`, tone.glow],
-    ]),
+    Object.entries(tones).map(([name, tone]) => [name, [tone.solid, tone.glow]]),
   ),
 };
 
@@ -36,8 +33,6 @@ export default function StatCard({
 
   return (
     <MotionCard
-      whileHover={{ y: -4 }}
-      transition={spring.soft}
       onMouseMove={(event) => {
         const rect = event.currentTarget.getBoundingClientRect();
         event.currentTarget.style.setProperty('--glow-x', `${event.clientX - rect.left}px`);
@@ -81,8 +76,7 @@ export default function StatCard({
               placeItems: 'center',
               color: '#FFFFFF',
               flexShrink: 0,
-              backgroundImage: `${liquid.gloss}, ${fill}`,
-              boxShadow: `${liquid.glossInset}, 0 0 0 3px rgba(255,255,255,.6), 0 8px 16px -6px ${glow}`,
+              background: fill,
             }}
           >
             <Icon sx={{ fontSize: 20 }} />
@@ -124,8 +118,7 @@ export default function StatCard({
               height: '100%',
               width: `${Math.min(1, Math.max(0, progress)) * 100}%`,
               borderRadius: 999,
-              backgroundImage: `${liquid.gloss}, ${gradient.progress}`,
-              boxShadow: '0 0 10px rgba(255,140,0,.45)',
+              background: gradient.progress,
               transformOrigin: 'left',
               animation: 'statGrow 1100ms cubic-bezier(0.3, 1.3, 0.5, 1) both',
               '@keyframes statGrow': {

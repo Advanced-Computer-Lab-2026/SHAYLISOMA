@@ -116,9 +116,7 @@ export function RailUser({ onNavigate }) {
           transition: 'background 200ms, box-shadow 200ms, transform 200ms',
           '&::after': liquid.rim(onProfile ? 1 : 0.8),
           '&:hover': {
-            background:
-              'linear-gradient(160deg, rgba(255,255,255,.95), rgba(255,255,255,.55) 60%, rgba(255,255,255,.75))',
-            boxShadow: `${liquid.tile.boxShadow}, 0 10px 22px -12px rgba(20,20,30,.22)`,
+            background: 'rgba(255,255,255,.88)',
           },
           '&:hover .rail-user-arrow': { transform: 'translateX(2px)', color: 'text.primary' },
           '&:active': { transform: 'scale(.98)' },

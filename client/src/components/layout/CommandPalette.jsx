@@ -23,7 +23,7 @@ const STUDENT_SEARCH_ROLES = [ROLES.COORDINATOR, ROLES.ADMIN];
 /**
  * ⌘/Ctrl + K anywhere: jump to a page, or (staff) to a student. Wraps the logged-in app.
  * ↑/↓ moves the highlight, Enter opens, Esc or a click outside closes.
- * A liquid-glass sheet; the highlighted result is a glossy glass bead with a faint red glow.
+ * A liquid-glass sheet; the highlighted result is a flat red-tinted glass row.
  */
 export function CommandPaletteProvider({ children }) {
   const [open, setOpen] = useState(false);
@@ -197,9 +197,7 @@ function PaletteBody({ onClose }) {
                 ...liquid.tile,
                 color: 'accent.700',
                 fontWeight: 500,
-                background:
-                  'linear-gradient(160deg, rgba(255,255,255,.95), rgba(255,240,242,.7) 60%, rgba(255,255,255,.85))',
-                boxShadow: `${liquid.tile.boxShadow}, 0 8px 18px -12px rgba(226,0,26,.45)`,
+                background: 'rgba(253,236,238,.85)',
               }),
             }}
           >

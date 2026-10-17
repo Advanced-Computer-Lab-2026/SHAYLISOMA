@@ -28,7 +28,7 @@ const flow = keyframes`
  *   ]} />
  *
  * state: 'done' | 'current' | 'upcoming' | 'deadline'
- * A glass tube with red → gold liquid filling it up to the current step; every step is a glass bead.
+ * A flat track filled red → gold up to the current step; every step is a flat circle.
  */
 export default function Rail({ steps, sx }) {
   const reduceMotion = useReducedMotion();
@@ -71,11 +71,8 @@ export default function Rail({ steps, sx }) {
             width: `${progress * 100}%`,
             borderRadius: 999,
             transformOrigin: 'left center',
-            backgroundImage: [
-              'linear-gradient(180deg, rgba(255,255,255,.6), rgba(255,255,255,0) 60%)',
+            backgroundImage:
               'repeating-linear-gradient(90deg, #111111 0px, #E2001A 70px, #FFB000 130px, #E2001A 170px, #111111 200px)',
-            ].join(', '),
-            boxShadow: '0 0 12px rgba(226,0,26,.35)',
             animation: `${flow} 6s linear infinite`,
             '@media (prefers-reduced-motion: reduce)': { animation: 'none' },
           }}
@@ -166,8 +163,7 @@ function Node({ state, delay }) {
         sx={{
           ...bead,
           color: '#FFFFFF',
-          backgroundImage: `${liquid.gloss}, linear-gradient(180deg, #3A3A40, #0B0B0D)`,
-          boxShadow: `${liquid.glossInset}, 0 0 0 3px rgba(255,255,255,.7), 0 6px 12px -4px rgba(0,0,0,.4)`,
+          bgcolor: 'grey.900',
         }}
       >
         <CheckRounded sx={{ fontSize: 15 }} />
@@ -199,8 +195,7 @@ function Node({ state, delay }) {
             position: 'absolute',
             inset: 0,
             borderRadius: '50%',
-            backgroundImage: `${liquid.gloss}, linear-gradient(135deg, #E2001A, #FF7A00 60%, #FFC20E)`,
-            boxShadow: `${liquid.glossInset}, 0 0 0 3px rgba(255,255,255,.8), 0 0 18px rgba(226,0,26,.45)`,
+            background: 'linear-gradient(135deg, #E2001A, #FF7A00 60%, #FFC20E)',
           }}
         />
         <Box
@@ -210,7 +205,6 @@ function Node({ state, delay }) {
             height: 8,
             borderRadius: '50%',
             bgcolor: '#FFFFFF',
-            boxShadow: '0 0 6px #FFFFFF',
           }}
         />
       </Box>

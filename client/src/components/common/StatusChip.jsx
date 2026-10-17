@@ -7,8 +7,8 @@ import { toneFor } from '../../theme/statusTones';
 /**
  * <StatusChip status="READY_FOR_STUDENT_REVIEW" />
  * <StatusChip status={user.isActive ? 'ACTIVE' : 'INACTIVE'} />
- * A tinted liquid-glass pill with a glowing dot. Statuses that wait on someone (in review,
- * pending) pulse their dot. The colour crossfades when the status changes; the label is always shown.
+ * A flat tinted pill with a dot. Statuses that wait on someone (in review, pending) pulse their
+ * dot. The colour crossfades when the status changes; the label is always shown.
  */
 export default function StatusChip({ status, label, size = 'medium', sx }) {
   const tone = toneFor(status);
@@ -35,14 +35,6 @@ export default function StatusChip({ status, label, size = 'medium', sx }) {
         fontWeight: 600,
         lineHeight: 1,
         whiteSpace: 'nowrap',
-        // Gloss over the tint: a bright top edge and a soft coloured shadow
-        backgroundImage:
-          'linear-gradient(180deg, rgba(255,255,255,.62), rgba(255,255,255,.12) 55%, rgba(255,255,255,.28))',
-        backdropFilter: 'blur(10px) saturate(180%)',
-        WebkitBackdropFilter: 'blur(10px) saturate(180%)',
-        border: '1px solid rgba(255,255,255,.7)',
-        boxShadow: `inset 0 1px 0 rgba(255,255,255,.95), inset 0 -4px 8px -6px ${tone.glow}, 0 3px 10px -4px ${tone.glow}`,
-        transition: 'box-shadow 300ms',
         ...sx,
       }}
     >
@@ -68,9 +60,6 @@ export default function StatusChip({ status, label, size = 'medium', sx }) {
             position: 'absolute',
             inset: 0,
             borderRadius: '50%',
-            backgroundImage:
-              'radial-gradient(circle at 35% 30%, rgba(255,255,255,.85), rgba(255,255,255,0) 55%)',
-            boxShadow: `0 0 0 2px rgba(255,255,255,.7), 0 0 8px ${tone.glow}`,
           }}
         />
       </Box>

@@ -282,7 +282,7 @@ export default function DesignSystemPage() {
 
       <Section
         title="Status"
-        description="Tinted glass pills with a glowing dot. Anything waiting on someone (in review, pending) pulses. Click the first one to watch the colour crossfade."
+        description="Flat tinted pills with a dot. Anything waiting on someone (in review, pending) pulses. Click the first one to watch the colour crossfade."
       >
         <Stack direction="row" useFlexGap sx={{ flexWrap: 'wrap', gap: 1 }}>
           <Box
@@ -306,7 +306,7 @@ export default function DesignSystemPage() {
 
       <Section
         title="The rail"
-        description="Progress through time. A glass tube fills with red → gold liquid up to the current step; every step is a glass bead, and the current one sends out ripples."
+        description="Progress through time. A flat track fills red → gold up to the current step; every step is a flat circle, and the current one sends out ripples."
       >
         <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { md: '3fr 2fr' } }}>
           <Card sx={{ p: 3.5, display: 'grid', gap: 4 }}>
@@ -480,7 +480,7 @@ export default function DesignSystemPage() {
 
       <Section
         title="Numbers"
-        description="Liquid-glass stat cards: the tone's colour glows through the glass and drifts toward the cursor; numbers count up and progress fills a glass tube."
+        description="Flat liquid-glass stat cards: a soft tint of the tone sits behind the glass and drifts toward the cursor; numbers count up and progress fills a flat track."
       >
         <Box
           sx={{
@@ -525,7 +525,7 @@ export default function DesignSystemPage() {
 
       <Section
         title="Lists"
-        description="FilterBar (search is debounced) + DataTable in liquid glass, with larger type. Long lists are split into pages of 10 with a glass pager; rows stagger in on the first load only."
+        description="FilterBar (search is debounced) + DataTable in liquid glass, with larger type. Long lists are split into pages of 10 with a flat pager; rows stagger in on the first load only."
       >
         <FilterBar
           values={filters}
@@ -572,7 +572,7 @@ export default function DesignSystemPage() {
 
       <Section
         title="States"
-        description="Never a blank page. Empty and error states float a glass orb with beads orbiting it (the error orb is tinted red and wobbles as it arrives); loading shows glass skeletons with light sweeping across."
+        description="Never a blank page. Empty and error states float a flat glass circle with dots orbiting it (the error one is tinted red and wobbles as it arrives); loading shows glass skeletons with light sweeping across."
       >
         <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { md: '1fr 1fr 1fr' } }}>
           <Card>
@@ -633,7 +633,7 @@ export default function DesignSystemPage() {
 
       <Section
         title="Motion"
-        description='Cards land like drops of liquid (Stagger with variant="drop"). Hover one: it lifts and tilts toward the cursor, a glare slides across the glass and the rim lights up red → gold where the cursor is. Press it and it squishes.'
+        description='Cards land like drops of liquid (Stagger with variant="drop"). Everything stays flat (2D): hover one and the glass brightens, a soft glare follows the cursor and the edge turns faintly red; press it and it dips.'
       >
         <Button size="small" onClick={() => setReplayKey((k) => k + 1)} sx={{ mb: 1.5 }}>
           Replay

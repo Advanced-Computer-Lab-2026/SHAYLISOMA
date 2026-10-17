@@ -6,7 +6,7 @@ import { getNavigation } from '../../constants/navigation';
 import { useUnreadCount } from '../../features/notifications/useUnreadCount';
 import { useAuth } from '../../hooks/useAuth';
 import { spring } from '../../motion';
-import { liquid, palette } from '../../theme/tokens';
+import { palette } from '../../theme/tokens';
 import BrandMark from '../common/BrandMark';
 import { navBead, navHoverTile } from './shellGlass';
 import { RailUser } from './UserMenu';
@@ -15,7 +15,7 @@ const isActivePath = (pathname, path) =>
   path === '/' ? pathname === '/' : pathname === path || pathname.startsWith(`${path}/`);
 
 /**
- * The side rail: brand, one row per page the role can open (the active row is a glossy glass
+ * The side rail: brand, one row per page the role can open (the active row is a flat white glass
  * bead that slides between rows; hovering a row raises a glass tile under it), the live unread
  * badge on Notifications (a red liquid bead), then the user and Log out.
  * Rendered inside a glass card on desktop and inside the drawer on phones.
@@ -110,9 +110,7 @@ export default function Sidebar({ onNavigate }) {
                     px: '5px',
                     boxSizing: 'border-box',
                     borderRadius: '9px',
-                    // A red liquid bead
-                    backgroundImage: `${liquid.gloss}, linear-gradient(180deg, ${palette.accent[300]}, ${palette.accent[600]} 55%, ${palette.accent[700]})`,
-                    boxShadow: `${liquid.glossInset}, 0 3px 8px -2px rgba(226,0,26,.45)`,
+                    bgcolor: palette.accent[600],
                     color: '#FFFFFF',
                     fontSize: 11,
                     fontWeight: 600,

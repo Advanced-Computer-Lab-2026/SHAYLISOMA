@@ -70,8 +70,7 @@ export default function StateOrb({ icon: Icon, tone = 'neutral', size = 76 }) {
               width: index ? 9 : 11,
               height: index ? 9 : 11,
               borderRadius: '50%',
-              backgroundImage: `${liquid.gloss}, linear-gradient(180deg, ${color}, ${color})`,
-              boxShadow: `${liquid.glossInset}, 0 0 10px ${color}`,
+              bgcolor: color,
             }}
           />
         </Box>
@@ -96,7 +95,7 @@ export default function StateOrb({ icon: Icon, tone = 'neutral', size = 76 }) {
           placeItems: 'center',
           backgroundColor: tint,
           color: tone === 'error' ? 'error.main' : 'text.primary',
-          '& svg': { fontSize: size * 0.4, filter: 'drop-shadow(0 2px 3px rgba(0,0,0,.12))' },
+          '& svg': { fontSize: size * 0.4 },
         }}
       >
         {Icon && <Icon />}

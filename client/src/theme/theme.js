@@ -489,8 +489,6 @@ export const theme = createTheme({
           border: '1px solid transparent',
         },
         standard: {
-          backgroundImage: 'linear-gradient(180deg, rgba(255,255,255,.55), rgba(255,255,255,.15))',
-          boxShadow: 'inset 0 1px 0 rgba(255,255,255,.9)',
           variants: [
             ['error', 'rgba(255,59,48,.10)', 'rgba(255,59,48,.22)', palette.error],
             ['success', 'rgba(52,199,89,.10)', 'rgba(52,199,89,.24)', palette.success],
@@ -509,7 +507,7 @@ export const theme = createTheme({
         root: {
           borderRadius: 8,
           backgroundColor: 'rgba(17,17,17,.07)',
-          boxShadow: 'inset 0 1px 0 rgba(255,255,255,.7), inset 0 -1px 0 rgba(255,255,255,.4)',
+          boxShadow: 'none',
         },
         wave: {
           '&::after': {
@@ -530,8 +528,7 @@ export const theme = createTheme({
         root: { borderRadius: 999, height: 10, ...liquid.groove },
         bar: {
           borderRadius: 999,
-          backgroundImage: `${liquid.gloss}, ${gradient.progress}`,
-          boxShadow: '0 0 10px rgba(255,140,0,.45)',
+          background: gradient.progress,
         },
       },
     },

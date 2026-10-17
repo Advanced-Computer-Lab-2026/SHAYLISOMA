@@ -2,7 +2,7 @@ import Box from '@mui/material/Box';
 import { motion } from 'motion/react';
 import { labelFor } from '../../constants/labels';
 import { spring } from '../../motion';
-import { liquid, monoFamily, slotTones } from '../../theme/tokens';
+import { monoFamily, slotTones } from '../../theme/tokens';
 
 /**
  * One lecture / tutorial / lab in a timetable (Persons 7 & 8: weekly schedule, Reqs 31–34).
@@ -13,7 +13,7 @@ import { liquid, monoFamily, slotTones } from '../../theme/tokens';
  *   <SlotBlock ... state="past" />   // already happened today
  *
  * Put it straight into a CSS-grid cell: `sx={{ gridColumn: 3, gridRow: 2 }}`.
- * A glossy bead of the session colour: lecture red, tutorial rose, lab gold.
+ * A flat block of the session colour: lecture red, tutorial rose, lab gold.
  */
 export default function SlotBlock({
   name,
@@ -31,7 +31,7 @@ export default function SlotBlock({
   return (
     <Box
       component={motion.div}
-      whileHover={{ y: -2, scale: 1.02 }}
+      whileHover={onClick ? { scale: 1.02 } : undefined}
       transition={spring.snappy}
       onClick={onClick}
       role={onClick ? 'button' : undefined}
@@ -51,13 +51,10 @@ export default function SlotBlock({
         overflow: 'hidden',
         cursor: onClick ? 'pointer' : 'default',
         bgcolor: next ? '#111111' : tone.bg,
-        backgroundImage: liquid.gloss,
         color: next ? '#FFFFFF' : tone.fg,
         opacity: state === 'past' ? 0.5 : 1,
         border: '1px solid rgba(255,255,255,.35)',
-        boxShadow: next
-          ? `${liquid.glossInset}, 0 0 0 2px #FFFFFF, 0 0 0 4px #E2001A, 0 10px 20px -8px rgba(226,0,26,.55)`
-          : `${liquid.glossInset}, 0 8px 16px -10px rgba(20,20,30,.35)`,
+        boxShadow: next ? '0 0 0 2px #FFFFFF, 0 0 0 4px #E2001A' : 'none',
         ...sx,
       }}
     >

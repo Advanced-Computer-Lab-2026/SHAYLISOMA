@@ -3,12 +3,9 @@ import Typography from '@mui/material/Typography';
 import { Stagger, StaggerItem } from '../../motion';
 import { gradient, liquid, tones } from '../../theme/tokens';
 
-// Every event is a glass bead: a coloured, glossy bead for decisions, a clear one with a
-// coloured core for waiting / special events
-const solid = (fill, glow) => ({
-  backgroundImage: `${liquid.gloss}, ${fill}`,
-  boxShadow: `${liquid.glossInset}, 0 0 0 3px rgba(255,255,255,.75), 0 0 12px ${glow}`,
-});
+// Every event is a flat dot: filled for decisions, a clear one with a coloured core for
+// waiting / special events
+const solid = (fill) => ({ background: fill });
 const clear = (core) => ({
   ...liquid.tile,
   '&::after': {
@@ -20,11 +17,11 @@ const clear = (core) => ({
   },
 });
 const DOT = {
-  ink: solid('linear-gradient(180deg, #3A3A40, #0B0B0D)', 'rgba(0,0,0,.25)'),
-  live: solid(gradient.progress, 'rgba(226,0,26,.4)'),
-  success: solid(`linear-gradient(180deg, #5BE38F, ${tones.success.solid})`, tones.success.glow),
+  ink: solid('#111111'),
+  live: solid(gradient.progress),
+  success: solid(tones.success.solid),
   warning: clear(tones.warning.solid),
-  error: solid(`linear-gradient(180deg, #FF7A70, ${tones.error.solid})`, tones.error.glow),
+  error: solid(tones.error.solid),
   special: clear(tones.special.solid),
 };
 
