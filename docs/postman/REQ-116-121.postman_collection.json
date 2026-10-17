@@ -1,0 +1,175 @@
+{
+  "info": {
+    "name": "Advisa REQ-116–121 Calendar and alerts",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Log in as the named role before each request. Complete OAuth in the browser UI: browser-bound cookies cannot be transferred by copying a Postman URL. Missing workflows have internal hooks, not public publishing endpoints."
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5000/api" },
+    { "key": "studentId", "value": "" },
+    { "key": "advisorId", "value": "" },
+    { "key": "notificationId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "REQ-116 Student calendar status",
+      "request": { "method": "GET", "url": "{{baseUrl}}/calendar-connections/google" },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Student receives configuration and connection state', () => { pm.response.to.have.status(200); const d = pm.response.json().data; pm.expect(d.configured).to.be.a('boolean'); pm.expect(d.connected).to.be.a('boolean'); });",
+              "pm.test('Tokens are never exposed', () => { pm.expect(pm.response.text()).not.to.match(/refresh_token|access_token|encryptedTokens|stateHash/); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "REQ-116 Reject injected student identity (Student)",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/calendar-connections/google/connect",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\"studentId\":\"{{studentId}}\"}" }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Identity injection is rejected', () => { pm.response.to.have.status(400); pm.expect(pm.response.json().message).to.be.a('string'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "REQ-116 Inspect authorization URL (Student; configured server)",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/calendar-connections/google/connect",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{}" }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('OAuth requests the restricted calendar scope', () => { pm.response.to.have.status(200); const url = decodeURIComponent(pm.response.json().data.url); pm.expect(url).to.include('accounts.google.com'); pm.expect(url).to.include('calendar.app.created'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "REQ-116 Sync after browser connection (Student with processed schedule)",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/calendar-connections/google/sync",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{}" }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Sync returns series count and schedule version', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().data.eventCount).to.be.a('number'); pm.expect(pm.response.json().data.version).to.be.a('number'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "REQ-116 Reject malformed callback",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/calendar-connections/google/callback?state=invalid&code=invalid"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Malformed callback rejected', () => { pm.response.to.have.status(400); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "REQ-119 Assign a different Advisor (Coordinator)",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/students/{{studentId}}/assign-advisor",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\"advisorId\":\"{{advisorId}}\"}" }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Assignment succeeds', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().data._id).to.eql(pm.collectionVariables.get('studentId')); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "REQ-117/119/120/121 My inbox (recipient; allow worker one minute)",
+      "request": { "method": "GET", "url": "{{baseUrl}}/notifications?page=1&limit=20" },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Inbox uses the standard paginated envelope', () => { pm.response.to.have.status(200); const b = pm.response.json(); pm.expect(b.data).to.be.an('array'); pm.expect(b.meta.total).to.be.a('number'); pm.expect(b.meta.unreadCount).to.be.a('number'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "REQ-5 Mark generated alert read (recipient)",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/notifications/{{notificationId}}/read",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{}" }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Read state persists', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().data.isRead).to.eql(true); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "REQ-116 Disconnect (connected Student)",
+      "request": {
+        "method": "DELETE",
+        "url": "{{baseUrl}}/calendar-connections/google",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{}" }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Disconnect returns a clear outcome', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().message).to.be.a('string'); });"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

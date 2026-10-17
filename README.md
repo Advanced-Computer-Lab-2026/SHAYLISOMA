@@ -5,6 +5,18 @@
 > The full graded README (motivation, screenshots, API references, tests …) is written in Sprint 2.
 > Team rules and conventions live in [`AGENTS.md`](AGENTS.md). Read it before your first commit.
 
+## Calendar integration and alerts (REQ-116–121)
+
+Students can connect Google Calendar from **My schedule** and synchronize their processed
+schedule as recurring Cairo-time classes. Advisor assignment and schedule assignment queue
+notifications; a durable worker also sends second-semester probation emails and advising
+deadline reminders. Google credentials and SMTP must be configured for real provider delivery.
+
+See the [setup, APIs, seeded scenarios and integration guide](docs/REQ-116-121-calendar-alerts.md)
+and [Postman checks](docs/postman/REQ-116-121.postman_collection.json). Notification hooks for
+unfinished Sprint 2 workflows are implemented and tested; their end-to-end integration remains
+with those workflow owners. Shared models and `googleapis` are in a separate prerequisite branch.
+
 ## Registered courses (REQ-32)
 
 Normal and Advising Students can open **Registered courses** (`/registered-courses`) to view

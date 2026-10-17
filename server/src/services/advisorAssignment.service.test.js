@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import test, { beforeEach } from 'node:test';
 import { User } from '../models/User.js';
+import { NotificationDelivery } from '../models/NotificationDelivery.js';
 import { assignAdvisor } from './advisorAssignment.service.js';
 
 beforeEach((t) => {
+  t.mock.method(NotificationDelivery, 'updateOne', async () => ({ upsertedCount: 1 }));
   t.mock.method(User.db, 'transaction', async (callback) => callback({}));
   t.mock.method(User, 'updateOne', async () => ({ matchedCount: 1 }));
 });
