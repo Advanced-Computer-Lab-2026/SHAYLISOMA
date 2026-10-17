@@ -2,10 +2,10 @@ import Box from '@mui/material/Box';
 import ButtonBase from '@mui/material/ButtonBase';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { useEffect, useRef, useState } from 'react';
-import { displayFamily, glass, glassInset, monoFamily, subjectFor } from '../../../theme/tokens';
-import { DAYS, FLOW, ICON, PREVIEW_BLOCKS, QUIZ, TONE } from '../welcomeData';
+import { displayFamily, glass, glassInset, monoFamily } from '../../../theme/tokens';
+import { DAYS, FLOW, ICON, PREVIEW_BLOCKS, QUIZ, SLOT_TIMES, TONE } from '../welcomeData';
 import { MOVE, OVERSHOOT, pop, pulse, rise, spotlight, word } from '../welcomeMotion';
-import { CourseCode, Eyebrow, Headline, Icon } from './landingParts';
+import { Eyebrow, Headline, Icon, WeekGrid } from './landingParts';
 
 const clamp = (v) => Math.max(0, Math.min(1, v));
 const GLOW = { gray: 'rgba(17,17,17,.08)', blue: 'rgba(226,0,26,.25)', amber: 'rgba(255,194,14,.3)', green: 'rgba(31,191,117,.25)' };
@@ -87,56 +87,18 @@ function StepPreview({ pv, index, narrow }) {
         </Box>
       </Box>
       {pv.grid > 0 && (
-        <Box sx={{ position: 'relative', display: 'flex', flexDirection: 'column', gap: 1 }}>
-          <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(6,1fr)' }}>
-            {DAYS.map((d) => (
-              <Box key={d} component="span" sx={{ textAlign: 'center', fontSize: 10, fontWeight: 600, letterSpacing: '.08em', color: '#A6A6A6' }}>
-                {d}
-              </Box>
-            ))}
-          </Box>
-          <Box
-            sx={{
-              position: 'relative',
-              height: 200,
-              borderRadius: '14px',
-              background:
-                'repeating-linear-gradient(90deg, rgba(17,17,17,.04) 0 1px, transparent 1px calc(100% / 6)), repeating-linear-gradient(180deg, rgba(17,17,17,.035) 0 1px, transparent 1px 25%)',
-            }}
-          >
-            {PREVIEW_BLOCKS.slice(0, pv.grid).map(([code, kind, day, slot], i) => {
-              const tint = subjectFor(code);
-              const moved = pv.swap && i === 3;
-              return (
-                <Box
-                  key={`${code}-${kind}`}
-                  sx={{
-                    position: 'absolute',
-                    left: `calc(${moved ? 4 : day} * 100% / 6 + 3px)`,
-                    top: `calc(${slot} * 25% + 3px)`,
-                    width: 'calc(100% / 6 - 6px)',
-                    height: 'calc(25% - 6px)',
-                    boxSizing: 'border-box',
-                    p: '4px 6px',
-                    borderRadius: '9px',
-                    bgcolor: pv.solid ? tint.solid : tint.bg,
-                    color: pv.solid ? '#FFFFFF' : tint.fg,
-                    border: moved ? '2px dashed #FFC20E' : '1px solid #FFFFFF',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    justifyContent: 'space-between',
-                    overflow: 'hidden',
-                    animation: `${pop} .5s ${OVERSHOOT} ${120 + i * 70}ms both`,
-                  }}
-                >
-                  <CourseCode code={code} />
-                  <Box component="span" sx={{ fontSize: 9, opacity: 0.75 }}>
-                    {kind}
-                  </Box>
-                </Box>
-              );
+        <Box sx={{ position: 'relative' }}>
+          <WeekGrid
+            days={DAYS}
+            times={SLOT_TIMES}
+            cellHeight={40}
+            delay={120}
+            blocks={PREVIEW_BLOCKS.slice(0, pv.grid).map(([code, kind, day, slot], i) => {
+              // The swap step outlines the requested slot (CSEN 501 Tut, Tuesday) in gold
+              const requested = pv.swap && i === 3;
+              return { code, kind, day, slot, dashed: requested };
             })}
-          </Box>
+          />
         </Box>
       )}
       <Box sx={{ position: 'relative', display: 'flex', flexDirection: 'column' }}>

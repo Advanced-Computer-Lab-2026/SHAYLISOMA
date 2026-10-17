@@ -35,10 +35,6 @@ export const drift = keyframes`
 `;
 export const spin = keyframes`to { transform: rotate(360deg); }`;
 export const spinReverse = keyframes`to { transform: rotate(-360deg); }`;
-export const nowLine = keyframes`
-  from { top: 4%; }
-  to { top: 92%; }
-`;
 export const swapA = keyframes`
   0%, 18% { left: 6%; }
   48%, 70% { left: 58%; }

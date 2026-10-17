@@ -1,10 +1,10 @@
 import Box from '@mui/material/Box';
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useState } from 'react';
-import { displayFamily, glass, monoFamily, subjectFor } from '../../../theme/tokens';
+import { displayFamily, glass, monoFamily } from '../../../theme/tokens';
 import { DAYS, ICON, SLOT_TIMES } from '../welcomeData';
-import { caret, draw, MOVE, nowLine, onHover, pulse, revealIn, spotlight, swapA, swapB } from '../welcomeMotion';
-import { CourseCode, Headline, Icon } from './landingParts';
+import { caret, draw, MOVE, onHover, pulse, revealIn, spotlight, swapA, swapB } from '../welcomeMotion';
+import { Headline, Icon, WeekGrid } from './landingParts';
 
 const NARROW = '@media (max-width: 899.95px)';
 
@@ -165,81 +165,27 @@ export default function FeatureMosaic() {
 
         {/* Your week */}
         <Scene span="span 4" glow="rgba(226,0,26,.14)" delay={80} caption={['Your week.', 'Every lecture, tutorial and lab from Saturday to Thursday, with your next class on top.']}>
-          <Box aria-hidden sx={{ position: 'relative', flex: 1, p: '26px 26px 0', display: 'flex', flexDirection: 'column', gap: 1 }}>
-            <Box sx={{ display: 'grid', gridTemplateColumns: '40px repeat(6,1fr)' }}>
-              <span />
-              {DAYS.map((d) => (
-                <Box key={d} component="span" sx={{ textAlign: 'center', fontSize: 10, fontWeight: 600, letterSpacing: '.08em', color: '#A6A6A6' }}>
-                  {d}
-                </Box>
-              ))}
-            </Box>
-            <Box sx={{ flex: 1, display: 'grid', gridTemplateColumns: '40px minmax(0,1fr)', minHeight: 220 }}>
-              <Box sx={{ display: 'grid', gridTemplateRows: 'repeat(4,1fr)' }}>
-                {SLOT_TIMES.map((t) => (
-                  <Box key={t} component="span" sx={{ fontFamily: monoFamily, fontSize: 10, color: '#A6A6A6' }}>
-                    {t}
+          <Box aria-hidden sx={{ position: 'relative', flex: 1, p: '24px 26px 0', display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+            <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 1 }}>
+              <Box component="span" sx={{ fontSize: 13, fontWeight: 600 }}>
+                This week
+              </Box>
+              <Box component="span" sx={{ display: 'flex', gap: 1.5, fontSize: 11, color: '#5E5E5E' }}>
+                {[['Lecture', '#E2001A'], ['Tutorial', '#F5A3AD'], ['Lab', '#FFC20E']].map(([label, color]) => (
+                  <Box key={label} component="span" sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
+                    <Box component="span" sx={{ width: 9, height: 9, borderRadius: '3px', bgcolor: color }} />
+                    {label}
                   </Box>
                 ))}
               </Box>
-              <Box
-                sx={{
-                  position: 'relative',
-                  borderRadius: '14px',
-                  background:
-                    'repeating-linear-gradient(90deg, rgba(17,17,17,.04) 0 1px, transparent 1px calc(100% / 6)), repeating-linear-gradient(180deg, rgba(17,17,17,.035) 0 1px, transparent 1px 25%)',
-                }}
-              >
-                {WEEK.map(([code, kind, day, slot]) => {
-                  const tint = subjectFor(code);
-                  return (
-                    <Box
-                      key={`${code}-${kind}`}
-                      sx={{
-                        position: 'absolute',
-                        left: `calc(${day} * 100% / 6 + 4px)`,
-                        top: `calc(${slot} * 25% + 4px)`,
-                        width: 'calc(100% / 6 - 8px)',
-                        height: 'calc(25% - 8px)',
-                        boxSizing: 'border-box',
-                        p: '6px 8px',
-                        borderRadius: '10px',
-                        zIndex: 1,
-                        // The tint over white: solid, so the now-line passes behind it
-                        background: `linear-gradient(${tint.bg}, ${tint.bg}), #FFFFFF`,
-                        color: tint.fg,
-                        border: '1px solid #FFFFFF',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        justifyContent: 'space-between',
-                        overflow: 'hidden',
-                        transition: 'transform .25s',
-                        '&:hover': { transform: 'scale(1.05)' },
-                      }}
-                    >
-                      <CourseCode code={code} />
-                      <Box component="span" sx={{ fontSize: 9, opacity: 0.75 }}>
-                        {kind}
-                      </Box>
-                    </Box>
-                  );
-                })}
-                <Box
-                  sx={{
-                    position: 'absolute',
-                    left: -6,
-                    right: 0,
-                    height: 2,
-                    bgcolor: '#E2001A',
-                    boxShadow: '0 0 12px rgba(226,0,26,.8)',
-                    top: '4%',
-                    ...onHover(`${nowLine} 9s linear infinite`),
-                  }}
-                >
-                  <Box component="span" sx={{ position: 'absolute', left: 0, top: -4, width: 10, height: 10, borderRadius: '50%', bgcolor: '#E2001A' }} />
-                </Box>
-              </Box>
             </Box>
+            <WeekGrid
+              days={DAYS}
+              times={SLOT_TIMES}
+              today={0}
+              cellHeight={38}
+              blocks={WEEK.map(([code, kind, day, slot]) => ({ code, kind, day, slot, ring: day === 0 && slot === 0 }))}
+            />
           </Box>
         </Scene>
 

@@ -1,5 +1,6 @@
 import Box from '@mui/material/Box';
 import { displayFamily, monoFamily } from '../../../theme/tokens';
+import { pop, pulse } from '../welcomeMotion';
 
 // Small building blocks shared by the Welcome page sections.
 
@@ -81,25 +82,82 @@ export function Eyebrow({ children, color = '#E2001A' }) {
   );
 }
 
-/** Course code split over two lines (prefix dimmed), as in the timetable blocks */
-export function CourseCode({ code, size = 10 }) {
-  const [prefix, num] = code.split(' ');
+// The app's timetable look (Home "This week"): solid cells coloured by session type
+const KIND_TONE = { L: ['#E2001A', '#FFFFFF'], T: ['#F5A3AD', '#7D0011'], B: ['#FFC20E', '#5A3D00'] };
+const kindOf = (kind = '') => (kind.startsWith('Tut') ? 'T' : kind.startsWith('Lab') ? 'B' : 'L');
+const EASE_POP = 'cubic-bezier(.3,1.4,.5,1)';
+
+/**
+ * A week as the app's heat-grid: `times` rows x `days` columns. `blocks` = [{ code, kind, day,
+ * slot, ring?, dashed? }] (kind: Lecture/Lec, Tutorial/Tut, Lab). Filled cells pop in one after
+ * another from `delay` ms; `ring` pulses a cell while its card is hovered (the next class);
+ * `dashed` outlines one in gold (a swap); `today` colours that day's header.
+ */
+export function WeekGrid({ blocks, times, days, cellHeight = 30, labelWidth = 44, today = -1, delay = 0 }) {
+  const columns = `repeat(${days.length}, minmax(0, 1fr))`;
+  // Pop order: row by row, left to right
+  const order = new Map([...blocks].sort((a, b) => a.slot - b.slot || a.day - b.day).map((b, i) => [b, i]));
   return (
-    <Box
-      component="span"
-      sx={{
-        display: 'flex',
-        flexDirection: 'column',
-        fontFamily: monoFamily,
-        fontSize: size,
-        lineHeight: 1.15,
-        fontWeight: 600,
-      }}
-    >
-      <Box component="span" sx={{ opacity: 0.7, fontWeight: 500 }}>
-        {prefix}
+    <Box sx={{ display: 'grid', gridTemplateColumns: `${labelWidth}px minmax(0, 1fr)`, rowGap: '6px', columnGap: 1, alignItems: 'center' }}>
+      <span />
+      <Box sx={{ display: 'grid', gridTemplateColumns: columns, gap: '6px' }}>
+        {days.map((day, i) => (
+          <Box
+            key={day}
+            component="span"
+            sx={{ textAlign: 'center', fontSize: 10, fontWeight: 600, letterSpacing: '.08em', color: i === today ? '#B8001A' : '#A6A6A6' }}
+          >
+            {day}
+          </Box>
+        ))}
       </Box>
-      <span>{num}</span>
+      {times.map((time, slot) => (
+        <Box key={time} sx={{ display: 'contents' }}>
+          <Box component="span" sx={{ fontFamily: monoFamily, fontSize: 10, color: '#A6A6A6' }}>
+            {time}
+          </Box>
+          <Box sx={{ display: 'grid', gridTemplateColumns: columns, gap: '6px' }}>
+            {days.map((day, d) => {
+              const block = blocks.find((b) => b.day === d && b.slot === slot);
+              if (!block) {
+                return <Box key={day} component="span" sx={{ height: cellHeight, borderRadius: '8px', bgcolor: '#E9E6E6' }} />;
+              }
+              const [bg, fg] = KIND_TONE[kindOf(block.kind)];
+              const start = delay + order.get(block) * 45;
+              return (
+                <Box
+                  key={day}
+                  component="span"
+                  title={`${block.code} · ${block.kind}`}
+                  sx={{
+                    height: cellHeight,
+                    borderRadius: '8px',
+                    display: 'grid',
+                    placeItems: 'center',
+                    fontFamily: monoFamily,
+                    fontSize: 10,
+                    fontWeight: 600,
+                    whiteSpace: 'nowrap',
+                    overflow: 'hidden',
+                    bgcolor: bg,
+                    color: fg,
+                    outline: block.dashed ? '2px dashed #FFC20E' : 'none',
+                    outlineOffset: '2px',
+                    animation: block.ring
+                      ? `${pop} .5s ${EASE_POP} ${start}ms both, ${pulse} 2.2s ease-out ${start + 500}ms infinite`
+                      : `${pop} .5s ${EASE_POP} ${start}ms both`,
+                    animationPlayState: block.ring ? 'running, var(--ps, paused)' : 'running',
+                    transition: 'transform .25s',
+                    '&:hover': { transform: 'scale(1.06)' },
+                  }}
+                >
+                  {block.code}
+                </Box>
+              );
+            })}
+          </Box>
+        </Box>
+      ))}
     </Box>
   );
 }
