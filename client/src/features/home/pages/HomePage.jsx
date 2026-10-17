@@ -12,6 +12,7 @@ import Skeleton from '@mui/material/Skeleton';
 import Typography from '@mui/material/Typography';
 import { motion } from 'motion/react';
 import { Link as RouterLink, useNavigate } from 'react-router-dom';
+import EmptyState from '../../../components/common/EmptyState';
 import ErrorState from '../../../components/common/ErrorState';
 import PageLayout from '../../../components/layout/PageLayout';
 import { ROLES, STUDENT_TYPES, WALLET_TX_TYPES } from '../../../constants/enums';
@@ -19,7 +20,7 @@ import { labelFor } from '../../../constants/labels';
 import { useAuth } from '../../../hooks/useAuth';
 import { useFetch } from '../../../hooks/useFetch';
 import { ease } from '../../../motion';
-import { gradient } from '../../../theme/tokens';
+import { gradient, liquid } from '../../../theme/tokens';
 import {
   formatDate,
   formatMoney,
@@ -35,30 +36,41 @@ import { coursesApi } from '../../courses/api';
 import { offeringsApi } from '../../offerings/api';
 import { profileApi } from '../../profile/api';
 import { schedulesApi } from '../../schedules/api';
-import { compactTimetable, currentCairoDay, scheduleDays, weeklyMeetings } from '../../schedules/scheduleCalendar';
+import {
+  compactTimetable,
+  currentCairoDay,
+  scheduleDays,
+  weeklyMeetings,
+} from '../../schedules/scheduleCalendar';
 import { studentsApi } from '../../students/api';
 import { walletApi } from '../../wallet/api';
 import { welcomeApi } from '../../welcome/api';
 import {
   CardTitle,
-  DarkList,
   DateStrip,
-  GOLD,
   HeatGrid,
   Legend,
   OverviewCard,
-  RED,
-  ROSE,
   SideStat,
   SplitBars,
+  StackedList,
   StatTile,
   Tag,
 } from '../components/Overview';
-import { ATTENTION_STATUSES, DONE_STATUSES, JOURNEYS, ROLE_LINE, STUDENT_HERO, studentJourney } from '../homeData';
+import {
+  ATTENTION_STATUSES,
+  GOLD,
+  RED,
+  ROSE,
+  DONE_STATUSES,
+  JOURNEYS,
+  ROLE_LINE,
+  STUDENT_HERO,
+  studentJourney,
+} from '../homeData';
 
 const SLOT_TIMES = ['08:15', '10:00', '11:45', '13:45', '15:45'];
-const DAY_LABELS = ['SAT', 'SUN', 'MON', 'TUE', 'WED', 'THU'];
-const TYPE_TONE = { LECTURE: [RED, '#FFFFFF'], TUTORIAL: [ROSE, '#7D0011'], LAB: [GOLD, '#5A3D00'] };
+const DAY_LABELS = ['Sat', 'Sun', 'Mon', 'Tue', 'Wed', 'Thu'];
 const STEPS = JOURNEYS.ADVISING.steps;
 const STUCK = ['REOPENED', 'CHANGE_REQUEST_PENDING', 'AWAITING_PAYMENT_CHOICE'];
 // Statuses where the advisor has to act
@@ -99,11 +111,13 @@ const tiles = {
 function KeyDatesCard({ term, delay }) {
   return (
     <OverviewCard delay={delay} sx={{ pb: 2.5 }}>
-      <CardTitle right={<Tag>Next 2 weeks</Tag>}>Key dates{term ? ` · ${term.name}` : ''}</CardTitle>
+      <CardTitle right={<Tag>Next 2 weeks</Tag>}>
+        Key dates{term ? ` · ${term.name}` : ''}
+      </CardTitle>
       {term ? (
         <DateStrip term={term} />
       ) : (
-        <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>No current term yet.</Typography>
+        <EmptyState icon={CalendarMonthRounded} title="No current term yet" sx={{ py: 1 }} />
       )}
     </OverviewCard>
   );
@@ -118,7 +132,9 @@ function nextMeeting(meetings, now = new Date()) {
     minute: '2-digit',
     hourCycle: 'h23',
   }).formatToParts(now);
-  const minutes = Number(parts.find((p) => p.type === 'hour').value) * 60 + Number(parts.find((p) => p.type === 'minute').value);
+  const minutes =
+    Number(parts.find((p) => p.type === 'hour').value) * 60 +
+    Number(parts.find((p) => p.type === 'minute').value);
   const today = currentCairoDay(now); // -1 on Friday
   const toMin = (time) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
   for (let offset = 0; offset < 7; offset += 1) {
@@ -147,7 +163,10 @@ function StudentHome({ user, term }) {
     [type],
   );
   const history = useFetch(
-    () => (type === 'ADVISING' ? walletApi.listTransactions({ limit: 1 }) : Promise.resolve({ data: [] })),
+    () =>
+      type === 'ADVISING'
+        ? walletApi.listTransactions({ limit: 1 })
+        : Promise.resolve({ data: [] }),
     [type],
   );
 
@@ -166,17 +185,28 @@ function StudentHome({ user, term }) {
       ? term?.advisingDeadline && `Due ${shortDay(term.advisingDeadline)}`
       : term?.swapDeadline && `Swaps until ${shortDay(term.swapDeadline)}`;
 
-  const rows = SLOT_TIMES.map((time, slot) => ({
-    key: time,
-    label: time,
-    cells: DAY_LABELS.map((_, day) => {
-      const block = blocks.find((b) => b.day === day && b.slot === slot);
-      if (!block) return {};
-      const [bg, fg] = TYPE_TONE[block.type] ?? TYPE_TONE.LECTURE;
-      return { bg, fg, text: block.code, title: `${block.code} · ${labelFor(block.type)}` };
+  const today = currentCairoDay();
+  // The week: days down the left, slots across; each block shows the course name, code under it
+  const rows = DAY_LABELS.map((day, dayIndex) => ({
+    key: day,
+    label: day,
+    highlight: dayIndex === today,
+    cells: SLOT_TIMES.map((_, slot) => {
+      const index = blocks.findIndex((b) => b.day === dayIndex && b.slot === slot);
+      if (index < 0) return {};
+      const block = blocks[index];
+      const meeting = meetings[index]; // compactTimetable keeps the meetings' order
+      return {
+        title: `${meeting.course?.name ?? block.code} · ${block.code} · ${labelFor(block.type)}`,
+        slot: {
+          name: meeting.course?.name,
+          code: block.code,
+          type: block.type,
+          state: next && meeting.key === next.key ? 'next' : undefined,
+        },
+      };
     }),
   }));
-  const today = currentCairoDay();
 
   return (
     <Box sx={layout}>
@@ -196,7 +226,11 @@ function StudentHome({ user, term }) {
             icon={AutoStoriesRounded}
             label="Credit hours"
             value={items.length ? `${creditHours} ch` : '—'}
-            badge={items.length ? `${items.length} ${items.length === 1 ? 'course' : 'courses'}` : 'No schedule yet'}
+            badge={
+              items.length
+                ? `${items.length} ${items.length === 1 ? 'course' : 'courses'}`
+                : 'No schedule yet'
+            }
             loading={schedule.loading}
             to="/registered-courses"
           />
@@ -226,21 +260,22 @@ function StudentHome({ user, term }) {
             This week
           </CardTitle>
           {schedule.loading ? (
-            <Skeleton variant="rounded" height={190} />
+            <Skeleton variant="rounded" height={280} />
           ) : meetings.length ? (
-            <HeatGrid
-              mono
-              labelWidth={56}
-              cols={DAY_LABELS.map((day, i) => (i === today ? `${day} ·` : day))}
-              rows={rows}
-            />
+            <HeatGrid mono labelWidth={64} cellHeight={42} cols={SLOT_TIMES} rows={rows} />
           ) : (
-            <Typography sx={{ color: 'text.secondary', fontSize: 13, py: 3 }}>
-              Your timetable will appear after assignment or when your advising schedule is ready for
-              review.
-            </Typography>
+            <EmptyState
+              icon={CalendarMonthRounded}
+              title="No timetable yet"
+              description="Your timetable will appear after assignment or when your advising schedule is ready for review."
+              sx={{ py: 1.5 }}
+            />
           )}
-          <Link component={RouterLink} to="/my-schedule" sx={{ display: 'inline-block', mt: 1.75, fontSize: 13 }}>
+          <Link
+            component={RouterLink}
+            to="/my-schedule"
+            sx={{ display: 'inline-block', mt: 2, fontSize: 14 }}
+          >
             Open weekly schedule →
           </Link>
         </OverviewCard>
@@ -262,13 +297,16 @@ function StudentHome({ user, term }) {
           <SplitBars
             parts={[
               { label: 'Done', value: (current / n) * 100 },
-              { label: current < n ? `Now: ${journey.steps[current]}` : 'Now', value: current < n ? 100 / n : 0 },
+              {
+                label: current < n ? `Now: ${journey.steps[current]}` : 'Now',
+                value: current < n ? 100 / n : 0,
+              },
               { label: 'To go', value: Math.max(0, ((n - current - 1) / n) * 100) },
             ]}
           />
         </OverviewCard>
 
-        <DarkList
+        <StackedList
           delay={0.25}
           title="Your steps"
           badge={`${current} / ${n}`}
@@ -276,7 +314,14 @@ function StudentHome({ user, term }) {
             key: step,
             title: step,
             meta: journey.notes[i] ?? STEP_HINTS[type][i],
-            mark: i < current ? 'done' : i === current ? (STUCK.includes(status) ? 'warn' : 'now') : 'todo',
+            mark:
+              i < current
+                ? 'done'
+                : i === current
+                  ? STUCK.includes(status)
+                    ? 'warn'
+                    : 'now'
+                  : 'todo',
           }))}
         />
 
@@ -285,7 +330,10 @@ function StudentHome({ user, term }) {
             delay={0.35}
             to="/wallet"
             title="Wallet balance"
-            badge={latestTx && `${latestTx.type === WALLET_TX_TYPES.CREDIT ? '+' : '−'}${formatMoney(latestTx.amount)}`}
+            badge={
+              latestTx &&
+              `${latestTx.type === WALLET_TX_TYPES.CREDIT ? '+' : '−'}${formatMoney(latestTx.amount)}`
+            }
             value={wallet.data ? formatMoney(wallet.data.balance) : '—'}
             loading={wallet.loading}
             note={
@@ -316,7 +364,11 @@ function StudentHome({ user, term }) {
             delay={0.4}
             title="Your advisor"
             value={advisor?.fullName ?? 'Not assigned yet'}
-            note={advisor ? advisor.email : 'The coordinator will assign one, and they will build your schedule.'}
+            note={
+              advisor
+                ? advisor.email
+                : 'The coordinator will assign one, and they will build your schedule.'
+            }
           >
             {advisor && (
               // Opens a drafted message to the advisor in GUC webmail
@@ -378,8 +430,12 @@ function StepsGrid({ students, onOpen }) {
 
 function progressParts(students) {
   const total = students.length || 1;
-  const done = students.filter((s) => DONE_STATUSES.includes(s.studentProfile?.workflowStatus)).length;
-  const notStarted = students.filter((s) => (s.studentProfile?.workflowStatus ?? 'NOT_STARTED') === 'NOT_STARTED').length;
+  const done = students.filter((s) =>
+    DONE_STATUSES.includes(s.studentProfile?.workflowStatus),
+  ).length;
+  const notStarted = students.filter(
+    (s) => (s.studentProfile?.workflowStatus ?? 'NOT_STARTED') === 'NOT_STARTED',
+  ).length;
   return {
     done,
     parts: [
@@ -404,16 +460,29 @@ function AdvisorLoad({ students, loading, delay }) {
   const most = Math.max(1, ...advisors.map((advisor) => advisor.count));
 
   return (
-    <SideStat delay={delay} title="Advisor load" badge={advisors.length ? `${byAdvisor.size} advisors` : null} to="/advisors">
+    <SideStat
+      delay={delay}
+      title="Advisor load"
+      badge={advisors.length ? `${byAdvisor.size} advisors` : null}
+      to="/advisors"
+    >
       {loading && <Skeleton height={40} />}
       {!loading && advisors.length === 0 && (
-        <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
+        <Typography sx={{ fontSize: 14, color: 'text.secondary' }}>
           No advising students are assigned to an Advisor yet.
         </Typography>
       )}
       {advisors.map((advisor, index) => (
         <Box key={advisor.name} sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
-          <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 1, fontSize: 13, color: 'text.primary' }}>
+          <Box
+            sx={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              gap: 1,
+              fontSize: 14,
+              color: 'text.primary',
+            }}
+          >
             <Box component="span" sx={{ fontWeight: 500 }}>
               {advisor.name}
             </Box>
@@ -421,7 +490,16 @@ function AdvisorLoad({ students, loading, delay }) {
               {advisor.count} · {advisor.open} open
             </Box>
           </Box>
-          <Box sx={{ height: 8, borderRadius: '4px', bgcolor: 'rgba(0,0,0,.06)', overflow: 'hidden' }}>
+          {/* A glass tube filling with red → gold liquid */}
+          <Box
+            sx={{
+              height: 12,
+              p: '2px',
+              boxSizing: 'border-box',
+              borderRadius: 999,
+              ...liquid.groove,
+            }}
+          >
             <Box
               component={motion.div}
               initial={{ scaleX: 0 }}
@@ -430,8 +508,9 @@ function AdvisorLoad({ students, loading, delay }) {
               sx={{
                 height: '100%',
                 width: `${(advisor.count / most) * 100}%`,
-                borderRadius: '4px',
-                background: gradient.progress,
+                borderRadius: 999,
+                backgroundImage: `${liquid.gloss}, ${gradient.progress}`,
+                boxShadow: '0 0 8px rgba(255,140,0,.35)',
                 transformOrigin: 'left',
               }}
             />
@@ -495,20 +574,29 @@ function SemesterSetup({ delay }) {
               borderRadius: '50%',
               display: 'grid',
               placeItems: 'center',
-              bgcolor: step.state === 'done' ? RED : '#FFFFFF',
-              border: step.state === 'current' ? `2px solid ${RED}` : step.state === 'done' ? 'none' : '2px solid rgba(0,0,0,.12)',
               color: '#FFFFFF',
+              // Done: a glossy red bead; current: a glass bead ringed in red; to do: an empty well
+              ...(step.state === 'done'
+                ? { bgcolor: RED, backgroundImage: liquid.gloss, boxShadow: liquid.glossInset }
+                : step.state === 'current'
+                  ? { ...liquid.tile, border: `2px solid ${RED}` }
+                  : liquid.groove),
             }}
           >
             {step.state === 'done' && <CheckRounded sx={{ fontSize: 13 }} />}
           </Box>
           <Typography
             component="span"
-            sx={{ flex: 1, fontSize: 13, fontWeight: step.state === 'current' ? 600 : 400, color: step.state === 'todo' ? 'text.disabled' : 'text.primary' }}
+            sx={{
+              flex: 1,
+              fontSize: 14,
+              fontWeight: step.state === 'current' ? 600 : 400,
+              color: step.state === 'todo' ? 'text.disabled' : 'text.primary',
+            }}
           >
             {step.label}
           </Typography>
-          <Typography component="span" sx={{ fontSize: 11, color: 'text.disabled' }}>
+          <Typography component="span" sx={{ fontSize: 12, color: 'text.secondary' }}>
             {step.meta}
           </Typography>
         </Box>
@@ -522,9 +610,14 @@ function SemesterSetup({ delay }) {
 function StaffHome({ user, term }) {
   const navigate = useNavigate();
   // Up to 100 students is plenty for the course data; a summary endpoint can replace this later
-  const { data, meta, loading, error, reload } = useFetch(() => studentsApi.list({ limit: 100 }), []);
+  const { data, meta, loading, error, reload } = useFetch(
+    () => studentsApi.list({ limit: 100 }),
+    [],
+  );
   const students = data ?? [];
-  const attention = students.filter((s) => ATTENTION_STATUSES.includes(s.studentProfile?.workflowStatus));
+  const attention = students.filter((s) =>
+    ATTENTION_STATUSES.includes(s.studentProfile?.workflowStatus),
+  );
   const total = meta?.total ?? students.length;
   const isAdmin = user.role === ROLES.ADMIN;
   const { done, parts } = progressParts(students);
@@ -536,8 +629,25 @@ function StaffHome({ user, term }) {
     <Box sx={layout}>
       <Box sx={column}>
         <Box sx={tiles}>
-          <StatTile hero delay={0.05} icon={GroupsRounded} label="Students this term" value={total} badge={term?.name} loading={loading} to="/students" />
-          <StatTile delay={0.1} icon={PriorityHighRounded} label="Need attention" value={attention.length} badge={total ? `${Math.round((attention.length / total) * 100)}% of students` : null} loading={loading} to="/students" />
+          <StatTile
+            hero
+            delay={0.05}
+            icon={GroupsRounded}
+            label="Students this term"
+            value={total}
+            badge={term?.name}
+            loading={loading}
+            to="/students"
+          />
+          <StatTile
+            delay={0.1}
+            icon={PriorityHighRounded}
+            label="Need attention"
+            value={attention.length}
+            badge={total ? `${Math.round((attention.length / total) * 100)}% of students` : null}
+            loading={loading}
+            to="/students"
+          />
           <StatTile
             delay={0.15}
             icon={CheckRounded}
@@ -568,9 +678,12 @@ function StaffHome({ user, term }) {
           ) : attention.length ? (
             <StepsGrid students={attention.slice(0, 7)} onOpen={open} />
           ) : (
-            <Typography sx={{ color: 'text.secondary', fontSize: 13, py: 2 }}>
-              Nothing needs attention right now.
-            </Typography>
+            <EmptyState
+              icon={CheckRounded}
+              title="Nothing needs attention"
+              description="Every student is on track right now."
+              sx={{ py: 1.5 }}
+            />
           )}
         </OverviewCard>
 
@@ -591,7 +704,7 @@ function StaffHome({ user, term }) {
           {loading ? <Skeleton variant="rounded" height={80} /> : <SplitBars parts={parts} />}
         </OverviewCard>
 
-        <DarkList
+        <StackedList
           delay={0.25}
           title="Needs attention"
           badge={loading ? null : attention.length}
@@ -609,7 +722,11 @@ function StaffHome({ user, term }) {
           })}
           footer={
             attention.length > 5 && (
-              <Link component={RouterLink} to="/students" sx={{ display: 'inline-block', mt: 1, fontSize: 13, color: GOLD }}>
+              <Link
+                component={RouterLink}
+                to="/students"
+                sx={{ display: 'inline-block', mt: 1.25, fontSize: 14 }}
+              >
                 All {attention.length} students →
               </Link>
             )
@@ -639,7 +756,9 @@ function AdvisorHome({ user, term, isMember }) {
     [isMember, user._id],
   );
   const students = mine.data ?? [];
-  const waiting = students.filter((s) => ADVISOR_ACTION.includes(s.studentProfile?.workflowStatus ?? 'NOT_STARTED'));
+  const waiting = students.filter((s) =>
+    ADVISOR_ACTION.includes(s.studentProfile?.workflowStatus ?? 'NOT_STARTED'),
+  );
   const { parts } = progressParts(students);
   const emailList = (emails.data ?? []).slice(0, 5);
   const emailTotal = emails.meta?.total ?? 0;
@@ -699,14 +818,23 @@ function AdvisorHome({ user, term, isMember }) {
           ) : students.length ? (
             <StepsGrid students={students.slice(0, 8)} onOpen={open} />
           ) : (
-            <Typography sx={{ color: 'text.secondary', fontSize: 13, py: 2 }}>
-              {isMember
-                ? 'No advising students are assigned to you yet.'
-                : 'You are not in the advising system, so no advising students are assigned to you. A coordinator can add you.'}
-            </Typography>
+            <EmptyState
+              icon={GroupsRounded}
+              title="No advising students yet"
+              description={
+                isMember
+                  ? 'No advising students are assigned to you yet.'
+                  : 'You are not in the advising system, so no advising students are assigned to you. A coordinator can add you.'
+              }
+              sx={{ py: 1.5 }}
+            />
           )}
           {students.length > 8 && (
-            <Link component={RouterLink} to="/advising-students" sx={{ display: 'inline-block', mt: 1.5, fontSize: 13 }}>
+            <Link
+              component={RouterLink}
+              to="/advising-students"
+              sx={{ display: 'inline-block', mt: 1.75, fontSize: 14 }}
+            >
               All {students.length} students →
             </Link>
           )}
@@ -729,7 +857,7 @@ function AdvisorHome({ user, term, isMember }) {
           {mine.loading ? <Skeleton variant="rounded" height={80} /> : <SplitBars parts={parts} />}
         </OverviewCard>
 
-        <DarkList
+        <StackedList
           delay={0.25}
           title="Latest emails"
           badge={emails.loading ? null : emailTotal}
@@ -743,7 +871,11 @@ function AdvisorHome({ user, term, isMember }) {
             onClick: () => navigate(`/inbox/${email._id}`),
           }))}
           footer={
-            <Link component={RouterLink} to="/inbox" sx={{ display: 'inline-block', mt: 1, fontSize: 13, color: GOLD }}>
+            <Link
+              component={RouterLink}
+              to="/inbox"
+              sx={{ display: 'inline-block', mt: 1.25, fontSize: 14 }}
+            >
               Open inbox →
             </Link>
           }
@@ -803,17 +935,37 @@ export default function HomePage() {
           <>
             <Box
               component="span"
-              sx={{ display: 'inline-block', fontSize: 12, px: 1.5, py: 0.5, mr: 1.25, borderRadius: 999, bgcolor: '#FFFFFF', color: 'text.secondary', verticalAlign: 'middle' }}
+              sx={{
+                display: 'inline-block',
+                fontSize: 12,
+                px: 1.5,
+                py: 0.5,
+                mr: 1.25,
+                borderRadius: 999,
+                ...liquid.tile,
+                position: 'static',
+                color: 'text.secondary',
+                verticalAlign: 'middle',
+              }}
             >
-              {new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' })}
+              {new Date().toLocaleDateString('en-GB', {
+                weekday: 'long',
+                day: 'numeric',
+                month: 'short',
+                year: 'numeric',
+              })}
             </Box>
             {greeting()}, {firstName}. {line}
           </>
         }
       >
         {isStudent && <StudentHome user={user} term={term} />}
-        {(user.role === ROLES.COORDINATOR || user.role === ROLES.ADMIN) && <StaffHome user={user} term={term} />}
-        {user.role === ROLES.ADVISOR && <AdvisorHome user={user} term={term} isMember={isAdvisingMember} />}
+        {(user.role === ROLES.COORDINATOR || user.role === ROLES.ADMIN) && (
+          <StaffHome user={user} term={term} />
+        )}
+        {user.role === ROLES.ADVISOR && (
+          <AdvisorHome user={user} term={term} isMember={isAdvisingMember} />
+        )}
       </PageLayout>
     </Box>
   );

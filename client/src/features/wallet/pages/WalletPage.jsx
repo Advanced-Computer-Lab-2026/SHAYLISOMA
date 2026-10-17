@@ -1,17 +1,22 @@
+import AccountBalanceWalletRounded from '@mui/icons-material/AccountBalanceWalletRounded';
+import ArrowDownwardRounded from '@mui/icons-material/ArrowDownwardRounded';
+import ArrowUpwardRounded from '@mui/icons-material/ArrowUpwardRounded';
 import ReceiptLongRounded from '@mui/icons-material/ReceiptLongRounded';
 import Box from '@mui/material/Box';
 import Card from '@mui/material/Card';
 import Pagination from '@mui/material/Pagination';
-import Skeleton from '@mui/material/Skeleton';
 import Typography from '@mui/material/Typography';
 import { useState } from 'react';
 import EmptyState from '../../../components/common/EmptyState';
 import ErrorState from '../../../components/common/ErrorState';
+import LoadingState from '../../../components/common/LoadingState';
+import StatCard from '../../../components/common/StatCard';
 import PageLayout from '../../../components/layout/PageLayout';
 import { WALLET_TX_TYPES } from '../../../constants/enums';
 import { humanize } from '../../../constants/labels';
 import { useFetch } from '../../../hooks/useFetch';
-import { AnimatedNumber, FadeIn, Stagger, StaggerItem } from '../../../motion';
+import { FadeIn, Stagger, StaggerItem } from '../../../motion';
+import { liquid, tones } from '../../../theme/tokens';
 import { formatDateTime, formatMoney } from '../../../utils/format';
 import { walletApi } from '../api';
 
@@ -45,109 +50,132 @@ export default function WalletPage() {
       breadcrumbs={[{ label: 'Home', to: '/' }, { label: 'My wallet' }]}
       maxWidth={860}
     >
-      <FadeIn variant="word" sx={{ px: 0.5, mb: 2.5 }}>
-        <Typography variant="overline" component="p" sx={{ color: 'text.disabled' }}>
-          Current balance
-        </Typography>
+      <Box sx={{ mb: 2.5, maxWidth: { sm: 420 } }}>
         {balance.error ? (
-          <ErrorState
-            title="We couldn't load your balance"
-            error={balance.error}
-            onRetry={balance.reload}
-          />
+          <Card>
+            <ErrorState
+              title="We couldn't load your balance"
+              error={balance.error}
+              onRetry={balance.reload}
+            />
+          </Card>
         ) : balance.data ? (
-          <Typography
-            component="p"
-            sx={{ fontSize: 44, fontWeight: 600, letterSpacing: '-0.04em', lineHeight: 1.1 }}
-          >
-            <AnimatedNumber
+          <FadeIn variant="drop">
+            <StatCard
+              icon={AccountBalanceWalletRounded}
+              label="Current balance"
               value={balance.data.balance}
               format={(amount) => formatMoney(Math.round(amount))}
+              sub="Refunds are credited here. Available for extra-hours payments."
+              tone="ink"
             />
-          </Typography>
+          </FadeIn>
         ) : (
-          <Skeleton width={220} height={56} />
+          <LoadingState variant="cards" count={1} />
         )}
-        <Typography sx={{ fontSize: 13, color: 'text.secondary', mt: 0.5 }}>
-          Refunds are credited here. Available for extra-hours payments.
-        </Typography>
-      </FadeIn>
+      </Box>
 
-      <FadeIn variant="word" delay={0.15}>
-        <Card sx={{ overflow: 'hidden', opacity: history.loading && history.data ? 0.6 : 1 }}>
-          <Typography variant="h6" component="h2" sx={{ px: 2.5, pt: 2, pb: 1.25 }}>
-            Transactions
-          </Typography>
+      <FadeIn variant="drop" delay={0.15}>
+        {history.loading && !history.data && <LoadingState variant="table" rows={4} columns={2} />}
+        {(history.data || history.error) && (
+          <Card sx={{ overflow: 'hidden', opacity: history.loading && history.data ? 0.6 : 1 }}>
+            <Typography
+              component="h2"
+              sx={{
+                fontSize: 17,
+                fontWeight: 600,
+                letterSpacing: '-0.02em',
+                px: 2.5,
+                pt: 2.25,
+                pb: 1.25,
+              }}
+            >
+              Transactions
+            </Typography>
 
-          {history.loading && !history.data && (
-            <Box sx={{ px: 2.5, pb: 2 }}>
-              {[0, 1, 2].map((row) => (
-                <Skeleton key={row} height={52} />
-              ))}
-            </Box>
-          )}
-          {history.error && <ErrorState error={history.error} onRetry={history.reload} />}
-          {history.data?.length === 0 && (
-            <EmptyState
-              icon={ReceiptLongRounded}
-              title="No transactions yet"
-              description="Refunds and wallet payments will appear here."
-            />
-          )}
+            {history.error && <ErrorState error={history.error} onRetry={history.reload} />}
+            {history.data?.length === 0 && (
+              <EmptyState
+                icon={ReceiptLongRounded}
+                title="No transactions yet"
+                description="Refunds and wallet payments will appear here."
+              />
+            )}
 
-          {history.data?.length > 0 && (
-            <Stagger>
-              {history.data.map((tx, index) => {
-                const isCredit = tx.type === WALLET_TX_TYPES.CREDIT;
-                const related = relatedLabel(tx);
-                return (
-                  <StaggerItem
-                    key={tx._id}
-                    index={index}
-                    sx={{
-                      display: 'grid',
-                      gridTemplateColumns: 'minmax(0, 1fr) auto',
-                      gap: 2,
-                      alignItems: 'center',
-                      px: 2.5,
-                      py: 1.5,
-                      borderTop: '1px solid rgba(0,0,0,.05)',
-                    }}
-                  >
-                    <Box sx={{ minWidth: 0 }}>
-                      <Typography sx={{ fontWeight: 500 }}>{tx.reason}</Typography>
-                      <Typography sx={{ fontSize: 12, color: 'text.disabled' }}>
-                        {formatDateTime(tx.createdAt)}
-                        {related ? ` · ${related}` : ''}
-                      </Typography>
-                    </Box>
-                    <Box sx={{ textAlign: 'right' }}>
-                      <Typography
-                        variant="mono"
-                        component="p"
+            {history.data?.length > 0 && (
+              <Stagger>
+                {history.data.map((tx, index) => {
+                  const isCredit = tx.type === WALLET_TX_TYPES.CREDIT;
+                  const related = relatedLabel(tx);
+                  const tone = isCredit ? tones.green : tones.red;
+                  const Arrow = isCredit ? ArrowDownwardRounded : ArrowUpwardRounded;
+                  return (
+                    <StaggerItem
+                      key={tx._id}
+                      index={index}
+                      sx={{
+                        display: 'grid',
+                        gridTemplateColumns: 'auto minmax(0, 1fr) auto',
+                        gap: 1.75,
+                        alignItems: 'center',
+                        px: 2.5,
+                        py: 1.75,
+                        borderTop: '1px solid rgba(17,17,17,.06)',
+                        transition: 'background-color 200ms',
+                        '&:hover': { bgcolor: 'rgba(255,255,255,.45)' },
+                      }}
+                    >
+                      {/* Credit or debit: a small glass bead tinted by the direction of the money */}
+                      <Box
+                        aria-hidden
                         sx={{
-                          fontSize: 14,
-                          fontWeight: 600,
-                          color: isCredit ? 'success.main' : '#C4140B',
+                          ...liquid.tile,
+                          width: 36,
+                          height: 36,
+                          borderRadius: '12px',
+                          display: 'grid',
+                          placeItems: 'center',
+                          bgcolor: tone.bg,
+                          color: tone.fg,
                         }}
                       >
-                        {isCredit ? '+ ' : '− '}
-                        {formatMoney(tx.amount)}
-                      </Typography>
-                      <Typography
-                        variant="mono"
-                        component="p"
-                        sx={{ fontSize: 11, color: 'text.disabled' }}
-                      >
-                        Bal. {formatMoney(tx.balanceAfter)}
-                      </Typography>
-                    </Box>
-                  </StaggerItem>
-                );
-              })}
-            </Stagger>
-          )}
-        </Card>
+                        <Arrow sx={{ fontSize: 18 }} />
+                      </Box>
+                      <Box sx={{ minWidth: 0 }}>
+                        <Typography sx={{ fontSize: 15, fontWeight: 500 }}>{tx.reason}</Typography>
+                        <Typography sx={{ fontSize: 13, color: 'text.secondary', mt: 0.25 }}>
+                          {formatDateTime(tx.createdAt)}
+                          {related ? ` · ${related}` : ''}
+                        </Typography>
+                      </Box>
+                      <Box sx={{ textAlign: 'right' }}>
+                        <Typography
+                          variant="mono"
+                          component="p"
+                          sx={{
+                            fontSize: 15,
+                            fontWeight: 600,
+                            color: tone.fg,
+                          }}
+                        >
+                          {isCredit ? '+ ' : '− '}
+                          {formatMoney(tx.amount)}
+                        </Typography>
+                        <Typography
+                          variant="mono"
+                          component="p"
+                          sx={{ fontSize: 12, color: 'text.secondary', mt: 0.25 }}
+                        >
+                          Bal. {formatMoney(tx.balanceAfter)}
+                        </Typography>
+                      </Box>
+                    </StaggerItem>
+                  );
+                })}
+              </Stagger>
+            )}
+          </Card>
+        )}
       </FadeIn>
 
       {pageCount > 1 && (

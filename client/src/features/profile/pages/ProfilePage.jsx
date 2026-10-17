@@ -2,6 +2,7 @@ import Box from '@mui/material/Box';
 import Card from '@mui/material/Card';
 import Typography from '@mui/material/Typography';
 import { motion } from 'motion/react';
+import DetailsCard from '../../../components/common/DetailsCard';
 import ErrorState from '../../../components/common/ErrorState';
 import LoadingState from '../../../components/common/LoadingState';
 import StatusChip from '../../../components/common/StatusChip';
@@ -10,8 +11,8 @@ import { UserAvatar } from '../../../components/layout/UserMenu';
 import { ROLES, STUDENT_TYPES } from '../../../constants/enums';
 import { labelFor, roleLabelOf } from '../../../constants/labels';
 import { useFetch } from '../../../hooks/useFetch';
-import { FadeIn, duration, ease } from '../../../motion';
-import { glass } from '../../../theme/tokens';
+import { FadeIn, ease } from '../../../motion';
+import { liquid, tones } from '../../../theme/tokens';
 import { formatDateTime } from '../../../utils/format';
 import { profileApi } from '../api';
 
@@ -41,7 +42,13 @@ function studentItems(student) {
           <Typography
             variant="mono"
             component="span"
-            sx={{ display: 'block', fontSize: 11, color: 'text.disabled', fontWeight: 400 }}
+            sx={{
+              display: 'block',
+              fontSize: 13,
+              color: 'text.secondary',
+              fontWeight: 400,
+              mt: 0.25,
+            }}
           >
             {advisor.email}
           </Typography>
@@ -59,7 +66,13 @@ function studentItems(student) {
         <StatusChip status={student.workflowStatus} size="small" />
         <Typography
           component="span"
-          sx={{ display: 'block', fontSize: 11, color: 'text.disabled', fontWeight: 400, mt: 0.5 }}
+          sx={{
+            display: 'block',
+            fontSize: 13,
+            color: 'text.secondary',
+            fontWeight: 400,
+            mt: 0.75,
+          }}
         >
           Updated {formatDateTime(student.workflowUpdatedAt)}
         </Typography>
@@ -68,108 +81,6 @@ function studentItems(student) {
   });
 
   return items;
-}
-
-/** Card of label / value rows that tint white and nudge right on hover. */
-function RowsCard({ title, items, delay, columns = 1 }) {
-  return (
-    <FadeIn variant="word" delay={delay}>
-      <Card sx={{ p: 1 }}>
-        <Typography variant="h6" component="h2" sx={{ px: 1.75, pt: 1.5, pb: 1 }}>
-          {title}
-        </Typography>
-        <Box
-          sx={{
-            display: 'grid',
-            gridTemplateColumns: { xs: '1fr', md: `repeat(${columns}, minmax(0, 1fr))` },
-            columnGap: 3,
-          }}
-        >
-          {items.map((item, index) => (
-            <Box
-              key={item.label}
-              component={motion.div}
-              initial={{ opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{
-                duration: duration.slow,
-                ease: ease.standard,
-                delay: delay + 0.12 + index * 0.045,
-              }}
-              sx={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                gap: 2,
-                px: 1.75,
-                py: 1.5,
-                borderRadius: '14px',
-                transition: 'background-color .2s, transform .2s',
-                '&:hover': { bgcolor: 'rgba(255,255,255,.75)', transform: 'translateX(2px)' },
-              }}
-            >
-              <Box component="span" sx={{ color: 'text.secondary' }}>
-                {item.label}
-              </Box>
-              <Box component="span" sx={{ fontWeight: 500, textAlign: 'right' }}>
-                {item.value ?? '—'}
-              </Box>
-            </Box>
-          ))}
-        </Box>
-      </Card>
-    </FadeIn>
-  );
-}
-
-/** Account: name, GUC email and role side by side in one compact strip. */
-function AccountStrip({ items, delay }) {
-  return (
-    <FadeIn variant="word" delay={delay}>
-      <Card sx={{ p: 2.5, px: { xs: 2.5, md: 2.75 } }}>
-        <Typography variant="h6" component="h2" sx={{ mb: 1.75 }}>
-          Account
-        </Typography>
-        <Box
-          sx={{
-            display: 'grid',
-            gridTemplateColumns: { xs: '1fr', md: 'repeat(3, minmax(0, 1fr))' },
-            gap: { xs: 2, md: 3 },
-          }}
-        >
-          {items.map((item, index) => (
-            <Box
-              key={item.label}
-              component={motion.div}
-              initial={{ opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{
-                duration: duration.slow,
-                ease: ease.standard,
-                delay: delay + 0.12 + index * 0.06,
-              }}
-              sx={{ minWidth: 0 }}
-            >
-              <Typography sx={{ fontSize: 12, fontWeight: 500, color: 'text.disabled' }}>
-                {item.label}
-              </Typography>
-              <Box
-                sx={{
-                  mt: 0.5,
-                  fontWeight: 500,
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                  whiteSpace: 'nowrap',
-                }}
-              >
-                {item.value ?? '—'}
-              </Box>
-            </Box>
-          ))}
-        </Box>
-      </Card>
-    </FadeIn>
-  );
 }
 
 // REQ-4, REQ-15: everyone sees their name, GUC email and role; students also see their student
@@ -205,7 +116,7 @@ export default function ProfilePage() {
 
       {!loading && !error && profile && (
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2.5 }}>
-          <FadeIn variant="word">
+          <FadeIn variant="drop">
             <Card
               sx={{
                 position: 'relative',
@@ -261,10 +172,15 @@ export default function ProfilePage() {
                     px: 1.5,
                     py: 0.5,
                     borderRadius: 999,
-                    fontSize: 12,
-                    fontWeight: 500,
-                    bgcolor: 'rgba(226,0,26,.12)',
-                    color: 'accent.700',
+                    fontSize: 13,
+                    fontWeight: 600,
+                    // A tinted glass pill, like StatusChip
+                    bgcolor: tones.blue.bg,
+                    backgroundImage:
+                      'linear-gradient(180deg, rgba(255,255,255,.62), rgba(255,255,255,.12) 55%, rgba(255,255,255,.28))',
+                    border: '1px solid rgba(255,255,255,.7)',
+                    boxShadow: `inset 0 1px 0 rgba(255,255,255,.95), 0 3px 10px -4px ${tones.blue.glow}`,
+                    color: tones.blue.fg,
                   }}
                 >
                   {roleLabel}
@@ -285,13 +201,13 @@ export default function ProfilePage() {
                     whileHover={{ y: -3 }}
                     transition={{ duration: 0.7, ease: ease.standard, delay: 0.3 + index * 0.08 }}
                     sx={{
-                      ...glass.tile,
+                      ...liquid.tile,
                       minWidth: 120,
                       p: '14px 18px',
                       borderRadius: '18px',
                     }}
                   >
-                    <Typography sx={{ fontSize: 11, fontWeight: 500, color: 'text.disabled' }}>
+                    <Typography sx={{ fontSize: 13, fontWeight: 500, color: 'text.secondary' }}>
                       {label}
                     </Typography>
                     <Typography sx={{ fontSize: 20, fontWeight: 600, letterSpacing: '-0.02em' }}>
@@ -303,21 +219,22 @@ export default function ProfilePage() {
             </Card>
           </FadeIn>
 
-          <AccountStrip
-            delay={0.2}
-            items={[
-              { label: 'Full name', value: profile.fullName },
-              { label: 'GUC email', value: mono(profile.email) },
-              { label: 'Role', value: labelFor(profile.role) },
-            ]}
-          />
-          {student && (
-            <RowsCard
-              title="Student details"
-              delay={0.32}
+          <FadeIn variant="drop" delay={0.15}>
+            <DetailsCard
+              title="Account"
               columns={2}
-              items={studentItems(student)}
+              items={[
+                { label: 'Full name', value: profile.fullName },
+                { label: 'Role', value: labelFor(profile.role) },
+                // Full width, so the address never breaks mid-word
+                { label: 'GUC email', value: mono(profile.email), fullWidth: true },
+              ]}
             />
+          </FadeIn>
+          {student && (
+            <FadeIn variant="drop" delay={0.27}>
+              <DetailsCard title="Student details" columns={2} items={studentItems(student)} />
+            </FadeIn>
           )}
         </Box>
       )}

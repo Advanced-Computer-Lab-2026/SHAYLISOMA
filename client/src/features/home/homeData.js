@@ -1,6 +1,12 @@
 // Home page copy and groupings (one place, so wording stays consistent).
 import { ROLES } from '../../constants/enums';
 import { formatDate } from '../../utils/format';
+import { sessionTone } from '../../theme/tokens';
+
+// The session colours (lecture red, tutorial rose, lab gold) double as the Home's chart colours
+export const RED = sessionTone('LECTURE').bg;
+export const ROSE = sessionTone('TUTORIAL').bg;
+export const GOLD = sessionTone('LAB').bg;
 
 // Where each workflow status sits in the advising pipeline (home hero for staff)
 export const PIPELINE_STAGES = [

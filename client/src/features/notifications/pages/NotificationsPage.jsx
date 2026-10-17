@@ -4,19 +4,19 @@ import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Card from '@mui/material/Card';
 import CircularProgress from '@mui/material/CircularProgress';
-import Divider from '@mui/material/Divider';
 import Pagination from '@mui/material/Pagination';
 import Stack from '@mui/material/Stack';
 import ToggleButton from '@mui/material/ToggleButton';
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 import Typography from '@mui/material/Typography';
-import { Fragment, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import EmptyState from '../../../components/common/EmptyState';
 import ErrorState from '../../../components/common/ErrorState';
 import LoadingState from '../../../components/common/LoadingState';
 import PageLayout from '../../../components/layout/PageLayout';
 import { useFetch } from '../../../hooks/useFetch';
 import { useToast } from '../../../hooks/useToast';
+import { Stagger, StaggerItem } from '../../../motion';
 import { announceNotificationsChanged, notificationsApi, onNotificationsChanged } from '../api';
 import NotificationDialog from '../components/NotificationDialog';
 import NotificationItem from '../components/NotificationItem';
@@ -147,17 +147,23 @@ export default function NotificationsPage() {
 
       {!error && data?.length > 0 && (
         <Card sx={{ opacity: loading ? 0.6 : 1, transition: 'opacity 150ms' }}>
-          {data.map((notification, index) => (
-            <Fragment key={notification._id}>
-              {index > 0 && <Divider />}
-              <NotificationItem
-                notification={notification}
-                onOpen={open}
-                onMarkAsRead={markAsRead}
-                busy={busyId === notification._id}
-              />
-            </Fragment>
-          ))}
+          {/* Re-keyed per page so each page's rows rise in */}
+          <Stagger key={`${status}-${page}`}>
+            {data.map((notification, index) => (
+              <StaggerItem
+                key={notification._id}
+                index={index}
+                sx={{ borderTop: index > 0 ? '1px solid rgba(17,17,17,.06)' : 0 }}
+              >
+                <NotificationItem
+                  notification={notification}
+                  onOpen={open}
+                  onMarkAsRead={markAsRead}
+                  busy={busyId === notification._id}
+                />
+              </StaggerItem>
+            ))}
+          </Stagger>
         </Card>
       )}
 

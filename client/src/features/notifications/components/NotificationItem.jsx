@@ -4,6 +4,7 @@ import ButtonBase from '@mui/material/ButtonBase';
 import CircularProgress from '@mui/material/CircularProgress';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
+import { tones } from '../../../theme/tokens';
 import { formatDateTime, formatRelative } from '../../../utils/format';
 
 /**
@@ -22,7 +23,7 @@ export default function NotificationItem({ notification, onOpen, onMarkAsRead, b
         px: compact ? 2 : 2.5,
         py: compact ? 1.5 : 2,
         transition: 'background-color 200ms',
-        '&:hover': { bgcolor: 'rgba(255,255,255,.6)' },
+        '&:hover': { bgcolor: 'rgba(255,255,255,.45)' },
       }}
     >
       {/* A div, not a <button>: a button may not contain paragraphs */}
@@ -46,14 +47,20 @@ export default function NotificationItem({ notification, onOpen, onMarkAsRead, b
           sx={{
             width: 8,
             height: 8,
-            mt: 0.9,
+            mt: compact ? 0.9 : 1,
             borderRadius: '50%',
             flexShrink: 0,
-            bgcolor: isRead ? 'transparent' : 'accent.500',
+            // Unread: a glowing red bead, like StatusChip's dot
+            ...(!isRead && {
+              bgcolor: tones.blue.solid,
+              backgroundImage:
+                'radial-gradient(circle at 35% 30%, rgba(255,255,255,.85), rgba(255,255,255,0) 55%)',
+              boxShadow: `0 0 0 2px rgba(255,255,255,.7), 0 0 8px ${tones.blue.glow}`,
+            }),
           }}
         />
         <Box sx={{ minWidth: 0 }}>
-          <Typography sx={{ fontSize: 14, fontWeight: isRead ? 400 : 600 }}>
+          <Typography sx={{ fontSize: compact ? 14 : 15, fontWeight: isRead ? 500 : 600 }}>
             {!isRead && (
               <Box component="span" sx={visuallyHidden}>
                 Unread:{' '}
@@ -61,14 +68,14 @@ export default function NotificationItem({ notification, onOpen, onMarkAsRead, b
             )}
             {title}
           </Typography>
-          <Typography variant="body2" sx={{ color: 'text.secondary', mt: 0.25 }}>
+          <Typography sx={{ fontSize: compact ? 13 : 14, color: 'text.secondary', mt: 0.25 }}>
             {message}
           </Typography>
           <Tooltip title={formatDateTime(createdAt)}>
             <Typography
               variant="mono"
               component="p"
-              sx={{ fontSize: 11, color: 'text.secondary', mt: 0.75 }}
+              sx={{ fontSize: compact ? 11 : 12, color: 'text.secondary', mt: 0.75 }}
             >
               {formatRelative(createdAt)}
             </Typography>
@@ -78,6 +85,7 @@ export default function NotificationItem({ notification, onOpen, onMarkAsRead, b
 
       {!isRead && (
         <Button
+          variant="outlined"
           size="small"
           onClick={() => onMarkAsRead(notification)}
           disabled={busy}
