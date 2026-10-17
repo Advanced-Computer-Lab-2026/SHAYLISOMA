@@ -1,8 +1,9 @@
 import Box from '@mui/material/Box';
+import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useState } from 'react';
 import { displayFamily, glass, monoFamily, subjectFor } from '../../../theme/tokens';
 import { DAYS, ICON, SLOT_TIMES } from '../welcomeData';
-import { caret, draw, MOVE, nowLine, onHover, pulse, revealIn, rise, spotlight, swapA, swapB } from '../welcomeMotion';
+import { caret, draw, MOVE, nowLine, onHover, pulse, revealIn, spotlight, swapA, swapB } from '../welcomeMotion';
 import { CourseCode, Headline, Icon } from './landingParts';
 
 const NARROW = '@media (max-width: 899.95px)';
@@ -203,7 +204,9 @@ export default function FeatureMosaic() {
                         boxSizing: 'border-box',
                         p: '6px 8px',
                         borderRadius: '10px',
-                        bgcolor: tint.bg,
+                        zIndex: 1,
+                        // The tint over white: solid, so the now-line passes behind it
+                        background: `linear-gradient(${tint.bg}, ${tint.bg}), #FFFFFF`,
                         color: tint.fg,
                         border: '1px solid #FFFFFF',
                         display: 'flex',
@@ -332,12 +335,21 @@ export default function FeatureMosaic() {
         <Scene span="span 2" glow="rgba(232,88,120,.12)" delay={80} caption={['Notifications.', 'Know the moment your schedule, swap or payment changes.']}>
           <Box aria-hidden sx={{ position: 'relative', flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 1, p: '28px 22px 0' }}>
             <Box sx={{ position: 'absolute', left: '50%', top: '50%', width: 240, height: 240, m: '-120px 0 0 -120px', borderRadius: '50%', background: 'radial-gradient(circle, rgba(226,0,26,.18), transparent 65%)' }} />
-            <Box key={tick} sx={{ position: 'relative', display: 'flex', flexDirection: 'column', gap: 1 }}>
+            {/* Newest on top: every tick a new toast slides in and the oldest fades out */}
+            <Box sx={{ position: 'relative', display: 'flex', flexDirection: 'column', gap: 1 }}>
+              <AnimatePresence initial={false} mode="popLayout">
               {[0, 1, 2].map((k) => {
-                const [title, body, d, bg, fg] = TOASTS[(tick + k) % 4];
+                const id = tick - k;
+                const [title, body, d, bg, fg] = TOASTS[((id % 4) + 4) % 4];
                 return (
                   <Box
-                    key={k}
+                    key={id}
+                    component={motion.div}
+                    layout
+                    initial={{ opacity: 0, y: -18, scale: 0.96 }}
+                    animate={{ opacity: [1, 0.8, 0.55][k], y: 0, scale: [1, 0.97, 0.94][k] }}
+                    exit={{ opacity: 0, scale: 0.9, transition: { duration: 0.25 } }}
+                    transition={{ duration: 0.5, ease: [0.2, 0.8, 0.2, 1] }}
                     sx={{
                       display: 'grid',
                       gridTemplateColumns: '30px minmax(0,1fr) auto',
@@ -348,9 +360,6 @@ export default function FeatureMosaic() {
                       bgcolor: 'rgba(255,255,255,.92)',
                       border: '1px solid #FFFFFF',
                       boxShadow: '0 10px 26px rgba(20,20,20,.10)',
-                      opacity: [1, 0.8, 0.55][k],
-                      transform: `scale(${[1, 0.97, 0.94][k]})`,
-                      animation: `${rise} .5s cubic-bezier(.2,.8,.2,1) ${k * 90}ms both`,
                     }}
                   >
                     <Box component="span" sx={{ width: 30, height: 30, borderRadius: '10px', display: 'grid', placeItems: 'center', bgcolor: bg, color: fg }}>
@@ -368,6 +377,7 @@ export default function FeatureMosaic() {
                   </Box>
                 );
               })}
+              </AnimatePresence>
             </Box>
           </Box>
         </Scene>
