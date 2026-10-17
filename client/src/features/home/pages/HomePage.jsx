@@ -1,360 +1,393 @@
+import AutoStoriesRounded from '@mui/icons-material/AutoStoriesRounded';
+import CalendarMonthRounded from '@mui/icons-material/CalendarMonthRounded';
+import CheckRounded from '@mui/icons-material/CheckRounded';
+import GroupsRounded from '@mui/icons-material/GroupsRounded';
+import MailOutlineRounded from '@mui/icons-material/MailOutlineRounded';
+import PriorityHighRounded from '@mui/icons-material/PriorityHighRounded';
+import ScheduleRounded from '@mui/icons-material/ScheduleRounded';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
-import ButtonBase from '@mui/material/ButtonBase';
+import Link from '@mui/material/Link';
 import Skeleton from '@mui/material/Skeleton';
 import Typography from '@mui/material/Typography';
 import { motion } from 'motion/react';
 import { Link as RouterLink, useNavigate } from 'react-router-dom';
 import ErrorState from '../../../components/common/ErrorState';
-import StatusChip from '../../../components/common/StatusChip';
 import PageLayout from '../../../components/layout/PageLayout';
-import { ROLES, STUDENT_TYPES } from '../../../constants/enums';
+import { ROLES, STUDENT_TYPES, WALLET_TX_TYPES } from '../../../constants/enums';
 import { labelFor } from '../../../constants/labels';
 import { useAuth } from '../../../hooks/useAuth';
-import { gucMailComposeUrl } from '../../../utils/gucMail';
 import { useFetch } from '../../../hooks/useFetch';
-import { AnimatedNumber, duration, ease } from '../../../motion';
+import { ease } from '../../../motion';
 import { gradient } from '../../../theme/tokens';
-import { formatShortDateTime, greeting, initials } from '../../../utils/format';
+import {
+  formatDate,
+  formatMoney,
+  formatRelative,
+  formatShortDateTime,
+  greeting,
+} from '../../../utils/format';
+import { gucMailComposeUrl } from '../../../utils/gucMail';
 import { academicTermsApi } from '../../academicTerms/api';
 import { advisorEmailsApi } from '../../advisorEmails/api';
+import { advisorStudentsApi } from '../../advisorStudents/api';
 import { coursesApi } from '../../courses/api';
 import { offeringsApi } from '../../offerings/api';
 import { profileApi } from '../../profile/api';
+import { schedulesApi } from '../../schedules/api';
+import { compactTimetable, currentCairoDay, scheduleDays, weeklyMeetings } from '../../schedules/scheduleCalendar';
 import { studentsApi } from '../../students/api';
-import { Eyebrow, HomeCard, HomeCardHeader } from '../components/HomeCard';
-import JourneyStepper from '../components/JourneyStepper';
-import Pipeline from '../components/Pipeline';
-import UpdatesCard from '../components/UpdatesCard';
-import WalletCard from '../components/WalletCard';
-import SchedulePreview from '../../schedules/components/SchedulePreview';
-import {
-  ATTENTION_STATUSES,
-  DONE_STATUSES,
-  ROLE_LINE,
-  STUDENT_HERO,
-  studentJourney,
-} from '../homeData';
+import { walletApi } from '../../wallet/api';
 import { welcomeApi } from '../../welcome/api';
+import {
+  CardTitle,
+  DarkList,
+  DateStrip,
+  GOLD,
+  HeatGrid,
+  Legend,
+  OverviewCard,
+  RED,
+  ROSE,
+  SideStat,
+  SplitBars,
+  StatTile,
+  Tag,
+} from '../components/Overview';
+import { ATTENTION_STATUSES, DONE_STATUSES, JOURNEYS, ROLE_LINE, STUDENT_HERO, studentJourney } from '../homeData';
 
-const rise = (delay) => ({
-  initial: { opacity: 0, y: 6 },
-  animate: { opacity: 1, y: 0 },
-  transition: { duration: duration.slow, ease: ease.standard, delay },
-});
+const SLOT_TIMES = ['08:15', '10:00', '11:45', '13:45', '15:45'];
+const DAY_LABELS = ['SAT', 'SUN', 'MON', 'TUE', 'WED', 'THU'];
+const TYPE_TONE = { LECTURE: [RED, '#FFFFFF'], TUTORIAL: [ROSE, '#7D0011'], LAB: [GOLD, '#5A3D00'] };
+const STEPS = JOURNEYS.ADVISING.steps;
+const STUCK = ['REOPENED', 'CHANGE_REQUEST_PENDING', 'AWAITING_PAYMENT_CHOICE'];
+// Statuses where the advisor has to act
+const ADVISOR_ACTION = ['NOT_STARTED', 'DRAFT', 'CHANGE_REQUEST_PENDING', 'REOPENED'];
+const STEP_HINTS = {
+  ADVISING: [
+    'Your advisor builds it',
+    'Accept it or request a change',
+    'The coordinator checks it',
+    'Only for extra credit hours',
+    'Your schedule is final',
+  ],
+  NORMAL: [
+    'Your group schedule is published',
+    'Check your week',
+    'Swap a tutorial if you need to',
+    'No more changes',
+  ],
+};
 
-// Hero: full width, a soft coloured glow in the corner
-function Hero({ eyebrow, title, description, actions, glow = 'rgba(226,0,26,.18)', children }) {
+const shortDay = (value) => formatDate(value).replace(/ \d{4}$/, '');
+
+// Two columns on laptops: the main area and a right rail
+const layout = {
+  display: 'grid',
+  gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'minmax(0, 2.3fr) minmax(300px, 1fr)' },
+  gap: 1.75,
+  alignItems: 'start',
+};
+const column = { display: 'flex', flexDirection: 'column', gap: 1.75, minWidth: 0 };
+const tiles = {
+  display: 'grid',
+  gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: 'repeat(3, minmax(0, 1fr))' },
+  gap: 1.75,
+};
+
+/** Key dates of the current term: the strip under the main grid, on every role's Home */
+function KeyDatesCard({ term, delay }) {
   return (
-    <HomeCard
-      delay={0.05}
-      sx={{
-        gridColumn: '1 / -1',
-        p: { xs: 2.5, md: '26px 28px' },
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 2.75,
-      }}
-    >
-      <Box
-        aria-hidden
-        sx={{
-          position: 'absolute',
-          width: 380,
-          height: 380,
-          right: -120,
-          top: -180,
-          borderRadius: '50%',
-          background: `radial-gradient(circle, ${glow}, transparent 70%)`,
-          pointerEvents: 'none',
-        }}
-      />
-      <Box
-        sx={{
-          position: 'relative',
-          display: 'flex',
-          alignItems: 'flex-start',
-          justifyContent: 'space-between',
-          gap: 2,
-          flexWrap: 'wrap',
-        }}
-      >
-        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75, minWidth: 0 }}>
-          <Eyebrow>{eyebrow}</Eyebrow>
-          <Typography variant="h3" component="h2">
-            {title}
-          </Typography>
-          {description && (
-            <Typography sx={{ color: 'text.secondary', maxWidth: 520 }}>{description}</Typography>
-          )}
-        </Box>
-        {actions && <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>{actions}</Box>}
-      </Box>
-      {children && <Box sx={{ position: 'relative', mt: 'auto' }}>{children}</Box>}
-    </HomeCard>
+    <OverviewCard delay={delay} sx={{ pb: 2.5 }}>
+      <CardTitle right={<Tag>Next 2 weeks</Tag>}>Key dates{term ? ` · ${term.name}` : ''}</CardTitle>
+      {term ? (
+        <DateStrip term={term} />
+      ) : (
+        <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>No current term yet.</Typography>
+      )}
+    </OverviewCard>
   );
 }
 
-const grid = {
-  display: 'grid',
-  gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'minmax(0, 1.7fr) minmax(260px, 1fr)' },
-  gridAutoRows: 'auto',
-  gap: 2,
-  alignItems: 'stretch',
-};
+/** The next meeting from now (Cairo time), or null */
+function nextMeeting(meetings, now = new Date()) {
+  if (!meetings.length) return null;
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Africa/Cairo',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(now);
+  const minutes = Number(parts.find((p) => p.type === 'hour').value) * 60 + Number(parts.find((p) => p.type === 'minute').value);
+  const today = currentCairoDay(now); // -1 on Friday
+  const toMin = (time) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
+  for (let offset = 0; offset < 7; offset += 1) {
+    const day = today < 0 ? offset : (today + offset) % 6;
+    if (today < 0 && offset >= 6) break;
+    const candidates = meetings
+      .filter((m) => scheduleDays.indexOf(m.day) === day)
+      .filter((m) => offset > 0 || today < 0 || toMin(m.startTime) > minutes)
+      .sort((a, b) => toMin(a.startTime) - toMin(b.startTime));
+    if (candidates.length) return candidates[0];
+  }
+  return null;
+}
 
 /* ─────────────── Students (Normal + Advising) ─────────────── */
 
-function StudentHome({ user }) {
+function StudentHome({ user, term }) {
   const { data: profile } = useFetch(() => profileApi.getMine(), []);
   const student = profile?.studentProfile ?? user.studentProfile ?? {};
   const type = student.studentType === STUDENT_TYPES.ADVISING ? 'ADVISING' : 'NORMAL';
   const status = student.workflowStatus ?? 'NOT_STARTED';
-  // The term's key dates place the journey (e.g. "Swap window · Until 29 Oct")
-  const { data: term } = useFetch(() => welcomeApi.keyDates(), []);
-  const journey = studentJourney(type, status, term);
-  const heroCopy = STUDENT_HERO[status];
   const advisor = student.assignedAdvisor;
-  const [title, copy] = Array.isArray(heroCopy) ? heroCopy : (heroCopy?.[type] ?? []);
-  // An advising student waits for the Coordinator to assign an advisor before anything else
-  const description =
-    type === 'ADVISING' && !advisor
-      ? 'No advisor is assigned to you yet. The Coordinator will assign one, and they will build your schedule.'
-      : copy;
+  const schedule = useFetch(() => schedulesApi.mine(), []);
+  const wallet = useFetch(
+    () => (type === 'ADVISING' ? walletApi.getBalance() : Promise.resolve({ data: null })),
+    [type],
+  );
+  const history = useFetch(
+    () => (type === 'ADVISING' ? walletApi.listTransactions({ limit: 1 }) : Promise.resolve({ data: [] })),
+    [type],
+  );
+
+  const items = schedule.error ? [] : (schedule.data?.schedule?.items ?? []);
+  const meetings = weeklyMeetings(items);
+  const { blocks } = compactTimetable(meetings);
+  const creditHours = items.reduce((sum, item) => sum + (item.course?.creditHours ?? 0), 0);
+  const next = nextMeeting(meetings);
+  const journey = studentJourney(type, status, term);
+  const current = Math.min(journey.current, journey.steps.length);
+  const n = journey.steps.length;
+  const latestTx = history.data?.[0];
+
+  const deadline =
+    type === 'ADVISING'
+      ? term?.advisingDeadline && `Due ${shortDay(term.advisingDeadline)}`
+      : term?.swapDeadline && `Swaps until ${shortDay(term.swapDeadline)}`;
+
+  const rows = SLOT_TIMES.map((time, slot) => ({
+    key: time,
+    label: time,
+    cells: DAY_LABELS.map((_, day) => {
+      const block = blocks.find((b) => b.day === day && b.slot === slot);
+      if (!block) return {};
+      const [bg, fg] = TYPE_TONE[block.type] ?? TYPE_TONE.LECTURE;
+      return { bg, fg, text: block.code, title: `${block.code} · ${labelFor(block.type)}` };
+    }),
+  }));
+  const today = currentCairoDay();
 
   return (
-    <Box sx={grid}>
-      <Hero
-        eyebrow={`Schedule · updated ${formatShortDateTime(student.workflowUpdatedAt)}`}
-        title={title ?? labelFor(status)}
-        description={description}
-        actions={<StatusChip status={status} />}
-      >
-        <JourneyStepper steps={journey.steps} current={journey.current} notes={journey.notes} />
-      </Hero>
+    <Box sx={layout}>
+      <Box sx={column}>
+        <Box sx={tiles}>
+          <StatTile
+            hero
+            delay={0.05}
+            icon={CalendarMonthRounded}
+            label="Schedule status"
+            value={labelFor(status)}
+            badge={deadline}
+            to="/my-schedule"
+          />
+          <StatTile
+            delay={0.1}
+            icon={AutoStoriesRounded}
+            label="Credit hours"
+            value={items.length ? `${creditHours} ch` : '—'}
+            badge={items.length ? `${items.length} ${items.length === 1 ? 'course' : 'courses'}` : 'No schedule yet'}
+            loading={schedule.loading}
+            to="/registered-courses"
+          />
+          <StatTile
+            delay={0.15}
+            icon={ScheduleRounded}
+            label="Next class"
+            value={next ? `${labelFor(next.day).slice(0, 3)} ${next.startTime}` : '—'}
+            badge={next?.course?.code}
+            loading={schedule.loading}
+            to="/my-schedule"
+          />
+        </Box>
 
-      <HomeCard
-        delay={0.25}
-        sx={{
-          gridColumn: { md: 1 },
-          gridRow: { md: 'span 2' },
-          p: '20px 22px',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: 1.75,
-          minHeight: 340,
-        }}
-      >
-        <Typography variant="h6" component="h2">
-          This week
-        </Typography>
-        <SchedulePreview />
-      </HomeCard>
-
-      {type === 'ADVISING' ? (
-        <WalletCard delay={0.15} />
-      ) : (
-        <HomeCard delay={0.15} sx={{ p: 3, display: 'flex', flexDirection: 'column', gap: 1.25 }}>
-          <Eyebrow>At a glance</Eyebrow>
-          {[
-            ['Major', labelFor(student.major)],
-            ['Current semester', student.currentSemester ?? '—'],
-            [
-              'Academic standing',
-              <StatusChip key="s" status={student.academicStanding} size="small" />,
-            ],
-          ].map(([label, value], index) => (
-            <Box
-              key={label}
-              component={motion.div}
-              {...rise(0.4 + index * 0.06)}
-              sx={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                fontSize: 14,
-              }}
-            >
-              <Box component="span" sx={{ color: 'text.secondary' }}>
-                {label}
-              </Box>
-              <Box component="span" sx={{ fontWeight: 500 }}>
-                {value}
-              </Box>
-            </Box>
-          ))}
-          <Button
-            component={RouterLink}
-            to="/profile"
-            variant="outlined"
-            sx={{ alignSelf: 'flex-start', mt: 'auto' }}
+        <OverviewCard delay={0.2}>
+          <CardTitle
+            right={
+              <Legend
+                items={[
+                  ['Lecture', RED],
+                  ['Tutorial', ROSE],
+                  ['Lab', GOLD],
+                ]}
+              />
+            }
           >
-            My profile
-          </Button>
-        </HomeCard>
-      )}
+            This week
+          </CardTitle>
+          {schedule.loading ? (
+            <Skeleton variant="rounded" height={190} />
+          ) : meetings.length ? (
+            <HeatGrid
+              mono
+              labelWidth={56}
+              cols={DAY_LABELS.map((day, i) => (i === today ? `${day} ·` : day))}
+              rows={rows}
+            />
+          ) : (
+            <Typography sx={{ color: 'text.secondary', fontSize: 13, py: 3 }}>
+              Your timetable will appear after assignment or when your advising schedule is ready for
+              review.
+            </Typography>
+          )}
+          <Link component={RouterLink} to="/my-schedule" sx={{ display: 'inline-block', mt: 1.75, fontSize: 13 }}>
+            Open weekly schedule →
+          </Link>
+        </OverviewCard>
 
-      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
-        <UpdatesCard delay={0.32} sx={{ flex: 1 }} />
-        {type === 'ADVISING' && advisor && (
-          <HomeCard delay={0.4} sx={{ p: 2.25, display: 'flex', alignItems: 'center', gap: 1.5 }}>
-            <Box
-              sx={{
-                width: 42,
-                height: 42,
-                flex: 'none',
-                borderRadius: '50%',
-                background: 'linear-gradient(140deg, #DBE9FF, #E8DEFE)',
-                display: 'grid',
-                placeItems: 'center',
-                fontSize: 14,
-                fontWeight: 600,
-                color: '#2C2C30',
-              }}
-            >
-              {initials(advisor.fullName)}
-            </Box>
-            <Box sx={{ flex: 1, minWidth: 0 }}>
-              <Eyebrow>Your advisor</Eyebrow>
-              <Typography sx={{ fontWeight: 600 }}>{advisor.fullName}</Typography>
-              {/* REQ-15: the email as text too, so it can be read and copied */}
-              <Typography sx={{ fontSize: 13, color: 'text.secondary', overflowWrap: 'anywhere' }}>
-                {advisor.email}
-              </Typography>
-            </Box>
-            {/* Opens a drafted message to the advisor in GUC webmail */}
-            <Button
-              variant="contained"
-              size="small"
-              href={gucMailComposeUrl({
-                to: advisor.email,
-                subject: `Advising: ${user.fullName} (${student.studentId})`,
-                body: [
-                  `Dear ${advisor.fullName},`,
-                  '',
-                  '',
-                  'Best regards,',
-                  user.fullName,
-                  `${student.studentId} · ${student.major} ${student.currentSemester}`,
-                ].join('\n'),
-              })}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Email
-            </Button>
-          </HomeCard>
+        <KeyDatesCard term={term} delay={0.3} />
+      </Box>
+
+      <Box sx={column}>
+        <OverviewCard delay={0.15}>
+          <CardTitle
+            right={
+              <Box component="span" sx={{ fontFamily: 'inherit', fontSize: 15, fontWeight: 600 }}>
+                Step {Math.min(current + 1, n)} of {n}
+              </Box>
+            }
+          >
+            Your schedule
+          </CardTitle>
+          <SplitBars
+            parts={[
+              { label: 'Done', value: (current / n) * 100 },
+              { label: current < n ? `Now: ${journey.steps[current]}` : 'Now', value: current < n ? 100 / n : 0 },
+              { label: 'To go', value: Math.max(0, ((n - current - 1) / n) * 100) },
+            ]}
+          />
+        </OverviewCard>
+
+        <DarkList
+          delay={0.25}
+          title="Your steps"
+          badge={`${current} / ${n}`}
+          items={journey.steps.map((step, i) => ({
+            key: step,
+            title: step,
+            meta: journey.notes[i] ?? STEP_HINTS[type][i],
+            mark: i < current ? 'done' : i === current ? (STUCK.includes(status) ? 'warn' : 'now') : 'todo',
+          }))}
+        />
+
+        {type === 'ADVISING' ? (
+          <SideStat
+            delay={0.35}
+            to="/wallet"
+            title="Wallet balance"
+            badge={latestTx && `${latestTx.type === WALLET_TX_TYPES.CREDIT ? '+' : '−'}${formatMoney(latestTx.amount)}`}
+            value={wallet.data ? formatMoney(wallet.data.balance) : '—'}
+            loading={wallet.loading}
+            note={
+              latestTx
+                ? `${latestTx.type === WALLET_TX_TYPES.CREDIT ? 'Refund' : 'Payment'} on ${shortDay(latestTx.createdAt)}`
+                : 'No transactions yet'
+            }
+          />
+        ) : (
+          <SideStat
+            delay={0.35}
+            to="/eligible-swap-groups"
+            title="Swap window"
+            badge={term?.swapDeadline && shortDay(term.swapDeadline)}
+            value={
+              term?.swapDeadline
+                ? new Date() <= new Date(term.swapDeadline)
+                  ? `Until ${shortDay(term.swapDeadline)}`
+                  : 'Closed'
+                : '—'
+            }
+            note="Ask to move a tutorial to another group."
+          />
+        )}
+
+        {type === 'ADVISING' && (
+          <SideStat
+            delay={0.4}
+            title="Your advisor"
+            value={advisor?.fullName ?? 'Not assigned yet'}
+            note={advisor ? advisor.email : 'The coordinator will assign one, and they will build your schedule.'}
+          >
+            {advisor && (
+              // Opens a drafted message to the advisor in GUC webmail
+              <Button
+                variant="contained"
+                size="small"
+                href={gucMailComposeUrl({
+                  to: advisor.email,
+                  subject: `Advising: ${user.fullName} (${student.studentId})`,
+                  body: [
+                    `Dear ${advisor.fullName},`,
+                    '',
+                    '',
+                    'Best regards,',
+                    user.fullName,
+                    `${student.studentId} · ${student.major} ${student.currentSemester}`,
+                  ].join('\n'),
+                })}
+                target="_blank"
+                rel="noopener noreferrer"
+                startIcon={<MailOutlineRounded />}
+                sx={{ alignSelf: 'flex-start' }}
+              >
+                Email
+              </Button>
+            )}
+          </SideStat>
         )}
       </Box>
     </Box>
   );
 }
 
-/* ─────────────── Coordinator + Admin ─────────────── */
+/* ─────────────── Shared by staff ─────────────── */
 
-function AttentionList({ students, loading, delay }) {
-  const navigate = useNavigate();
-  const rows = students
-    .filter((student) => ATTENTION_STATUSES.includes(student.studentProfile?.workflowStatus))
-    .slice(0, 8);
-
+/** Where each student is in the advising steps: one heat-grid row per student */
+function StepsGrid({ students, onOpen }) {
   return (
-    <HomeCard
-      delay={delay}
-      sx={{
-        gridColumn: { md: 1 },
-        gridRow: { md: 'span 2' },
-        display: 'flex',
-        flexDirection: 'column',
-      }}
-    >
-      <HomeCardHeader title="Needs attention" linkTo="/students" linkLabel="All students →" />
-      {loading && (
-        <Box sx={{ px: 2.5, pb: 2 }}>
-          {[0, 1, 2].map((row) => (
-            <Skeleton key={row} height={52} />
-          ))}
-        </Box>
-      )}
-      {!loading && rows.length === 0 && (
-        <Typography sx={{ px: 2.25, pb: 2.5, color: 'text.secondary', fontSize: 13 }}>
-          Nothing needs attention right now.
-        </Typography>
-      )}
-      {rows.map((student, index) => (
-        <ButtonBase
-          key={student._id}
-          component={motion.button}
-          nativeButton
-          {...rise(0.35 + index * 0.06)}
-          onClick={() => navigate(`/students?selected=${student._id}`)}
-          sx={{
-            width: '100%',
-            display: 'grid',
-            gridTemplateColumns: '36px minmax(0, 1fr) auto',
-            alignItems: 'center',
-            gap: 1.75,
-            px: 2.5,
-            py: 1.5,
-            borderTop: '1px solid rgba(0,0,0,.05)',
-            textAlign: 'left',
-            transition: 'background-color 200ms',
-            '&:hover': { bgcolor: 'rgba(255,255,255,.65)' },
-          }}
-        >
-          <Box
-            sx={{
-              width: 36,
-              height: 36,
-              borderRadius: '50%',
-              background: 'linear-gradient(140deg, #E8ECF4, #DDE1EA)',
-              display: 'grid',
-              placeItems: 'center',
-              fontSize: 12,
-              fontWeight: 600,
-              color: '#3A3A3C',
-            }}
-          >
-            {initials(student.fullName)}
-          </Box>
-          <Box sx={{ minWidth: 0, display: 'flex', flexDirection: 'column' }}>
-            <Typography
-              component="span"
-              sx={{
-                fontWeight: 500,
-                fontSize: 14,
-                whiteSpace: 'nowrap',
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-              }}
-            >
-              {student.fullName}
-            </Typography>
-            <Typography
-              component="span"
-              sx={{
-                fontSize: 12,
-                color: 'text.disabled',
-                whiteSpace: 'nowrap',
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-              }}
-            >
-              {[
-                student.studentProfile?.blockingStep &&
-                  labelFor(student.studentProfile.blockingStep),
-                formatShortDateTime(student.studentProfile?.workflowUpdatedAt),
-              ]
-                .filter(Boolean)
-                .join(' · ')}
-            </Typography>
-          </Box>
-          <StatusChip status={student.studentProfile?.workflowStatus} size="small" />
-        </ButtonBase>
-      ))}
-      <Box sx={{ flex: 1 }} />
-    </HomeCard>
+    <HeatGrid
+      cols={STEPS}
+      labelWidth={120}
+      rows={students.map((student) => {
+        const status = student.studentProfile?.workflowStatus ?? 'NOT_STARTED';
+        const step = status === 'NOT_STARTED' ? -1 : (JOURNEYS.ADVISING.stepOf[status] ?? -1);
+        const stuck = STUCK.includes(status);
+        return {
+          key: student._id,
+          label: student.fullName,
+          onClick: () => onOpen(student),
+          cells: STEPS.map((name, i) => ({
+            bg: i < step ? RED : i === step ? (stuck ? GOLD : ROSE) : undefined,
+            title: i === step ? `${student.fullName}: ${labelFor(status)}` : name,
+          })),
+        };
+      })}
+    />
   );
+}
+
+function progressParts(students) {
+  const total = students.length || 1;
+  const done = students.filter((s) => DONE_STATUSES.includes(s.studentProfile?.workflowStatus)).length;
+  const notStarted = students.filter((s) => (s.studentProfile?.workflowStatus ?? 'NOT_STARTED') === 'NOT_STARTED').length;
+  return {
+    done,
+    parts: [
+      { label: 'Done', value: (done / total) * 100 },
+      { label: 'In progress', value: ((total - done - notStarted) / total) * 100 },
+      { label: 'Not started', value: (notStarted / total) * 100 },
+    ],
+  };
 }
 
 function AdvisorLoad({ students, loading, delay }) {
@@ -367,14 +400,11 @@ function AdvisorLoad({ students, loading, delay }) {
     if (!DONE_STATUSES.includes(student.studentProfile?.workflowStatus)) entry.open += 1;
     byAdvisor.set(advisor.email, entry);
   }
-  const advisors = [...byAdvisor.values()].sort((a, b) => b.count - a.count).slice(0, 5);
+  const advisors = [...byAdvisor.values()].sort((a, b) => b.count - a.count).slice(0, 4);
   const most = Math.max(1, ...advisors.map((advisor) => advisor.count));
 
   return (
-    <HomeCard delay={delay} sx={{ p: 2.5, display: 'flex', flexDirection: 'column', gap: 1.75 }}>
-      <Typography variant="h6" component="h2">
-        Advisor load
-      </Typography>
+    <SideStat delay={delay} title="Advisor load" badge={advisors.length ? `${byAdvisor.size} advisors` : null} to="/advisors">
       {loading && <Skeleton height={40} />}
       {!loading && advisors.length === 0 && (
         <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
@@ -383,17 +413,15 @@ function AdvisorLoad({ students, loading, delay }) {
       )}
       {advisors.map((advisor, index) => (
         <Box key={advisor.name} sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
-          <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 1, fontSize: 13 }}>
+          <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 1, fontSize: 13, color: 'text.primary' }}>
             <Box component="span" sx={{ fontWeight: 500 }}>
               {advisor.name}
             </Box>
             <Box component="span" sx={{ color: 'text.secondary' }}>
-              {advisor.count} {advisor.count === 1 ? 'student' : 'students'} · {advisor.open} open
+              {advisor.count} · {advisor.open} open
             </Box>
           </Box>
-          <Box
-            sx={{ height: 8, borderRadius: '4px', bgcolor: 'rgba(0,0,0,.06)', overflow: 'hidden' }}
-          >
+          <Box sx={{ height: 8, borderRadius: '4px', bgcolor: 'rgba(0,0,0,.06)', overflow: 'hidden' }}>
             <Box
               component={motion.div}
               initial={{ scaleX: 0 }}
@@ -410,7 +438,7 @@ function AdvisorLoad({ students, loading, delay }) {
           </Box>
         </Box>
       ))}
-    </HomeCard>
+    </SideStat>
   );
 }
 
@@ -449,32 +477,15 @@ function SemesterSetup({ delay }) {
     {
       label: 'Advising window',
       state: currentTerm?.advisingDeadline ? 'done' : 'todo',
-      meta: currentTerm?.advisingDeadline
-        ? `Until ${formatShortDateTime(currentTerm.advisingDeadline)}`
-        : '',
+      meta: currentTerm?.advisingDeadline ? `Until ${shortDay(currentTerm.advisingDeadline)}` : '',
     },
   ];
   const doneCount = steps.filter((step) => step.state === 'done').length;
 
   return (
-    <HomeCard delay={delay} sx={{ p: 2.5, display: 'flex', flexDirection: 'column', gap: 0.5 }}>
-      <Box
-        sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', mb: 0.75 }}
-      >
-        <Typography variant="h6" component="h2">
-          Semester setup
-        </Typography>
-        <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>
-          {doneCount} of {steps.length} done
-        </Typography>
-      </Box>
-      {steps.map((step, index) => (
-        <Box
-          key={step.label}
-          component={motion.div}
-          {...rise(0.4 + index * 0.07)}
-          sx={{ display: 'flex', alignItems: 'center', gap: 1.25, py: 0.85 }}
-        >
+    <SideStat delay={delay} title="Semester setup" badge={`${doneCount} of ${steps.length}`}>
+      {steps.map((step) => (
+        <Box key={step.label} sx={{ display: 'flex', alignItems: 'center', gap: 1.25, py: 0.25 }}>
           <Box
             sx={{
               width: 20,
@@ -484,28 +495,16 @@ function SemesterSetup({ delay }) {
               borderRadius: '50%',
               display: 'grid',
               placeItems: 'center',
-              background: step.state === 'done' ? gradient.progress : '#FFFFFF',
-              border:
-                step.state === 'current'
-                  ? '2px solid #E2001A'
-                  : step.state === 'done'
-                    ? 'none'
-                    : '2px solid rgba(0,0,0,.12)',
+              bgcolor: step.state === 'done' ? RED : '#FFFFFF',
+              border: step.state === 'current' ? `2px solid ${RED}` : step.state === 'done' ? 'none' : '2px solid rgba(0,0,0,.12)',
               color: '#FFFFFF',
-              fontSize: 11,
-              fontWeight: 700,
             }}
           >
-            {step.state === 'done' ? '✓' : ''}
+            {step.state === 'done' && <CheckRounded sx={{ fontSize: 13 }} />}
           </Box>
           <Typography
             component="span"
-            sx={{
-              flex: 1,
-              fontSize: 13,
-              fontWeight: step.state === 'current' ? 600 : 400,
-              color: step.state === 'todo' ? 'text.disabled' : 'text.primary',
-            }}
+            sx={{ flex: 1, fontSize: 13, fontWeight: step.state === 'current' ? 600 : 400, color: step.state === 'todo' ? 'text.disabled' : 'text.primary' }}
           >
             {step.label}
           </Typography>
@@ -514,169 +513,266 @@ function SemesterSetup({ delay }) {
           </Typography>
         </Box>
       ))}
-    </HomeCard>
+    </SideStat>
   );
 }
 
-function StaffHome({ user }) {
+/* ─────────────── Coordinator + Admin ─────────────── */
+
+function StaffHome({ user, term }) {
+  const navigate = useNavigate();
   // Up to 100 students is plenty for the course data; a summary endpoint can replace this later
-  const { data, meta, loading, error, reload } = useFetch(
-    () => studentsApi.list({ limit: 100 }),
-    [],
-  );
+  const { data, meta, loading, error, reload } = useFetch(() => studentsApi.list({ limit: 100 }), []);
   const students = data ?? [];
-  const attention = students.filter((student) =>
-    ATTENTION_STATUSES.includes(student.studentProfile?.workflowStatus),
-  ).length;
-  const done = students.filter((student) =>
-    DONE_STATUSES.includes(student.studentProfile?.workflowStatus),
-  ).length;
+  const attention = students.filter((s) => ATTENTION_STATUSES.includes(s.studentProfile?.workflowStatus));
   const total = meta?.total ?? students.length;
   const isAdmin = user.role === ROLES.ADMIN;
-  const percent = total ? Math.round((done / total) * 100) : 0;
+  const { done, parts } = progressParts(students);
+  const open = (student) => navigate(`/students?selected=${student._id}`);
 
   if (error) return <ErrorState error={error} onRetry={reload} />;
 
   return (
-    <Box sx={grid}>
-      <Hero
-        glow="rgba(125,92,246,.16)"
-        eyebrow={isAdmin ? 'Semester readiness' : 'Advising overview'}
-        title={
-          loading ? (
-            <Skeleton width={320} />
-          ) : isAdmin ? (
-            <>
-              <AnimatedNumber value={percent} />% of students scheduled
-            </>
-          ) : (
-            <>
-              <AnimatedNumber value={attention} />{' '}
-              {attention === 1 ? 'student needs' : 'students need'} attention
-            </>
-          )
-        }
-        description={
-          isAdmin
-            ? 'Finish the semester setup so advisors can open advising for every student.'
-            : 'Approvals waiting on you, reopened schedules and students not started yet.'
-        }
-        actions={
-          <Button variant="contained" component={RouterLink} to="/students">
-            {isAdmin ? 'Manage students' : 'Review students'}
-          </Button>
-        }
-      >
-        {!loading && <Pipeline students={students} />}
-      </Hero>
+    <Box sx={layout}>
+      <Box sx={column}>
+        <Box sx={tiles}>
+          <StatTile hero delay={0.05} icon={GroupsRounded} label="Students this term" value={total} badge={term?.name} loading={loading} to="/students" />
+          <StatTile delay={0.1} icon={PriorityHighRounded} label="Need attention" value={attention.length} badge={total ? `${Math.round((attention.length / total) * 100)}% of students` : null} loading={loading} to="/students" />
+          <StatTile
+            delay={0.15}
+            icon={CheckRounded}
+            label="Schedules done"
+            value={done}
+            badge={`${Math.round(parts[0].value)}%`}
+            loading={loading}
+            to="/student-schedules"
+          />
+        </Box>
 
-      <AttentionList students={students} loading={loading} delay={0.2} />
-      {isAdmin ? (
-        <SemesterSetup delay={0.3} />
-      ) : (
-        <AdvisorLoad students={students} loading={loading} delay={0.3} />
-      )}
-      <UpdatesCard delay={0.4} />
+        <OverviewCard delay={0.2}>
+          <CardTitle
+            right={
+              <Legend
+                items={[
+                  ['Done', RED],
+                  ['Current', ROSE],
+                  ['Stuck', GOLD],
+                ]}
+              />
+            }
+          >
+            Where students are
+          </CardTitle>
+          {loading ? (
+            <Skeleton variant="rounded" height={190} />
+          ) : attention.length ? (
+            <StepsGrid students={attention.slice(0, 7)} onOpen={open} />
+          ) : (
+            <Typography sx={{ color: 'text.secondary', fontSize: 13, py: 2 }}>
+              Nothing needs attention right now.
+            </Typography>
+          )}
+        </OverviewCard>
+
+        <KeyDatesCard term={term} delay={0.3} />
+      </Box>
+
+      <Box sx={column}>
+        <OverviewCard delay={0.15}>
+          <CardTitle
+            right={
+              <Box component="span" sx={{ fontSize: 15, fontWeight: 600 }}>
+                {Math.round(parts[0].value)}%
+              </Box>
+            }
+          >
+            {isAdmin ? 'Semester readiness' : 'Advising progress'}
+          </CardTitle>
+          {loading ? <Skeleton variant="rounded" height={80} /> : <SplitBars parts={parts} />}
+        </OverviewCard>
+
+        <DarkList
+          delay={0.25}
+          title="Needs attention"
+          badge={loading ? null : attention.length}
+          loading={loading}
+          empty="Nothing needs attention right now."
+          items={attention.slice(0, 5).map((student) => {
+            const status = student.studentProfile?.workflowStatus;
+            return {
+              key: student._id,
+              title: student.fullName,
+              meta: `${labelFor(status)} · ${formatRelative(student.studentProfile?.workflowUpdatedAt)}`,
+              mark: status === 'REOPENED' ? 'red' : status === 'NOT_STARTED' ? 'todo' : 'warn',
+              onClick: () => open(student),
+            };
+          })}
+          footer={
+            attention.length > 5 && (
+              <Link component={RouterLink} to="/students" sx={{ display: 'inline-block', mt: 1, fontSize: 13, color: GOLD }}>
+                All {attention.length} students →
+              </Link>
+            )
+          }
+        />
+
+        {isAdmin ? (
+          <SemesterSetup delay={0.35} />
+        ) : (
+          <AdvisorLoad students={students} loading={loading} delay={0.35} />
+        )}
+      </Box>
     </Box>
   );
 }
 
 /* ─────────────── Advisor ─────────────── */
 
-function AdvisorHome({ isMember }) {
+function AdvisorHome({ user, term, isMember }) {
   const navigate = useNavigate();
-  const { data, meta, loading } = useFetch(() => advisorEmailsApi.list(1), []);
-  const emails = (data ?? []).slice(0, 6);
-  const total = meta?.total ?? 0;
+  const emails = useFetch(() => advisorEmailsApi.list(1), []);
+  const mine = useFetch(
+    () =>
+      isMember
+        ? advisorStudentsApi.list({ advisor: user._id, limit: 100 })
+        : Promise.resolve({ data: [], meta: { total: 0 } }),
+    [isMember, user._id],
+  );
+  const students = mine.data ?? [];
+  const waiting = students.filter((s) => ADVISOR_ACTION.includes(s.studentProfile?.workflowStatus ?? 'NOT_STARTED'));
+  const { parts } = progressParts(students);
+  const emailList = (emails.data ?? []).slice(0, 5);
+  const emailTotal = emails.meta?.total ?? 0;
+  const nextDraft = waiting[0];
+  const open = (student) => navigate(`/advising-students/${student._id}`);
 
   return (
-    <Box sx={grid}>
-      <Hero
-        eyebrow={isMember ? 'Your advising inbox' : 'Your inbox'}
-        title={
-          loading ? (
-            <Skeleton width={300} />
-          ) : (
-            <>
-              <AnimatedNumber value={total} /> {total === 1 ? 'email' : 'emails'} in your inbox
-            </>
-          )
-        }
-        description={
-          isMember
-            ? 'Messages the system sent you about your advising students. Open Advising students to see every advising student and build their drafts.'
-            : 'You are not in the advising system, so no advising students are assigned to you. A coordinator can add you. Your inbox and its emails stay available.'
-        }
-        actions={
-          <Button variant="contained" component={RouterLink} to="/inbox">
-            Open inbox
-          </Button>
-        }
-      />
+    <Box sx={layout}>
+      <Box sx={column}>
+        <Box sx={tiles}>
+          <StatTile
+            hero
+            delay={0.05}
+            icon={GroupsRounded}
+            label={isMember ? 'Your advising students' : 'Advising system'}
+            value={isMember ? students.length : 'Not a member'}
+            badge={term?.name}
+            loading={mine.loading}
+            to={isMember ? '/advising-students' : undefined}
+          />
+          <StatTile
+            delay={0.1}
+            icon={PriorityHighRounded}
+            label="Waiting on you"
+            value={isMember ? waiting.length : '—'}
+            badge={isMember ? 'Drafts & requests' : null}
+            loading={mine.loading}
+            to={isMember ? '/advising-students' : undefined}
+          />
+          <StatTile
+            delay={0.15}
+            icon={MailOutlineRounded}
+            label="Inbox"
+            value={emailTotal}
+            badge={emailList[0] && `Latest ${shortDay(emailList[0].createdAt)}`}
+            loading={emails.loading}
+            to="/inbox"
+          />
+        </Box>
 
-      <HomeCard
-        delay={0.2}
-        sx={{
-          gridColumn: { md: 1 },
-          gridRow: { md: 'span 2' },
-          display: 'flex',
-          flexDirection: 'column',
-        }}
-      >
-        <HomeCardHeader title="Latest emails" linkTo="/inbox" />
-        {!loading && emails.length === 0 && (
-          <Typography sx={{ px: 2.25, pb: 2.5, color: 'text.secondary', fontSize: 13 }}>
-            No emails yet.
-          </Typography>
-        )}
-        {emails.map((email, index) => (
-          <ButtonBase
-            key={email._id}
-            component={motion.button}
-            nativeButton
-            {...rise(0.35 + index * 0.06)}
-            onClick={() => navigate(`/inbox/${email._id}`)}
-            sx={{
-              width: '100%',
-              display: 'grid',
-              gridTemplateColumns: 'minmax(0, 1fr) auto',
-              gap: 2,
-              px: 2.5,
-              py: 1.5,
-              borderTop: '1px solid rgba(0,0,0,.05)',
-              textAlign: 'left',
-              transition: 'background-color 200ms',
-              '&:hover': { bgcolor: 'rgba(255,255,255,.65)' },
-            }}
+        <OverviewCard delay={0.2}>
+          <CardTitle
+            right={
+              <Legend
+                items={[
+                  ['Done', RED],
+                  ['Current', ROSE],
+                  ['Stuck', GOLD],
+                ]}
+              />
+            }
           >
-            <Typography
-              component="span"
-              sx={{
-                fontSize: 14,
-                fontWeight: 500,
-                whiteSpace: 'nowrap',
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-              }}
-            >
-              {email.subject}
+            Your advising students
+          </CardTitle>
+          {mine.loading ? (
+            <Skeleton variant="rounded" height={190} />
+          ) : students.length ? (
+            <StepsGrid students={students.slice(0, 8)} onOpen={open} />
+          ) : (
+            <Typography sx={{ color: 'text.secondary', fontSize: 13, py: 2 }}>
+              {isMember
+                ? 'No advising students are assigned to you yet.'
+                : 'You are not in the advising system, so no advising students are assigned to you. A coordinator can add you.'}
             </Typography>
-            <Typography variant="mono" component="span" sx={{ color: 'text.disabled' }}>
-              {formatShortDateTime(email.createdAt)}
-            </Typography>
-          </ButtonBase>
-        ))}
-        <Box sx={{ flex: 1 }} />
-      </HomeCard>
+          )}
+          {students.length > 8 && (
+            <Link component={RouterLink} to="/advising-students" sx={{ display: 'inline-block', mt: 1.5, fontSize: 13 }}>
+              All {students.length} students →
+            </Link>
+          )}
+        </OverviewCard>
 
-      <UpdatesCard delay={0.3} />
+        <KeyDatesCard term={term} delay={0.3} />
+      </Box>
+
+      <Box sx={column}>
+        <OverviewCard delay={0.15}>
+          <CardTitle
+            right={
+              <Box component="span" sx={{ fontSize: 15, fontWeight: 600 }}>
+                {Math.round(parts[0].value)}%
+              </Box>
+            }
+          >
+            Your caseload
+          </CardTitle>
+          {mine.loading ? <Skeleton variant="rounded" height={80} /> : <SplitBars parts={parts} />}
+        </OverviewCard>
+
+        <DarkList
+          delay={0.25}
+          title="Latest emails"
+          badge={emails.loading ? null : emailTotal}
+          loading={emails.loading}
+          empty="No emails yet."
+          items={emailList.map((email) => ({
+            key: email._id,
+            title: email.subject,
+            meta: formatShortDateTime(email.createdAt),
+            mark: 'now',
+            onClick: () => navigate(`/inbox/${email._id}`),
+          }))}
+          footer={
+            <Link component={RouterLink} to="/inbox" sx={{ display: 'inline-block', mt: 1, fontSize: 13, color: GOLD }}>
+              Open inbox →
+            </Link>
+          }
+        />
+
+        {isMember && (
+          <SideStat
+            delay={0.35}
+            title="Next to do"
+            badge={term?.advisingDeadline && shortDay(term.advisingDeadline)}
+            value={nextDraft ? nextDraft.fullName : 'All caught up'}
+            loading={mine.loading}
+            note={
+              nextDraft
+                ? `${labelFor(nextDraft.studentProfile?.workflowStatus ?? 'NOT_STARTED')}${term?.advisingDeadline ? ` · before the ${shortDay(term.advisingDeadline)} deadline` : ''}`
+                : 'Nothing is waiting on you.'
+            }
+            to={nextDraft ? `/advising-students/${nextDraft._id}` : undefined}
+          />
+        )}
+      </Box>
     </Box>
   );
 }
 
-/** Role home: greeting, then a different dashboard per role (REQ-1 landing page). */
+/** Role home (option A "Overview"): stat tiles, a heat-grid, key dates and a right rail per role. */
 export default function HomePage() {
   const { user } = useAuth();
+  const { data: term } = useFetch(() => welcomeApi.keyDates(), []);
   const isStudent = user.role === ROLES.STUDENT;
   const isAdvisingMember = user.advisorProfile?.isInAdvisingSystem === true;
   const roleKey = isStudent
@@ -688,14 +784,36 @@ export default function HomePage() {
       : user.role;
   const firstName = user.firstName ?? user.fullName?.split(' ')[0];
 
+  // Students get the line for their current status ("Your schedule is ready for review …")
+  let line = ROLE_LINE[roleKey] ?? '';
+  if (isStudent) {
+    const status = user.studentProfile?.workflowStatus ?? 'NOT_STARTED';
+    const copy = STUDENT_HERO[status];
+    const [title] = Array.isArray(copy) ? copy : (copy?.[roleKey] ?? []);
+    if (title) line = `${title}.`;
+  }
+
   return (
     // Home is denser than other pages, so it is a little smaller on large screens; laptops are
     // already scaled down by the app-wide zoom (theme/uiZoom.js), so never go below that
     <Box sx={{ zoom: { xs: 1, md: homeZoom() } }}>
-      <PageLayout title="Home" subtitle={`${greeting()}, ${firstName}. ${ROLE_LINE[roleKey] ?? ''}`}>
-        {isStudent && <StudentHome user={user} />}
-        {(user.role === ROLES.COORDINATOR || user.role === ROLES.ADMIN) && <StaffHome user={user} />}
-        {user.role === ROLES.ADVISOR && <AdvisorHome isMember={isAdvisingMember} />}
+      <PageLayout
+        title="Home"
+        subtitle={
+          <>
+            <Box
+              component="span"
+              sx={{ display: 'inline-block', fontSize: 12, px: 1.5, py: 0.5, mr: 1.25, borderRadius: 999, bgcolor: '#FFFFFF', color: 'text.secondary', verticalAlign: 'middle' }}
+            >
+              {new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' })}
+            </Box>
+            {greeting()}, {firstName}. {line}
+          </>
+        }
+      >
+        {isStudent && <StudentHome user={user} term={term} />}
+        {(user.role === ROLES.COORDINATOR || user.role === ROLES.ADMIN) && <StaffHome user={user} term={term} />}
+        {user.role === ROLES.ADVISOR && <AdvisorHome user={user} term={term} isMember={isAdvisingMember} />}
       </PageLayout>
     </Box>
   );
