@@ -1,120 +1,153 @@
 import Box from '@mui/material/Box';
+import { ThemeProvider } from '@mui/material/styles';
 import { motion } from 'motion/react';
 import { ease, wordIn } from '../../motion';
-import { glass, layout, radius } from '../../theme/tokens';
+import { authTheme } from '../../theme/authTheme';
+import { displayFamily, layout } from '../../theme/tokens';
 import BrandMark from '../common/BrandMark';
-import GlassBackdrop from './GlassBackdrop';
+
+// The scene behind the auth pages. Drop the generated image at client/public/auth-background.jpg;
+// until it exists the red/gold dusk gradient underneath shows instead.
+const BACKGROUND = '/auth-background.jpg';
+const DUSK = [
+  'radial-gradient(60% 45% at 68% 58%, rgba(255,190,90,.55), rgba(255,120,40,.18) 45%, transparent 70%)',
+  'radial-gradient(120% 60% at 30% 108%, #1F140E 0%, #2B1A10 40%, transparent 70%)',
+  'radial-gradient(140% 70% at 80% 118%, #160E0A 0%, #24150D 45%, transparent 72%)',
+  'linear-gradient(180deg, #1C1A22 0%, #4A1E1E 30%, #A3301C 58%, #D9531E 74%, #3A1A10 100%)',
+].join(', ');
 
 const cardIn = {
   ...wordIn,
-  visible: { ...wordIn.visible, transition: { ...wordIn.visible.transition, delay: 0.5 } },
+  visible: { ...wordIn.visible, transition: { ...wordIn.visible.transition, delay: 0.2 } },
 };
 
-// Short laptop screens: tighten the big login so it fits without scrolling
-export const SHORT = '@media (max-height: 820px)';
-
-// The login card's glass (handoff "Advisa Glass v5"): brighter and more saturated than glass.card
-const loginGlass = {
-  background:
-    'linear-gradient(140deg, rgba(255,255,255,.50), rgba(255,255,255,.12) 55%, rgba(255,255,255,.28))',
-  backdropFilter: 'blur(22px) saturate(240%) brightness(1.06)',
-  WebkitBackdropFilter: 'blur(22px) saturate(240%) brightness(1.06)',
-  border: '1px solid rgba(255,255,255,.85)',
-  boxShadow:
-    'inset 0 1.5px 1px rgba(255,255,255,1), inset 0 -1px 1px rgba(255,255,255,.55), inset 0 0 24px rgba(255,255,255,.28), inset 1px 0 1px rgba(255,255,255,.3), 0 30px 60px rgba(30,40,80,.14)',
-};
+// Short laptop screens: tighten so the card fits without scrolling
+export const SHORT = '@media (max-height: 760px)';
 
 /**
- * Login / forgot password / reset password (AGENTS.md §7.2).
- * Left column: the logo (`mark` → BrandMark props), an optional `headline`, the glass card with
- * the form, and `below` (demo accounts). `aside`: a right column on wide screens (login only).
- * `wide`: the login's large layout (560px form column, 32px card radius, 52px padding).
- * `exiting` fades and scales the page out after a successful login.
+ * Login / forgot password / reset password (AGENTS.md §7.2): a full-screen photo with one glass
+ * card on it. The left panel is dark smoked glass holding the logo (`mark` → BrandMark props),
+ * the form (`children`) and `below` (demo accounts); everything in it uses the dark auth theme.
+ * `split` (login): the card is wide and its right half is clear glass showing the photo, with
+ * `caption` at its foot. `exiting` fades and scales the page out after a successful login.
  */
 export default function AuthLayout({
   children,
-  headline,
   below,
-  aside,
   mark,
   showMark = true,
   exiting = false,
-  wide = false,
+  split = false,
+  caption,
 }) {
   return (
-    <Box sx={{ position: 'relative', minHeight: layout.screenHeight, overflow: 'hidden' }}>
-      <GlassBackdrop variant="login" />
+    <Box
+      sx={{
+        position: 'relative',
+        minHeight: layout.screenHeight,
+        overflow: 'hidden',
+        background: `url(${BACKGROUND}) center / cover no-repeat, ${DUSK}`,
+        bgcolor: '#1C1A22',
+      }}
+    >
+      {/* A soft vignette so the card's edges read on any photo */}
+      <Box
+        aria-hidden
+        sx={{
+          position: 'absolute',
+          inset: 0,
+          background: 'radial-gradient(120% 90% at 50% 50%, transparent 40%, rgba(8,5,5,.55) 100%)',
+        }}
+      />
       <Box
         component={motion.div}
-        animate={exiting ? { opacity: 0, scale: 1.06 } : { opacity: 1, scale: 1 }}
+        animate={exiting ? { opacity: 0, scale: 1.04 } : { opacity: 1, scale: 1 }}
         transition={{ opacity: { duration: 0.6 }, scale: { duration: 0.7, ease: ease.move } }}
         sx={{
           position: 'relative',
           zIndex: 1,
           minHeight: layout.screenHeight,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          gap: wide ? 8 : 6,
-          flexWrap: 'wrap',
-          px: { xs: 2, sm: wide ? 6 : 3 },
-          py: { xs: 3, md: wide ? 5 : 4 },
+          display: 'grid',
+          placeItems: 'center',
+          p: { xs: 2, sm: 4 },
           boxSizing: 'border-box',
-          [SHORT]: { py: 2.5 },
+          [SHORT]: { py: 2 },
         }}
       >
         <Box
-          component="main"
+          component={motion.div}
+          variants={cardIn}
+          initial="hidden"
+          animate="visible"
           sx={{
             position: 'relative',
-            flex: wide ? '0 1 560px' : '0 1 360px',
-            minWidth: { xs: 0, sm: wide ? 320 : 300 },
             width: '100%',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: wide ? 4 : 2.75,
-            [SHORT]: { gap: 2.25 },
+            maxWidth: split ? 1120 : 480,
+            minHeight: split ? { md: `min(680px, calc(${layout.screenHeight} - 64px))` } : 0,
+            display: 'grid',
+            gridTemplateColumns: split ? { xs: 'minmax(0, 1fr)', md: 'minmax(380px, 46%) minmax(0, 1fr)' } : 'minmax(0, 1fr)',
+            borderRadius: '28px',
+            overflow: 'hidden',
+            // The card's glass edge: a bright hairline, an inner top highlight and a deep shadow
+            border: '1px solid rgba(255,255,255,.22)',
+            boxShadow:
+              'inset 0 1px 0 rgba(255,255,255,.28), inset 0 0 0 1px rgba(255,255,255,.04), 0 40px 120px rgba(0,0,0,.5)',
+            background: 'linear-gradient(135deg, rgba(255,255,255,.10), rgba(255,255,255,.02) 45%, rgba(255,255,255,.06))',
+            backdropFilter: 'blur(2px) saturate(120%)',
+            WebkitBackdropFilter: 'blur(2px) saturate(120%)',
           }}
         >
-          {(showMark || headline) && (
-            <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1.75 }}>
-              {showMark && <BrandMark size={wide ? 52 : 40} showName={false} animated {...mark} />}
-              {headline}
+          <ThemeProvider theme={authTheme}>
+            <Box
+              component="main"
+              sx={{
+                position: 'relative',
+                minWidth: 0,
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 3,
+                p: { xs: '28px 24px', sm: '36px 48px' },
+                [SHORT]: { p: { xs: '24px 22px', sm: '28px 44px' }, gap: 2.25 },
+                color: 'text.primary',
+                // Smoked glass: dark, blurred and a little warm, with its own soft top light
+                background:
+                  'linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,0) 30%), rgba(22,16,15,.72)',
+                backdropFilter: 'blur(28px) saturate(140%)',
+                WebkitBackdropFilter: 'blur(28px) saturate(140%)',
+                borderRight: split ? { md: '1px solid rgba(255,255,255,.10)' } : 'none',
+              }}
+            >
+              {showMark && (
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25 }}>
+                  <BrandMark size={34} showName={false} animated {...mark} sx={{ '& > div': { boxShadow: '0 0 0 1px rgba(255,255,255,.22)' } }} />
+                  <Box component="span" sx={{ fontFamily: displayFamily, fontSize: 18, fontWeight: 600, letterSpacing: '-0.04em' }}>
+                    Advisa
+                  </Box>
+                </Box>
+              )}
+              <Box sx={{ my: 'auto', width: '100%', maxWidth: 400, mx: split ? 0 : 'auto' }}>{children}</Box>
+              {below}
+            </Box>
+          </ThemeProvider>
+
+          {split && (
+            <Box
+              aria-hidden
+              sx={{
+                position: 'relative',
+                display: { xs: 'none', md: 'flex' },
+                flexDirection: 'column',
+                justifyContent: 'flex-end',
+                p: '40px 44px',
+                // Clear glass: the photo shows through, with a diagonal sheen and a bright top edge
+                background:
+                  'linear-gradient(125deg, rgba(255,255,255,.16) 0%, rgba(255,255,255,.04) 28%, rgba(255,255,255,0) 50%, rgba(255,255,255,.05) 100%)',
+              }}
+            >
+              {caption}
             </Box>
           )}
-          <Box
-            component={motion.div}
-            variants={cardIn}
-            initial="hidden"
-            animate="visible"
-            sx={{
-              ...(wide ? loginGlass : glass.card),
-              position: 'relative',
-              overflow: 'hidden',
-              borderRadius: wide ? '32px' : `${radius.card}px`,
-              p: wide ? { xs: 3.5, sm: 6.5 } : { xs: 2.75, sm: 3.5 },
-              [SHORT]: { p: wide ? { xs: 3, sm: 4.5 } : 3 },
-            }}
-          >
-            {children}
-          </Box>
-          {below}
         </Box>
-        {aside && (
-          <Box
-            component="aside"
-            aria-hidden
-            sx={{
-              position: 'relative',
-              flex: wide ? '1 1 640px' : '1 1 400px',
-              maxWidth: wide ? 880 : 500,
-              minWidth: 0,
-              display: { xs: 'none', md: 'block' },
-            }}
-          >
-            {aside}
-          </Box>
-        )}
       </Box>
     </Box>
   );

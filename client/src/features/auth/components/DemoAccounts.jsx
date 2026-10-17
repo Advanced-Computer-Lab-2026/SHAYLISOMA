@@ -3,7 +3,6 @@ import ButtonBase from '@mui/material/ButtonBase';
 import Typography from '@mui/material/Typography';
 import { motion } from 'motion/react';
 import { wordIn } from '../../../motion';
-import { glass } from '../../../theme/tokens';
 
 // Seeded accounts (server/src/seed/data/users.js). Shown in development builds ONLY.
 const ACCOUNTS = [
@@ -23,7 +22,7 @@ const chipsIn = {
   visible: { ...wordIn.visible, transition: { ...wordIn.visible.transition, delay: 0.8 } },
 };
 
-/** Glass chips under the login card: one click fills a seeded account's email + password. */
+/** Chips at the foot of the login panel: one click fills a seeded account's email + password. */
 export default function DemoAccounts({ onPick }) {
   return (
     <Box
@@ -44,14 +43,15 @@ export default function DemoAccounts({ onPick }) {
             onClick={() => onPick(account.email, DEMO_PASSWORD)}
             title={account.email}
             sx={{
-              ...glass.pill,
-              height: 34,
-              px: 1.75,
+              height: 32,
+              px: 1.5,
               borderRadius: 999,
               fontSize: 12,
               color: 'text.primary',
+              bgcolor: 'rgba(255,255,255,.06)',
+              border: '1px solid rgba(255,255,255,.10)',
               transition: 'background 200ms, transform 200ms',
-              '&:hover': { background: 'rgba(255,255,255,.9)', transform: 'translateY(-1px)' },
+              '&:hover': { bgcolor: 'rgba(255,255,255,.14)', transform: 'translateY(-1px)' },
               '&:active': { transform: 'scale(.97)' },
             }}
           >
