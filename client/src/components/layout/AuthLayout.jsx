@@ -1,21 +1,14 @@
+import ArrowBackRounded from '@mui/icons-material/ArrowBackRounded';
 import Box from '@mui/material/Box';
+import ButtonBase from '@mui/material/ButtonBase';
 import { ThemeProvider } from '@mui/material/styles';
 import { motion } from 'motion/react';
+import { Link as RouterLink } from 'react-router-dom';
 import { ease, wordIn } from '../../motion';
 import { authTheme } from '../../theme/authTheme';
 import { displayFamily, layout } from '../../theme/tokens';
 import BrandMark from '../common/BrandMark';
-
-// The light scene behind the auth pages: client/public/auth-scene.jpg (16:9) when it exists, over a
-// warm cream / pale gold sky with soft cloud light that shows until then.
-const BACKGROUND = '/auth-scene.jpg';
-const SKY = [
-  'radial-gradient(60% 40% at 50% 112%, rgba(255,255,255,.95), rgba(255,255,255,0) 70%)',
-  'radial-gradient(45% 30% at 12% 92%, rgba(255,255,255,.9), rgba(255,255,255,0) 70%)',
-  'radial-gradient(45% 30% at 90% 88%, rgba(255,255,255,.85), rgba(255,255,255,0) 70%)',
-  'radial-gradient(70% 50% at 50% -10%, rgba(255,214,150,.55), rgba(255,214,150,0) 70%)',
-  'linear-gradient(180deg, #F6E3CF 0%, #FBEFE3 45%, #FFF8F1 100%)',
-].join(', ');
+import AuthScene from './AuthScene';
 
 const cardIn = {
   ...wordIn,
@@ -26,43 +19,23 @@ const cardIn = {
 export const SHORT = '@media (max-height: 760px)';
 
 /**
- * Login / forgot password / reset password (AGENTS.md §7.2): a light scene with the logo in the
- * top-left corner (`mark` → BrandMark props, so it reacts to typing) and one frosted card in the
- * middle: an optional `icon` tile, the form (`children`) and `below` (demo accounts).
- * `exiting` fades and scales the page out after a successful login.
+ * Login / forgot password / reset password (AGENTS.md §7.2): floating timetable blocks
+ * (AuthScene), a top bar with an optional Back pill (`backTo`) and the logo (`mark` → BrandMark
+ * props, so it reacts to typing), and one frosted card in the middle: an optional `icon` tile,
+ * the form (`children`) and `below` (demo accounts). `exiting` fades and scales the page out
+ * after a successful login.
  */
-export default function AuthLayout({ children, below, mark, icon: Icon, exiting = false }) {
+export default function AuthLayout({ children, below, mark, icon: Icon, backTo, exiting = false }) {
   return (
     <Box
       sx={{
         position: 'relative',
         minHeight: layout.screenHeight,
         overflow: 'hidden',
-        background: `url(${BACKGROUND}) center / cover no-repeat, ${SKY}`,
-        bgcolor: '#FBEFE3',
+        bgcolor: '#FBF5EC',
       }}
     >
-      {/* Faint arcs centred behind the card */}
-      <Box aria-hidden sx={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}>
-        {[760, 1080, 1400].map((size) => (
-          <Box
-            key={size}
-            sx={{
-              position: 'absolute',
-              left: '50%',
-              top: '58%',
-              width: size,
-              height: size,
-              translate: '-50% -50%',
-              borderRadius: '50%',
-              border: '1px solid rgba(255,255,255,.7)',
-              maskImage: 'linear-gradient(180deg, #000 0%, #000 45%, transparent 60%)',
-              WebkitMaskImage: 'linear-gradient(180deg, #000 0%, #000 45%, transparent 60%)',
-            }}
-          />
-        ))}
-      </Box>
-
+      <AuthScene />
       <Box
         sx={{
           position: 'absolute',
@@ -74,6 +47,35 @@ export default function AuthLayout({ children, below, mark, icon: Icon, exiting 
           gap: 1.25,
         }}
       >
+        {backTo && (
+          <ButtonBase
+            component={RouterLink}
+            to={backTo}
+            aria-label="Back to the Advisa home page"
+            sx={{
+              height: 36,
+              pl: 1.25,
+              pr: 1.75,
+              mr: 0.75,
+              gap: 0.5,
+              borderRadius: 999,
+              fontSize: 13,
+              fontWeight: 500,
+              color: 'text.primary',
+              bgcolor: 'rgba(255,255,255,.7)',
+              border: '1px solid rgba(255,255,255,.95)',
+              backdropFilter: 'blur(16px)',
+              WebkitBackdropFilter: 'blur(16px)',
+              boxShadow: '0 4px 14px rgba(120,70,40,.10)',
+              transition: 'background-color .2s, transform .2s',
+              '&:hover': { bgcolor: '#FFFFFF' },
+              '&:active': { transform: 'scale(.96)' },
+            }}
+          >
+            <ArrowBackRounded sx={{ fontSize: 17 }} />
+            Back
+          </ButtonBase>
+        )}
         <BrandMark size={30} showName={false} animated {...mark} />
         <Box component="span" sx={{ fontFamily: displayFamily, fontSize: 17, fontWeight: 600, letterSpacing: '-0.04em' }}>
           Advisa

@@ -100,6 +100,7 @@ export default function LoginPage() {
   return (
     <AuthLayout
       icon={LoginRounded}
+      backTo="/"
       exiting={exiting}
       // The logo reacts: a cell lights per keystroke, it turns while logging in and fills on success
       mark={{

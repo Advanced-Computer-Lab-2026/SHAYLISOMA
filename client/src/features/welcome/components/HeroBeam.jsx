@@ -101,23 +101,29 @@ export default function HeroBeam({ frameRef, pointer }) {
     const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     let raf = 0;
 
+    // Height: from the page top to 80% down the frame, from the LAYOUT (offsets ignore the
+    // frame's scroll tilt). Measured on resize only: resizing a WebGL canvas reallocates it, and
+    // doing that every frame while scrolling made the beam stutter and tear.
+    const size = () => {
+      let top = 0;
+      for (let el = frame; el && el !== canvas.offsetParent; el = el.offsetParent) top += el.offsetTop;
+      canvas.style.height = `${Math.round(top + frame.offsetHeight * 0.8)}px`;
+    };
+    size();
+    const observer = new ResizeObserver(size);
+    observer.observe(frame);
+    window.addEventListener('resize', size);
+
     const loop = (ms) => {
       raf = requestAnimationFrame(loop);
       const z = zoomOf();
-      // Height: from the page top to 80% down the frame (in the canvas' own CSS px)
-      const parent = canvas.parentElement.getBoundingClientRect();
-      const f = frame.getBoundingClientRect();
-      const height = Math.round((f.top - parent.top + f.height * 0.8) / z);
-      if (canvas.dataset.h !== String(height)) {
-        canvas.style.height = `${height}px`;
-        canvas.dataset.h = String(height);
-      }
       const box = canvas.getBoundingClientRect();
       if (box.bottom < 0 || box.top > window.innerHeight) return; // offscreen: skip
       // Work in the canvas' CSS px: viewport px ÷ zoom
       const w = box.width / z;
       const h = box.height / z;
-      const scale = Math.min(window.devicePixelRatio || 1, 1.25) * z;
+      // At most one shader pixel per screen pixel: integrated laptop GPUs can't afford more
+      const scale = Math.min(window.devicePixelRatio || 1, 1) * z;
       const W = Math.round(w * scale);
       const H = Math.round(h * scale);
       if (canvas.width !== W || canvas.height !== H) {
@@ -141,7 +147,11 @@ export default function HeroBeam({ frameRef, pointer }) {
       gl.drawArrays(gl.TRIANGLES, 0, 6);
     };
     raf = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(raf);
+    return () => {
+      cancelAnimationFrame(raf);
+      observer.disconnect();
+      window.removeEventListener('resize', size);
+    };
   }, [frameRef, pointer]);
 
   if (fallback) {
