@@ -183,7 +183,7 @@ function PaletteBody({ onClose }) {
               borderRadius: '10px',
               cursor: 'pointer',
               fontSize: '0.875rem',
-              bgcolor: index === selected ? 'rgba(10,132,255,.10)' : 'transparent',
+              bgcolor: index === selected ? 'rgba(226,0,26,.10)' : 'transparent',
               transition: 'background-color 150ms',
             }}
           >

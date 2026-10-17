@@ -1,90 +1,93 @@
-// Design tokens: "Aurora" (AGENTS.md §7), a light take on Huly's style. The ONLY place raw
-// colours, shadows, radii and fonts live. Calm linen and white surfaces with hairline borders
-// carry the interface; Electric Iris is the action colour, Ember is warm punctuation (dots,
-// glows, gradient stops), and the iris→ember aurora appears once per page.
+// Design tokens: "GUC Glass" (AGENTS.md §7), from the Claude Design handoff (Advisa Welcome v7 /
+// Advisa Glass v5). The ONLY place raw colours, shadows, radii and fonts live. Neutral grey
+// page, frosted glass cards, ink (#111) for primary buttons and headlines, GUC red for the
+// action accent (links, active nav, badges, focus) and gold as warm punctuation (glows,
+// gradient stops). Red → gold is the "live" gradient.
 //
 // Token NAMES are stable (teammates' pages use 'grey.50', 'accent.700', tones.success,
-// glass.card …); only the values changed from the previous "Liquid Glass" look.
+// glass.card …); only the values change between looks.
 
 export const palette = {
   // Ink & neutrals: text, hairlines, hover fills (theme: grey.*)
   ink: {
-    50: '#F6F6F8',
-    100: '#EEEEF1',
+    50: '#F6F6F6',
+    100: '#EEEEF0',
     200: '#E5E5E7',
     300: '#D1D1D6',
-    400: '#A9A9AA',
-    500: '#95979E',
-    600: '#6B6C6D',
-    700: '#303236',
-    800: '#17181B',
-    900: '#050506',
+    400: '#A6A6A6',
+    500: '#8A8A8A',
+    600: '#5E5E5E',
+    700: '#3C3C3C',
+    800: '#262626',
+    900: '#111111',
   },
-  // Electric Iris: the action colour (buttons, focus, links, active nav, unread)
-  // 600 fills buttons (white text passes 4.5:1); 500 is the bright brand tone for glows
+  // GUC red: the accent (links, active nav, unread, badges, focus). 600 fills (white text
+  // passes 4.5:1); 700 is red text on light surfaces; 50–300 are tints.
   accent: {
-    50: '#EEF3FC',
-    100: '#DCE6F8',
-    200: '#B9CDF1',
-    300: '#8FB0E7',
-    500: '#5683DA',
-    600: '#4A72C4',
-    700: '#3B5DA6',
-    link: '#3B5DA6',
-    linkHover: '#2C4A88',
+    50: '#FDECEE',
+    100: '#FBD5DA',
+    200: '#F5A3AD',
+    300: '#EE6D7C',
+    500: '#E2001A',
+    600: '#E2001A',
+    700: '#B8001A',
+    link: '#B8001A',
+    linkHover: '#7D0011',
   },
-  // Ember Pulse: warm punctuation only (never text on white: too light)
-  ember: { 50: '#FFF1EC', 100: '#FFE0D5', 300: '#FFB59C', 500: '#FF8964', 700: '#B4532F' },
-  violet: '#8B6CE0', // aurora haze only
-  // "Up next" chip: a soft iris pill (kept for older components)
-  next: { main: 'rgba(86,131,218,0.12)', text: '#3B5DA6' },
-  background: '#F6F6F8',
+  // GUC gold: warm punctuation only (never text on white: too light). 700 is readable text.
+  ember: { 50: '#FFF8E1', 100: '#FFEEB3', 300: '#FFD76A', 500: '#FFC20E', 700: '#7A5300' },
+  violet: '#E85878', // rose: the fourth subject / status hue
+  // "Up next" chip: a soft red pill (kept for older components)
+  next: { main: 'rgba(226,0,26,0.10)', text: '#B8001A' },
+  background: '#ECECEE',
   paper: '#FFFFFF',
-  divider: '#E5E5E7',
-  text: { primary: '#050506', secondary: '#4A4B50', disabled: '#A9A9AA', muted: '#6B6C6D' },
-  success: '#1B6E3E',
-  successSolid: '#22A05A',
-  warning: '#A3462A',
-  error: '#C4251C',
-  errorBorder: '#E5484D',
-  info: '#3B5DA6',
+  divider: 'rgba(17,17,17,.08)',
+  text: { primary: '#111111', secondary: '#5E5E5E', disabled: '#A6A6A6', muted: '#8A8A8A' },
+  success: '#1F7A3A',
+  successSolid: '#1FBF75',
+  warning: '#A54D00',
+  error: '#C4140B',
+  errorBorder: '#FF3B30',
+  info: '#B8001A',
 };
 
-// Iris → ember: progress bars, the current step, the avatar ring, one highlighted phrase
-export const liveGradient = 'linear-gradient(90deg, #5683DA 0%, #FF8964 100%)';
-export const liveTextGradient = 'linear-gradient(90deg, #4A72C4 0%, #E0683F 100%)';
-export const inkGradient = 'linear-gradient(160deg, #303236 0%, #050506 60%)';
+// Red → gold: progress bars, the current step, the avatar ring, one highlighted phrase
+export const liveGradient = 'linear-gradient(90deg, #E2001A 0%, #FFB000 100%)';
+export const liveTextGradient = 'linear-gradient(90deg, #B8001A 0%, #E2001A 45%, #FFB000 100%)';
+export const inkGradient = 'linear-gradient(135deg, #262626 0%, #111111 100%)';
 
 export const gradient = {
   progress: liveGradient,
-  ring: 'conic-gradient(from 0deg, #5683DA, #FF8964, #FFDA9F, #5683DA)',
+  ring: 'conic-gradient(from 0deg, #E2001A, #FFB000, #14B8A6, #E2001A)',
   // Glowing edge for featured cards and framed screenshots (border-box trick, see glowEdge)
-  edge: 'linear-gradient(120deg, #5683DA 0%, #8B6CE0 45%, #FF8964 100%)',
-  // The aurora beam: once per page (hero only), a narrow vertical streak
+  edge: 'linear-gradient(120deg, #E2001A 0%, #FFB000 60%, #FFD76A 100%)',
+  // Kept for older components: a narrow vertical red → gold streak
   aurora:
-    'linear-gradient(180deg, rgba(86,131,218,0) 0%, rgba(86,131,218,.85) 30%, #FF8964 70%, #FFFFFF 100%)',
-  // Warm sunburst for card-corner glows
-  sunburst: 'radial-gradient(circle, rgba(255,170,129,.55), rgba(255,218,159,.25) 45%, transparent 70%)',
-  // The page's calm field (body background, fixed): linen with a faint iris/ember haze up top
+    'linear-gradient(180deg, rgba(226,0,26,0) 0%, rgba(226,0,26,.85) 30%, #FFC20E 70%, #FFFFFF 100%)',
+  // Warm glow for card corners
+  sunburst: 'radial-gradient(circle, rgba(255,194,14,.45), rgba(255,194,14,.15) 45%, transparent 70%)',
+  // The page's neutral field (body background, fixed): soft white light, no colour glows
   page: [
-    'radial-gradient(900px 480px at 82% -12%, rgba(86,131,218,.12), transparent 62%)',
-    'radial-gradient(640px 380px at 100% 0%, rgba(255,137,100,.10), transparent 60%)',
+    'radial-gradient(1000px 700px at 15% -10%, #FFFFFF, rgba(255,255,255,0) 60%)',
+    'radial-gradient(900px 700px at 100% 100%, #DEDEE2, rgba(222,222,226,0) 60%)',
+    'linear-gradient(180deg, #F1F1F3, #E8E8EB)',
   ].join(', '),
 };
 
-// Faint dot grid behind glows (Huly's texture); use as backgroundImage + backgroundSize
+// Faint dot grid behind glows; use as backgroundImage + backgroundSize
 export const dotGrid = {
-  backgroundImage: 'radial-gradient(rgba(5,5,6,.07) 1px, transparent 1.2px)',
+  backgroundImage: 'radial-gradient(rgba(17,17,17,.07) 1px, transparent 1.2px)',
   backgroundSize: '22px 22px',
 };
 
-// Status pills: Huly tag style, the hue at ~12% behind its own dark text (StatusChip only)
+// Status pills: the hue at ~12% behind its own dark text (StatusChip only).
+// "blue" is the name of the in-review tone; in this palette it is GUC red.
 export const tones = {
-  green: { bg: 'rgba(34,160,90,.12)', fg: '#1B6E3E', solid: '#22A05A' },
-  blue: { bg: 'rgba(86,131,218,.13)', fg: '#3B5DA6', solid: '#5683DA' },
-  orange: { bg: 'rgba(255,137,100,.17)', fg: '#A3462A', solid: '#FF8964' },
-  red: { bg: 'rgba(229,72,77,.12)', fg: '#B42318', solid: '#E5484D' },
-  gray: { bg: 'rgba(107,108,109,.12)', fg: '#4A4B50', solid: 'rgba(107,108,109,.45)' },
+  green: { bg: 'rgba(52,199,89,.14)', fg: '#1F7A3A', solid: '#30D158' },
+  blue: { bg: 'rgba(226,0,26,.12)', fg: '#B8001A', solid: '#E2001A' },
+  orange: { bg: 'rgba(255,149,0,.15)', fg: '#A54D00', solid: '#FF9F0A' },
+  red: { bg: 'rgba(255,59,48,.12)', fg: '#C4140B', solid: '#FF453A' },
+  gray: { bg: 'rgba(118,118,128,.13)', fg: '#4A4A50', solid: 'rgba(118,118,128,.45)' },
 };
 // Older names, so existing components keep working
 tones.neutral = tones.gray;
@@ -94,13 +97,12 @@ tones.success = tones.green;
 tones.error = tones.red;
 tones.special = tones.blue;
 
-// Timetable blocks are tinted by SUBJECT (prefix of the course code): soft pastels in the
-// iris/ember family so a week stays easy to scan
+// Timetable blocks are tinted by SUBJECT (prefix of the course code)
 export const subjects = {
-  CSEN: { bg: 'rgba(86,131,218,.14)', fg: '#2F4F93', solid: '#5683DA' },
-  DMET: { bg: 'rgba(139,108,224,.14)', fg: '#4F37A3', solid: '#8B6CE0' },
-  MATH: { bg: 'rgba(38,166,154,.14)', fg: '#15625A', solid: '#26A69A' },
-  OTHER: { bg: 'rgba(255,137,100,.16)', fg: '#963E21', solid: '#FF8964' },
+  CSEN: { bg: 'rgba(226,0,26,.14)', fg: '#B8001A', solid: '#E2001A' },
+  DMET: { bg: 'rgba(255,194,14,.20)', fg: '#7A5300', solid: '#FFC20E' },
+  MATH: { bg: 'rgba(20,190,170,.16)', fg: '#0B6E62', solid: '#10A38C' },
+  OTHER: { bg: 'rgba(232,88,120,.14)', fg: '#A12D4A', solid: '#E85878' },
 };
 export const subjectFor = (code = '') => subjects[String(code).split(' ')[0]] ?? subjects.OTHER;
 
@@ -111,57 +113,79 @@ export const slotTones = {
   LAB: { bg: subjects.MATH.bg, fg: subjects.MATH.fg, dot: subjects.MATH.solid },
 };
 
-// Borders do most of the elevation work; shadows stay faint
 export const shadows = {
-  xs: '0 1px 2px rgba(16,24,40,.04)',
-  sm: '0 4px 6px rgba(16,24,40,.05)',
-  md: '0 4px 16px rgba(16,24,40,.08)',
-  lg: '0 6px 25px rgba(16,24,40,.12)',
-  glow: '0 0 0 4px rgba(86,131,218,.18)',
-  ink: '0 6px 18px rgba(74,114,196,.28)', // primary button: an iris glow, not a grey drop
-  ember: '0 0 24px rgba(255,137,100,.45)', // the hero call-to-action's warm halo
+  xs: '0 1px 2px rgba(20,20,20,.04)',
+  sm: '0 4px 14px rgba(30,40,80,.06)',
+  md: '0 10px 30px rgba(30,40,80,.08)',
+  lg: '0 30px 60px rgba(30,40,80,.16)',
+  glow: '0 0 0 4px rgba(226,0,26,.15)',
+  ink: '0 8px 20px rgba(0,0,0,.18)', // primary (ink) button
+  ember: '0 12px 32px rgba(255,194,14,.45), 0 0 40px rgba(255,194,14,.25)', // gold halo
 };
 
 export const radius = {
-  pill: 9999, // buttons, tags, chips, search: pill-first
-  hero: 24,
-  card: 12,
-  dialog: 16,
-  rail: 20,
-  sheet: 14,
-  tile: 10,
-  control: 10,
-  nav: 9999,
-  block: 8,
+  pill: 9999, // buttons, tags, chips, search
+  hero: 28,
+  card: 24,
+  dialog: 24,
+  rail: 22,
+  sheet: 20,
+  tile: 14,
+  control: 14,
+  nav: 10,
+  block: 10,
 };
 
-// Surface recipes. The names are from the glass era; they are now solid light surfaces with
-// hairline borders (Huly prefers borders and contrast to drop shadows).
-const hairline = '1px solid #E5E5E7';
+// The glass recipe (handoff README). Cards, the rail, page sections.
+const glassFill = {
+  background:
+    'linear-gradient(135deg, rgba(255,255,255,.58), rgba(255,255,255,.18) 50%, rgba(255,255,255,.40))',
+  backdropFilter: 'blur(30px) saturate(240%) brightness(1.04)',
+  WebkitBackdropFilter: 'blur(30px) saturate(240%) brightness(1.04)',
+  border: '1px solid #FFFFFF',
+};
+export const glassInset =
+  'inset 0 1px 0 rgba(255,255,255,.95), inset 1px 0 0 rgba(255,255,255,.55), inset 0 -1px 0 rgba(255,255,255,.3), inset 0 0 28px rgba(255,255,255,.28)';
 export const glass = {
-  // Cards, the rail, page sections
-  card: { background: '#FFFFFF', border: hairline, boxShadow: shadows.xs },
+  card: { ...glassFill, boxShadow: `${glassInset}, 0 14px 40px rgba(20,20,20,.08)` },
   // Search box, filter selects, small floating controls
-  pill: { background: '#FFFFFF', border: hairline, boxShadow: shadows.xs },
+  pill: {
+    background: 'linear-gradient(140deg, rgba(255,255,255,.7), rgba(255,255,255,.35))',
+    backdropFilter: 'blur(24px) saturate(200%)',
+    WebkitBackdropFilter: 'blur(24px) saturate(200%)',
+    border: '1px solid rgba(255,255,255,.65)',
+    boxShadow: 'inset 0 1px 1px rgba(255,255,255,.9), 0 4px 14px rgba(30,40,80,.06)',
+  },
   // A tile inside a card
-  tile: { background: '#F6F6F8', border: '1px solid #EEEEF1', boxShadow: 'none' },
-  // Drawers, ⌘K, dialogs, menus: they float, so they keep a soft shadow
-  sheet: { background: '#FFFFFF', border: hairline, boxShadow: shadows.lg },
-  scrim: 'rgba(9,10,12,.32)',
+  tile: {
+    background: 'rgba(255,255,255,.5)',
+    border: '1px solid rgba(255,255,255,.9)',
+    boxShadow: 'none',
+  },
+  // Drawers, ⌘K, dialogs, menus: frosted and floating
+  sheet: {
+    background: 'rgba(255,255,255,.82)',
+    backdropFilter: 'blur(40px) saturate(180%)',
+    WebkitBackdropFilter: 'blur(40px) saturate(180%)',
+    border: '1px solid rgba(255,255,255,.85)',
+    boxShadow: `${glassInset}, 0 30px 60px rgba(30,40,80,.18)`,
+  },
+  scrim: 'rgba(20,20,30,.15)',
 };
 
-// Featured card / framed screenshot: a glowing iris→ember edge (sx spread)
+// Featured card / framed screenshot: a glowing red → gold edge (sx spread)
 export const glowEdge = {
-  border: '1px solid transparent',
-  background: `linear-gradient(#FFFFFF, #FFFFFF) padding-box, ${gradient.edge} border-box`,
-  boxShadow: '0 10px 40px -12px rgba(86,131,218,.45), 0 10px 40px -18px rgba(255,137,100,.55)',
+  border: '1px solid #FFFFFF',
+  background: 'linear-gradient(180deg, rgba(255,255,255,.95), rgba(255,255,255,.6))',
+  boxShadow:
+    '0 -1px 0 #FFFFFF, 0 -18px 60px rgba(226,0,26,.38), 12px -8px 50px rgba(255,194,14,.28), 0 50px 100px rgba(20,20,20,.20)',
 };
 
-export const focusRing = '0 0 0 4px rgba(86,131,218,.22)';
+export const focusRing = '0 0 0 4px rgba(226,0,26,.15)';
 
 export const layout = {
-  railWidth: 228,
-  shellGap: 16, // padding around and between the rail and the page
+  railWidth: 232,
+  shellGap: 20, // padding around and between the rail and the page
   contentMaxWidth: 1320,
   // A full screen's height. Laptops shrink the whole app with CSS zoom (see theme/uiZoom.js)
   // and zoom shrinks 100vh with it, so divide the zoom back out.
@@ -169,8 +193,8 @@ export const layout = {
 };
 
 export const fontFamily =
-  "'Inter Variable', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif";
-// Display face for page titles and heroes only (28px and up), tight tracking
+  "'Geist Variable', 'Geist', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif";
+// Display face for headlines (20px and up), -0.04 to -0.06em tracking
 export const displayFamily = "'Sora Variable', 'Sora', " + fontFamily;
 export const monoFamily =
   "'Geist Mono Variable', 'Geist Mono', ui-monospace, Menlo, Consolas, monospace";

@@ -10,10 +10,25 @@ const cardIn = {
   visible: { ...wordIn.visible, transition: { ...wordIn.visible.transition, delay: 0.5 } },
 };
 
+// Short laptop screens: tighten the big login so it fits without scrolling
+export const SHORT = '@media (max-height: 820px)';
+
+// The login card's glass (handoff "Advisa Glass v5"): brighter and more saturated than glass.card
+const loginGlass = {
+  background:
+    'linear-gradient(140deg, rgba(255,255,255,.50), rgba(255,255,255,.12) 55%, rgba(255,255,255,.28))',
+  backdropFilter: 'blur(22px) saturate(240%) brightness(1.06)',
+  WebkitBackdropFilter: 'blur(22px) saturate(240%) brightness(1.06)',
+  border: '1px solid rgba(255,255,255,.85)',
+  boxShadow:
+    'inset 0 1.5px 1px rgba(255,255,255,1), inset 0 -1px 1px rgba(255,255,255,.55), inset 0 0 24px rgba(255,255,255,.28), inset 1px 0 1px rgba(255,255,255,.3), 0 30px 60px rgba(30,40,80,.14)',
+};
+
 /**
  * Login / forgot password / reset password (AGENTS.md §7.2).
  * Left column: the logo (`mark` → BrandMark props), an optional `headline`, the glass card with
  * the form, and `below` (demo accounts). `aside`: a right column on wide screens (login only).
+ * `wide`: the login's large layout (560px form column, 32px card radius, 52px padding).
  * `exiting` fades and scales the page out after a successful login.
  */
 export default function AuthLayout({
@@ -24,6 +39,7 @@ export default function AuthLayout({
   mark,
   showMark = true,
   exiting = false,
+  wide = false,
 }) {
   return (
     <Box sx={{ position: 'relative', minHeight: layout.screenHeight, overflow: 'hidden' }}>
@@ -39,31 +55,30 @@ export default function AuthLayout({
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          gap: 6,
+          gap: wide ? 8 : 6,
           flexWrap: 'wrap',
-          px: { xs: 2, sm: 3 },
-          py: { xs: 3, md: 4 },
+          px: { xs: 2, sm: wide ? 6 : 3 },
+          py: { xs: 3, md: wide ? 5 : 4 },
           boxSizing: 'border-box',
-          // Laptops at 100% zoom show ~640px of page: tighten so nothing scrolls
-          '@media (max-height: 700px)': { py: 2 },
+          [SHORT]: { py: 2.5 },
         }}
       >
         <Box
           component="main"
           sx={{
             position: 'relative',
-            flex: '0 1 360px',
-            minWidth: { xs: 0, sm: 300 },
+            flex: wide ? '0 1 560px' : '0 1 360px',
+            minWidth: { xs: 0, sm: wide ? 320 : 300 },
             width: '100%',
             display: 'flex',
             flexDirection: 'column',
-            gap: 2.75,
-            '@media (max-height: 700px)': { gap: 2 },
+            gap: wide ? 4 : 2.75,
+            [SHORT]: { gap: 2.25 },
           }}
         >
           {(showMark || headline) && (
             <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1.75 }}>
-              {showMark && <BrandMark size={40} showName={false} animated {...mark} />}
+              {showMark && <BrandMark size={wide ? 52 : 40} showName={false} animated {...mark} />}
               {headline}
             </Box>
           )}
@@ -73,13 +88,12 @@ export default function AuthLayout({
             initial="hidden"
             animate="visible"
             sx={{
-              ...glass.card,
-              boxShadow:
-                'inset 0 1.5px 1px rgba(255,255,255,1), inset 0 -1px 1px rgba(255,255,255,.55), inset 0 0 24px rgba(255,255,255,.28), 0 30px 60px rgba(30,40,80,.14)',
-              border: '1px solid rgba(255,255,255,.85)',
-              borderRadius: `${radius.card}px`,
-              p: { xs: 2.75, sm: 3.5 },
-              '@media (max-height: 700px)': { py: 3 },
+              ...(wide ? loginGlass : glass.card),
+              position: 'relative',
+              overflow: 'hidden',
+              borderRadius: wide ? '32px' : `${radius.card}px`,
+              p: wide ? { xs: 3.5, sm: 6.5 } : { xs: 2.75, sm: 3.5 },
+              [SHORT]: { p: wide ? { xs: 3, sm: 4.5 } : 3 },
             }}
           >
             {children}
@@ -92,8 +106,8 @@ export default function AuthLayout({
             aria-hidden
             sx={{
               position: 'relative',
-              flex: '1 1 400px',
-              maxWidth: 500,
+              flex: wide ? '1 1 640px' : '1 1 400px',
+              maxWidth: wide ? 880 : 500,
               minWidth: 0,
               display: { xs: 'none', md: 'block' },
             }}

@@ -73,7 +73,7 @@ export default function WeekTimetable({ blocks = [], highlightDay = 0, emptyText
               bottom: 0,
               width: 'calc(100% / 6)',
               borderRadius: '12px',
-              bgcolor: 'rgba(10,132,255,.06)',
+              bgcolor: 'rgba(226,0,26,.06)',
             }}
           />
         )}

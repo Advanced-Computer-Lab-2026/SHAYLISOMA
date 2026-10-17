@@ -7,7 +7,7 @@ export const PIPELINE_STAGES = [
   { label: 'Not started', color: 'rgba(118,118,128,.45)', statuses: ['NOT_STARTED', 'DRAFT'] },
   {
     label: 'In review',
-    color: '#0A84FF',
+    color: '#E2001A',
     statuses: ['READY_FOR_STUDENT_REVIEW', 'CHANGE_REQUEST_PENDING', 'SWAP_REQUEST_OPEN'],
   },
   {

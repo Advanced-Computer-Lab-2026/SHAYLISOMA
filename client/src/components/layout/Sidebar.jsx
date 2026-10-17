@@ -51,7 +51,7 @@ export default function Sidebar({ onNavigate }) {
               gap: 1.25,
               height: 36,
               px: 1.25,
-              borderRadius: '9999px',
+              borderRadius: '10px',
               textDecoration: 'none',
               fontSize: 14,
               fontWeight: active ? 600 : 400,
@@ -59,7 +59,7 @@ export default function Sidebar({ onNavigate }) {
               color: active ? 'accent.700' : 'grey.700',
               transition: 'background-color 150ms, color 150ms',
               '&:hover': {
-                bgcolor: active ? undefined : 'grey.50',
+                bgcolor: active ? undefined : 'rgba(255,255,255,.7)',
                 textDecoration: 'none',
                 color: active ? 'accent.700' : 'grey.900',
               },
@@ -74,8 +74,9 @@ export default function Sidebar({ onNavigate }) {
                 sx={{
                   position: 'absolute',
                   inset: 0,
-                  borderRadius: '9999px',
-                  bgcolor: 'rgba(86,131,218,.11)',
+                  borderRadius: '10px',
+                  bgcolor: 'rgba(255,255,255,.95)',
+                  boxShadow: '0 1px 4px rgba(0,0,0,.06)',
                 }}
               />
             )}

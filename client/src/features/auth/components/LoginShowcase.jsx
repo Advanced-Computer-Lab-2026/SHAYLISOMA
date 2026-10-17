@@ -3,9 +3,11 @@ import Typography from '@mui/material/Typography';
 import { motion, useReducedMotion } from 'motion/react';
 import { useEffect, useRef, useState } from 'react';
 import { ease, wordIn } from '../../../motion';
-import { glass, gradient, subjectFor } from '../../../theme/tokens';
+import { SHORT } from '../../../components/layout/AuthLayout';
+import { gradient, subjectFor } from '../../../theme/tokens';
 
 const DAYS = ['Sat', 'Sun', 'Mon', 'Tue', 'Wed', 'Thu'];
+const SLOTS = ['08:15', '10:00', '11:45', '13:45', '15:30'];
 const STEPS = ['Draft', 'Student review', 'Approval', 'Processed'];
 const COURSES = [
   ['CSEN 501', 'Lecture'],
@@ -22,8 +24,8 @@ const TICK_MS = 2600;
 
 const shuffledCells = () => {
   const cells = [];
-  for (let day = 0; day < 6; day += 1)
-    for (let slot = 0; slot < 5; slot += 1) cells.push([day, slot]);
+  for (let day = 0; day < DAYS.length; day += 1)
+    for (let slot = 0; slot < SLOTS.length; slot += 1) cells.push([day, slot]);
   return cells.sort(() => Math.random() - 0.5);
 };
 
@@ -57,7 +59,8 @@ const asideIn = {
 };
 
 /**
- * Decorative right column on the login page: a week being planned. A step bar advances and one
+ * Decorative right column on the login page: a week being planned (days down the left, times
+ * across the top). A step bar advances and one
  * block moves every 2.6s and on every keystroke (`typed` changes). When `solved` (logging in),
  * every block snaps into order and fills with its subject colour.
  */
@@ -91,13 +94,13 @@ export default function LoginShowcase({ typed = 0, solved = false }) {
       variants={asideIn}
       initial="hidden"
       animate="visible"
-      sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}
+      sx={{ display: 'flex', flexDirection: 'column', gap: 3, [SHORT]: { gap: 2 } }}
     >
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
-        <Typography variant="overline" component="p" sx={{ color: 'text.disabled' }}>
+        <Typography sx={{ fontSize: 12, fontWeight: 500, color: 'grey.500' }}>
           Winter 2026 · Your week
         </Typography>
-        <Typography sx={{ fontSize: 15, color: 'grey.700' }}>
+        <Typography sx={{ fontSize: 20, color: 'grey.700', letterSpacing: '-0.01em' }}>
           Your advisor builds it, you review it, and it&apos;s published once approved.
         </Typography>
       </Box>
@@ -130,20 +133,39 @@ export default function LoginShowcase({ typed = 0, solved = false }) {
 
       <Box
         sx={{
-          ...glass.card,
+          background:
+            'linear-gradient(140deg, rgba(255,255,255,.48), rgba(255,255,255,.10) 55%, rgba(255,255,255,.26))',
+          backdropFilter: 'blur(22px) saturate(240%) brightness(1.06)',
+          WebkitBackdropFilter: 'blur(22px) saturate(240%) brightness(1.06)',
           border: '1px solid rgba(255,255,255,.85)',
-          borderRadius: '24px',
-          p: '16px 16px 18px',
+          boxShadow:
+            'inset 0 1.5px 1px rgba(255,255,255,1), inset 0 -1px 1px rgba(255,255,255,.55), inset 0 0 24px rgba(255,255,255,.28), inset 1px 0 1px rgba(255,255,255,.3), 0 30px 60px rgba(30,40,80,.10)',
+          borderRadius: '32px',
+          p: '28px 28px 30px',
+          display: 'grid',
+          gridTemplateColumns: '48px minmax(0,1fr)',
+          gridTemplateRows: 'auto 1fr',
+          gap: '8px',
         }}
       >
-        <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', mb: 1.25 }}>
+        {/* Times across the top, days down the left */}
+        <span />
+        <Box sx={{ display: 'grid', gridTemplateColumns: `repeat(${SLOTS.length}, 1fr)` }}>
+          {SLOTS.map((time) => (
+            <Typography key={time} variant="mono" sx={{ fontSize: 11, color: 'text.disabled', pl: 0.5 }}>
+              {time}
+            </Typography>
+          ))}
+        </Box>
+        <Box sx={{ display: 'grid', gridTemplateRows: `repeat(${DAYS.length}, 1fr)` }}>
           {DAYS.map((day) => (
             <Box
               key={day}
               component="span"
               sx={{
-                textAlign: 'center',
-                fontSize: 10,
+                display: 'flex',
+                alignItems: 'center',
+                fontSize: 11,
                 fontWeight: 500,
                 letterSpacing: '.08em',
                 textTransform: 'uppercase',
@@ -157,25 +179,25 @@ export default function LoginShowcase({ typed = 0, solved = false }) {
         <Box
           sx={{
             position: 'relative',
-            height: 280,
-            borderRadius: '12px',
-            background:
-              'repeating-linear-gradient(90deg, rgba(0,0,0,.035) 0 1px, transparent 1px calc(100% / 6))',
+            height: 540,
+            [SHORT]: { height: 420 },
+            borderRadius: '16px',
+            background: `repeating-linear-gradient(90deg, rgba(0,0,0,.035) 0 1px, transparent 1px calc(100% / ${SLOTS.length})), repeating-linear-gradient(180deg, rgba(0,0,0,.03) 0 1px, transparent 1px calc(100% / ${DAYS.length}))`,
           }}
         >
           {blocks.map((block, index) => {
-            const day = solved ? index % 6 : block.day;
-            const slot = solved ? Math.floor(index / 6) : block.slot;
+            const day = solved ? index % DAYS.length : block.day;
+            const slot = solved ? Math.floor(index / DAYS.length) : block.slot;
             const tint = subjectFor(block.code);
             return (
               <Box
                 key={`${block.code}-${block.kind}`}
                 sx={{
                   position: 'absolute',
-                  left: `calc(${day} * 100% / 6 + 3px)`,
-                  top: `calc(${slot} * 100% / 5 + 3px)`,
-                  width: 'calc(100% / 6 - 6px)',
-                  height: 'calc(100% / 5 - 6px)',
+                  left: `calc(${slot} * 100% / ${SLOTS.length} + 3px)`,
+                  top: `calc(${day} * 100% / ${DAYS.length} + 3px)`,
+                  width: `calc(100% / ${SLOTS.length} - 6px)`,
+                  height: `calc(100% / ${DAYS.length} - 6px)`,
                   boxSizing: 'border-box',
                   p: '7px 8px',
                   borderRadius: '10px',
@@ -193,11 +215,11 @@ export default function LoginShowcase({ typed = 0, solved = false }) {
               >
                 <Typography
                   variant="mono"
-                  sx={{ fontSize: 10, fontWeight: 600, whiteSpace: 'nowrap' }}
+                  sx={{ fontSize: 14, fontWeight: 600, whiteSpace: 'nowrap', [SHORT]: { fontSize: 12 } }}
                 >
                   {block.code}
                 </Typography>
-                <Box component="span" sx={{ fontSize: 9, opacity: 0.65 }}>
+                <Box component="span" sx={{ fontSize: 12, opacity: 0.65 }}>
                   {block.kind}
                 </Box>
               </Box>

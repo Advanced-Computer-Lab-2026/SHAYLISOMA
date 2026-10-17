@@ -5,9 +5,9 @@ import { duration, ease } from '../../../motion';
 import { gradient, palette } from '../../../theme/tokens';
 
 const pulse = keyframes`
-  0% { box-shadow: 0 0 0 0 rgba(10,132,255,.45); }
-  70% { box-shadow: 0 0 0 12px rgba(10,132,255,0); }
-  100% { box-shadow: 0 0 0 0 rgba(10,132,255,0); }
+  0% { box-shadow: 0 0 0 0 rgba(226,0,26,.45); }
+  70% { box-shadow: 0 0 0 12px rgba(226,0,26,0); }
+  100% { box-shadow: 0 0 0 0 rgba(226,0,26,0); }
 `;
 
 /**

@@ -44,7 +44,7 @@ const rise = (delay) => ({
 });
 
 // Hero: full width, a soft coloured glow in the corner
-function Hero({ eyebrow, title, description, actions, glow = 'rgba(10,132,255,.18)', children }) {
+function Hero({ eyebrow, title, description, actions, glow = 'rgba(226,0,26,.18)', children }) {
   return (
     <HomeCard
       delay={0.05}
@@ -487,7 +487,7 @@ function SemesterSetup({ delay }) {
               background: step.state === 'done' ? gradient.progress : '#FFFFFF',
               border:
                 step.state === 'current'
-                  ? '2px solid #0A84FF'
+                  ? '2px solid #E2001A'
                   : step.state === 'done'
                     ? 'none'
                     : '2px solid rgba(0,0,0,.12)',

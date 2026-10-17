@@ -1,85 +1,81 @@
 import Box from '@mui/material/Box';
 import { keyframes } from '@emotion/react';
-import { dotGrid, gradient } from '../../theme/tokens';
 
-// The beam breathes very slowly (AGENTS.md §7.5: one of the few infinite animations)
-const breathe = keyframes`
-  0%, 100% { opacity: .85; transform: translateX(-50%) scaleX(1); }
-  50% { opacity: 1; transform: translateX(-50%) scaleX(1.08); }
+// Soft white highlights drifting over the neutral page (AGENTS.md §7.5: one of the few
+// infinite animations). They give the frosted glass something to blur.
+const drift1 = keyframes`
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  33% { transform: translate(12vw, 8vh) scale(1.15); }
+  66% { transform: translate(-6vw, 14vh) scale(.9); }
 `;
+const drift2 = keyframes`
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  50% { transform: translate(-14vw, -10vh) scale(1.2); }
+`;
+const drift3 = keyframes`
+  0%, 100% { transform: translate(0, 0) rotate(0); }
+  50% { transform: translate(8vw, -12vh) rotate(40deg); }
+`;
+
+const WHITE = 'radial-gradient(circle, rgba(255,255,255,.95), rgba(255,255,255,0) 70%)';
+
+// [size, position, animation]
+const LIGHTS = {
+  app: [
+    [560, { left: '10%', top: '-12%' }, `${drift1} 26s ease-in-out infinite`],
+    [520, { right: '-6%', top: '22%' }, `${drift2} 30s ease-in-out infinite`],
+    [520, { left: '36%', bottom: '-18%' }, `${drift3} 34s ease-in-out infinite`],
+    [380, { left: '-6%', bottom: '6%' }, `${drift2} 28s ease-in-out infinite reverse`],
+  ],
+  login: [
+    [420, { left: '8%', top: '6%' }, `${drift1} 24s ease-in-out infinite`],
+    [380, { right: '6%', top: '30%' }, `${drift2} 28s ease-in-out infinite`],
+    [360, { left: '42%', bottom: '-6%' }, `${drift3} 32s ease-in-out infinite`],
+  ],
+};
 
 /**
  * Fixed, behind everything (z-index 0). Put page content in a sibling with z-index 1.
- * `variant`: "app" (a calm dot grid with a faint iris/ember haze) or "login" (the aurora beam).
+ * `variant`: "app" or "login" (adds a faint ink shadow behind the form so the glass reads).
  * The file keeps its old name so existing imports still work.
  */
 export default function GlassBackdrop({ variant = 'app' }) {
+  const lights = LIGHTS[variant] ?? LIGHTS.app;
   return (
     <Box
       aria-hidden
       sx={{ position: 'fixed', inset: 0, zIndex: 0, overflow: 'hidden', pointerEvents: 'none' }}
     >
-      {/* Huly's texture: a faint dot grid, fading out from the top */}
-      <Box
-        sx={{
-          position: 'absolute',
-          inset: 0,
-          ...dotGrid,
-          maskImage:
-            variant === 'login'
-              ? 'radial-gradient(60% 70% at 50% 40%, #000 0%, transparent 75%)'
-              : 'radial-gradient(70% 60% at 85% 0%, #000 0%, transparent 70%)',
-          WebkitMaskImage:
-            variant === 'login'
-              ? 'radial-gradient(60% 70% at 50% 40%, #000 0%, transparent 75%)'
-              : 'radial-gradient(70% 60% at 85% 0%, #000 0%, transparent 70%)',
-        }}
-      />
       {variant === 'login' && (
-        <>
-          {/* The aurora: a narrow iris→ember beam with a warm sunburst at its foot */}
-          <Box
-            sx={{
-              position: 'absolute',
-              left: '50%',
-              top: '-10%',
-              width: { xs: 90, md: 140 },
-              height: '78%',
-              background: gradient.aurora,
-              filter: 'blur(28px)',
-              borderRadius: '50%',
-              animation: `${breathe} 9s ease-in-out infinite`,
-              '@media (prefers-reduced-motion: reduce)': { animation: 'none' },
-            }}
-          />
-          <Box
-            sx={{
-              position: 'absolute',
-              left: '50%',
-              top: '-10%',
-              width: 3,
-              height: '74%',
-              transform: 'translateX(-50%)',
-              background:
-                'linear-gradient(180deg, rgba(86,131,218,0), rgba(86,131,218,.9) 35%, rgba(255,137,100,.95) 75%, #FFFFFF)',
-              filter: 'blur(1px)',
-            }}
-          />
-          <Box
-            sx={{
-              position: 'absolute',
-              left: '50%',
-              top: '58%',
-              width: { xs: 360, md: 620 },
-              height: { xs: 220, md: 320 },
-              transform: 'translate(-50%, -50%)',
-              background: gradient.sunburst,
-              opacity: 0.7,
-              filter: 'blur(10px)',
-            }}
-          />
-        </>
+        <Box
+          sx={{
+            position: 'absolute',
+            width: 520,
+            height: 520,
+            left: '30%',
+            top: '20%',
+            borderRadius: '50%',
+            background: 'radial-gradient(circle, rgba(17,17,17,.07), rgba(17,17,17,0) 70%)',
+            animation: `${drift2} 30s ease-in-out infinite`,
+            '@media (prefers-reduced-motion: reduce)': { animation: 'none' },
+          }}
+        />
       )}
+      {lights.map(([size, position, animation], i) => (
+        <Box
+          key={i}
+          sx={{
+            position: 'absolute',
+            width: size,
+            height: size,
+            ...position,
+            borderRadius: '50%',
+            background: WHITE,
+            animation,
+            '@media (prefers-reduced-motion: reduce)': { animation: 'none' },
+          }}
+        />
+      ))}
     </Box>
   );
 }

@@ -1,79 +1,55 @@
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
-import useMediaQuery from '@mui/material/useMediaQuery';
+import GlobalStyles from '@mui/material/GlobalStyles';
+import { useRef } from 'react';
 import { useFetch } from '../../../hooks/useFetch';
-import { displayFamily, palette } from '../../../theme/tokens';
 import { welcomeApi } from '../api';
-import FeatureGrid from '../components/FeatureGrid';
+import CampusTour from '../components/CampusTour';
+import ConnectsBento from '../components/ConnectsBento';
+import FeatureMosaic from '../components/FeatureMosaic';
 import HelpSection from '../components/HelpSection';
+import HeroBeam from '../components/HeroBeam';
 import HowItWorks from '../components/HowItWorks';
-import KeyDates from '../components/KeyDates';
-import WelcomeHero from '../components/WelcomeHero';
-import WelcomeTopBar from '../components/WelcomeTopBar';
+import KeyDatesBand from '../components/KeyDatesBand';
+import LandingFooter from '../components/LandingFooter';
+import LandingHeader from '../components/LandingHeader';
+import LandingHero from '../components/LandingHero';
+import ScrollStatement from '../components/ScrollStatement';
+import StaffBand from '../components/StaffBand';
+import { useLandingFx } from '../useLandingFx';
+import { keyDateTiles } from '../welcomeData';
+import { drift } from '../welcomeMotion';
 
-/** One band of the page: a display heading, a lead and the section's content. */
-function Band({ id, eyebrow, title, lead, tone = 'white', children }) {
-  return (
-    <Box
-      component="section"
-      id={`band-${id}`}
-      sx={{
-        bgcolor: tone === 'white' ? '#FFFFFF' : 'transparent',
-        borderTop: tone === 'white' ? `1px solid ${palette.ink[200]}` : 'none',
-        borderBottom: tone === 'white' ? `1px solid ${palette.ink[200]}` : 'none',
-        py: { xs: 8, md: 12 },
-        scrollMarginTop: 64, // the sticky top bar
-      }}
-    >
-      <Box sx={{ maxWidth: 1200, mx: 'auto', px: { xs: 2.5, md: 4 } }}>
-        <Typography
-          sx={{
-            fontSize: 13,
-            fontWeight: 600,
-            color: 'accent.700',
-            letterSpacing: '0.02em',
-            mb: 1.5,
-          }}
-        >
-          {eyebrow}
-        </Typography>
-        <Typography
-          component="h2"
-          sx={{
-            fontFamily: displayFamily,
-            fontWeight: 600,
-            fontSize: { xs: 34, md: 48 },
-            lineHeight: 1,
-            letterSpacing: '-0.045em',
-            maxWidth: 720,
-            m: 0,
-          }}
-        >
-          {title}
-        </Typography>
-        {lead && (
-          <Typography sx={{ mt: 2, maxWidth: 600, fontSize: 16, color: 'text.secondary' }}>
-            {lead}
-          </Typography>
-        )}
-        <Box sx={{ mt: { xs: 4, md: 6 } }}>{children}</Box>
-      </Box>
-    </Box>
-  );
+// Slow colour glows fixed behind the light sections
+const BLOBS = [
+  [{ left: '-10%', top: '40%' }, 620, 'rgba(226,0,26,.24)', `${drift} 22s ease-in-out infinite`],
+  [{ right: '-8%', top: '10%' }, 700, 'rgba(255,194,14,.28)', `${drift} 28s ease-in-out -8s infinite reverse`],
+  [{ left: '35%', bottom: '-20%' }, 640, 'rgba(17,17,17,.12)', `${drift} 32s ease-in-out -4s infinite`],
+];
+
+/** The next key date for the round date tile, or today when the term is unknown */
+function nextKeyDate(term) {
+  const next = keyDateTiles(term).find((tile) => tile.highlight);
+  const date = next ? new Date(next.value) : new Date();
+  return {
+    day: String(date.getDate()).padStart(2, '0'),
+    month: date.toLocaleDateString('en-GB', { month: 'long' }),
+    label: next ? next.label : 'Today',
+  };
 }
 
 /**
- * The public page at "/" for visitors who aren't logged in: a Huly-style landing page. Hero with
- * the aurora and a preview of the app, then bands for how it works, what you can do, the current
- * term's key dates and help. Every "Log in" goes to /login.
+ * The public page at "/" for visitors who aren't logged in (Claude Design handoff "Advisa
+ * Welcome v7"): a dark hero lit by a WebGL beam that lands on a preview of the app, the term's
+ * key dates, live feature scenes, how it works per student type, a section for staff, help and a
+ * closing call to action. Every "Log in" goes to /login.
  */
 export default function WelcomePage() {
-  const narrow = !useMediaQuery('(min-width:820px)');
-  // The current term's real dates; the key-dates band and the status pill hide if they can't load
+  const rootRef = useRef(null);
+  const frameRef = useRef(null);
+  const pointer = useLandingFx(rootRef);
+  // The current term's real dates; the dates band and the status pill hide if they can't load
   const { data: term } = useFetch(() => welcomeApi.keyDates(), []);
 
-  const jump = (id) =>
-    document.getElementById(`band-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   const advisingOpen = term && new Date() <= new Date(term.advisingDeadline);
   const status = term && {
     open: advisingOpen,
@@ -81,48 +57,49 @@ export default function WelcomePage() {
   };
 
   return (
-    <Box sx={{ position: 'relative', fontSize: 14, lineHeight: 1.5, letterSpacing: '-0.01em' }}>
-      <WelcomeTopBar narrow={narrow} onJump={jump} />
-      <Box component="main">
-        <WelcomeHero status={status} onJump={jump} />
-        <Band
-          id="how"
-          eyebrow="How it works"
-          title="Two paths to a confirmed schedule."
-          lead="Normal students get a ready-made schedule group; advising students build theirs with an advisor. Follow every step from here."
-        >
-          <HowItWorks narrow={narrow} />
-        </Band>
-        <Band
-          id="can"
-          tone="linen"
-          eyebrow="What you can do"
-          title="Everything about your semester, without the paperwork."
-        >
-          <FeatureGrid />
-        </Band>
-        {term && (
-          <Band id="dates" eyebrow="Key dates" title="The term at a glance.">
-            <KeyDates term={term} />
-          </Band>
-        )}
-        <Box id="band-help" sx={{ py: { xs: 8, md: 12 }, scrollMarginTop: 64 }}>
-          <HelpSection />
-        </Box>
-      </Box>
-      <Box
-        component="footer"
-        sx={{
-          borderTop: `1px solid ${palette.ink[200]}`,
-          bgcolor: '#FFFFFF',
-          py: 3,
-          px: 2,
-          textAlign: 'center',
+    <Box
+      ref={rootRef}
+      sx={{ position: 'relative', display: 'flow-root', overflowX: 'clip', fontSize: 14, lineHeight: 1.5, letterSpacing: '-0.01em', bgcolor: '#F6F6F6' }}
+    >
+      <GlobalStyles
+        styles={{
+          '@keyframes landing-ripple': {
+            from: { transform: 'translate(-50%, -50%) scale(0)', opacity: 0.55 },
+            to: { transform: 'translate(-50%, -50%) scale(1)', opacity: 0 },
+          },
         }}
-      >
-        <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-          Advisa · German University in Cairo
-        </Typography>
+      />
+      <Box aria-hidden sx={{ position: 'fixed', inset: 0, zIndex: 0, pointerEvents: 'none', overflow: 'hidden' }}>
+        {BLOBS.map(([position, size, color, animation]) => (
+          <Box
+            key={color}
+            sx={{
+              position: 'absolute',
+              ...position,
+              width: size,
+              height: size,
+              borderRadius: '50%',
+              background: `radial-gradient(circle, ${color}, transparent 65%)`,
+              animation,
+            }}
+          />
+        ))}
+      </Box>
+      <HeroBeam frameRef={frameRef} pointer={pointer} />
+      <LandingHeader />
+      <Box component="main" sx={{ position: 'relative', zIndex: 1 }}>
+        <LandingHero status={status} frameRef={frameRef} />
+        {term && <KeyDatesBand term={term} />}
+        <FeatureMosaic />
+        <ScrollStatement />
+        <ConnectsBento nextDate={nextKeyDate(term)} />
+        <HowItWorks />
+        <CampusTour />
+        <StaffBand />
+        <HelpSection />
+      </Box>
+      <Box sx={{ position: 'relative', zIndex: 1 }}>
+        <LandingFooter />
       </Box>
     </Box>
   );

@@ -45,8 +45,8 @@ export default function DemoAccounts({ onPick }) {
             title={account.email}
             sx={{
               ...glass.pill,
-              height: 28,
-              px: 1.5,
+              height: 34,
+              px: 1.75,
               borderRadius: 999,
               fontSize: 12,
               color: 'text.primary',

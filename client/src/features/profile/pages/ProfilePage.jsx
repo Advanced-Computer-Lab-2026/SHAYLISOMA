@@ -227,7 +227,7 @@ export default function ProfilePage() {
                   right: -120,
                   top: -200,
                   borderRadius: '50%',
-                  background: 'radial-gradient(circle, rgba(10,132,255,.20), transparent 70%)',
+                  background: 'radial-gradient(circle, rgba(226,0,26,.20), transparent 70%)',
                   pointerEvents: 'none',
                 }}
               />
@@ -263,7 +263,7 @@ export default function ProfilePage() {
                     borderRadius: 999,
                     fontSize: 12,
                     fontWeight: 500,
-                    bgcolor: 'rgba(10,132,255,.12)',
+                    bgcolor: 'rgba(226,0,26,.12)',
                     color: 'accent.700',
                   }}
                 >

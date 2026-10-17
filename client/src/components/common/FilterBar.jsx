@@ -224,7 +224,7 @@ function SearchPillInput({ externalValue, clearSignal, placeholder, onDebouncedC
         px: 1.75,
         borderRadius: 999,
         transition: 'box-shadow 200ms',
-        '&:focus-within': { boxShadow: `${glass.pill.boxShadow}, 0 0 0 4px rgba(10,132,255,.15)` },
+        '&:focus-within': { boxShadow: `${glass.pill.boxShadow}, 0 0 0 4px rgba(226,0,26,.15)` },
       }}
     >
       <SearchRounded sx={{ fontSize: 16, color: 'text.disabled' }} />
