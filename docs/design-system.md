@@ -21,6 +21,21 @@ edge, over a neutral page lit by faint GUC red, gold and rose light (`GlassBackd
 
 Depth comes only from **blur and tint**: a tile is a little whiter than the card it sits on.
 
+### Flat but never blank (Adam: "efficient doesn't have to look blank")
+
+Every page must be **satisfying to look at: clean and catchy**. Flat means no 3D, NOT empty.
+Give each page character with:
+
+- **One focal element** per page: a dark ink card (`#111`, white text, gold/red accents), or a
+  red → gold gradient hero strip, or a big bold number. The student Home "Your steps" card is black.
+- **Solid colour accents**: icon tiles in solid GUC red / gold / rose / ink with white icons;
+  coloured left bars or dots on section titles; tinted (`tones.*.bg`) chips and row highlights.
+- **Bold display type** (Sora, `displayFamily`) for numbers and section heroes; strong hierarchy.
+- **Colour-coded data**: session tones in timetables, status tones, progress with `gradient.progress`.
+- **Rhythm**: consistent grid, generous but not empty whitespace, cards of matched heights.
+- **Motion**: `StaggerItem variant="drop"` entrances, number count-ups, bars growing.
+- Avoid: rows of identical white boxes, grey-on-white everything, big empty cards, tiny text.
+
 ### Tokens (`client/src/theme/tokens.js`)
 
 | Token | What | Use |
