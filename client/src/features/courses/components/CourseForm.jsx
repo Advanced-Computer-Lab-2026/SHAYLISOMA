@@ -362,7 +362,7 @@ export default function CourseForm({ course, onCreated, onSaved }) {
             to={course ? `/courses/${course._id}` : '/courses'}
             variant="outlined"
             disabled={isSaving}
-            sx={{ flex: 1, color: "#FFFFFF" }}
+            sx={{ flex: 1, color: '#FFFFFF' }}
           >
             Cancel
           </Button>

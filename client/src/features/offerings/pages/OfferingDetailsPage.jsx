@@ -312,7 +312,13 @@ function OfferingSummary({ offering, termName, saving, onTogglePublish }) {
       <InkPanel>
         <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
           <InkNumber label="Seats taken" value={assigned} suffix={`/ ${capacity}`} />
-          <Button size="small" variant="outlined" sx={{ color: '#FFFFFF' }} onClick={onTogglePublish} disabled={saving}>
+          <Button
+            size="small"
+            variant="outlined"
+            sx={{ color: '#FFFFFF' }}
+            onClick={onTogglePublish}
+            disabled={saving}
+          >
             {offering.isPublished ? 'Unpublish' : 'Publish'}
           </Button>
         </Box>

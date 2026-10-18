@@ -204,7 +204,13 @@ function CurrentTerm({ term, onEdit }) {
       <InkPanel>
         <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <Typography sx={{ fontSize: 13, color: '#A6A6A6' }}>Current term</Typography>
-          <Button size="small" variant="outlined" sx={{ color: '#FFFFFF' }} onClick={onEdit} aria-label={`Edit ${term.name}`}>
+          <Button
+            size="small"
+            variant="outlined"
+            sx={{ color: '#FFFFFF' }}
+            onClick={onEdit}
+            aria-label={`Edit ${term.name}`}
+          >
             Edit
           </Button>
         </Box>

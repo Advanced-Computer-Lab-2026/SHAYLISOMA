@@ -121,56 +121,212 @@ export default function AuthLayout({
           [SHORT]: { pt: '72px', pb: 2 },
         }}
       >
-        <ThemeProvider theme={authTheme}>
+        <Box
+          sx={{
+            display: 'grid',
+            gap: 3,
+            width: '100%',
+            maxWidth: { xs: 420, lg: 1080 },
+            alignItems: 'stretch',
+            gridTemplateColumns: { xs: '1fr', lg: 'minmax(0, 1.15fr) 420px' },
+          }}
+        >
+          <AuthShowcase />
+          <ThemeProvider theme={authTheme}>
+            <Box
+              component={motion.main}
+              variants={cardIn}
+              initial="hidden"
+              animate="visible"
+              sx={{
+                position: 'relative',
+                width: '100%',
+                maxWidth: 420,
+                alignSelf: 'center',
+                boxSizing: 'border-box',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 2.5,
+                p: { xs: '28px 22px', sm: '32px 32px 28px' },
+                [SHORT]: { p: { xs: '24px 20px', sm: '26px 30px 24px' }, gap: 2 },
+                borderRadius: '24px',
+                // Flat liquid glass: a white tint over a blur and a hairline edge. No sheen, rim or
+                // shadow; white enough to keep the form readable over the blocks behind it.
+                background: 'rgba(255,255,255,.74)',
+                backdropFilter: 'blur(24px) saturate(180%)',
+                WebkitBackdropFilter: 'blur(24px) saturate(180%)',
+                border: '1px solid rgba(17,17,17,.07)',
+                boxShadow: 'none',
+              }}
+            >
+              {Icon && (
+                <Box
+                  aria-hidden
+                  sx={{
+                    // A solid ink tile with a white icon (the approved designs' icon tiles)
+                    alignSelf: 'center',
+                    width: 48,
+                    height: 48,
+                    borderRadius: '14px',
+                    display: 'grid',
+                    placeItems: 'center',
+                    color: '#FFFFFF',
+                    background: '#111111',
+                    // Short laptop screens: drop the tile so the longest form still fits
+                    [SHORT]: { display: 'none' },
+                  }}
+                >
+                  <Icon sx={{ fontSize: 22 }} />
+                </Box>
+              )}
+              {children}
+              {below}
+            </Box>
+          </ThemeProvider>
+        </Box>
+      </Box>
+    </Box>
+  );
+}
+
+const WEEK = [
+  ['Sat', ['LECTURE', 'TUTORIAL', null, null]],
+  ['Sun', [null, 'NEXT', 'LAB', null]],
+  ['Mon', ['LECTURE', null, null, 'TUTORIAL']],
+  ['Tue', [null, 'LAB', 'LECTURE', null]],
+];
+const BLOCK = {
+  LECTURE: '#E2001A',
+  TUTORIAL: '#F5A3AD',
+  LAB: '#FFC20E',
+  NEXT: '#FFFFFF',
+};
+
+// The focal black panel beside the form (wide screens): the brand, a bold promise and a small
+// preview of Home (the coloured week and the next step). Decorative, so hidden from readers.
+function AuthShowcase() {
+  return (
+    <Box
+      aria-hidden
+      component={motion.div}
+      variants={cardIn}
+      initial="hidden"
+      animate="visible"
+      sx={{
+        display: { xs: 'none', lg: 'flex' },
+        flexDirection: 'column',
+        gap: 2.5,
+        p: '36px 36px 32px',
+        borderRadius: '28px',
+        bgcolor: '#111111',
+        color: '#FFFFFF',
+        minHeight: 560,
+        boxSizing: 'border-box',
+      }}
+    >
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25 }}>
+        <BrandMark size={30} showName={false} />
+        <Box component="span" sx={{ fontFamily: displayFamily, fontWeight: 600, fontSize: 18 }}>
+          Advisa
+        </Box>
+      </Box>
+      <Box
+        sx={{
+          fontFamily: displayFamily,
+          fontWeight: 600,
+          fontSize: 44,
+          lineHeight: 1.05,
+          letterSpacing: '-0.05em',
+          mt: 'auto',
+        }}
+      >
+        Your semester,{' '}
+        <Box
+          component="span"
+          sx={{
+            background: 'linear-gradient(90deg, #E2001A, #FFB000)',
+            WebkitBackgroundClip: 'text',
+            backgroundClip: 'text',
+            color: 'transparent',
+          }}
+        >
+          planned in one place.
+        </Box>
+      </Box>
+      <Box sx={{ color: '#A6A6A6', fontSize: 15, maxWidth: 420 }}>
+        Schedule, advisor, transcript and every step until registration is confirmed.
+      </Box>
+      <Box
+        sx={{
+          display: 'grid',
+          gridTemplateColumns: 'minmax(0, 1fr) 170px',
+          gap: 1.5,
+          p: 1.5,
+          borderRadius: '20px',
+          bgcolor: 'rgba(255,255,255,.06)',
+          border: '1px solid rgba(255,255,255,.08)',
+        }}
+      >
+        <Box sx={{ display: 'grid', gap: 0.75 }}>
+          {WEEK.map(([day, cells]) => (
+            <Box
+              key={day}
+              sx={{ display: 'grid', gridTemplateColumns: '34px repeat(4, 1fr)', gap: 0.75 }}
+            >
+              <Box sx={{ fontSize: 11.5, color: '#A6A6A6', alignSelf: 'center' }}>{day}</Box>
+              {cells.map((type, i) => (
+                <Box
+                  key={i}
+                  sx={{
+                    height: 26,
+                    borderRadius: '8px',
+                    bgcolor: type ? BLOCK[type] : 'rgba(255,255,255,.07)',
+                    outline: type === 'NEXT' ? '2px solid #FFC20E' : 'none',
+                    outlineOffset: -2,
+                  }}
+                />
+              ))}
+            </Box>
+          ))}
+        </Box>
+        <Box
+          sx={{
+            borderRadius: '14px',
+            p: 1.5,
+            color: '#FFFFFF',
+            background: 'linear-gradient(160deg, #E2001A, #3A0008 90%)',
+            display: 'flex',
+            flexDirection: 'column',
+          }}
+        >
+          <Box sx={{ fontSize: 11, opacity: 0.8 }}>To do · step 2 of 5</Box>
           <Box
-            component={motion.main}
-            variants={cardIn}
-            initial="hidden"
-            animate="visible"
             sx={{
-              position: 'relative',
-              width: '100%',
-              maxWidth: 420,
-              boxSizing: 'border-box',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 2.5,
-              p: { xs: '28px 22px', sm: '32px 32px 28px' },
-              [SHORT]: { p: { xs: '24px 20px', sm: '26px 30px 24px' }, gap: 2 },
-              borderRadius: '24px',
-              // Flat liquid glass: a white tint over a blur and a hairline edge. No sheen, rim or
-              // shadow; white enough to keep the form readable over the blocks behind it.
-              background: 'rgba(255,255,255,.74)',
-              backdropFilter: 'blur(24px) saturate(180%)',
-              WebkitBackdropFilter: 'blur(24px) saturate(180%)',
-              border: '1px solid rgba(17,17,17,.07)',
-              boxShadow: 'none',
+              mt: 'auto',
+              fontFamily: displayFamily,
+              fontWeight: 600,
+              fontSize: 16,
+              lineHeight: 1.2,
             }}
           >
-            {Icon && (
-              <Box
-                aria-hidden
-                sx={{
-                  // A solid ink tile with a white icon (the approved designs' icon tiles)
-                  alignSelf: 'center',
-                  width: 48,
-                  height: 48,
-                  borderRadius: '14px',
-                  display: 'grid',
-                  placeItems: 'center',
-                  color: '#FFFFFF',
-                  background: '#111111',
-                  // Short laptop screens: drop the tile so the longest form still fits
-                  [SHORT]: { display: 'none' },
-                }}
-              >
-                <Icon sx={{ fontSize: 22 }} />
-              </Box>
-            )}
-            {children}
-            {below}
+            Review your schedule
           </Box>
-        </ThemeProvider>
+          <Box
+            sx={{
+              mt: 1,
+              alignSelf: 'flex-start',
+              bgcolor: '#FFFFFF',
+              color: '#111111',
+              fontSize: 11.5,
+              fontWeight: 600,
+              borderRadius: 99,
+              px: 1.25,
+              py: 0.4,
+            }}
+          >
+            Accept
+          </Box>
+        </Box>
       </Box>
     </Box>
   );
