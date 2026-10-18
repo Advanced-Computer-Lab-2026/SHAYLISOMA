@@ -233,7 +233,8 @@ export function HomeFrame({ header, top, main, todo, side, bottom }) {
         display: 'flex',
         flexDirection: 'column',
         gap: GAP,
-        minHeight: { lg: 'max(760px, calc(100vh / var(--ui-zoom, 1) - 88px))' },
+        // One screen at 1440×900; taller screens keep the same proportions (space goes below)
+        height: { lg: 'clamp(760px, calc(100vh / var(--ui-zoom, 1) - 88px), 900px)' },
       }}
     >
       {header}
@@ -243,6 +244,8 @@ export function HomeFrame({ header, top, main, todo, side, bottom }) {
           minHeight: 0,
           display: 'grid',
           gridTemplateColumns: { xs: 'minmax(0, 1fr)', lg: 'minmax(0, 1fr) 380px' },
+          gridTemplateRows: { lg: 'minmax(0, 1fr)' },
+          alignItems: 'stretch',
           gap: GAP,
         }}
       >

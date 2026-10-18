@@ -28,6 +28,7 @@ import { notificationsApi } from '../../notifications/api';
 import { offeringsApi } from '../../offerings/api';
 import { getMySchedulingPreferences } from '../../preferences/api';
 import { profileApi } from '../../profile/api';
+import { registrationApi } from '../../registration/api';
 import { schedulesApi } from '../../schedules/api';
 import { currentCairoDay, scheduleDays, weeklyMeetings } from '../../schedules/scheduleCalendar';
 import { studentsApi } from '../../students/api';
@@ -204,6 +205,10 @@ function StudentHome({ user, term, header }) {
   const schedule = useFetch(() => schedulesApi.mine(), []);
   const unread = useFetch(() => notificationsApi.list({ status: 'unread', limit: 3 }), []);
   const recent = useFetch(() => notificationsApi.list({ limit: 10 }), []);
+  const eligible = useFetch(
+    () => (advising ? Promise.resolve({ data: null }) : registrationApi.eligibleGroups()),
+    [advising],
+  );
   const wallet = useFetch(
     () => (advising ? walletApi.getBalance() : Promise.resolve({ data: null })),
     [advising],
@@ -457,6 +462,7 @@ function StudentHome({ user, term, header }) {
       courses={items.length}
       classes={meetings.length}
       notes={recent.data ?? []}
+      groups={eligible.error ? [] : (eligible.data?.groups ?? [])}
     />
   );
 
@@ -595,7 +601,7 @@ function AdvisorCard({ user, student, status, advisor, preference, notes }) {
 }
 
 /** A normal student's swap window: until when, what a swap is, the button */
-function SwapCard({ term, status, hasSchedule, courses, classes, notes }) {
+function SwapCard({ term, status, hasSchedule, courses, classes, notes, groups }) {
   const deadline = term?.swapDeadline;
   const open = deadline && daysUntil(deadline) >= 0;
   return (
@@ -626,6 +632,17 @@ function SwapCard({ term, status, hasSchedule, courses, classes, notes }) {
           },
         ].filter(Boolean)}
       />
+      {open && status !== 'SWAP_COMPLETED' && (
+        <FillList
+          title="Students in these tutorials can swap with you"
+          items={groups.map((g) => ({
+            key: g._id,
+            title: `${g.major} ${g.semester} · Group ${g.groupNumber} · Tutorial ${g.tutorialNumber}`,
+            meta: `Same ${plural(g.items?.length ?? 0, 'course')} as you`,
+            to: '/eligible-swap-groups',
+          }))}
+        />
+      )}
       <FillList
         title="Recent notifications"
         items={notes.map((note) => ({
