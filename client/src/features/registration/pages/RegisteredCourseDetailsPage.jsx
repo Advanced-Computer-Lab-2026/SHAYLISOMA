@@ -12,7 +12,7 @@ import EmptyState from '../../../components/common/EmptyState';
 import ErrorState from '../../../components/common/ErrorState';
 import { useFetch } from '../../../hooks/useFetch';
 import { labelFor } from '../../../constants/labels';
-import { liquid, sessionTone } from '../../../theme/tokens';
+import { sessionTone } from '../../../theme/tokens';
 import ScheduleNotReady from '../../schedules/components/ScheduleNotReady';
 import { isScheduleNotReady } from '../../schedules/scheduleErrors';
 import StackedRows from '../../schedules/components/StackedRows';
@@ -47,7 +47,7 @@ const columns = [
   },
 ];
 
-// Section heading with a glossy bead of the session colour (lecture red, tutorial rose, lab gold)
+// Section heading with a flat square of the session colour (lecture red, tutorial rose, lab gold)
 function SessionHeading({ type }) {
   const tone = sessionTone(type);
   return (
@@ -59,8 +59,6 @@ function SessionHeading({ type }) {
           height: 14,
           borderRadius: '5px',
           bgcolor: tone.bg,
-          backgroundImage: liquid.gloss,
-          boxShadow: `${liquid.glossInset}, 0 4px 10px -4px ${tone.bg}`,
         }}
       />
       <Typography variant="h5" component="h2">

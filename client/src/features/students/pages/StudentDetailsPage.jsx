@@ -53,23 +53,24 @@ export default function StudentDetailsPage() {
 
   return (
     <PageLayout
-      title="Student details"
+      title={student?.fullName ?? 'Student details'}
       actions={
         !loading &&
         !error && (
           // A fragment: the header's wrapping row lays the buttons out, so they wrap on phones
           <>
+            {/* Links and secondary actions first; the one primary action sits on the right */}
+            <AdvisingRecordLinks student={student} />
+            <AssignScheduleAction student={student} onUpdated={reloadAll} />
             <AccountStatusAction account={student} onUpdated={reload} />
             <AssignAdvisorAction student={student} onUpdated={reload} />
-            <AssignScheduleAction student={student} onUpdated={reloadAll} />
-            <AdvisingRecordLinks student={student} />
           </>
         )
       }
       breadcrumbs={[
         { label: 'Home', to: '/' },
         { label: 'Students', to: '/students' },
-        { label: 'Student details' },
+        { label: student?.fullName ?? 'Student details' },
       ]}
     >
       {loading ? (
@@ -94,21 +95,38 @@ export default function StudentDetailsPage() {
         </Card>
       ) : (
         <Stack spacing={2}>
+          {/* The name is the page title, so the card starts with the ID */}
           <DetailsCard
             title="Student information"
-            columns={2}
+            columns={3}
             items={[
-              { label: 'Full name', value: student?.fullName },
-              { label: 'GUC email', value: student?.email },
               { label: 'Student ID', value: profile?.studentId },
               { label: 'Student type', value: labelFor(profile?.studentType) },
+              { label: 'GUC email', value: student?.email },
               { label: 'Major', value: labelFor(profile?.major) },
               { label: 'Current semester', value: profile?.currentSemester },
               {
                 label: 'Assigned Advisor',
-                value: advisor
-                  ? `${advisor.fullName}${advisor.email ? ` · ${advisor.email}` : ''}`
-                  : '—',
+                value: advisor ? (
+                  <>
+                    {advisor.fullName}
+                    {advisor.email && (
+                      <Typography
+                        component="span"
+                        sx={{
+                          display: 'block',
+                          fontSize: 13,
+                          fontWeight: 400,
+                          color: 'text.secondary',
+                        }}
+                      >
+                        {advisor.email}
+                      </Typography>
+                    )}
+                  </>
+                ) : (
+                  '—'
+                ),
               },
               {
                 label: 'Schedule group',
@@ -134,19 +152,38 @@ export default function StudentDetailsPage() {
               },
             ]}
           />
-          <DetailsCard
-            title="Scheduling workflow (read only)"
-            columns={2}
-            items={[
-              { label: 'Workflow status', value: <StatusChip status={profile?.workflowStatus} /> },
-              { label: 'Blocking step', value: labelFor(profile?.blockingStep) },
-              { label: 'Last workflow update', value: formatDateTime(profile?.workflowUpdatedAt) },
-            ]}
-          />
-          {profile?.advisorHistory?.length > 0 && (
-            // REQ-14: reassignment keeps the history; newest assignment first
-            <AdvisorHistory history={profile.advisorHistory} />
-          )}
+          {/* Workflow and advisor history side by side on desktop */}
+          <Box
+            sx={{
+              display: 'grid',
+              gap: 2,
+              alignItems: 'start',
+              gridTemplateColumns: {
+                xs: '1fr',
+                lg: profile?.advisorHistory?.length > 0 ? '3fr 2fr' : '1fr',
+              },
+            }}
+          >
+            <DetailsCard
+              title="Scheduling workflow (read only)"
+              columns={3}
+              items={[
+                {
+                  label: 'Workflow status',
+                  value: <StatusChip status={profile?.workflowStatus} />,
+                },
+                { label: 'Blocking step', value: labelFor(profile?.blockingStep) },
+                {
+                  label: 'Last workflow update',
+                  value: formatDateTime(profile?.workflowUpdatedAt),
+                },
+              ]}
+            />
+            {profile?.advisorHistory?.length > 0 && (
+              // REQ-14: reassignment keeps the history; newest assignment first
+              <AdvisorHistory history={profile.advisorHistory} />
+            )}
+          </Box>
         </Stack>
       )}
     </PageLayout>
@@ -155,7 +192,7 @@ export default function StudentDetailsPage() {
 
 const HISTORY_PER_PAGE = 10;
 
-// REQ-14: every advisor the student has had, newest first, on a glass rail; the current one glows
+// REQ-14: every advisor the student has had, newest first, on a glass rail; the current one is red
 function AdvisorHistory({ history }) {
   const [page, setPage] = useState(1);
   const entries = [...history].reverse();

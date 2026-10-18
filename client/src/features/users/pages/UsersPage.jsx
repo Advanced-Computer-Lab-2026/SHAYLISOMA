@@ -34,7 +34,9 @@ const columns = [
   {
     field: 'isActive',
     headerName: 'Account status',
-    render: (account) => <StatusChip status={account.isActive ? 'ACTIVE' : 'INACTIVE'} />,
+    render: (account) => (
+      <StatusChip status={account.isActive ? 'ACTIVE' : 'INACTIVE'} size="small" />
+    ),
   },
 ];
 const filtersConfig = [

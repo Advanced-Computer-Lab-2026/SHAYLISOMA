@@ -1,97 +1,109 @@
-import CheckCircleRounded from '@mui/icons-material/CheckCircleRounded';
 import TaskAltRounded from '@mui/icons-material/TaskAltRounded';
-import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Card from '@mui/material/Card';
-import CardContent from '@mui/material/CardContent';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import EmptyState from '../../../../components/common/EmptyState';
 import StatusChip from '../../../../components/common/StatusChip';
 import { labelFor } from '../../../../constants/labels';
-import { Stagger, StaggerItem } from '../../../../motion';
-import { liquid } from '../../../../theme/tokens';
 
 /**
  * REQ-61 on the advising draft (REQ-58): the failed and unattended courses the schedule must
  * include. Each row says whether it's already in the draft, or can't be because no group of
- * the course is published this term.
+ * the course is published this term. Compact, for the side column of the advising page.
  */
 export default function MandatoryCoursesCard({
   courses = [],
   selectedCourseIds,
   readOnly = false,
 }) {
-  const missingLabel = readOnly ? 'Not in the schedule' : 'Not in the draft yet';
+  const includedCount = courses.filter((entry) =>
+    selectedCourseIds.has(String(entry.course?._id)),
+  ).length;
   return (
-    <Card>
-      <CardContent>
-        <Typography variant="h5" component="h2">
+    <Card sx={{ p: 3 }}>
+      <Stack
+        direction="row"
+        sx={{ alignItems: 'center', justifyContent: 'space-between', gap: 1.5 }}
+      >
+        <Typography variant="h6" component="h2">
           Mandatory courses
         </Typography>
-        <Typography sx={{ color: 'text.secondary', mt: 0.5, mb: 2, fontSize: '0.9375rem' }}>
-          Failed and unattended courses not passed since.
-          {readOnly ? '' : ' The draft must include the ones offered this term.'}
-        </Typography>
-        {courses.length === 0 ? (
-          <EmptyState
-            icon={TaskAltRounded}
-            title="Nothing mandatory"
-            description="No failed or unattended courses to include."
-            sx={{ py: 2 }}
-          />
-        ) : (
-          <Stagger sx={{ display: 'grid', gap: 1.25 }}>
-            {courses.map((entry, index) => {
-              const included = selectedCourseIds.has(String(entry.course?._id));
-              return (
-                <StaggerItem
-                  key={String(entry.course?._id)}
-                  index={index}
-                  sx={{
-                    ...liquid.tile,
-                    borderRadius: '16px',
-                    px: 2,
-                    py: 1.5,
-                    display: 'flex',
-                    flexWrap: 'wrap',
-                    alignItems: 'center',
-                    columnGap: 1.5,
-                    rowGap: 0.75,
-                  }}
-                >
-                  <Box sx={{ flex: '1 1 220px', minWidth: 0 }}>
-                    <Typography sx={{ fontSize: '0.9375rem', fontWeight: 600 }}>
-                      {entry.course?.name}
-                    </Typography>
-                    <Typography sx={{ fontSize: '0.8125rem', color: 'text.secondary' }}>
-                      <Typography component="span" variant="mono" sx={{ fontSize: 'inherit' }}>
-                        {entry.course?.code}
-                      </Typography>{' '}
-                      · {labelFor(entry.status)} in {labelFor(entry.period)} {entry.academicYear} ·{' '}
-                      {entry.course?.creditHours ?? '—'} credit hours
-                    </Typography>
-                  </Box>
-                  {included ? (
-                    <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center' }}>
-                      <CheckCircleRounded sx={{ fontSize: 18, color: 'success.main' }} />
-                      <Typography sx={{ fontSize: '0.875rem', fontWeight: 500 }}>
-                        Included
-                      </Typography>
-                    </Stack>
-                  ) : !entry.offered ? (
-                    <Alert severity="warning" sx={{ py: 0 }}>
-                      No published group this term
-                    </Alert>
-                  ) : (
-                    <StatusChip status="PENDING" label={missingLabel} size="small" />
-                  )}
-                </StaggerItem>
-              );
-            })}
-          </Stagger>
+        {courses.length > 0 && (
+          <Typography sx={{ fontSize: '0.8125rem', color: 'text.secondary' }}>
+            <Typography component="span" variant="mono" sx={{ fontSize: 'inherit' }}>
+              {includedCount}/{courses.length}
+            </Typography>{' '}
+            included
+          </Typography>
         )}
-      </CardContent>
+      </Stack>
+      <Typography sx={{ color: 'text.secondary', mt: 0.5, mb: 1, fontSize: '0.8125rem' }}>
+        Failed and unattended courses not passed since.
+        {readOnly ? '' : ' The draft must include the ones offered this term.'}
+      </Typography>
+      {courses.length === 0 ? (
+        <EmptyState
+          icon={TaskAltRounded}
+          title="Nothing mandatory"
+          description="No failed or unattended courses to include."
+          sx={{ py: 1 }}
+        />
+      ) : (
+        <Box component="ul" sx={{ listStyle: 'none', m: 0, p: 0 }}>
+          {courses.map((entry) => {
+            const included = selectedCourseIds.has(String(entry.course?._id));
+            return (
+              <Box
+                component="li"
+                key={String(entry.course?._id)}
+                sx={{
+                  py: 1,
+                  display: 'grid',
+                  gridTemplateColumns: 'minmax(0, 1fr) auto',
+                  columnGap: 1.5,
+                  alignItems: 'center',
+                  '&:not(:last-of-type)': { borderBottom: '1px solid', borderColor: 'divider' },
+                }}
+              >
+                <Box sx={{ minWidth: 0 }}>
+                  <Typography
+                    title={entry.course?.name}
+                    sx={{
+                      fontSize: '0.875rem',
+                      fontWeight: 600,
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    {entry.course?.name}
+                  </Typography>
+                  <Typography sx={{ fontSize: '0.75rem', color: 'text.secondary' }}>
+                    <Typography component="span" variant="mono" sx={{ fontSize: 'inherit' }}>
+                      {entry.course?.code}
+                    </Typography>{' '}
+                    · {labelFor(entry.status)} in {labelFor(entry.period)} {entry.academicYear} ·{' '}
+                    {entry.course?.creditHours ?? '—'} CH
+                  </Typography>
+                </Box>
+                {included ? (
+                  <StatusChip status="APPROVED" label="Included" size="small" />
+                ) : !entry.offered ? (
+                  // Nothing to pick: no group of the course is published this term
+                  <StatusChip status="NOT_STARTED" label="Not offered" size="small" />
+                ) : (
+                  <StatusChip
+                    status="PENDING"
+                    label={readOnly ? 'Not included' : 'Not in draft'}
+                    size="small"
+                  />
+                )}
+              </Box>
+            );
+          })}
+        </Box>
+      )}
     </Card>
   );
 }

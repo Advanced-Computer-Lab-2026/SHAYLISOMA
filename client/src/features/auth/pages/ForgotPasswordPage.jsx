@@ -2,18 +2,18 @@ import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import CircularProgress from '@mui/material/CircularProgress';
 import TextField from '@mui/material/TextField';
-import Typography from '@mui/material/Typography';
+import InputAdornment from '@mui/material/InputAdornment';
 import { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import LockResetRounded from '@mui/icons-material/LockResetRounded';
+import MailRounded from '@mui/icons-material/MailRounded';
 import AuthLayout from '../../../components/layout/AuthLayout';
 import { isGucEmail } from '../../../constants/app';
 import { useDocumentTitle } from '../../../hooks/useDocumentTitle';
 import { useToast } from '../../../hooks/useToast';
 import { FadeIn, useShake } from '../../../motion';
-import { labelAbove } from '../../../theme/fieldProps';
 import { authApi } from '../api';
-import BackToLogin from '../components/BackToLogin';
+import AuthHeading from '../components/AuthHeading';
 
 // REQ-2 (step 1): ask for a one-time code by email
 export default function ForgotPasswordPage() {
@@ -54,23 +54,29 @@ export default function ForgotPasswordPage() {
   };
 
   return (
-    <AuthLayout icon={LockResetRounded}>
+    <AuthLayout
+      icon={LockResetRounded}
+      backTo="/login"
+      backLabel="Back to log in"
+      backState={email.trim() ? { email: email.trim() } : undefined}
+    >
       <FadeIn>
-        <BackToLogin email={email.trim()} />
-        <Typography variant="h4" component="h1">
-          Reset your password
-        </Typography>
-        <Typography sx={{ color: 'text.secondary', mt: 1, mb: 3 }}>
-          Enter your GUC email and we'll send you a 6-digit code.
-        </Typography>
+        <AuthHeading title="Reset your password">
+          Enter your GUC email and we’ll send you a 6‑digit code.
+        </AuthHeading>
       </FadeIn>
 
       <FadeIn delay={0.08}>
-        <Box ref={scope} component="form" onSubmit={handleSubmit} noValidate>
+        <Box
+          ref={scope}
+          component="form"
+          onSubmit={handleSubmit}
+          noValidate
+          sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}
+        >
           <TextField
-            {...labelAbove}
-            label="GUC email"
             type="email"
+            name="email"
             autoComplete="username"
             autoFocus
             fullWidth
@@ -80,9 +86,21 @@ export default function ForgotPasswordPage() {
               if (error) setError('');
             }}
             error={Boolean(error)}
-            helperText={error || ' '}
+            helperText={error}
             disabled={sending}
-            placeholder="name@student.guc.edu.eg"
+            placeholder="GUC email"
+            spellCheck={false}
+            slotProps={{
+              htmlInput: { 'aria-label': 'GUC email' },
+              input: {
+                startAdornment: (
+                  <InputAdornment position="start">
+                    <MailRounded />
+                  </InputAdornment>
+                ),
+              },
+              formHelperText: { sx: { minHeight: 0 } },
+            }}
           />
           <Button
             type="submit"
@@ -91,7 +109,7 @@ export default function ForgotPasswordPage() {
             fullWidth
             disabled={sending}
             startIcon={sending ? <CircularProgress size={18} color="inherit" /> : null}
-            sx={{ mt: 2 }}
+            sx={{ mt: 0.5 }}
           >
             {sending ? 'Sending code…' : 'Send code'}
           </Button>

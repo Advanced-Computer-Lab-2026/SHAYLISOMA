@@ -24,7 +24,8 @@ const chipsIn = {
 };
 
 /**
- * Glass tiles at the foot of the login card: one click fills a seeded account's email + password.
+ * Flat glass tiles at the foot of the login card: one click fills a seeded account's email +
+ * password.
  */
 export default function DemoAccounts({ onPick }) {
   return (
@@ -50,28 +51,27 @@ export default function DemoAccounts({ onPick }) {
             onClick={() => onPick(account.email, DEMO_PASSWORD)}
             title={account.email}
             sx={{
+              // A flat glass tile: whiter than the card, hairline edge; hover whitens it and
+              // tints the edge red (no lift, no shadow)
+              ...liquid.tile,
               height: 36,
               px: 1,
               borderRadius: '10px',
               fontSize: 12,
               fontWeight: 500,
               color: 'text.primary',
-              ...liquid.tile,
-              background:
-                'linear-gradient(160deg, #FFFFFF, rgba(255,255,255,.72) 60%, rgba(255,255,255,.88))',
-              border: '1px solid rgba(255,255,255,.9)',
-              boxShadow:
-                'inset 0 1px 0 #FFFFFF, inset 0 -6px 12px -8px rgba(120,70,40,.14), 0 0 0 1px rgba(17,17,17,.05), 0 2px 6px rgba(120,70,40,.06)',
+              background: 'rgba(255,255,255,.8)',
               whiteSpace: 'nowrap',
               overflow: 'hidden',
               textOverflow: 'ellipsis',
-              transition: 'box-shadow 200ms, transform 200ms',
-              '&:hover': {
-                boxShadow:
-                  'inset 0 1px 0 #FFFFFF, inset 0 -6px 12px -8px rgba(120,70,40,.14), 0 0 0 1px rgba(226,0,26,.16), 0 8px 16px -6px rgba(120,70,40,.18)',
-                transform: 'translateY(-1px)',
+              transition: 'background-color 200ms, border-color 200ms, transform 200ms',
+              '&:hover': { background: '#FFFFFF', borderColor: 'rgba(226,0,26,.28)' },
+              '&:active': { transform: 'scale(.98)' },
+              '&:focus-visible': {
+                outline: '2px solid',
+                outlineColor: 'accent.500',
+                outlineOffset: 2,
               },
-              '&:active': { transform: 'scale(.97)' },
             }}
           >
             {account.label}

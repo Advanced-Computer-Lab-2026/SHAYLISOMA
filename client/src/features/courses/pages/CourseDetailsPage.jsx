@@ -48,7 +48,7 @@ export default function CourseDetailsPage() {
   );
   return (
     <PageLayout
-      title="Course details"
+      title={course?.name ?? 'Course details'}
       actions={
         !loading &&
         !error &&
@@ -76,7 +76,7 @@ export default function CourseDetailsPage() {
       breadcrumbs={[
         { label: 'Home', to: '/' },
         { label: 'Course catalogue', to: '/courses' },
-        { label: 'Course details' },
+        { label: course?.code ?? 'Course details' },
       ]}
     >
       {deleteError && (
@@ -114,20 +114,20 @@ export default function CourseDetailsPage() {
         </Card>
       ) : (
         course && (
+          // The name is the page title; three rows: identity, hours, then planning
           <DetailsCard
-            title={course.name}
-            columns={3}
+            columns={4}
             items={[
               { label: 'Code', value: mono(course.code) },
               { label: 'Type', value: labelFor(course.type) },
               { label: 'Faculty', value: course.faculty },
               { label: 'Majors', value: course.majors.map(labelFor).join(', ') },
-              { label: 'Recommended semester', value: course.recommendedSemester },
-              { label: 'Offering seasons', value: course.offeringSeasons.map(labelFor).join(', ') },
               { label: 'Credit hours', value: mono(course.creditHours) },
               { label: 'Lecture hours', value: mono(course.lectureHours) },
               { label: 'Tutorial hours', value: mono(course.tutorialHours) },
               { label: 'Lab hours', value: mono(course.labHours) },
+              { label: 'Recommended semester', value: course.recommendedSemester },
+              { label: 'Offering seasons', value: course.offeringSeasons.map(labelFor).join(', ') },
               { label: 'Prerequisites', value: mono(course.prerequisites.join(', ') || 'None') },
             ]}
           />

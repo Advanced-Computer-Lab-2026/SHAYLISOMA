@@ -70,7 +70,7 @@ export default function ScheduleTemplatesPage() {
     }
   }
   const actions = (t) => (
-    <Stack direction="row" spacing={1}>
+    <Stack direction="row" spacing={1} sx={{ justifyContent: { sm: 'flex-end' } }}>
       <Button
         variant="outlined"
         size="small"
@@ -188,21 +188,19 @@ export default function ScheduleTemplatesPage() {
           emptyDescription="Create a template, then publish it before assigning students."
           columns={[
             { field: 'term', headerName: 'Academic term', render: (t) => t.term.name },
-            { field: 'major', headerName: 'Major' },
-            { field: 'semester', headerName: 'Semester' },
             {
-              field: 'groupNumber',
-              headerName: 'Group',
-              render: (t) => (
-                <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                  Group {t.groupNumber}
-                </Typography>
-              ),
+              field: 'cohort',
+              headerName: 'Cohort',
+              render: (t) => `${t.major} · Semester ${t.semester}`,
             },
             {
-              field: 'tutorialNumber',
-              headerName: 'Tutorial',
-              render: (t) => t.tutorialNumber ?? 1,
+              field: 'groupNumber',
+              headerName: 'Group and tutorial',
+              render: (t) => (
+                <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                  {tutorialLabel(t)}
+                </Typography>
+              ),
             },
             {
               field: 'remainingSeats',
@@ -216,7 +214,7 @@ export default function ScheduleTemplatesPage() {
                 <StatusChip status={t.isPublished ? 'PUBLISHED' : 'DRAFT'} size="small" />
               ),
             },
-            { field: 'actions', headerName: 'Actions', render: actions },
+            { field: 'actions', headerName: 'Actions', align: 'right', render: actions },
           ]}
         />
       )}

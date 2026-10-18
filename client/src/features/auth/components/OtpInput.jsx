@@ -1,6 +1,6 @@
 import Box from '@mui/material/Box';
 import { useRef } from 'react';
-import { focusRing, palette } from '../../../theme/tokens';
+import { focusRing } from '../../../theme/tokens';
 
 /**
  * 6-box one-time-code input (REQ-2). `value` is an array of single digits ('' = empty box).
@@ -99,16 +99,18 @@ export default function OtpInput({
             fontWeight: 700,
             color: 'text.primary',
             fontVariantNumeric: 'tabular-nums',
-            borderRadius: '10px',
+            // Like the auth card's other fields (authTheme): soft grey, no outline until focus
+            borderRadius: '12px',
             border: '1px solid',
-            borderColor: error ? 'error.main' : digit ? 'accent.200' : 'grey.200',
-            bgcolor: digit ? 'accent.50' : 'background.paper',
+            borderColor: error ? 'error.main' : digit ? 'accent.200' : 'transparent',
+            bgcolor: digit ? 'accent.50' : '#F2F0EF',
             outline: 'none',
             transition: 'border-color 150ms, background-color 150ms, box-shadow 150ms',
-            '&:hover': { borderColor: error ? 'error.main' : 'grey.400' },
+            '&:hover': { borderColor: error ? 'error.main' : 'rgba(17,17,17,.10)' },
             '&:focus': {
-              borderColor: error ? 'error.main' : palette.accent[500],
-              boxShadow: error ? '0 0 0 3px rgba(185,28,28,.2)' : focusRing,
+              bgcolor: '#FFFFFF',
+              borderColor: error ? 'error.main' : 'rgba(226,0,26,.45)',
+              boxShadow: error ? '0 0 0 4px rgba(255,59,48,.14)' : focusRing,
             },
             '&:disabled': { opacity: 0.6 },
           }}

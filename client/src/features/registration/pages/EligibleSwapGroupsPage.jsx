@@ -1,27 +1,25 @@
-import Accordion from '@mui/material/Accordion';
-import Box from '@mui/material/Box';
-import { tutorialLabel } from '../../../utils/scheduleGroup';
-import AccordionSummary from '@mui/material/AccordionSummary';
-import AccordionDetails from '@mui/material/AccordionDetails';
-import ExpandMoreRounded from '@mui/icons-material/ExpandMoreRounded';
 import EventBusyRounded from '@mui/icons-material/EventBusyRounded';
+import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
+import Card from '@mui/material/Card';
+import ListItemButton from '@mui/material/ListItemButton';
 import Pagination from '@mui/material/Pagination';
-import Typography from '@mui/material/Typography';
 import Stack from '@mui/material/Stack';
+import Typography from '@mui/material/Typography';
 import { useState } from 'react';
-import { Link as RouterLink } from 'react-router-dom';
-import PageLayout from '../../../components/layout/PageLayout';
-import LoadingState from '../../../components/common/LoadingState';
-import ErrorState from '../../../components/common/ErrorState';
+import { Link as RouterLink, useSearchParams } from 'react-router-dom';
 import EmptyState from '../../../components/common/EmptyState';
+import ErrorState from '../../../components/common/ErrorState';
+import LoadingState from '../../../components/common/LoadingState';
 import StatusChip from '../../../components/common/StatusChip';
-import WeeklySchedule from '../../schedules/components/WeeklySchedule';
+import PageLayout from '../../../components/layout/PageLayout';
 import { useFetch } from '../../../hooks/useFetch';
-import { Stagger, StaggerItem } from '../../../motion';
-import { liquid, radius } from '../../../theme/tokens';
-import { registrationApi } from '../api';
+import { FadeIn } from '../../../motion';
+import { liquid } from '../../../theme/tokens';
+import { tutorialLabel } from '../../../utils/scheduleGroup';
+import WeeklySchedule from '../../schedules/components/WeeklySchedule';
 import { schedulesApi } from '../../schedules/api';
+import { registrationApi } from '../api';
 
 const PAGE_SIZE = 10;
 
@@ -38,43 +36,42 @@ function byGroup(tutorials, ownGroup) {
 const courseCount = (tutorial) =>
   new Set(tutorial.items.map((item) => item.course?._id ?? item.course?.code)).size;
 
-// An accordion as a liquid-glass card (MUI's Accordion is a Paper, a frosted sheet)
-const glassAccordion = {
-  ...liquid.card,
-  borderRadius: `${radius.card}px !important`,
-  overflow: 'hidden',
-  '&::before': { display: 'none' },
-  '&.Mui-expanded': { m: 0 },
-  '& .MuiAccordionSummary-root': { px: 2.5, minHeight: 72 },
-  '& .MuiAccordionSummary-content': { my: 1.75, alignItems: 'center', gap: 2 },
-  '& .MuiAccordionSummary-root:hover': { bgcolor: 'rgba(255,255,255,.28)' },
-  '& .MuiAccordionSummary-expandIconWrapper': {
-    ...liquid.tile,
-    width: 34,
-    height: 34,
-    borderRadius: '50%',
-    display: 'grid',
-    placeItems: 'center',
-  },
-};
-
 // REQ-34: viewing destinations does not request or perform a swap.
+// One tutorial's week at a time: pick it on the left (kept in the URL as ?tutorial=), see its
+// timetable on the right, so the page stays one screen however many tutorials there are.
 export default function EligibleSwapGroupsPage() {
   const { data, loading, error, reload } = useFetch(() => registrationApi.eligibleGroups());
   // The student's own tutorial, shown above the options (optional: the list works without it)
   const mine = useFetch(() => schedulesApi.mine().catch(() => ({ data: null })));
   const current = mine.data?.schedule?.template;
-  const [page, setPage] = useState(1);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [page, setPage] = useState(null);
   // Long lists page 10 tutorials at a time, in group order, still grouped on each page
   const ordered = data?.groups
     ? byGroup(data.groups, current?.groupNumber).flatMap(([, tutorials]) => tutorials)
     : [];
+  const selectedIndex = Math.max(
+    0,
+    ordered.findIndex((tutorial) => String(tutorial._id) === searchParams.get('tutorial')),
+  );
+  const selected = ordered[selectedIndex];
   const pageCount = Math.ceil(ordered.length / PAGE_SIZE);
-  const shown = ordered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  // Until the student pages, show the page holding the open tutorial
+  const currentPage = page ?? Math.floor(selectedIndex / PAGE_SIZE) + 1;
+  const shown = ordered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+  const open = (tutorial) =>
+    setSearchParams(
+      (params) => {
+        const next = new URLSearchParams(params);
+        next.set('tutorial', String(tutorial._id));
+        return next;
+      },
+      { replace: true },
+    );
   return (
     <PageLayout
       title="Eligible tutorials"
-      subtitle="Tutorials you can swap into, in any group: same academic term and exactly your registered courses. A swap trades your whole tutorial schedule. Your current tutorial is excluded."
+      subtitle="Tutorials you can swap into: same term and exactly your registered courses, in any group. A swap trades your whole tutorial schedule."
       breadcrumbs={[{ label: 'Home', to: '/' }, { label: 'Eligible tutorials' }]}
     >
       {loading ? (
@@ -104,85 +101,117 @@ export default function EligibleSwapGroupsPage() {
           description="No other published, complete tutorial matches your current registration in this term."
         />
       ) : (
-        <Stack spacing={3}>
-          {current && (
-            <Box
-              sx={{
-                ...liquid.tile,
-                alignSelf: 'flex-start',
-                display: 'flex',
-                alignItems: 'center',
-                gap: 1.25,
-                px: 2,
-                py: 1.25,
-                borderRadius: '16px',
-              }}
-            >
-              <Typography sx={{ fontSize: '0.9375rem', color: 'text.secondary' }}>
-                Your tutorial
-              </Typography>
-              <Typography sx={{ fontSize: '1.0625rem', fontWeight: 600 }}>
-                {tutorialLabel(current)}
-              </Typography>
-            </Box>
-          )}
-          {/* Options grouped by group: your own group first, then the others */}
-          {byGroup(shown, current?.groupNumber).map(([groupNumber, tutorials]) => (
-            <Stack key={`${page}-${groupNumber}`} spacing={1.5}>
-              <Stack direction="row" spacing={1.25} sx={{ alignItems: 'center' }}>
-                <Typography variant="h5" component="h2">
-                  Group {groupNumber}
+        <Box
+          sx={{
+            display: 'grid',
+            gap: 2,
+            gridTemplateColumns: { xs: 'minmax(0, 1fr)', lg: '280px minmax(0, 1fr)' },
+            alignItems: 'start',
+          }}
+        >
+          <Card component="section" aria-label="Eligible tutorials" sx={{ p: 2 }}>
+            {current && (
+              <Box sx={{ ...liquid.tile, px: 1.5, py: 1, borderRadius: '14px', mb: 1.5 }}>
+                <Typography sx={{ fontSize: '0.8125rem', color: 'text.secondary' }}>
+                  Your tutorial (not listed)
                 </Typography>
-                {groupNumber === current?.groupNumber && (
-                  <StatusChip status="ACTIVE" label="Your group" size="small" />
-                )}
-              </Stack>
-              <Stagger sx={{ display: 'grid', gap: 1.5 }}>
-                {tutorials.map((group, index) => (
-                  <StaggerItem key={group._id} index={index} variant="drop">
-                    <Accordion
-                      sx={glassAccordion}
-                      slotProps={{ transition: { unmountOnExit: true } }}
-                    >
-                      <AccordionSummary expandIcon={<ExpandMoreRounded />}>
-                        <Box sx={{ minWidth: 0 }}>
-                          <Typography sx={{ fontSize: '1.0625rem', fontWeight: 600 }}>
-                            Tutorial {group.tutorialNumber ?? 1}
-                          </Typography>
-                          <Typography sx={{ fontSize: '0.8125rem', color: 'text.secondary' }}>
-                            {group.major}, semester {group.semester} · {courseCount(group)} courses
-                          </Typography>
-                        </Box>
-                        <Typography
-                          sx={{
-                            ml: 'auto',
-                            fontSize: '0.875rem',
-                            fontWeight: 500,
-                            color: 'accent.700',
-                            display: { xs: 'none', sm: 'block' },
-                          }}
-                        >
-                          View weekly schedule
-                        </Typography>
-                      </AccordionSummary>
-                      <AccordionDetails sx={{ px: { xs: 2, md: 3 }, pb: 3, pt: 0.5 }}>
-                        <WeeklySchedule items={group.items} framed={false} />
-                      </AccordionDetails>
-                    </Accordion>
-                  </StaggerItem>
-                ))}
-              </Stagger>
+                <Typography sx={{ fontSize: '0.9375rem', fontWeight: 600 }}>
+                  {tutorialLabel(current)}
+                </Typography>
+              </Box>
+            )}
+            {/* Options grouped by group: your own group first, then the others */}
+            <Stack spacing={1.5}>
+              {byGroup(shown, current?.groupNumber).map(([groupNumber, tutorials]) => (
+                <Box key={groupNumber}>
+                  <Stack
+                    direction="row"
+                    spacing={1}
+                    sx={{ alignItems: 'center', px: 1, mb: 0.5, minHeight: 26 }}
+                  >
+                    <Typography variant="h6" component="h2" sx={{ fontSize: '0.9375rem' }}>
+                      Group {groupNumber}
+                    </Typography>
+                    {groupNumber === current?.groupNumber && (
+                      <StatusChip status="ACTIVE" label="Your group" size="small" />
+                    )}
+                  </Stack>
+                  <Box
+                    component="ul"
+                    sx={{
+                      listStyle: 'none',
+                      m: 0,
+                      p: 0,
+                      display: 'grid',
+                      gap: 0.5,
+                      gridTemplateColumns: {
+                        xs: 'repeat(2, minmax(0, 1fr))',
+                        sm: 'repeat(3, minmax(0, 1fr))',
+                        lg: 'minmax(0, 1fr)',
+                      },
+                    }}
+                  >
+                    {tutorials.map((tutorial) => {
+                      const isOpen = tutorial === selected;
+                      return (
+                        <li key={tutorial._id}>
+                          <ListItemButton
+                            selected={isOpen}
+                            aria-current={isOpen ? 'true' : undefined}
+                            onClick={() => open(tutorial)}
+                            sx={{
+                              borderRadius: '12px !important',
+                              px: 1.25,
+                              py: 0.75,
+                              display: 'flex',
+                              justifyContent: 'space-between',
+                              gap: 1,
+                            }}
+                          >
+                            <Typography
+                              sx={{ fontSize: '0.9375rem', fontWeight: isOpen ? 600 : 500 }}
+                            >
+                              Tutorial {tutorial.tutorialNumber ?? 1}
+                            </Typography>
+                            <Typography sx={{ fontSize: '0.8125rem', color: 'text.secondary' }}>
+                              {courseCount(tutorial)} courses
+                            </Typography>
+                          </ListItemButton>
+                        </li>
+                      );
+                    })}
+                  </Box>
+                </Box>
+              ))}
             </Stack>
-          ))}
-          {pageCount > 1 && (
-            <Pagination
-              count={pageCount}
-              page={page}
-              onChange={(_event, next) => setPage(next)}
-              sx={{ '& ul': { justifyContent: 'center' } }}
-            />
+            {pageCount > 1 && (
+              <Pagination
+                count={pageCount}
+                page={currentPage}
+                size="small"
+                onChange={(_event, next) => setPage(next)}
+                sx={{ mt: 1.5, '& ul': { justifyContent: 'center' } }}
+              />
+            )}
+          </Card>
+
+          {selected && (
+            <Card component="section" sx={{ p: { xs: 2, md: 2.5 } }}>
+              <Box sx={{ mb: 1.5 }}>
+                <Typography variant="h5" component="h2">
+                  {tutorialLabel(selected)}
+                </Typography>
+                <Typography sx={{ fontSize: '0.875rem', color: 'text.secondary' }}>
+                  {selected.major}, semester {selected.semester} · {courseCount(selected)} courses ·
+                  Cairo time
+                </Typography>
+              </Box>
+              <FadeIn key={selected._id}>
+                <WeeklySchedule items={selected.items} framed={false} />
+              </FadeIn>
+            </Card>
           )}
-        </Stack>
+        </Box>
       )}
     </PageLayout>
   );

@@ -10,21 +10,9 @@ import GlassBackdrop from './GlassBackdrop';
 import Sidebar from './Sidebar';
 import TopBar from './TopBar';
 
-// The rail's liquid glass: the card recipe plus a soft specular streak across its top, like
-// light caught on a curved pane (`::before`; the rim is `::after`)
-const railGlass = {
-  ...liquid.card,
-  '&::before': {
-    content: '""',
-    position: 'absolute',
-    inset: '0 0 auto 0',
-    height: 220,
-    borderRadius: 'inherit',
-    pointerEvents: 'none',
-    background:
-      'linear-gradient(165deg, rgba(255,255,255,.75) 0%, rgba(255,255,255,.18) 38%, rgba(255,255,255,0) 62%)',
-  },
-};
+// The rail: flat liquid glass (the card recipe: a white tint over a blur, hairline edge, no
+// sheen or shadow). The phone drawer adds a little more white because it floats over the page.
+const railGlass = { ...liquid.card, overscrollBehavior: 'contain' };
 
 /**
  * Every logged-in page renders inside this: drifting colour backdrop, the liquid-glass side rail
@@ -77,8 +65,8 @@ export default function AppShell() {
               paper: {
                 sx: {
                   ...railGlass,
-                  // A little more white under the glass: the drawer floats over page content
-                  background: `${liquid.card.background}, rgba(255,255,255,.55)`,
+                  // More white under the glass: the drawer floats over page content
+                  background: 'rgba(255,255,255,.86)',
                   position: 'fixed',
                   width: 260,
                   m: 1.5,

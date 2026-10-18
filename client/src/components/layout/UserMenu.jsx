@@ -24,7 +24,7 @@ export function UserAvatar({ name, size = 30, ring = false }) {
         position: 'absolute',
         inset: 0,
         borderRadius: '50%',
-        background: 'linear-gradient(#F4F5F8, #DFE2E8)',
+        background: '#E8E8EB', // flat: no gradient, so the disc reads 2D
         border: ring ? '3px solid #FFFFFF' : 'none',
         display: 'grid',
         placeItems: 'center',
@@ -103,7 +103,10 @@ export function RailUser({ onNavigate }) {
           alignItems: 'center',
           justifyContent: 'flex-start',
           gap: 1.25,
-          p: '8px 8px 8px 8px',
+          // Same left inset as the rail rows, so the avatar lines up with their icons
+          py: 1,
+          pl: 1.25,
+          pr: 1,
           borderRadius: '14px',
           textAlign: 'left',
           // On My profile the tile is the rail's active bead
@@ -113,11 +116,12 @@ export function RailUser({ onNavigate }) {
             inset: 'auto',
             borderRadius: '14px',
           }),
-          transition: 'background 200ms, box-shadow 200ms, transform 200ms',
-          '&::after': liquid.rim(onProfile ? 1 : 0.8),
+          transition: 'background 200ms, border-color 200ms, transform 200ms',
           '&:hover': {
-            background: 'rgba(255,255,255,.88)',
+            background: 'rgba(255,255,255,.92)',
+            borderColor: 'rgba(17,17,17,.12)',
           },
+          '&:focus-visible': { outline: '2px solid', outlineColor: 'accent.500', outlineOffset: 2 },
           '&:hover .rail-user-arrow': { transform: 'translateX(2px)', color: 'text.primary' },
           '&:active': { transform: 'scale(.98)' },
         }}
@@ -140,7 +144,7 @@ export function RailUser({ onNavigate }) {
           <Typography
             component="span"
             sx={{
-              fontSize: 11,
+              fontSize: 12,
               lineHeight: 1.3,
               color: onProfile ? 'accent.600' : 'text.secondary',
             }}
@@ -170,12 +174,13 @@ export function RailUser({ onNavigate }) {
           fontSize: 14,
           color: 'grey.700',
           transition: 'color 150ms, transform 150ms',
-          // Hover: a red-tinted glass tile, like the rail rows above
+          // Hover: a flat red-tinted glass tile, like the rail rows above
           '&::before': {
             ...navHoverTile,
-            background:
-              'linear-gradient(160deg, rgba(255,235,233,.85), rgba(255,59,48,.08) 60%, rgba(255,255,255,.4))',
+            background: 'rgba(255,59,48,.08)',
+            borderColor: 'rgba(255,59,48,.14)',
           },
+          '&:focus-visible': { outline: '2px solid', outlineColor: 'accent.500', outlineOffset: 2 },
           '&:hover': { color: '#C4140B' },
           '&:hover::before': { opacity: 1 },
           '& > *': { position: 'relative' },

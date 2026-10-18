@@ -35,7 +35,9 @@ const columns = [
   {
     field: 'isActive',
     headerName: 'Account status',
-    render: (advisor) => <StatusChip status={advisor.isActive ? 'ACTIVE' : 'INACTIVE'} />,
+    render: (advisor) => (
+      <StatusChip status={advisor.isActive ? 'ACTIVE' : 'INACTIVE'} size="small" />
+    ),
   },
 ];
 

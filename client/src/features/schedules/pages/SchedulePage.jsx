@@ -32,7 +32,11 @@ export default function SchedulePage() {
   return (
     <PageLayout
       title={id ? 'Student schedule' : 'My schedule'}
-      subtitle="Current weekly schedule, shown in Cairo time."
+      subtitle={
+        id && data?.student
+          ? `${data.student.fullName}'s current weekly schedule, in Cairo time.`
+          : 'Your current weekly schedule, in Cairo time.'
+      }
       actions={
         // REQ-49: only a processed schedule can be printed.
         !id &&
@@ -98,9 +102,13 @@ export default function SchedulePage() {
         />
       ) : (
         <Stack spacing={2}>
+          {/* One short summary row, then the timetable: the whole week fits one screen */}
           <DetailsCard
-            title={data.student.fullName}
-            columns={2}
+            columns={4}
+            // two tiles a row on phones too, so the timetable starts sooner
+            sx={{
+              '& dl': { gridTemplateColumns: { xs: '1fr 1fr', sm: 'repeat(4, minmax(0, 1fr))' } },
+            }}
             items={[
               { label: 'Student ID', value: data.student.studentProfile.studentId },
               { label: 'Academic term', value: data.term.name },

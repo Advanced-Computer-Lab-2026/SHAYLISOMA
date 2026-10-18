@@ -1,3 +1,5 @@
+import ChevronLeftRounded from '@mui/icons-material/ChevronLeftRounded';
+import ChevronRightRounded from '@mui/icons-material/ChevronRightRounded';
 import DownloadRounded from '@mui/icons-material/DownloadRounded';
 import HistoryEduRounded from '@mui/icons-material/HistoryEduRounded';
 import SchoolRounded from '@mui/icons-material/SchoolRounded';
@@ -7,26 +9,18 @@ import VerifiedRounded from '@mui/icons-material/VerifiedRounded';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
-import Card from '@mui/material/Card';
 import CircularProgress from '@mui/material/CircularProgress';
-import FormControl from '@mui/material/FormControl';
-import InputLabel from '@mui/material/InputLabel';
+import IconButton from '@mui/material/IconButton';
 import MenuItem from '@mui/material/MenuItem';
-import Pagination from '@mui/material/Pagination';
-import Select from '@mui/material/Select';
 import Stack from '@mui/material/Stack';
-import Table from '@mui/material/Table';
-import TableBody from '@mui/material/TableBody';
-import TableCell from '@mui/material/TableCell';
-import TableContainer from '@mui/material/TableContainer';
-import TableHead from '@mui/material/TableHead';
-import TableRow from '@mui/material/TableRow';
+import TextField from '@mui/material/TextField';
+import ToggleButton from '@mui/material/ToggleButton';
+import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 import Typography from '@mui/material/Typography';
 import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 
 import DataTable from '../../../components/common/DataTable';
-import DetailsCard from '../../../components/common/DetailsCard';
-import EmptyState from '../../../components/common/EmptyState';
 import ErrorState from '../../../components/common/ErrorState';
 import LoadingState from '../../../components/common/LoadingState';
 import StatCard from '../../../components/common/StatCard';
@@ -35,24 +29,74 @@ import PageLayout from '../../../components/layout/PageLayout';
 import { labelFor } from '../../../constants/labels';
 import { useFetch } from '../../../hooks/useFetch';
 import { Stagger, StaggerItem } from '../../../motion';
+import { pillFieldSx } from '../../../theme/fieldProps';
 import { TONE_BY_STATUS } from '../../../theme/statusTones';
-import { gradient, liquid, tones } from '../../../theme/tokens';
+import { monoFamily, tones } from '../../../theme/tokens';
 import { transcriptApi } from '../api';
 
 const PERIOD_ORDER = ['WINTER', 'SPRING', 'SUMMER', 'FIRST_MAKEUP', 'SECOND_MAKEUP'];
-const RESULTS_PER_PAGE = 10;
 
 const mono = (value) => <Typography variant="mono">{value}</Typography>;
+
+// The five views of one transcript (docs/design-system.md §3.2). `rows` picks the list from the
+// API answer; "By term" uses the results of the term picked in its toolbar instead.
+const VIEWS = [
+  {
+    value: 'term',
+    label: 'By term',
+    description: 'Every course of one term with its grade. Pick another term to compare.',
+  },
+  {
+    value: 'completed',
+    label: 'Completed',
+    description: 'Passed courses and their grades.',
+    rows: (data) => data?.completedCourses,
+    columns: ['academicYear', 'period', 'grade', 'credits'],
+    empty: 'No completed courses yet.',
+  },
+  {
+    value: 'current',
+    label: 'In progress',
+    description: 'Courses in progress this term.',
+    rows: (data) => data?.currentCourses,
+    columns: ['academicYear', 'period', 'credits'],
+    empty: 'No courses in progress.',
+  },
+  {
+    value: 'remaining',
+    label: 'Remaining',
+    description: 'Curriculum courses not passed or in progress yet.',
+    rows: (data) => data?.remainingCourses,
+    columns: ['credits', 'prerequisites', 'seasons', 'semester'],
+    empty: 'No remaining curriculum courses.',
+  },
+  {
+    value: 'mandatory',
+    label: 'Mandatory',
+    description:
+      'Failed and unattended courses not passed since. They are mandatory unless an approved removal applies.',
+    rows: (data) => data?.mandatoryCourseCandidates,
+    columns: ['academicYear', 'period', 'status', 'credits'],
+    empty: 'No failed or unattended courses.',
+    attention: true,
+  },
+];
 
 /**
  * REQ-54 (academic history) + REQ-55 (transcript per attended year) + REQ-56 (PDF) + REQ-61.
  * Shared by the student's own page (no studentId) and the staff page for one advising student.
  * `breadcrumbs` may be a function of the loaded student, so a crumb can show their name.
+ *
+ * One screen: the student and four numbers on top, then one view at a time (By term ·
+ * Completed · In progress · Remaining · Mandatory), each a paged table. The view is kept in the
+ * URL (?tab=) so Back and refresh keep it.
  */
 export default function TranscriptView({ studentId, title, breadcrumbs, intro }) {
   const [academicYear, setAcademicYear] = useState('');
   const [downloading, setDownloading] = useState(false);
   const [downloadError, setDownloadError] = useState('');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const view = VIEWS.find((v) => v.value === searchParams.get('tab')) ?? VIEWS[0];
 
   const { data, loading, error, reload } = useFetch(
     () =>
@@ -63,6 +107,14 @@ export default function TranscriptView({ studentId, title, breadcrumbs, intro })
   const student = data?.student;
   const profile = student?.studentProfile;
   const summary = data?.academicSummary;
+
+  const changeView = (_event, next) => {
+    if (!next) return;
+    const params = new URLSearchParams(searchParams);
+    if (next === VIEWS[0].value) params.delete('tab');
+    else params.set('tab', next);
+    setSearchParams(params, { replace: true });
+  };
 
   const downloadPdf = async () => {
     setDownloading(true);
@@ -86,9 +138,58 @@ export default function TranscriptView({ studentId, title, breadcrumbs, intro })
     }
   };
 
-  const layout = (children, actions) => (
+  // The year narrows the whole transcript and the PDF, so it sits next to the download
+  const actions = data && (
+    <>
+      <TextField
+        select
+        size="small"
+        value={academicYear}
+        onChange={(event) => setAcademicYear(event.target.value)}
+        sx={{ ...pillFieldSx, minWidth: 190 }}
+        slotProps={{
+          select: {
+            displayEmpty: true,
+            inputProps: { 'aria-label': 'Academic year' },
+            renderValue: (value) => value || 'All academic years',
+          },
+        }}
+      >
+        <MenuItem value="">All academic years</MenuItem>
+        {(data.academicYears ?? []).map((year) => (
+          <MenuItem key={year} value={year}>
+            {year}
+          </MenuItem>
+        ))}
+      </TextField>
+      <Button
+        variant="contained"
+        startIcon={
+          downloading ? <CircularProgress size={18} color="inherit" /> : <DownloadRounded />
+        }
+        disabled={downloading}
+        onClick={downloadPdf}
+      >
+        {downloading ? 'Preparing…' : 'Download PDF'}
+      </Button>
+    </>
+  );
+
+  // Who this transcript belongs to, in one line under the title
+  const identity = student && (
+    <>
+      {student.fullName} ·{' '}
+      <Box component="span" sx={{ fontFamily: monoFamily, fontSize: 14 }}>
+        {profile?.studentId ?? '—'}
+      </Box>{' '}
+      · {labelFor(profile?.major)} · Advisor: {profile?.assignedAdvisor?.fullName ?? 'Not assigned'}
+    </>
+  );
+
+  const layout = (children) => (
     <PageLayout
       title={title}
+      subtitle={identity || undefined}
       breadcrumbs={typeof breadcrumbs === 'function' ? breadcrumbs(student) : breadcrumbs}
       actions={actions}
     >
@@ -98,8 +199,7 @@ export default function TranscriptView({ studentId, title, breadcrumbs, intro })
 
   if (loading && !data) {
     return layout(
-      <Stack spacing={2.5}>
-        <LoadingState variant="details" rows={3} />
+      <Stack spacing={2}>
         <LoadingState variant="cards" count={4} />
         <LoadingState variant="table" rows={8} columns={5} />
       </Stack>,
@@ -110,7 +210,7 @@ export default function TranscriptView({ studentId, title, breadcrumbs, intro })
     return layout(<ErrorState error={error} onRetry={reload} />);
   }
 
-  // The academic summary, as glass stat cards
+  // The academic summary: the four numbers that matter
   const stats = [
     {
       icon: SchoolRounded,
@@ -146,35 +246,23 @@ export default function TranscriptView({ studentId, title, breadcrumbs, intro })
     },
   ];
 
+  const results = data?.results ?? [];
+  const countFor = (v) => (v.rows ? (v.rows(data) ?? []).length : null);
+
   return layout(
-    <Stack spacing={2.5}>
+    <Stack spacing={2}>
       {downloadError && (
         <Alert severity="error" onClose={() => setDownloadError('')}>
           {downloadError}
         </Alert>
       )}
-
-      <DetailsCard
-        title={student?.fullName ?? 'Student'}
-        columns={3}
-        items={[
-          { label: 'Student ID', value: mono(profile?.studentId ?? '—') },
-          { label: 'Major', value: labelFor(profile?.major) },
-          { label: 'Advisor', value: profile?.assignedAdvisor?.fullName ?? 'Not assigned' },
-        ]}
-      >
-        {intro && (
-          <Typography variant="body2" sx={{ color: 'text.secondary', mt: 2 }}>
-            {intro}
-          </Typography>
-        )}
-      </DetailsCard>
+      {intro && <Typography sx={{ color: 'text.secondary' }}>{intro}</Typography>}
 
       <Stagger
         sx={{
           display: 'grid',
           gap: 2,
-          gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr', lg: 'repeat(4, minmax(0, 1fr))' },
+          gridTemplateColumns: { xs: '1fr 1fr', lg: 'repeat(4, minmax(0, 1fr))' },
         }}
       >
         {stats.map(({ label, ...stat }, index) => (
@@ -184,189 +272,7 @@ export default function TranscriptView({ studentId, title, breadcrumbs, intro })
         ))}
       </Stagger>
 
-      <Card>
-        <Stack
-          direction={{ xs: 'column', sm: 'row' }}
-          spacing={2}
-          sx={{
-            p: 3,
-            pb: 2.25,
-            alignItems: { xs: 'stretch', sm: 'center' },
-            justifyContent: 'space-between',
-          }}
-        >
-          <Box>
-            <Typography variant="h5" component="h2">
-              Transcript
-            </Typography>
-            <Typography sx={{ color: 'text.secondary', mt: 0.5 }}>
-              {academicYear
-                ? `Winter, Spring, Summer and makeup results for ${academicYear}.`
-                : 'Every attended academic year. Pick one to see only that year.'}
-            </Typography>
-          </Box>
-          <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-            <FormControl size="small" sx={{ minWidth: 190 }}>
-              {/* shrink + displayEmpty: "All academic years" stays visible when nothing is picked */}
-              <InputLabel id="academic-year-label" shrink>
-                Academic year
-              </InputLabel>
-              <Select
-                labelId="academic-year-label"
-                value={academicYear}
-                label="Academic year"
-                notched
-                displayEmpty
-                renderValue={(value) => value || 'All academic years'}
-                onChange={(event) => setAcademicYear(event.target.value)}
-              >
-                <MenuItem value="">All academic years</MenuItem>
-                {(data?.academicYears ?? []).map((year) => (
-                  <MenuItem key={year} value={year}>
-                    {year}
-                  </MenuItem>
-                ))}
-              </Select>
-            </FormControl>
-            <Button
-              variant="contained"
-              startIcon={
-                downloading ? <CircularProgress size={18} color="inherit" /> : <DownloadRounded />
-              }
-              disabled={downloading}
-              onClick={downloadPdf}
-            >
-              {downloading ? 'Preparing…' : 'Download PDF'}
-            </Button>
-          </Stack>
-        </Stack>
-        {/* A new year starts from its first page */}
-        <TranscriptByTerm key={academicYear} results={data?.results ?? []} />
-      </Card>
-
-      <CourseTable
-        title="Completed courses"
-        description="Passed courses and their grades."
-        rows={data?.completedCourses ?? []}
-        empty="No completed courses yet."
-        columns={['academicYear', 'period', 'grade', 'credits']}
-      />
-
-      <CourseTable
-        title="Current courses"
-        description="Courses in progress this term."
-        rows={data?.currentCourses ?? []}
-        empty="No courses in progress."
-        columns={['academicYear', 'period', 'credits']}
-      />
-
-      <CourseTable
-        title="Mandatory-course candidates"
-        description="Failed and unattended courses not passed since. They are mandatory unless an approved removal applies."
-        rows={data?.mandatoryCourseCandidates ?? []}
-        empty="No failed or unattended courses."
-        columns={['academicYear', 'period', 'status', 'credits']}
-        highlighted
-      />
-
-      <CourseTable
-        title="Remaining courses"
-        description="Curriculum courses not passed or in progress yet."
-        rows={data?.remainingCourses ?? []}
-        empty="No remaining curriculum courses."
-        columns={['credits', 'prerequisites', 'seasons', 'semester']}
-      />
-    </Stack>,
-  );
-}
-
-// REQ-55: results grouped by academic year, then Winter → Spring → Summer → makeups.
-// Long histories are split into pages of 10 results; a page that starts mid-term repeats its heading.
-function TranscriptByTerm({ results }) {
-  const [page, setPage] = useState(1);
-  if (!results.length) {
-    return (
-      <Box sx={{ borderTop: '1px solid', borderColor: 'divider' }}>
-        <EmptyState icon={HistoryEduRounded} title="No academic results found" />
-      </Box>
-    );
-  }
-  const ordered = [...results].sort(
-    (a, b) =>
-      String(a.academicYear).localeCompare(String(b.academicYear)) ||
-      PERIOD_ORDER.indexOf(a.period) - PERIOD_ORDER.indexOf(b.period),
-  );
-  const pages = Math.ceil(ordered.length / RESULTS_PER_PAGE);
-  const visible = ordered.slice((page - 1) * RESULTS_PER_PAGE, page * RESULTS_PER_PAGE);
-  const terms = new Map();
-  for (const result of visible) {
-    const key = `${result.academicYear}|${result.period}`;
-    if (!terms.has(key)) terms.set(key, []);
-    terms.get(key).push(result);
-  }
-
-  return (
-    <>
-      <TableContainer sx={{ overflowX: 'auto' }}>
-        <Table>
-          <TableHead>
-            <TableRow>
-              <TableCell>Course</TableCell>
-              <TableCell>Name</TableCell>
-              <TableCell>Grade</TableCell>
-              <TableCell>Status</TableCell>
-              <TableCell align="right">Credits</TableCell>
-            </TableRow>
-          </TableHead>
-          <TableBody>
-            {[...terms.entries()].map(([key, rows]) => {
-              const [year, period] = key.split('|');
-              return [
-                <TableRow key={key}>
-                  <TableCell
-                    colSpan={5}
-                    sx={{ py: 1.25, background: liquid.tile.background, fontWeight: 600 }}
-                  >
-                    <Box
-                      component="span"
-                      sx={{ display: 'inline-flex', alignItems: 'center', gap: 1 }}
-                    >
-                      <Box
-                        component="span"
-                        aria-hidden
-                        sx={{
-                          width: 7,
-                          height: 7,
-                          borderRadius: '50%',
-                          background: gradient.progress,
-                        }}
-                      />
-                      {labelFor(period)} {year}
-                    </Box>
-                  </TableCell>
-                </TableRow>,
-                ...rows.map((result) => (
-                  <TableRow key={result._id}>
-                    <TableCell sx={{ whiteSpace: 'nowrap' }}>
-                      {mono(result.course?.code ?? '—')}
-                    </TableCell>
-                    <TableCell sx={{ fontWeight: 500 }}>{result.course?.name ?? '—'}</TableCell>
-                    <TableCell sx={{ fontWeight: 600 }}>{result.grade ?? '—'}</TableCell>
-                    <TableCell>
-                      <StatusChip status={result.status} size="small" />
-                    </TableCell>
-                    <TableCell align="right" sx={{ fontVariantNumeric: 'tabular-nums' }}>
-                      {result.creditHours ?? result.course?.creditHours ?? '—'}
-                    </TableCell>
-                  </TableRow>
-                )),
-              ];
-            })}
-          </TableBody>
-        </Table>
-      </TableContainer>
-      {pages > 1 && (
-        // The same glass pager as DataTable
+      <Box component="section" aria-label="Transcript">
         <Box
           sx={{
             display: 'flex',
@@ -374,34 +280,156 @@ function TranscriptByTerm({ results }) {
             alignItems: 'center',
             justifyContent: 'space-between',
             gap: 1.5,
-            px: 2.5,
-            py: 1.75,
-            borderTop: '1px solid',
-            borderColor: 'divider',
+            mb: 1.5,
           }}
         >
+          <Box sx={{ maxWidth: '100%', overflowX: 'auto' }}>
+            <ToggleButtonGroup
+              exclusive
+              size="small"
+              value={view.value}
+              onChange={changeView}
+              aria-label="Transcript view"
+            >
+              {VIEWS.map((v) => {
+                const count = countFor(v);
+                return (
+                  <ToggleButton key={v.value} value={v.value} sx={{ gap: 0.75 }}>
+                    {v.attention && count > 0 && (
+                      <Box
+                        component="span"
+                        aria-hidden
+                        sx={{
+                          width: 7,
+                          height: 7,
+                          borderRadius: '50%',
+                          bgcolor: tones.orange.solid,
+                        }}
+                      />
+                    )}
+                    {v.label}
+                    {count !== null && (
+                      <Box
+                        component="span"
+                        sx={{
+                          color: 'text.secondary',
+                          fontWeight: 500,
+                          fontVariantNumeric: 'tabular-nums',
+                        }}
+                      >
+                        {count}
+                      </Box>
+                    )}
+                  </ToggleButton>
+                );
+              })}
+            </ToggleButtonGroup>
+          </Box>
           <Typography
             sx={{
-              fontSize: '0.875rem',
               color: 'text.secondary',
-              fontVariantNumeric: 'tabular-nums',
+              fontSize: 13,
+              flex: '1 1 260px',
+              textAlign: { md: 'right' },
             }}
           >
-            Showing {(page - 1) * RESULTS_PER_PAGE + 1}–
-            {Math.min(page * RESULTS_PER_PAGE, ordered.length)} of {ordered.length} results
+            {view.description}
           </Typography>
-          <Pagination
-            count={pages}
-            page={page}
-            onChange={(_event, next) => setPage(next)}
-            siblingCount={1}
-            aria-label="Transcript pages"
-          />
         </Box>
-      )}
-    </>
+
+        {view.value === 'term' ? (
+          // A new year starts from its latest term
+          <TermView key={academicYear} results={results} />
+        ) : (
+          <CourseTable key={view.value} view={view} rows={view.rows(data) ?? []} />
+        )}
+      </Box>
+    </Stack>,
   );
 }
+
+const termKey = (result) => `${result.academicYear}|${result.period}`;
+const termLabel = (key) => {
+  const [year, period] = key.split('|');
+  return `${labelFor(period)} ${year}`;
+};
+
+// REQ-55: results one term at a time, Winter → Spring → Summer → makeups, latest term first
+function TermView({ results }) {
+  const terms = [...new Set(results.map(termKey))].sort((a, b) => {
+    const [yearA, periodA] = a.split('|');
+    const [yearB, periodB] = b.split('|');
+    return (
+      yearA.localeCompare(yearB) || PERIOD_ORDER.indexOf(periodA) - PERIOD_ORDER.indexOf(periodB)
+    );
+  });
+  const [picked, setPicked] = useState(null);
+  const term = terms.includes(picked) ? picked : terms.at(-1);
+  const index = terms.indexOf(term);
+  const rows = results.filter((result) => termKey(result) === term);
+  const credits = rows.reduce(
+    (sum, result) => sum + (Number(result.creditHours ?? result.course?.creditHours) || 0),
+    0,
+  );
+
+  if (!terms.length) {
+    return (
+      <DataTable
+        columns={TERM_COLUMNS}
+        rows={[]}
+        emptyIcon={HistoryEduRounded}
+        emptyTitle="No academic results found"
+      />
+    );
+  }
+
+  return (
+    <Stack spacing={1.5}>
+      <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1 }}>
+        <IconButton
+          size="small"
+          aria-label="Previous term"
+          disabled={index <= 0}
+          onClick={() => setPicked(terms[index - 1])}
+        >
+          <ChevronLeftRounded />
+        </IconButton>
+        <TextField
+          select
+          size="small"
+          value={term}
+          onChange={(event) => setPicked(event.target.value)}
+          sx={{ ...pillFieldSx, minWidth: 210 }}
+          slotProps={{ select: { inputProps: { 'aria-label': 'Term' } } }}
+        >
+          {terms.map((key) => (
+            <MenuItem key={key} value={key}>
+              {termLabel(key)}
+            </MenuItem>
+          ))}
+        </TextField>
+        <IconButton
+          size="small"
+          aria-label="Next term"
+          disabled={index >= terms.length - 1}
+          onClick={() => setPicked(terms[index + 1])}
+        >
+          <ChevronRightRounded />
+        </IconButton>
+        <Typography
+          sx={{ color: 'text.secondary', fontSize: 13, ml: 1, fontVariantNumeric: 'tabular-nums' }}
+        >
+          {rows.length} {rows.length === 1 ? 'course' : 'courses'} · {credits} credit hours · term{' '}
+          {index + 1} of {terms.length}
+        </Typography>
+      </Box>
+      <DataTable key={term} columns={TERM_COLUMNS} rows={rows} getRowId={rowId} />
+    </Stack>
+  );
+}
+
+const rowId = (row) =>
+  row._id ?? `${(row.course ?? row).code}-${row.academicYear ?? ''}-${row.period ?? ''}`;
 
 const COLUMN = {
   academicYear: ['Academic year', (row) => mono(row.academicYear ?? '—')],
@@ -429,77 +457,44 @@ const COLUMN = {
 };
 const NUMERIC = ['credits', 'semester'];
 
-// A heading over a glass DataTable (10 rows a page). `highlighted` rings the table in amber.
-function CourseTable({ title, description, rows, empty, columns, highlighted = false }) {
-  const tableColumns = [
-    {
-      field: 'code',
-      headerName: 'Course',
-      render: (row) => mono((row.course ?? row).code ?? '—'),
-    },
-    {
-      field: 'name',
-      headerName: 'Name',
-      wrap: true,
-      minWidth: 200,
-      render: (row) => (
-        <Box component="span" sx={{ fontWeight: 500 }}>
-          {(row.course ?? row).name ?? '—'}
-        </Box>
-      ),
-    },
-    ...columns.map((column) => ({
-      field: column,
-      headerName: COLUMN[column][0],
-      numeric: NUMERIC.includes(column),
-      align: NUMERIC.includes(column) ? 'right' : undefined,
-      render: (row) => COLUMN[column][1](row, row.course ?? row),
-    })),
-  ];
-  return (
-    <Box
-      component="section"
-      sx={
-        highlighted
-          ? {
-              '& .MuiCard-root': {
-                boxShadow: `${liquid.card.boxShadow}, 0 0 0 1.5px ${tones.orange.glow}, 0 20px 44px -26px ${tones.orange.glow}`,
-              },
-            }
-          : undefined
-      }
-    >
-      <Box sx={{ px: 0.5, mb: 1.5 }}>
-        <Typography
-          variant="h5"
-          component="h2"
-          sx={{ display: 'flex', alignItems: 'center', gap: 1 }}
-        >
-          {highlighted && (
-            <Box
-              component="span"
-              aria-hidden
-              sx={{
-                width: 9,
-                height: 9,
-                borderRadius: '50%',
-                bgcolor: tones.orange.solid,
-                boxShadow: `0 0 0 3px rgba(255,255,255,.7), 0 0 10px ${tones.orange.glow}`,
-              }}
-            />
-          )}
-          {title}
-        </Typography>
-        <Typography sx={{ color: 'text.secondary', mt: 0.5 }}>{description}</Typography>
+// Course code, then its name, then the view's own columns
+const columnsFor = (names) => [
+  {
+    field: 'code',
+    headerName: 'Course',
+    width: 130,
+    render: (row) => mono((row.course ?? row).code ?? '—'),
+  },
+  {
+    field: 'name',
+    headerName: 'Name',
+    wrap: true,
+    minWidth: 200,
+    render: (row) => (
+      <Box component="span" sx={{ fontWeight: 500 }}>
+        {(row.course ?? row).name ?? '—'}
       </Box>
-      <DataTable
-        columns={tableColumns}
-        rows={rows}
-        getRowId={(row) =>
-          row._id ?? `${(row.course ?? row).code}-${row.academicYear ?? ''}-${row.period ?? ''}`
-        }
-        emptyTitle={empty}
-      />
-    </Box>
+    ),
+  },
+  ...names.map((name) => ({
+    field: name,
+    headerName: COLUMN[name][0],
+    numeric: NUMERIC.includes(name),
+    align: NUMERIC.includes(name) ? 'right' : undefined,
+    render: (row) => COLUMN[name][1](row, row.course ?? row),
+  })),
+];
+const TERM_COLUMNS = columnsFor(['grade', 'status', 'credits']);
+
+// One view's courses as a glass DataTable (10 rows a page)
+function CourseTable({ view, rows }) {
+  return (
+    <DataTable
+      columns={columnsFor(view.columns)}
+      rows={rows}
+      getRowId={rowId}
+      emptyIcon={HistoryEduRounded}
+      emptyTitle={view.empty}
+    />
   );
 }

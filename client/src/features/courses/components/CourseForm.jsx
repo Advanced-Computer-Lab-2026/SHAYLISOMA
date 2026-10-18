@@ -53,7 +53,7 @@ function FormSection({ index, title, columns = 2, children }) {
     <StaggerItem
       index={index}
       component="fieldset"
-      sx={{ ...liquid.tile, m: 0, minWidth: 0, borderRadius: '18px', p: { xs: 2, md: 2.5 } }}
+      sx={{ ...liquid.tile, m: 0, minWidth: 0, borderRadius: '16px', p: { xs: 2, md: 2.5 } }}
     >
       <Typography
         component="legend"

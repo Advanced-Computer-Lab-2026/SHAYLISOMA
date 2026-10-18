@@ -19,11 +19,11 @@ export default function UserDetailsPage() {
   const { data: account, loading, error, reload } = useFetch(() => usersApi.getById(id), [id]);
   return (
     <PageLayout
-      title="User account"
+      title={account?.fullName ?? 'User account'}
       breadcrumbs={[
         { label: 'Home', to: '/' },
         { label: 'Users', to: '/users' },
-        { label: 'User account' },
+        { label: account?.fullName ?? 'User account' },
       ]}
       actions={!loading && !error && <AccountStatusAction account={account} onUpdated={reload} />}
     >
@@ -48,9 +48,9 @@ export default function UserDetailsPage() {
       ) : account ? (
         <DetailsCard
           title="Account information"
-          columns={2}
+          columns={3}
           items={[
-            { label: 'Full name', value: account.fullName },
+            // The full name is the page title, so it isn't repeated here
             {
               label: 'GUC email',
               value: <Typography variant="mono">{account.email}</Typography>,

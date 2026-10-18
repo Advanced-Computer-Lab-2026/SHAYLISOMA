@@ -6,19 +6,14 @@ export const schedulesApi = {
   students: (query) =>
     http.get('/schedules/students', {
       params: Object.fromEntries(
-        Object.entries(query).filter(
-          ([, v]) => v !== '' && v !== undefined,
-        ),
+        Object.entries(query).filter(([, v]) => v !== '' && v !== undefined),
       ),
     }),
   assign: (input) => http.post('/schedules/assign', input),
 
-  advising: (id) =>
-    http.get(`/advising-schedules/${id}`),
+  advising: (id) => http.get(`/advising-schedules/${id}`),
 
-  advisingOptions: (id) =>
-    http.get(`/advising-schedules/${id}/options`),
+  advisingOptions: (id) => http.get(`/advising-schedules/${id}/options`),
 
-  saveAdvising: (id, input) =>
-    http.put(`/advising-schedules/${id}`, input),
+  saveAdvising: (id, input) => http.put(`/advising-schedules/${id}`, input),
 };

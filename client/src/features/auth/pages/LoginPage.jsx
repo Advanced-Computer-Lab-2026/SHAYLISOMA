@@ -12,13 +12,13 @@ import Typography from '@mui/material/Typography';
 import { AnimatePresence, motion } from 'motion/react';
 import { useRef, useState } from 'react';
 import { Navigate, Link as RouterLink, useLocation, useNavigate } from 'react-router-dom';
-import AuthLayout, { SHORT } from '../../../components/layout/AuthLayout';
+import AuthLayout from '../../../components/layout/AuthLayout';
 import { isGucEmail } from '../../../constants/app';
 import { useAuth } from '../../../hooks/useAuth';
 import { useDocumentTitle } from '../../../hooks/useDocumentTitle';
 import { useToast } from '../../../hooks/useToast';
 import { duration, ease, useShake } from '../../../motion';
-import { displayFamily } from '../../../theme/tokens';
+import AuthHeading from '../components/AuthHeading';
 import DemoAccounts from '../components/DemoAccounts';
 import PasswordField from '../components/PasswordField';
 
@@ -101,6 +101,7 @@ export default function LoginPage() {
     <AuthLayout
       icon={LoginRounded}
       backTo="/"
+      backAriaLabel="Back to the Advisa home page"
       exiting={exiting}
       // The logo reacts: a cell lights per keystroke, it turns while logging in and fills on success
       mark={{
@@ -127,23 +128,10 @@ export default function LoginPage() {
         noValidate
         sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}
       >
-        <Box sx={{ textAlign: 'center', mb: 0.75 }}>
-          <Typography
-            component="h1"
-            sx={{
-              fontFamily: displayFamily,
-              fontSize: 24,
-              fontWeight: 600,
-              letterSpacing: '-0.035em',
-              lineHeight: 1.2,
-              [SHORT]: { fontSize: 22 },
-            }}
-          >
-            Log in with your GUC email
-          </Typography>
-          <Typography sx={{ color: 'text.secondary', mt: 0.75, maxWidth: 300, mx: 'auto' }}>
+        <Box sx={{ mb: 0.75 }}>
+          <AuthHeading title="Log in with your GUC email">
             Your schedule, your advisor and every step until the semester is confirmed.
-          </Typography>
+          </AuthHeading>
         </Box>
 
         <TextField
@@ -158,6 +146,7 @@ export default function LoginPage() {
           helperText={fieldErrors.email}
           disabled={busy}
           placeholder="GUC email"
+          spellCheck={false}
           slotProps={{
             htmlInput: { 'aria-label': 'GUC email' },
             input: {
@@ -231,15 +220,9 @@ export default function LoginPage() {
           fullWidth
           color={phase === 'success' ? 'success' : 'primary'}
           aria-busy={phase === 'submitting'}
-          // The theme's liquid ink bead (12px corners from authTheme); on success it becomes the
-          // glossy green bead (color="success")
-          sx={{
-            mt: 0.5,
-            minHeight: 46,
-            fontSize: 15,
-            fontWeight: 500,
-            pointerEvents: busy ? 'none' : 'auto',
-          }}
+          // The theme's contained button (12px corners from authTheme, 50px large size); on
+          // success it turns green (color="success")
+          sx={{ mt: 0.5, pointerEvents: busy ? 'none' : 'auto' }}
         >
           <AnimatePresence mode="wait" initial={false}>
             <Box

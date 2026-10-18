@@ -42,6 +42,17 @@ export function slotOptionLabel(slot) {
   )}`;
 }
 
+/** 'Group 1 · Sat 08:15, Sun 08:15': the chosen group, short enough for a table cell */
+export function slotCompactLabel(slot) {
+  const meetings = slot.meetings ?? [];
+  const when = meetings.length
+    ? meetings
+        .map((meeting) => `${labelFor(meeting.day).slice(0, 3)} ${meeting.startTime}`)
+        .join(', ')
+    : 'Time pending';
+  return `Group ${slot.groupNumber ?? ''} · ${when}`;
+}
+
 /** 'CSEN 601 Lecture 1' for the list of chosen groups */
 export function slotShortLabel(slot) {
   return `${slot.course?.code ?? 'Course'} ${labelFor(slot.type)} ${slot.groupNumber ?? ''}`;

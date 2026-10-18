@@ -1,34 +1,28 @@
 // REQ-58
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import EventNoteRounded from '@mui/icons-material/EventNoteRounded';
 import {
   Alert,
   Box,
   Button,
   Card,
-  CardContent,
   CircularProgress,
-  Divider,
-  FormControl,
-  InputLabel,
-  MenuItem,
   Pagination,
-  Select,
   Stack,
+  ToggleButton,
+  ToggleButtonGroup,
   Typography,
 } from '@mui/material';
-import { useParams } from 'react-router-dom';
+import { useParams, useSearchParams } from 'react-router-dom';
 
 import { schedulesApi } from '../api.js';
 
 import WeeklySchedule from '../components/WeeklySchedule.jsx';
+import CourseGroupsTable from '../components/advising/CourseGroupsTable.jsx';
 import MandatoryCoursesCard from '../components/advising/MandatoryCoursesCard.jsx';
-import {
-  componentOrder,
-  isFull,
-  slotOptionLabel,
-  slotShortLabel,
-} from '../components/advising/slotOptions.js';
+import PreferencesSummaryCard from '../components/advising/PreferencesSummaryCard.jsx';
 import DetailsCard from '../../../components/common/DetailsCard.jsx';
+import EmptyState from '../../../components/common/EmptyState.jsx';
 import ErrorState from '../../../components/common/ErrorState.jsx';
 import LoadingState from '../../../components/common/LoadingState.jsx';
 import StatusChip from '../../../components/common/StatusChip.jsx';
@@ -36,58 +30,19 @@ import PageLayout from '../../../components/layout/PageLayout.jsx';
 import { ROLES } from '../../../constants/enums.js';
 import { labelFor } from '../../../constants/labels.js';
 import { useAuth } from '../../../hooks/useAuth.js';
-import { Stagger, StaggerItem } from '../../../motion/index.js';
-import { liquid, monoFamily, sessionTone } from '../../../theme/tokens.js';
+import { gradient, liquid, tones } from '../../../theme/tokens.js';
 import { useToast } from '../../../hooks/useToast.js';
 import { formatDateTime } from '../../../utils/format.js';
-import { preferenceLabel } from '../../preferences/preferenceLabels.js';
-
-function sortPreferences(items = []) {
-  return [...items].sort((a, b) => a.priority - b.priority);
-}
 
 const COURSES_PER_PAGE = 10;
 
-// A glass pill inside a card (preferences, chosen groups)
-const pill = {
-  ...liquid.tile,
-  display: 'inline-flex',
-  alignItems: 'center',
-  gap: 1,
-  pl: 0.75,
-  pr: 1.5,
-  py: 0.625,
-  borderRadius: 999,
-  fontSize: '0.875rem',
+// A smaller second line under a summary value (the student ID, the term)
+const secondaryLine = {
+  display: 'block',
+  fontSize: '0.8125rem !important',
   fontWeight: 500,
+  color: 'text.secondary',
 };
-
-// A small glossy bead: the preference's priority, or a group's session colour
-function Bead({ children, type }) {
-  const tone = type ? sessionTone(type) : null;
-  return (
-    <Box
-      component="span"
-      sx={{
-        minWidth: 24,
-        height: 24,
-        px: 0.75,
-        borderRadius: 999,
-        display: 'inline-grid',
-        placeItems: 'center',
-        fontFamily: monoFamily,
-        fontSize: '0.75rem',
-        fontWeight: 600,
-        color: tone ? tone.fg : 'common.white',
-        bgcolor: tone ? tone.bg : 'grey.900',
-        backgroundImage: liquid.gloss,
-        boxShadow: liquid.glossInset,
-      }}
-    >
-      {children}
-    </Box>
-  );
-}
 
 function getSlotScheduleItem(slot) {
   return {
@@ -100,6 +55,8 @@ export default function AdvisingSchedulePage() {
   const { id } = useParams();
   const toast = useToast();
   const { user } = useAuth();
+  // ?tab=preview shows the week; the course table is the default
+  const [searchParams, setSearchParams] = useSearchParams();
 
   const [data, setData] = useState(null);
   const [options, setOptions] = useState([]);
@@ -235,18 +192,6 @@ export default function AdvisingSchedulePage() {
     currentCoursePage * COURSES_PER_PAGE,
   );
 
-  function getSlotsForComponent(slots, type) {
-    return slots
-      .filter((slot) => slot.type === type)
-      .sort((a, b) => Number(a.groupNumber ?? 0) - Number(b.groupNumber ?? 0));
-  }
-
-  function getComponentTypes(slots) {
-    return [...new Set(slots.map((slot) => slot.type).filter(Boolean))].sort(
-      (a, b) => componentOrder(a) - componentOrder(b),
-    );
-  }
-
   function handleComponentSlotChange(courseId, componentType, slotId) {
     setSelectedSlotIds((current) => {
       const withoutComponent = current.filter((selectedId) => {
@@ -321,6 +266,21 @@ export default function AdvisingSchedulePage() {
     );
   }
 
+  const tab = searchParams.get('tab') === 'preview' ? 'preview' : 'groups';
+  const overAllowance = allowance !== null && totalCreditHours > allowance;
+  const setTab = (_event, next) => {
+    if (!next) return;
+    setSearchParams(
+      (current) => {
+        const params = new URLSearchParams(current);
+        if (next === 'groups') params.delete('tab');
+        else params.set('tab', next);
+        return params;
+      },
+      { replace: true },
+    );
+  };
+
   return (
     <PageLayout
       title="Advising schedule"
@@ -330,16 +290,7 @@ export default function AdvisingSchedulePage() {
       breadcrumbs={breadcrumbs}
       actions={saveButton}
     >
-      <Stack spacing={2.5}>
-        {term && (
-          <Alert severity="info">
-            {labelFor(term.season)} {term.academicYear}
-            {term.advisingDeadline
-              ? ` · Advising deadline: ${formatDateTime(term.advisingDeadline)}`
-              : ''}
-          </Alert>
-        )}
-
+      <Stack spacing={2}>
         {processedAt ? (
           <Alert severity="success">
             This schedule was processed on {formatDateTime(processedAt)}. It can no longer be
@@ -349,232 +300,197 @@ export default function AdvisingSchedulePage() {
           lock && <Alert severity="warning">{lock}</Alert>
         )}
 
+        {/* One summary row: who, where they stand, the credit hours picked, the deadline */}
         <DetailsCard
-          title="Student"
-          columns={2}
+          columns={4}
+          sx={{
+            '& dl': { gridTemplateColumns: { xs: '1fr 1fr', md: 'repeat(4, minmax(0, 1fr))' } },
+          }}
           items={[
-            { label: 'Name', value: student?.fullName },
-            { label: 'Student ID', value: profile?.studentId },
-            { label: 'Major', value: labelFor(profile?.major) },
-            { label: 'Semester', value: profile?.currentSemester },
             {
-              label: 'Academic standing',
-              value: profile?.academicStanding ? (
-                <StatusChip status={profile.academicStanding} size="small" />
-              ) : (
-                '—'
+              label: 'Student',
+              value: (
+                <>
+                  {student?.fullName ?? '—'}
+                  <Typography component="span" variant="mono" sx={secondaryLine}>
+                    {profile?.studentId}
+                  </Typography>
+                </>
+              ),
+            },
+            {
+              label: 'Major and semester',
+              value: (
+                <>
+                  {labelFor(profile?.major)} · Semester {profile?.currentSemester ?? '—'}
+                  {profile?.academicStanding && (
+                    <Box component="span" sx={{ display: 'block', mt: 0.5 }}>
+                      <StatusChip status={profile.academicStanding} size="small" />
+                    </Box>
+                  )}
+                </>
+              ),
+            },
+            {
+              label: 'Credit hours',
+              value: (
+                <>
+                  <Box component="span" sx={{ color: overAllowance ? 'error.main' : 'inherit' }}>
+                    {totalCreditHours}
+                  </Box>
+                  {allowance !== null && (
+                    <>
+                      <Box
+                        component="span"
+                        sx={{ color: 'text.secondary', fontWeight: 500, fontSize: '0.9375rem' }}
+                      >
+                        {` of ${allowance} allowed`}
+                      </Box>
+                      <Box
+                        component="span"
+                        role="progressbar"
+                        aria-label="Selected credit hours"
+                        aria-valuemin={0}
+                        aria-valuemax={allowance}
+                        aria-valuenow={totalCreditHours}
+                        sx={{
+                          ...liquid.groove,
+                          display: 'block',
+                          mt: 0.75,
+                          height: 6,
+                          borderRadius: 999,
+                          overflow: 'hidden',
+                        }}
+                      >
+                        <Box
+                          component="span"
+                          sx={{
+                            display: 'block',
+                            height: '100%',
+                            width: `${allowance ? Math.min(100, (totalCreditHours / allowance) * 100) : 0}%`,
+                            borderRadius: 999,
+                            background: overAllowance ? tones.red.solid : gradient.progress,
+                            transition: 'width 300ms ease',
+                          }}
+                        />
+                      </Box>
+                    </>
+                  )}
+                </>
+              ),
+            },
+            {
+              label: 'Advising deadline',
+              value: (
+                <>
+                  {term?.advisingDeadline ? formatDateTime(term.advisingDeadline) : '—'}
+                  {term && (
+                    <Typography component="span" sx={secondaryLine}>
+                      {labelFor(term.season)} {term.academicYear}
+                    </Typography>
+                  )}
+                </>
               ),
             },
           ]}
         />
 
-        <MandatoryCoursesCard
-          courses={mandatoryCourses}
-          selectedCourseIds={selectedCourseIds}
-          readOnly={readOnly}
-        />
-
-        <Card>
-          <CardContent>
-            <Stack spacing={2}>
-              <Typography variant="h5" component="h2">
-                Latest scheduling preferences
-              </Typography>
-
-              {!preference ? (
-                <Alert severity="info">
-                  This student has not submitted any scheduling preferences. You can still create a
-                  schedule.
-                </Alert>
-              ) : (
-                <>
-                  <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-                    Last updated: {formatDateTime(preference.updatedAt)}
-                  </Typography>
-
-                  {preference.note && (
-                    <Alert severity="info">
-                      <strong>Student note:</strong> {preference.note}
-                    </Alert>
-                  )}
-
-                  <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap' }} useFlexGap>
-                    {sortPreferences(preference.items).map((item) => (
-                      <Box
-                        key={`${item.kind}-${item.value}-${item.priority}`}
-                        sx={pill}
-                        aria-label={`Priority ${item.priority}: ${preferenceLabel(item)}`}
-                      >
-                        <Bead>{item.priority}</Bead>
-                        {preferenceLabel(item)}
-                      </Box>
-                    ))}
-                  </Stack>
-
-                  <Alert severity="warning">
-                    Student preferences are preferences only. They do not override mandatory
-                    courses, prerequisites, offerings, capacity, clashes, credit-hour limits, or
-                    approved extra-hour rules.
-                  </Alert>
-                </>
-              )}
-            </Stack>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardContent>
-            <Stack spacing={2.5}>
-              <Box>
+        <Box
+          sx={{
+            display: 'grid',
+            gap: 2,
+            gridTemplateColumns: { xs: 'minmax(0, 1fr)', lg: 'minmax(0, 1fr) 340px' },
+            alignItems: 'start',
+          }}
+        >
+          {/* The main job: pick the groups, or check them on the week */}
+          <Card sx={{ p: { xs: 2, md: 3 } }}>
+            <Stack
+              direction="row"
+              useFlexGap
+              sx={{
+                flexWrap: 'wrap',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 1.5,
+                mb: 2,
+              }}
+            >
+              <Box sx={{ minWidth: 0 }}>
                 <Typography variant="h5" component="h2">
                   {processedAt ? 'Processed schedule' : 'Draft schedule'}
                 </Typography>
-                <Typography variant="body2" sx={{ color: 'text.secondary', mt: 0.5 }}>
+                <Typography sx={{ color: 'text.secondary', mt: 0.25, fontSize: '0.875rem' }}>
                   {readOnly
                     ? `The groups in the ${processedAt ? 'processed schedule' : 'draft'}.`
                     : 'Pick the lecture, tutorial and lab group for each course. Full groups can’t be picked.'}
                 </Typography>
               </Box>
-
-              <Alert
-                severity={allowance !== null && totalCreditHours > allowance ? 'warning' : 'info'}
+              <ToggleButtonGroup
+                exclusive
+                size="small"
+                value={tab}
+                aria-label="Show the courses or the week"
+                onChange={setTab}
               >
-                Selected credit hours: <strong>{totalCreditHours}</strong>
-                {allowance !== null && <> of {allowance} allowed</>}
-              </Alert>
-
-              {groupedOptions.length === 0 ? (
-                <Alert severity="warning">
-                  No published course groups are currently available for this student.
-                </Alert>
-              ) : (
-                <Stagger key={currentCoursePage} sx={{ display: 'grid', gap: 1.5 }}>
-                  {shownOptions.map(({ course, slots }, index) => (
-                    <StaggerItem
-                      key={String(course?._id)}
-                      index={index}
-                      variant="drop"
-                      sx={{ ...liquid.tile, p: 2.5, borderRadius: '20px' }}
-                    >
-                      <Stack spacing={2}>
-                        <Box
-                          sx={{
-                            display: 'flex',
-                            flexWrap: 'wrap',
-                            alignItems: 'center',
-                            gap: 1.25,
-                          }}
-                        >
-                          <Box sx={{ minWidth: 0, mr: 'auto' }}>
-                            <Typography sx={{ fontSize: '1.0625rem', fontWeight: 600 }}>
-                              {course?.name}
-                            </Typography>
-                            <Typography
-                              variant="mono"
-                              component="p"
-                              sx={{ fontSize: '0.8125rem', color: 'text.secondary' }}
-                            >
-                              {course?.code} · {course?.creditHours ?? '—'} credit hours
-                            </Typography>
-                          </Box>
-                          {mandatoryIds.has(String(course?._id)) && (
-                            <StatusChip status="PENDING" label="Mandatory" size="small" />
-                          )}
-                        </Box>
-
-                        {getComponentTypes(slots).map((componentType) => {
-                          const componentSlots = getSlotsForComponent(slots, componentType);
-                          const selectedSlot = selectedSlots.find(
-                            (slot) =>
-                              String(slot.course?._id) === String(course?._id) &&
-                              slot.type === componentType,
-                          );
-                          const labelId = `group-${course?._id}-${componentType}`;
-
-                          return (
-                            <FormControl key={labelId} fullWidth disabled={readOnly}>
-                              <InputLabel id={labelId}>{labelFor(componentType)}</InputLabel>
-                              <Select
-                                labelId={labelId}
-                                label={labelFor(componentType)}
-                                value={selectedSlot ? String(selectedSlot._id) : ''}
-                                onChange={(event) =>
-                                  handleComponentSlotChange(
-                                    course?._id,
-                                    componentType,
-                                    event.target.value,
-                                  )
-                                }
-                              >
-                                <MenuItem value="">
-                                  <em>Do not include</em>
-                                </MenuItem>
-                                {componentSlots.map((slot) => (
-                                  <MenuItem
-                                    key={String(slot._id)}
-                                    value={String(slot._id)}
-                                    // a full group can't be added, but one already chosen stays shown
-                                    disabled={isFull(slot) && slot._id !== selectedSlot?._id}
-                                    sx={{ whiteSpace: 'normal' }}
-                                  >
-                                    {slotOptionLabel(slot)}
-                                  </MenuItem>
-                                ))}
-                              </Select>
-                            </FormControl>
-                          );
-                        })}
-                      </Stack>
-                    </StaggerItem>
-                  ))}
-                </Stagger>
-              )}
-
-              {coursePages > 1 && (
-                <Pagination
-                  count={coursePages}
-                  page={currentCoursePage}
-                  onChange={(_event, next) => setCoursePage(next)}
-                  sx={{ '& ul': { justifyContent: 'center' } }}
-                />
-              )}
-
-              <Divider />
-
-              <Box>
-                <Typography variant="h6" component="h3">
-                  Selected groups
-                </Typography>
-
-                {selectedSlots.length === 0 ? (
-                  <Typography sx={{ color: 'text.secondary', fontSize: '0.9375rem', mt: 0.5 }}>
-                    No groups selected.
-                  </Typography>
-                ) : (
-                  <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap', mt: 1.25 }}>
-                    {selectedSlots.map((slot) => (
-                      <Box key={String(slot._id)} sx={pill}>
-                        <Bead type={slot.type}>{slot.groupNumber}</Bead>
-                        {slotShortLabel(slot)}
-                      </Box>
-                    ))}
-                  </Stack>
-                )}
-              </Box>
-
-              {saveButton && <Box>{saveButton}</Box>}
+                <ToggleButton value="groups">Courses · {groupedOptions.length}</ToggleButton>
+                <ToggleButton value="preview">Week preview · {selectedSlots.length}</ToggleButton>
+              </ToggleButtonGroup>
             </Stack>
-          </CardContent>
-        </Card>
 
-        {selectedSlots.length > 0 && (
-          <Box>
-            <Typography variant="h5" component="h2" sx={{ mb: 1.5 }}>
-              Schedule preview
-            </Typography>
-            <WeeklySchedule items={selectedSlots.map(getSlotScheduleItem)} />
+            {tab === 'preview' ? (
+              selectedSlots.length ? (
+                <WeeklySchedule items={selectedSlots.map(getSlotScheduleItem)} framed={false} />
+              ) : (
+                <EmptyState
+                  icon={EventNoteRounded}
+                  title="No groups picked yet"
+                  description="Pick a lecture, tutorial or lab group under Courses, then check it on the week here."
+                  sx={{ py: 3 }}
+                />
+              )
+            ) : groupedOptions.length === 0 ? (
+              <Alert severity="warning">
+                No published course groups are currently available for this student.
+              </Alert>
+            ) : (
+              <>
+                <CourseGroupsTable
+                  courses={shownOptions}
+                  selectedSlots={selectedSlots}
+                  mandatoryIds={mandatoryIds}
+                  readOnly={readOnly}
+                  onChange={handleComponentSlotChange}
+                />
+                {coursePages > 1 && (
+                  <Pagination
+                    count={coursePages}
+                    page={currentCoursePage}
+                    onChange={(_event, next) => setCoursePage(next)}
+                    sx={{ mt: 2, '& ul': { justifyContent: 'center' } }}
+                  />
+                )}
+              </>
+            )}
+          </Card>
+
+          {/* What the draft must hold and what the student asked for, beside it */}
+          <Box
+            sx={{
+              display: 'grid',
+              gap: 2,
+              gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: '1fr 1fr', lg: 'minmax(0, 1fr)' },
+              alignItems: 'start',
+            }}
+          >
+            <MandatoryCoursesCard
+              courses={mandatoryCourses}
+              selectedCourseIds={selectedCourseIds}
+              readOnly={readOnly}
+            />
+            <PreferencesSummaryCard preference={preference} />
           </Box>
-        )}
+        </Box>
       </Stack>
     </PageLayout>
   );

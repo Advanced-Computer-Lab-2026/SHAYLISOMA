@@ -82,7 +82,7 @@ export default function AdvisorStudentsPage() {
   return (
     <PageLayout
       title="Advising students"
-      subtitle="All advising students, including those assigned to other advisors."
+      subtitle="Every advising student, yours and other advisors’. Open a row to see the student’s details."
     >
       <FilterBar
         values={filters}
@@ -143,19 +143,28 @@ export default function AdvisorStudentsPage() {
               ),
           },
           {
+            // The status and what it waits on, in one cell (the next step reads at a glance)
             field: 'workflowStatus',
             headerName: 'Workflow status',
-            render: (s) => <StatusChip status={s.studentProfile.workflowStatus} size="small" />,
-          },
-          {
-            field: 'blockingStep',
-            headerName: 'Blocking step',
-            render: (s) => s.studentProfile.blockingStep ?? '—',
+            render: (s) => (
+              <>
+                <StatusChip status={s.studentProfile.workflowStatus} size="small" />
+                {s.studentProfile.blockingStep && (
+                  <Typography sx={{ fontSize: 13, color: 'text.secondary', mt: 0.5 }}>
+                    Waiting on: {s.studentProfile.blockingStep}
+                  </Typography>
+                )}
+              </>
+            ),
           },
           {
             field: 'lastUpdate',
             headerName: 'Last update',
-            render: (s) => formatDateTime(s.studentProfile.workflowUpdatedAt),
+            render: (s) => (
+              <Typography variant="mono" sx={{ color: 'text.secondary' }}>
+                {formatDateTime(s.studentProfile.workflowUpdatedAt)}
+              </Typography>
+            ),
           },
         ]}
       />

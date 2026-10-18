@@ -89,7 +89,7 @@ const meta = (children) => (
     sx={{
       display: 'block',
       fontSize: 12,
-      color: 'text.disabled',
+      color: 'text.secondary',
       whiteSpace: 'nowrap',
       overflow: 'hidden',
       textOverflow: 'ellipsis',
@@ -105,25 +105,37 @@ const columns = [
     field: 'fullName',
     headerName: 'Student',
     minWidth: 220,
-    render: (student) => (
-      <Box sx={{ minWidth: 0, maxWidth: 360 }}>
-        <Typography component="span" sx={{ display: 'block', fontWeight: 500, fontSize: 14 }}>
-          {student.fullName}
-        </Typography>
-        {/* Long emails wrap instead of being cut off with "…" */}
-        <Typography
-          variant="mono"
-          sx={{ display: 'block', fontSize: 11, color: 'text.disabled', overflowWrap: 'anywhere' }}
-        >
-          {student.studentProfile?.studentId ?? '—'} · {student.email}
-        </Typography>
-      </Box>
-    ),
+    render: (student) => {
+      const idAndEmail = `${student.studentProfile?.studentId ?? '—'} · ${student.email}`;
+      return (
+        <Box sx={{ minWidth: 0, maxWidth: 280 }}>
+          <Typography component="span" sx={{ display: 'block', fontWeight: 500, fontSize: 15 }}>
+            {student.fullName}
+          </Typography>
+          {/* A long email is cut off with "…"; the full text shows on hover */}
+          <Typography
+            variant="mono"
+            title={idAndEmail}
+            sx={{
+              display: 'block',
+              fontSize: 12,
+              color: 'text.secondary',
+              whiteSpace: 'nowrap',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+            }}
+          >
+            {idAndEmail}
+          </Typography>
+        </Box>
+      );
+    },
   },
   {
     field: 'studentType',
     headerName: 'Type',
-    render: (student) => labelFor(student.studentProfile?.studentType),
+    // "Normal" / "Advising": the column header already says what it is
+    render: (student) => labelFor(student.studentProfile?.studentType).replace(' Student', ''),
   },
   {
     field: 'major',
@@ -138,7 +150,7 @@ const columns = [
     render: (student) => {
       const advisor = student.studentProfile?.assignedAdvisor;
       return advisor ? (
-        <Box sx={{ maxWidth: 220 }}>
+        <Box sx={{ maxWidth: 200 }}>
           {advisor.fullName}
           {advisor.email && meta(advisor.email)}
         </Box>
@@ -164,7 +176,7 @@ const columns = [
     headerName: 'Last update',
     align: 'right',
     render: (student) => (
-      <Typography variant="mono" sx={{ color: 'text.disabled' }}>
+      <Typography variant="mono" sx={{ color: 'text.secondary' }}>
         {formatDateTime(student.studentProfile?.workflowUpdatedAt)}
       </Typography>
     ),

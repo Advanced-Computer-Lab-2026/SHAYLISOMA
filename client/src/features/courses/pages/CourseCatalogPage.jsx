@@ -18,14 +18,14 @@ const columns = [
   },
   { field: 'name', headerName: 'Course name', wrap: true },
   { field: 'type', headerName: 'Type', render: (course) => labelFor(course.type) },
-  { field: 'creditHours', headerName: 'Credit hours', numeric: true },
+  { field: 'creditHours', headerName: 'Credit hours', numeric: true, align: 'right' },
   { field: 'faculty', headerName: 'Faculty' },
   {
     field: 'majors',
     headerName: 'Majors',
     render: (course) => course.majors.map(labelFor).join(', '),
   },
-  { field: 'recommendedSemester', headerName: 'Semester', numeric: true },
+  { field: 'recommendedSemester', headerName: 'Semester', numeric: true, align: 'right' },
   {
     field: 'offeringSeasons',
     headerName: 'Seasons',

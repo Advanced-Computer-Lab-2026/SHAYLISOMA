@@ -1,15 +1,19 @@
 import { useEffect, useState } from 'react';
-import { Link as RouterLink, useParams, useNavigate } from 'react-router-dom';
+import { Link as RouterLink, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import Typography from '@mui/material/Typography';
 import Box from '@mui/material/Box';
 import Card from '@mui/material/Card';
 import Stack from '@mui/material/Stack';
 import Button from '@mui/material/Button';
 import IconButton from '@mui/material/IconButton';
-import Pagination from '@mui/material/Pagination';
+import ToggleButton from '@mui/material/ToggleButton';
+import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
+import Tooltip from '@mui/material/Tooltip';
 import EditRounded from '@mui/icons-material/EditRounded';
 import DeleteRounded from '@mui/icons-material/DeleteRounded';
+import EventNoteRounded from '@mui/icons-material/EventNoteRounded';
 import PageLayout from '../../../components/layout/PageLayout';
+import DataTable from '../../../components/common/DataTable';
 import DetailsCard from '../../../components/common/DetailsCard';
 import StatusChip from '../../../components/common/StatusChip';
 import ConfirmDialog from '../../../components/common/ConfirmDialog';
@@ -21,7 +25,6 @@ import { coursesApi } from '../../courses/api';
 import { academicTermsApi } from '../../academicTerms/api';
 import { useFetch } from '../../../hooks/useFetch';
 import { useToast } from '../../../hooks/useToast';
-import { Stagger, StaggerItem } from '../../../motion';
 import { gradient, liquid, sessionTone } from '../../../theme/tokens';
 import OfferingForm from '../components/OfferingForm';
 import SlotForm from '../components/SlotForm';
@@ -31,6 +34,7 @@ const SLOT_TYPES = [
   ['TUTORIAL', 'Tutorial'],
   ['LAB', 'Lab'],
 ];
+const TYPE_ORDER = SLOT_TYPES.map(([value]) => value);
 const typeLabel = (type) => SLOT_TYPES.find(([value]) => value === type)?.[1] ?? type;
 
 export default function OfferingDetailsPage() {
@@ -188,19 +192,21 @@ export default function OfferingDetailsPage() {
     );
   }
 
-  const courseLabel = courseInfo ? `${courseInfo.code} — ${courseInfo.name}` : '';
+  // The course is the page's title, so the details below don't repeat it
+  const courseLabel = courseInfo ? `${courseInfo.code} · ${courseInfo.name}` : '';
 
   return (
     <PageLayout
-      title="Offering details"
-      subtitle={courseLabel ? `${courseLabel}${termInfo ? `, ${termInfo.name}` : ''}` : undefined}
+      title={courseLabel || 'Offering details'}
+      subtitle={`${termInfo ? `${termInfo.name} offering` : 'Course offering'}: its groups, meeting times and seats.`}
       breadcrumbs={[
         { label: 'Home', to: '/' },
         { label: 'Course offerings', to: '/course-offerings' },
-        { label: 'Details' },
+        { label: courseInfo?.code ?? 'Details' },
       ]}
       actions={
-        <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', rowGap: 1 }}>
+        // A fragment: the header's wrapping row lays the buttons out
+        <>
           <Button
             variant="outlined"
             color="error"
@@ -217,14 +223,13 @@ export default function OfferingDetailsPage() {
           >
             Edit offering
           </Button>
-        </Stack>
+        </>
       }
     >
-      <Stack spacing={3}>
+      <Stack spacing={2.5}>
         <DetailsCard
-          title="General information"
+          columns={4}
           items={[
-            { label: 'Course', value: courseLabel || '—' },
             { label: 'Term', value: termInfo?.name || '—' },
             { label: 'Instructors', value: offering.instructors?.join(', ') || '—' },
             {
@@ -235,7 +240,11 @@ export default function OfferingDetailsPage() {
             {
               label: 'Publication status',
               value: (
-                <Stack direction="row" spacing={2} sx={{ alignItems: 'center' }}>
+                <Stack
+                  direction="row"
+                  spacing={1}
+                  sx={{ alignItems: 'center', flexWrap: 'wrap', rowGap: 0.5 }}
+                >
                   <StatusChip
                     status={offering.isPublished ? 'PUBLISHED' : 'UNPUBLISHED'}
                     label={offering.isPublished ? 'Published' : 'Draft'}
@@ -249,21 +258,12 @@ export default function OfferingDetailsPage() {
           ]}
         />
 
-        <Typography variant="h5" component="h2" sx={{ mt: 1 }}>
-          Course slots
-        </Typography>
-
-        {SLOT_TYPES.map(([type, label]) => (
-          <SlotSection
-            key={type}
-            type={type}
-            label={label}
-            slots={offering.slots?.filter((s) => s.type === type) ?? []}
-            saving={saving}
-            onEdit={setSlotToEdit}
-            onDelete={setSlotToDelete}
-          />
-        ))}
+        <SlotsTable
+          slots={offering.slots ?? []}
+          saving={saving}
+          onEdit={setSlotToEdit}
+          onDelete={setSlotToDelete}
+        />
       </Stack>
 
       {isEditing && (
@@ -317,156 +317,212 @@ export default function OfferingDetailsPage() {
   );
 }
 
-const SLOTS_PER_PAGE = 10;
+// Every group of every session type in one paged table (10 a page), narrowed by a segmented
+// control kept in the URL (?type=). Seats filled are a thin bar with the numbers beside it.
+function SlotsTable({ slots, saving, onEdit, onDelete }) {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const typeParam = searchParams.get('type');
+  const type = TYPE_ORDER.includes(typeParam) ? typeParam : '';
+  const countOf = (value) => slots.filter((slot) => slot.type === value).length;
+  const rows = slots
+    .filter((slot) => !type || slot.type === type)
+    .sort(
+      (a, b) =>
+        TYPE_ORDER.indexOf(a.type) - TYPE_ORDER.indexOf(b.type) || a.groupNumber - b.groupNumber,
+    );
 
-// One card per session type: every group is a glass tile with its meetings and a capacity tube.
-// Many groups are split into pages of 10.
-function SlotSection({ type, label, slots, saving, onEdit, onDelete }) {
-  const [page, setPage] = useState(1);
-  const tone = sessionTone(type);
-  const pages = Math.ceil(slots.length / SLOTS_PER_PAGE);
-  // A deleted slot can leave the last page empty
-  const current = Math.min(page, Math.max(pages, 1));
-  const visible = slots.slice((current - 1) * SLOTS_PER_PAGE, current * SLOTS_PER_PAGE);
+  const changeType = (_event, next) => {
+    if (next === null) return;
+    const params = new URLSearchParams(searchParams);
+    if (next) params.set('type', next);
+    else params.delete('type');
+    setSearchParams(params, { replace: true });
+  };
+
+  const columns = [
+    {
+      field: 'type',
+      headerName: 'Type',
+      width: 140,
+      render: (slot) => (
+        <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+          <Box
+            aria-hidden
+            sx={{
+              width: 10,
+              height: 10,
+              borderRadius: '50%',
+              bgcolor: sessionTone(slot.type).bg,
+              flexShrink: 0,
+            }}
+          />
+          <span>{typeLabel(slot.type)}</span>
+        </Stack>
+      ),
+    },
+    {
+      field: 'groupNumber',
+      headerName: 'Group',
+      width: 110,
+      render: (slot) => (
+        <Box component="span" sx={{ fontWeight: 600 }}>
+          Group {slot.groupNumber}
+        </Box>
+      ),
+    },
+    {
+      field: 'meetings',
+      headerName: 'Meetings',
+      wrap: true,
+      minWidth: 220,
+      render: (slot) =>
+        slot.meetings?.length ? (
+          <Stack spacing={0.25}>
+            {slot.meetings.map((m, i) => (
+              <Typography key={i} variant="mono" sx={{ display: 'block' }}>
+                {m.day} {m.startTime}–{m.endTime} · {m.room || 'No room'}
+              </Typography>
+            ))}
+          </Stack>
+        ) : (
+          '—'
+        ),
+    },
+    {
+      field: 'assignedCount',
+      headerName: 'Seats filled',
+      minWidth: 190,
+      render: (slot) => {
+        const filled = slot.capacity ? Math.min(1, slot.assignedCount / slot.capacity) : 0;
+        return (
+          <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center' }}>
+            <Box
+              aria-hidden
+              sx={{ ...liquid.groove, width: 88, height: 8, borderRadius: 999, flexShrink: 0 }}
+            >
+              <Box
+                sx={{
+                  height: '100%',
+                  width: `${filled * 100}%`,
+                  borderRadius: 999,
+                  background: gradient.progress,
+                }}
+              />
+            </Box>
+            <Box component="span" sx={{ fontVariantNumeric: 'tabular-nums' }}>
+              {slot.assignedCount} of {slot.capacity}
+            </Box>
+          </Stack>
+        );
+      },
+    },
+    {
+      field: 'remainingCapacity',
+      headerName: 'Free',
+      align: 'right',
+      numeric: true,
+      width: 80,
+      render: (slot) => (
+        <Box component="span" sx={{ fontWeight: 600 }}>
+          {slot.remainingCapacity}
+        </Box>
+      ),
+    },
+    {
+      field: 'actions',
+      headerName: (
+        <Box component="span" sx={visuallyHidden}>
+          Actions
+        </Box>
+      ),
+      align: 'right',
+      width: 104,
+      render: (slot) => {
+        const name = `${typeLabel(slot.type).toLowerCase()} group ${slot.groupNumber}`;
+        return (
+          <Stack direction="row" spacing={0.5} sx={{ justifyContent: 'flex-end' }}>
+            <Tooltip title="Edit slot">
+              <IconButton size="small" onClick={() => onEdit(slot)} aria-label={`Edit ${name}`}>
+                <EditRounded fontSize="small" />
+              </IconButton>
+            </Tooltip>
+            <Tooltip title="Delete slot">
+              {/* a span so the tooltip still works while the button is disabled */}
+              <span>
+                <IconButton
+                  size="small"
+                  color="error"
+                  onClick={() => onDelete(slot)}
+                  disabled={saving}
+                  aria-label={`Delete ${name}`}
+                >
+                  <DeleteRounded fontSize="small" />
+                </IconButton>
+              </span>
+            </Tooltip>
+          </Stack>
+        );
+      },
+    },
+  ];
 
   return (
-    <Card sx={{ p: 3 }}>
-      <Stack direction="row" spacing={1.25} sx={{ mb: 2.25, alignItems: 'center' }}>
-        <Box
-          aria-hidden
-          sx={{
-            width: 12,
-            height: 12,
-            borderRadius: '50%',
-            bgcolor: tone.bg,
-            backgroundImage: liquid.gloss,
-            boxShadow: `${liquid.glossInset}, 0 0 0 3px rgba(255,255,255,.7)`,
-          }}
-        />
-        <Typography component="h3" variant="h6">
-          {label} slots
+    <Box component="section" aria-labelledby="course-slots-title">
+      <Box
+        sx={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 1.5,
+          mb: 1.5,
+        }}
+      >
+        <Typography id="course-slots-title" variant="h5" component="h2">
+          Course slots
         </Typography>
-        <Typography variant="mono" sx={{ color: 'text.secondary' }}>
-          {slots.length}
-        </Typography>
-      </Stack>
-      {slots.length === 0 ? (
-        <EmptyState
-          title={`No ${label.toLowerCase()} slots defined.`}
-          sx={{ py: 2, '& .MuiTypography-h5': { fontSize: '1rem' } }}
-        />
-      ) : (
-        <Stagger
-          key={current}
-          sx={{
-            display: 'grid',
-            gap: 1.5,
-            gridTemplateColumns: 'repeat(auto-fill, minmax(250px, 1fr))',
-          }}
+        <ToggleButtonGroup
+          exclusive
+          size="small"
+          value={type}
+          onChange={changeType}
+          aria-label="Session type"
         >
-          {visible.map((slot, index) => {
-            const filled = slot.capacity ? Math.min(1, slot.assignedCount / slot.capacity) : 0;
-            return (
-              <StaggerItem
-                key={slot._id}
-                index={index}
-                variant="drop"
-                sx={{ ...liquid.tile, borderRadius: '18px', p: 2 }}
-              >
-                <Stack direction="row" sx={{ alignItems: 'center', mb: 1 }}>
-                  <Typography sx={{ fontWeight: 600, fontSize: '1rem', flex: 1 }}>
-                    Group {slot.groupNumber}
-                  </Typography>
-                  <IconButton
-                    size="small"
-                    onClick={() => onDelete(slot)}
-                    disabled={saving}
-                    aria-label={`Delete ${label.toLowerCase()} group ${slot.groupNumber}`}
-                    color="error"
-                  >
-                    <DeleteRounded fontSize="small" />
-                  </IconButton>
-                  <IconButton
-                    size="small"
-                    onClick={() => onEdit(slot)}
-                    aria-label={`Edit ${label.toLowerCase()} group ${slot.groupNumber}`}
-                  >
-                    <EditRounded fontSize="small" />
-                  </IconButton>
-                </Stack>
-                <Stack spacing={0.5}>
-                  {slot.meetings.map((m, i) => (
-                    <Stack key={i} direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-                      <Box
-                        aria-hidden
-                        sx={{
-                          width: 6,
-                          height: 6,
-                          borderRadius: '50%',
-                          bgcolor: tone.bg,
-                          flexShrink: 0,
-                        }}
-                      />
-                      <Typography variant="mono" sx={{ fontSize: 13 }}>
-                        {m.day} {m.startTime}–{m.endTime} · {m.room || 'No room'}
-                      </Typography>
-                    </Stack>
-                  ))}
-                </Stack>
-                {/* Seats taken, as liquid in a glass tube */}
-                <Box
-                  sx={{
-                    mt: 1.75,
-                    height: 10,
-                    p: '2px',
-                    borderRadius: 999,
-                    boxSizing: 'border-box',
-                    ...liquid.groove,
-                  }}
-                >
-                  <Box
-                    sx={{
-                      height: '100%',
-                      width: `${filled * 100}%`,
-                      borderRadius: 999,
-                      backgroundImage: `${liquid.gloss}, ${gradient.progress}`,
-                    }}
-                  />
-                </Box>
-                <Stack
-                  direction="row"
-                  spacing={2}
-                  sx={{
-                    mt: 1,
-                    justifyContent: 'space-between',
-                    fontVariantNumeric: 'tabular-nums',
-                  }}
-                >
-                  <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-                    Cap: {slot.capacity}
-                  </Typography>
-                  <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-                    Filled: {slot.assignedCount}
-                  </Typography>
-                  <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                    Free: {slot.remainingCapacity}
-                  </Typography>
-                </Stack>
-              </StaggerItem>
-            );
-          })}
-        </Stagger>
-      )}
-      {pages > 1 && (
-        <Stack direction="row" sx={{ mt: 2, justifyContent: 'flex-end' }}>
-          <Pagination
-            count={pages}
-            page={current}
-            onChange={(_event, next) => setPage(next)}
-            aria-label={`${label} slot pages`}
-          />
-        </Stack>
-      )}
-    </Card>
+          <ToggleButton value="" sx={{ gap: 0.75 }}>
+            All <Count value={slots.length} />
+          </ToggleButton>
+          {SLOT_TYPES.map(([value, label]) => (
+            <ToggleButton key={value} value={value} sx={{ gap: 0.75 }}>
+              {label} <Count value={countOf(value)} />
+            </ToggleButton>
+          ))}
+        </ToggleButtonGroup>
+      </Box>
+      <DataTable
+        key={type}
+        columns={columns}
+        rows={rows}
+        emptyIcon={EventNoteRounded}
+        emptyTitle={type ? `No ${typeLabel(type).toLowerCase()} slots yet` : 'No slots yet'}
+        emptyDescription="Add groups with Edit offering."
+      />
+    </Box>
+  );
+}
+
+const visuallyHidden = {
+  position: 'absolute',
+  width: 1,
+  height: 1,
+  overflow: 'hidden',
+  clip: 'rect(0 0 0 0)',
+  whiteSpace: 'nowrap',
+};
+
+function Count({ value }) {
+  return (
+    <Box component="span" sx={{ color: 'text.secondary', fontWeight: 500 }}>
+      {value}
+    </Box>
   );
 }

@@ -31,6 +31,7 @@ export default function SearchPill({ compact = false, sx }) {
         borderRadius: 999,
         color: 'text.secondary',
         fontSize: '0.8125rem',
+        flexShrink: 0,
         '&:hover': { ...glassBead['&:hover'], color: 'text.primary' },
         '&:active': { transform: 'scale(0.98)' },
         ...sx,
@@ -46,7 +47,7 @@ export default function SearchPill({ compact = false, sx }) {
             component="kbd"
             sx={{
               fontFamily: 'inherit',
-              fontSize: 11,
+              fontSize: 12,
               px: 0.75,
               lineHeight: '20px',
               borderRadius: '7px',

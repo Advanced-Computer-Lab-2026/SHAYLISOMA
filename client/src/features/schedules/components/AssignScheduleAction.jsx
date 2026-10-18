@@ -53,7 +53,10 @@ function AssignmentDialog({ student, onClose, onUpdated }) {
     return {
       data: [...first.data, ...rest.flatMap((r) => r.data)]
         .filter((t) => t.isPublished)
-        .sort((a, b) => a.groupNumber - b.groupNumber || (a.tutorialNumber ?? 1) - (b.tutorialNumber ?? 1)),
+        .sort(
+          (a, b) =>
+            a.groupNumber - b.groupNumber || (a.tutorialNumber ?? 1) - (b.tutorialNumber ?? 1),
+        ),
     };
   }, [currentTerm?._id, student._id]);
   // Marks the student's current group; the dialog still works if this can't be loaded.

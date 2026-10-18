@@ -202,7 +202,7 @@ export default function TemplateForm({ template, terms, onClose, onSaved }) {
               <FormControlLabel
                 key={slot._id}
                 disabled={saving}
-                // Each group is a glass tile, edged with its session colour once picked
+                // Each group is a glass tile; once picked it turns whiter, edged with its session colour
                 sx={{
                   ...liquid.tile,
                   m: 0,
@@ -212,7 +212,8 @@ export default function TemplateForm({ template, terms, onClose, onSaved }) {
                   alignItems: 'flex-start',
                   '& .MuiCheckbox-root': { mt: 0.25 },
                   ...(values.slots.includes(slot._id) && {
-                    boxShadow: `${liquid.tile.boxShadow}, inset 4px 0 0 ${sessionTone(slot.type).bg}`,
+                    bgcolor: 'common.white',
+                    borderColor: sessionTone(slot.type).bg,
                   }),
                 }}
                 control={

@@ -137,7 +137,6 @@ export default function ProcessedSchedulePage() {
                             mr: 1,
                             borderRadius: '3px',
                             bgcolor: sessionTone(row.type).bg,
-                            backgroundImage: liquid.gloss,
                           }}
                         />
                         {labelFor(row.type)}
@@ -146,7 +145,7 @@ export default function ProcessedSchedulePage() {
                       <td>{labelFor(row.day)}</td>
                       <td className="mono">{row.startTime}</td>
                       <td className="mono">{row.endTime}</td>
-                      <td>{row.room}</td>
+                      <td className="mono">{row.room}</td>
                     </tr>
                   ))}
                 </tbody>

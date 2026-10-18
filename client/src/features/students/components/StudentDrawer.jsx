@@ -94,7 +94,11 @@ function DrawerBody({ studentId, position, onClose, onUpdated }) {
                 {student?.fullName ?? 'Student'}
               </Typography>
               {student && (
-                <Typography variant="mono" component="p" sx={{ color: 'text.secondary', mt: 0.25 }}>
+                <Typography
+                  variant="mono"
+                  component="p"
+                  sx={{ color: 'text.secondary', mt: 0.25, overflowWrap: 'anywhere' }}
+                >
                   {profile?.studentId} · {student.email}
                 </Typography>
               )}
@@ -131,13 +135,13 @@ function DrawerBody({ studentId, position, onClose, onUpdated }) {
             sx={{
               ...liquid.tile,
               borderRadius: '16px',
-              p: 1.75,
+              p: 2,
               display: 'flex',
               flexDirection: 'column',
               gap: 0.75,
             }}
           >
-            <Typography variant="overline" component="p" sx={{ color: 'text.disabled' }}>
+            <Typography variant="overline" component="p" sx={{ color: 'text.secondary' }}>
               Scheduling workflow
             </Typography>
             <span>
@@ -155,7 +159,7 @@ function DrawerBody({ studentId, position, onClose, onUpdated }) {
           </FadeIn>
 
           {/* Label / value rows on one glass tile */}
-          <Box sx={{ ...liquid.tile, borderRadius: '16px', px: 1.75, py: 0.5 }}>
+          <Box sx={{ ...liquid.tile, borderRadius: '16px', px: 2, py: 0.5 }}>
             {[
               ['Student type', labelFor(profile?.studentType)],
               ['Major', labelFor(profile?.major)],
@@ -245,7 +249,7 @@ function DrawerBody({ studentId, position, onClose, onUpdated }) {
           display: 'flex',
           justifyContent: 'space-between',
           fontSize: 12,
-          color: 'text.disabled',
+          color: 'text.secondary',
         }}
       >
         <span>↑ ↓ next student · Esc close</span>

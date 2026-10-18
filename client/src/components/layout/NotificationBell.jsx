@@ -5,7 +5,7 @@ import Popover from '@mui/material/Popover';
 import Tooltip from '@mui/material/Tooltip';
 import { motion, useAnimationControls } from 'motion/react';
 import { useEffect, useRef, useState } from 'react';
-import { liquid } from '../../theme/tokens';
+import { liquid, shadows } from '../../theme/tokens';
 import EmptyState from '../common/EmptyState';
 import { glassBead } from './shellGlass';
 
@@ -43,14 +43,14 @@ export default function NotificationBell({ count = 0, onOpen, children }) {
           }}
           onMouseEnter={() => ring(controls, 0.5)}
           aria-label={count ? `Notifications, ${count} unread` : 'Notifications'}
-          sx={{ ...glassBead, width: 40, height: 40, borderRadius: '50%' }}
+          sx={{ ...glassBead, width: 38, height: 38, borderRadius: '50%' }}
         >
           <Badge badgeContent={count} color="error" max={99}>
             <motion.span
               animate={controls}
               style={{ display: 'inline-flex', transformOrigin: '50% 10%' }}
             >
-              <NotificationsNoneRounded />
+              <NotificationsNoneRounded sx={{ fontSize: 20 }} />
             </motion.span>
           </Badge>
         </IconButton>
@@ -65,8 +65,10 @@ export default function NotificationBell({ count = 0, onOpen, children }) {
           paper: {
             sx: {
               ...liquid.card,
-              // More white under the glass: the sheet floats over the page
-              background: `${liquid.card.background}, rgba(255,255,255,.72)`,
+              // More white under the glass and a soft floating shadow: the sheet floats over
+              // the page (floating menus are the one place a shadow is allowed)
+              background: 'rgba(255,255,255,.86)',
+              boxShadow: shadows.md,
               position: 'absolute', // the popover places its paper
               borderRadius: '20px',
               width: 380,

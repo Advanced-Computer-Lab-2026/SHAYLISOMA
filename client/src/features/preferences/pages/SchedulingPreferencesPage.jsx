@@ -5,7 +5,6 @@ import {
   Box,
   Button,
   Card,
-  CardContent,
   FormControl,
   FormHelperText,
   InputLabel,
@@ -22,13 +21,12 @@ import { useToast } from '../../../hooks/useToast.js';
 import { getMySchedulingPreferences, saveMySchedulingPreferences } from '../api.js';
 import { DAYS, PREFERENCE_KINDS } from '../../../constants/enums.js';
 import { labelFor, optionsFor } from '../../../constants/labels.js';
-import { preferenceLabel } from '../preferenceLabels.js';
 import ErrorState from '../../../components/common/ErrorState.jsx';
 import EmptyState from '../../../components/common/EmptyState.jsx';
 import LoadingState from '../../../components/common/LoadingState.jsx';
 import PageLayout from '../../../components/layout/PageLayout.jsx';
 import { Stagger, StaggerItem } from '../../../motion/index.js';
-import { liquid, monoFamily } from '../../../theme/tokens.js';
+import { monoFamily } from '../../../theme/tokens.js';
 import { formatDateTime } from '../../../utils/format.js';
 
 const MAX_PREFERENCES = 50;
@@ -157,7 +155,7 @@ function rowErrorsFrom(fieldErrors = {}) {
   return errors;
 }
 
-// After the errors render, bring the first faulty field into view (the Save button is far below)
+// After the errors render, bring the first faulty field into view (it may be off-screen)
 function scrollToFirstError() {
   requestAnimationFrame(() => {
     document
@@ -336,7 +334,7 @@ export default function SchedulingPreferencesPage() {
 
   return (
     <PageLayout title="Scheduling Preferences" subtitle={subtitle} breadcrumbs={breadcrumbs}>
-      <Stack spacing={2.5}>
+      <Stack spacing={2}>
         {term && (
           <Alert severity={deadlinePassed ? 'warning' : 'info'}>
             <strong>Advising deadline:</strong> {formatDeadline(term.advisingDeadline)}
@@ -344,270 +342,244 @@ export default function SchedulingPreferencesPage() {
           </Alert>
         )}
 
-        <Card>
-          <CardContent>
-            <Stack spacing={3}>
-              <Box>
-                <Typography variant="h5" component="h2">
-                  Your Preferences
-                </Typography>
+        <Card sx={{ p: { xs: 2, md: 3 } }}>
+          <Stack
+            direction="row"
+            useFlexGap
+            sx={{
+              flexWrap: 'wrap',
+              alignItems: 'flex-start',
+              justifyContent: 'space-between',
+              gap: 1.5,
+              mb: 2,
+            }}
+          >
+            <Box sx={{ minWidth: 0, flex: '1 1 320px' }}>
+              <Typography variant="h5" component="h2">
+                Your Preferences
+              </Typography>
+              <Typography sx={{ mt: 0.5, color: 'text.secondary', fontSize: '0.875rem' }}>
+                Priority 1 is your highest-priority preference. Preferences are requests, not
+                guarantees: mandatory courses, prerequisites, course offerings, capacity, schedule
+                clashes, credit-hour limits, and approved extra-hour rules always take priority.
+              </Typography>
+            </Box>
+            {!deadlinePassed && (
+              <Button
+                variant="outlined"
+                startIcon={<AddIcon />}
+                onClick={addPreference}
+                disabled={saving || items.length >= MAX_PREFERENCES}
+              >
+                Add preference
+              </Button>
+            )}
+          </Stack>
 
-                <Typography sx={{ mt: 0.5, color: 'text.secondary', fontSize: '0.9375rem' }}>
-                  Priority 1 is your highest-priority preference.
-                </Typography>
-              </Box>
+          {items.length === 0 ? (
+            <EmptyState
+              title="No preferences yet"
+              description="You have not submitted any scheduling preferences. You can still receive an advising schedule."
+              sx={{ py: 3 }}
+            />
+          ) : (
+            <Stagger key={currentPage} component="ol" sx={{ listStyle: 'none', m: 0, p: 0 }}>
+              {items.slice(firstShown, firstShown + PAGE_SIZE).map((item, offset) => {
+                const index = firstShown + offset;
+                const valueOptions = getValueOptions(item.kind);
 
-              {items.length === 0 ? (
-                <EmptyState
-                  title="No preferences yet"
-                  description="You have not submitted any scheduling preferences. You can still receive an advising schedule."
-                  sx={{ py: 3 }}
-                />
-              ) : (
-                <Stagger key={currentPage} sx={{ display: 'grid', gap: 1.5 }}>
-                  {items.slice(firstShown, firstShown + PAGE_SIZE).map((item, offset) => {
-                    const index = firstShown + offset;
-                    const valueOptions = getValueOptions(item.kind);
+                return (
+                  <StaggerItem
+                    component="li"
+                    key={index}
+                    index={offset}
+                    aria-label={`Preference ${index + 1}`}
+                    sx={{
+                      // One row per preference: priority, kind, value, priority number, remove
+                      display: 'grid',
+                      gridTemplateColumns: {
+                        xs: '32px minmax(0, 1fr) auto',
+                        md: '32px minmax(0, 1fr) minmax(0, 1.2fr) 112px auto',
+                      },
+                      gridTemplateAreas: {
+                        xs: '"bead kind kind" "value value value" "priority priority remove"',
+                        md: '"bead kind value priority remove"',
+                      },
+                      columnGap: 1.5,
+                      rowGap: 1.25,
+                      alignItems: 'start',
+                      py: 1.5,
+                      borderTop: '1px solid',
+                      borderColor: 'divider',
+                    }}
+                  >
+                    {/* The priority as a flat ink bead */}
+                    <Box
+                      aria-hidden
+                      sx={{
+                        gridArea: 'bead',
+                        mt: 0.5,
+                        width: 32,
+                        height: 32,
+                        borderRadius: '10px',
+                        display: 'grid',
+                        placeItems: 'center',
+                        fontFamily: monoFamily,
+                        fontSize: '0.875rem',
+                        fontWeight: 600,
+                        color: 'common.white',
+                        bgcolor: 'grey.900',
+                      }}
+                    >
+                      {Number.isInteger(item.priority) ? item.priority : '–'}
+                    </Box>
 
-                    return (
-                      <StaggerItem
-                        key={index}
-                        index={offset}
-                        variant="drop"
-                        sx={{ ...liquid.tile, borderRadius: '20px', p: { xs: 2, md: 2.5 } }}
+                    <FormControl fullWidth size="small" sx={{ gridArea: 'kind' }}>
+                      <InputLabel id={`preference-kind-${index}`}>Preference</InputLabel>
+                      <Select
+                        labelId={`preference-kind-${index}`}
+                        value={item.kind}
+                        label="Preference"
+                        disabled={deadlinePassed}
+                        onChange={(event) => updatePreference(index, 'kind', event.target.value)}
                       >
-                        <Stack spacing={2}>
-                          <Stack
-                            direction={{
-                              xs: 'column',
-                              md: 'row',
-                            }}
-                            spacing={2}
-                            sx={{
-                              alignItems: {
-                                xs: 'stretch',
-                                md: 'flex-end',
-                              },
-                            }}
+                        {Object.values(PREFERENCE_KINDS).map((kind) => (
+                          <MenuItem key={kind} value={kind}>
+                            {getKindLabel(kind)}
+                          </MenuItem>
+                        ))}
+                      </Select>
+                    </FormControl>
+
+                    <Box sx={{ gridArea: 'value', minWidth: 0 }}>
+                      {isDayKind(item.kind) && valueOptions.length > 0 && (
+                        <FormControl
+                          fullWidth
+                          size="small"
+                          error={Boolean(rowErrors[index]?.value)}
+                        >
+                          <InputLabel id={`preference-day-${index}`}>Day</InputLabel>
+                          <Select
+                            labelId={`preference-day-${index}`}
+                            value={item.value}
+                            label="Day"
+                            disabled={deadlinePassed}
+                            onChange={(event) =>
+                              updatePreference(index, 'value', event.target.value)
+                            }
                           >
-                            {/* The priority as a glossy ink bead */}
-                            <Box
-                              aria-hidden
-                              sx={{
-                                flexShrink: 0,
-                                alignSelf: { xs: 'flex-start', md: 'flex-end' },
-                                width: 42,
-                                height: 42,
-                                borderRadius: '14px',
-                                display: 'grid',
-                                placeItems: 'center',
-                                fontFamily: monoFamily,
-                                fontSize: '0.9375rem',
-                                fontWeight: 600,
-                                color: 'common.white',
-                                bgcolor: 'grey.900',
-                                backgroundImage: liquid.gloss,
-                                boxShadow: `${liquid.glossInset}, 0 8px 16px -8px rgba(20,20,30,.45)`,
-                              }}
-                            >
-                              {Number.isInteger(item.priority) ? item.priority : '–'}
-                            </Box>
-                            <FormControl fullWidth size="small">
-                              <InputLabel id={`preference-kind-${index}`}>Preference</InputLabel>
-
-                              <Select
-                                labelId={`preference-kind-${index}`}
-                                value={item.kind}
-                                label="Preference"
-                                disabled={deadlinePassed}
-                                onChange={(event) =>
-                                  updatePreference(index, 'kind', event.target.value)
-                                }
-                              >
-                                {Object.values(PREFERENCE_KINDS).map((kind) => (
-                                  <MenuItem key={kind} value={kind}>
-                                    {getKindLabel(kind)}
-                                  </MenuItem>
-                                ))}
-                              </Select>
-                            </FormControl>
-
-                            <TextField
-                              label="Priority"
-                              type="number"
-                              size="small"
-                              value={item.priority}
-                              disabled={deadlinePassed}
-                              error={Boolean(rowErrors[index]?.priority)}
-                              helperText={rowErrors[index]?.priority}
-                              slotProps={{
-                                htmlInput: { min: 1, max: 100, step: 1 },
-                              }}
-                              onChange={(event) =>
-                                updatePreference(index, 'priority', event.target.value)
-                              }
-                              sx={{
-                                width: {
-                                  xs: '100%',
-                                  md: 130,
-                                },
-                              }}
-                            />
-
-                            <Button
-                              variant="outlined"
-                              color="error"
-                              disabled={deadlinePassed}
-                              onClick={() => removePreference(index)}
-                            >
-                              Remove
-                            </Button>
-                          </Stack>
-
-                          {isDayKind(item.kind) && valueOptions.length > 0 && (
-                            <FormControl
-                              fullWidth
-                              size="small"
-                              error={Boolean(rowErrors[index]?.value)}
-                            >
-                              <InputLabel id={`preference-day-${index}`}>Day</InputLabel>
-
-                              <Select
-                                labelId={`preference-day-${index}`}
-                                value={item.value}
-                                label="Day"
-                                disabled={deadlinePassed}
-                                onChange={(event) =>
-                                  updatePreference(index, 'value', event.target.value)
-                                }
-                              >
-                                {valueOptions.map((option) => (
-                                  <MenuItem key={option.value} value={option.value}>
-                                    {option.label}
-                                  </MenuItem>
-                                ))}
-                              </Select>
-                              {rowErrors[index]?.value && (
-                                <FormHelperText>{rowErrors[index].value}</FormHelperText>
-                              )}
-                            </FormControl>
+                            {valueOptions.map((option) => (
+                              <MenuItem key={option.value} value={option.value}>
+                                {option.label}
+                              </MenuItem>
+                            ))}
+                          </Select>
+                          {rowErrors[index]?.value && (
+                            <FormHelperText>{rowErrors[index].value}</FormHelperText>
                           )}
+                        </FormControl>
+                      )}
 
-                          {isTimeKind(item.kind) && (
-                            <TextField
-                              label="Time range"
-                              placeholder="08:15-11:30"
-                              value={item.value}
-                              disabled={deadlinePassed}
-                              error={Boolean(rowErrors[index]?.value)}
-                              helperText={rowErrors[index]?.value ?? 'Use HH:mm-HH:mm'}
-                              fullWidth
-                              size="small"
-                              onChange={(event) =>
-                                updatePreference(index, 'value', event.target.value)
-                              }
-                            />
-                          )}
+                      {isTimeKind(item.kind) && (
+                        <TextField
+                          label="Time range (HH:mm-HH:mm)"
+                          placeholder="08:15-11:30"
+                          value={item.value}
+                          disabled={deadlinePassed}
+                          error={Boolean(rowErrors[index]?.value)}
+                          helperText={rowErrors[index]?.value}
+                          fullWidth
+                          size="small"
+                          slotProps={{ htmlInput: { autoComplete: 'off', spellCheck: false } }}
+                          onChange={(event) => updatePreference(index, 'value', event.target.value)}
+                        />
+                      )}
 
-                          {isGroupKind(item.kind) && (
-                            <TextField
-                              label="Preferred group"
-                              placeholder="1"
-                              value={item.value}
-                              disabled={deadlinePassed}
-                              error={Boolean(rowErrors[index]?.value)}
-                              helperText={rowErrors[index]?.value}
-                              fullWidth
-                              size="small"
-                              slotProps={{
-                                htmlInput: { inputMode: 'numeric' },
-                              }}
-                              onChange={(event) =>
-                                updatePreference(index, 'value', event.target.value)
-                              }
-                            />
-                          )}
+                      {isGroupKind(item.kind) && (
+                        <TextField
+                          label="Preferred group"
+                          placeholder="1"
+                          value={item.value}
+                          disabled={deadlinePassed}
+                          error={Boolean(rowErrors[index]?.value)}
+                          helperText={rowErrors[index]?.value}
+                          fullWidth
+                          size="small"
+                          slotProps={{
+                            htmlInput: { inputMode: 'numeric', autoComplete: 'off' },
+                          }}
+                          onChange={(event) => updatePreference(index, 'value', event.target.value)}
+                        />
+                      )}
+                    </Box>
 
-                          {item.value && (
-                            <Box
-                              sx={{
-                                ...liquid.tile,
-                                width: 'fit-content',
-                                px: 1.5,
-                                py: 0.5,
-                                borderRadius: 999,
-                                fontSize: '0.8125rem',
-                                fontWeight: 500,
-                                color: 'text.secondary',
-                              }}
-                            >
-                              {preferenceLabel(item)}
-                            </Box>
-                          )}
-                        </Stack>
-                      </StaggerItem>
-                    );
-                  })}
-                </Stagger>
-              )}
+                    <TextField
+                      label="Priority"
+                      type="number"
+                      size="small"
+                      value={item.priority}
+                      disabled={deadlinePassed}
+                      error={Boolean(rowErrors[index]?.priority)}
+                      helperText={rowErrors[index]?.priority}
+                      slotProps={{
+                        htmlInput: { min: 1, max: 100, step: 1 },
+                      }}
+                      onChange={(event) => updatePreference(index, 'priority', event.target.value)}
+                      sx={{ gridArea: 'priority' }}
+                    />
 
-              {pageCount > 1 && (
-                <Pagination
-                  count={pageCount}
-                  page={currentPage}
-                  onChange={(_event, next) => setPage(next)}
-                  sx={{ '& ul': { justifyContent: 'center' } }}
-                />
-              )}
+                    <Button
+                      variant="outlined"
+                      color="error"
+                      size="small"
+                      disabled={deadlinePassed}
+                      onClick={() => removePreference(index)}
+                      aria-label={`Remove preference ${index + 1}`}
+                      sx={{ gridArea: 'remove', mt: 0.375 }}
+                    >
+                      Remove
+                    </Button>
+                  </StaggerItem>
+                );
+              })}
+            </Stagger>
+          )}
 
-              {!deadlinePassed && (
-                <Button
-                  variant="outlined"
-                  startIcon={<AddIcon />}
-                  onClick={addPreference}
-                  disabled={saving || items.length >= MAX_PREFERENCES}
-                  sx={{ width: 'fit-content' }}
-                >
-                  Add Preference
-                </Button>
-              )}
+          {pageCount > 1 && (
+            <Pagination
+              count={pageCount}
+              page={currentPage}
+              onChange={(_event, next) => setPage(next)}
+              sx={{ mt: 1, '& ul': { justifyContent: 'center' } }}
+            />
+          )}
 
-              <TextField
-                label="Optional note"
-                multiline
-                minRows={3}
-                maxRows={6}
-                fullWidth
-                value={note}
-                disabled={deadlinePassed}
-                onChange={(event) => setNote(event.target.value)}
-                helperText={`${note.length}/1000`}
-                slotProps={{
-                  htmlInput: {
-                    maxLength: 1000,
-                  },
-                }}
-              />
+          <TextField
+            label="Optional note"
+            multiline
+            minRows={2}
+            maxRows={6}
+            fullWidth
+            value={note}
+            disabled={deadlinePassed}
+            onChange={(event) => setNote(event.target.value)}
+            helperText={`${note.length}/1000`}
+            slotProps={{
+              htmlInput: {
+                maxLength: 1000,
+              },
+            }}
+            sx={{ mt: 2 }}
+          />
 
-              {!deadlinePassed && (
-                <Button
-                  variant="contained"
-                  onClick={handleSave}
-                  disabled={saving}
-                  sx={{ width: 'fit-content' }}
-                >
-                  {saving ? 'Saving...' : 'Save Preferences'}
-                </Button>
-              )}
+          {!deadlinePassed && (
+            <Stack direction="row" sx={{ justifyContent: 'flex-end', mt: 2 }}>
+              <Button variant="contained" onClick={handleSave} disabled={saving}>
+                {saving ? 'Saving…' : 'Save preferences'}
+              </Button>
             </Stack>
-          </CardContent>
+          )}
         </Card>
-
-        <Alert severity="warning">
-          Scheduling preferences are requests, not guarantees. Mandatory courses, prerequisites,
-          course offerings, capacity, schedule clashes, credit-hour limits, and approved extra-hour
-          rules always take priority.
-        </Alert>
       </Stack>
     </PageLayout>
   );

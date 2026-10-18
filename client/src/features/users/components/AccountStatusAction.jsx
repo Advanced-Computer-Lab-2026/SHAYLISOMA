@@ -72,7 +72,13 @@ export default function AccountStatusAction({ account, onUpdated }) {
 
   return (
     <>
-      <Button variant="contained" disabled={isSaving} onClick={openConfirm}>
+      {/* Deactivating is destructive (red outline); activating is the page's main action */}
+      <Button
+        variant={isDeactivating ? 'outlined' : 'contained'}
+        color={isDeactivating ? 'error' : 'primary'}
+        disabled={isSaving}
+        onClick={openConfirm}
+      >
         {actionLabel}
       </Button>
       <ConfirmDialog

@@ -1,7 +1,9 @@
 import PersonOffRounded from '@mui/icons-material/PersonOffRounded';
+import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Card from '@mui/material/Card';
 import Stack from '@mui/material/Stack';
+import Typography from '@mui/material/Typography';
 import { Link as RouterLink, useLocation, useParams } from 'react-router-dom';
 import DetailsCard from '../../../components/common/DetailsCard';
 import EmptyState from '../../../components/common/EmptyState';
@@ -18,7 +20,8 @@ import { getStudentSchedulingPreferences } from '../../preferences/api.js';
 import { preferenceLabel } from '../../preferences/preferenceLabels.js';
 
 // REQ-53: the advising details of a student opened from the list. Read only.
-// Each section is a DetailsCard (glass tiles); the cards land one after another like drops.
+// Short and action-first: the workflow (what happens next) leads, then who the student is, then
+// their scheduling preferences; the schedule (primary) and transcript actions sit top right.
 export default function AdvisorStudentDetailsPage() {
   const { id } = useParams();
   const { state } = useLocation();
@@ -41,29 +44,40 @@ export default function AdvisorStudentDetailsPage() {
   const advisor = profile?.assignedAdvisor;
   const notFound = error?.status === 404 || error?.status === 400;
 
+  const preferenceItems = (schedulingPreference?.items ?? [])
+    .slice()
+    .sort((x, y) => x.priority - y.priority);
+  const preferencesUpdated = preferencesLoading
+    ? 'Loading…'
+    : schedulingPreference?.updatedAt
+      ? formatDateTime(schedulingPreference.updatedAt)
+      : preferencesError
+        ? 'Unable to load preferences'
+        : 'No preferences submitted';
+
   return (
     <PageLayout
-      title="Student details"
-      subtitle="Advising information for this student."
+      title={student?.fullName ?? 'Student details'}
+      subtitle={
+        student
+          ? 'Check where the advising workflow stands, then open the schedule or transcript.'
+          : 'Advising information for this student.'
+      }
       breadcrumbs={[
         { label: 'Home', to: '/' },
         { label: 'Advising students', to: listPath },
-        { label: 'Student details' },
+        { label: student?.fullName ?? 'Student details' },
       ]}
       actions={
-        // wraps on phones instead of making the page scroll sideways; none for an unknown student
+        // wraps on phones instead of making the page scroll sideways; none for an unknown student.
+        // The Back arrow returns to the list (with its search and filters).
         student && (
           <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap' }}>
-            <Button variant="contained" component={RouterLink} to={`/advising-schedules/${id}`}>
-              Create / Edit Advising Schedule
-            </Button>
-
             <Button variant="outlined" component={RouterLink} to={`/student-transcript/${id}`}>
               View Transcript
             </Button>
-
-            <Button variant="outlined" component={RouterLink} to={listPath}>
-              Back to list
+            <Button variant="contained" component={RouterLink} to={`/advising-schedules/${id}`}>
+              Create / Edit Advising Schedule
             </Button>
           </Stack>
         )
@@ -89,40 +103,12 @@ export default function AdvisorStudentDetailsPage() {
           <ErrorState error={error} onRetry={reload} />
         </Card>
       ) : (
-        <Stagger stagger={0.08} sx={{ display: 'grid', gap: 2 }}>
+        <Stagger stagger={0.06} sx={{ display: 'grid', gap: 2 }}>
+          {/* 1. Lead with the next step: where the workflow stands and what it waits on */}
           <StaggerItem index={0} variant="drop">
             <DetailsCard
-              title="Student information"
-              columns={2}
-              items={[
-                { label: 'Full name', value: student?.fullName },
-                { label: 'GUC email', value: student?.email },
-                { label: 'Student ID', value: profile?.studentId },
-                { label: 'Student type', value: labelFor(profile?.studentType) },
-                { label: 'Major', value: labelFor(profile?.major) },
-                { label: 'Current semester', value: profile?.currentSemester },
-                {
-                  label: 'Academic standing',
-                  value: <StatusChip status={profile?.academicStanding} />,
-                },
-                { label: 'Advising reason', value: labelFor(profile?.advisingReason) },
-                {
-                  label: 'Assigned Advisor',
-                  value: advisor
-                    ? `${advisor.fullName}${advisor.email ? ` · ${advisor.email}` : ''}`
-                    : 'Unassigned',
-                },
-                {
-                  label: 'Account status',
-                  value: <StatusChip status={student?.isActive ? 'ACTIVE' : 'INACTIVE'} />,
-                },
-              ]}
-            />
-          </StaggerItem>
-          <StaggerItem index={1} variant="drop">
-            <DetailsCard
               title="Advising workflow"
-              columns={2}
+              columns={3}
               items={[
                 {
                   label: 'Workflow status',
@@ -133,43 +119,81 @@ export default function AdvisorStudentDetailsPage() {
               ]}
             />
           </StaggerItem>
-          <StaggerItem index={2} variant="drop">
+          {/* 2. Who the student is (the name is the page title) */}
+          <StaggerItem index={1} variant="drop">
             <DetailsCard
-              title="Scheduling preferences"
-              columns={2}
+              title="Student information"
+              columns={3}
               items={[
                 {
-                  label: 'Last updated',
-                  value: preferencesLoading
-                    ? 'Loading...'
-                    : schedulingPreference?.updatedAt
-                      ? formatDateTime(schedulingPreference.updatedAt)
-                      : preferencesError
-                        ? 'Unable to load preferences'
-                        : 'No preferences submitted',
+                  label: 'Student ID',
+                  value: <Typography variant="mono">{profile?.studentId}</Typography>,
+                },
+                { label: 'GUC email', value: student?.email },
+                { label: 'Student type', value: labelFor(profile?.studentType) },
+                { label: 'Major', value: labelFor(profile?.major) },
+                { label: 'Current semester', value: profile?.currentSemester },
+                { label: 'Advising reason', value: labelFor(profile?.advisingReason) },
+                {
+                  label: 'Academic standing',
+                  value: <StatusChip status={profile?.academicStanding} />,
                 },
                 {
-                  label: 'Note',
-                  value: schedulingPreference?.note || '—',
+                  label: 'Assigned Advisor',
+                  value: advisor ? (
+                    <>
+                      {advisor.fullName}
+                      {advisor.email && (
+                        <Typography
+                          component="span"
+                          sx={{
+                            display: 'block',
+                            fontSize: 13,
+                            fontWeight: 400,
+                            color: 'text.secondary',
+                          }}
+                        >
+                          {advisor.email}
+                        </Typography>
+                      )}
+                    </>
+                  ) : (
+                    'Unassigned'
+                  ),
+                },
+                {
+                  label: 'Account status',
+                  value: <StatusChip status={student?.isActive ? 'ACTIVE' : 'INACTIVE'} />,
                 },
               ]}
             />
           </StaggerItem>
-          {schedulingPreference?.items?.length > 0 && (
-            <StaggerItem index={3} variant="drop">
-              <DetailsCard
-                title="Preference priority"
-                columns={1}
-                items={schedulingPreference.items
-                  .slice()
-                  .sort((a, b) => a.priority - b.priority)
-                  .map((item) => ({
-                    label: `Priority ${item.priority}`,
-                    value: preferenceLabel(item),
-                  }))}
-              />
-            </StaggerItem>
-          )}
+          {/* 3. What the student asked for, priorities in one tile instead of a card per item */}
+          <StaggerItem index={2} variant="drop">
+            <DetailsCard
+              title="Scheduling preferences"
+              columns={3}
+              items={[
+                { label: 'Last updated', value: preferencesUpdated },
+                { label: 'Note', value: schedulingPreference?.note || '—' },
+                {
+                  label: 'Priority order',
+                  value: preferenceItems.length ? (
+                    <Box
+                      component="ol"
+                      sx={{ m: 0, pl: 2.5, display: 'grid', gap: 0.25, fontSize: 15 }}
+                    >
+                      {preferenceItems.map((item) => (
+                        <li key={item.priority}>{preferenceLabel(item)}</li>
+                      ))}
+                    </Box>
+                  ) : (
+                    '—'
+                  ),
+                },
+              ]}
+            />
+          </StaggerItem>
         </Stagger>
       )}
     </PageLayout>

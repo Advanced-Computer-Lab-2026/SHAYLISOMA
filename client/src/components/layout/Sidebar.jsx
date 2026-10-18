@@ -16,8 +16,8 @@ const isActivePath = (pathname, path) =>
 
 /**
  * The side rail: brand, one row per page the role can open (the active row is a flat white glass
- * bead that slides between rows; hovering a row raises a glass tile under it), the live unread
- * badge on Notifications (a red liquid bead), then the user and Log out.
+ * tile that slides between rows; hovering a row fades a clear glass tile in under it), the live
+ * unread badge on Notifications (a flat red pill), then the user and Log out.
  * Rendered inside a glass card on desktop and inside the drawer on phones.
  */
 export default function Sidebar({ onNavigate }) {
@@ -31,7 +31,7 @@ export default function Sidebar({ onNavigate }) {
       component="nav"
       aria-label="Main navigation"
       sx={{
-        position: 'relative', // above the rail's specular streak
+        position: 'relative',
         height: '100%',
         display: 'flex',
         flexDirection: 'column',
@@ -39,7 +39,8 @@ export default function Sidebar({ onNavigate }) {
         p: '14px 10px',
       }}
     >
-      <Box sx={{ px: 1, pt: 0.5, pb: 1.75 }}>
+      {/* px matches the rows below so the logo lines up with their icons */}
+      <Box sx={{ px: 1.25, pt: 0.5, pb: 1.5 }}>
         <BrandMark size={24} />
       </Box>
 
@@ -105,15 +106,16 @@ export default function Sidebar({ onNavigate }) {
                   aria-label={`${badge} unread`}
                   sx={{
                     position: 'relative',
-                    minWidth: 18,
-                    height: 18,
-                    px: '5px',
+                    minWidth: 20,
+                    height: 20,
+                    px: '6px',
                     boxSizing: 'border-box',
-                    borderRadius: '9px',
+                    borderRadius: 999,
                     bgcolor: palette.accent[600],
                     color: '#FFFFFF',
-                    fontSize: 11,
+                    fontSize: 12,
                     fontWeight: 600,
+                    fontVariantNumeric: 'tabular-nums',
                     display: 'grid',
                     placeItems: 'center',
                   }}
@@ -125,7 +127,7 @@ export default function Sidebar({ onNavigate }) {
             {item.dev && (
               <Typography
                 component="span"
-                sx={{ position: 'relative', fontSize: 10, color: 'text.disabled' }}
+                sx={{ position: 'relative', fontSize: 12, color: 'text.disabled' }}
               >
                 dev
               </Typography>

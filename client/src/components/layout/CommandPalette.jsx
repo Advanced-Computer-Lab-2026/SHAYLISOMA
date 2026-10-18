@@ -13,7 +13,7 @@ import { useAuth } from '../../hooks/useAuth';
 import { useDebounce } from '../../hooks/useDebounce';
 import { studentsApi } from '../../features/students/api';
 import { duration, ease } from '../../motion';
-import { liquid } from '../../theme/tokens';
+import { liquid, shadows } from '../../theme/tokens';
 import { PaletteContext } from './commandPaletteContext';
 
 const MAX_RESULTS = 8;
@@ -53,8 +53,10 @@ export function CommandPaletteProvider({ children }) {
           paper: {
             sx: {
               ...liquid.card,
-              // More white under the glass so results stay readable over any page
-              background: `${liquid.card.background}, rgba(255,255,255,.74)`,
+              // More white under the glass so results stay readable over any page, and a soft
+              // floating shadow (floating sheets are the one place a shadow is allowed)
+              background: 'rgba(255,255,255,.88)',
+              boxShadow: shadows.md,
               borderRadius: '22px',
               width: 560,
               maxWidth: 'calc(100vw - 32px)',
@@ -141,7 +143,6 @@ function PaletteBody({ onClose }) {
           px: 2.25,
           height: 56,
           borderBottom: '1px solid rgba(17,17,17,.06)',
-          boxShadow: '0 1px 0 rgba(255,255,255,.8)',
         }}
       >
         <SearchRounded sx={{ fontSize: 19, color: 'text.secondary' }} />
@@ -154,12 +155,27 @@ function PaletteBody({ onClose }) {
             setQuery(event.target.value);
             setActive(0);
           }}
-          slotProps={{ input: { 'aria-label': 'Search pages', role: 'combobox' } }}
+          slotProps={{
+            input: {
+              'aria-label': 'Search pages',
+              role: 'combobox',
+              'aria-expanded': true,
+              'aria-controls': 'palette-results',
+              'aria-activedescendant': results[selected] ? `palette-option-${selected}` : undefined,
+              autoComplete: 'off',
+              spellCheck: false,
+            },
+          }}
           sx={{ fontSize: '1.0625rem' }}
         />
       </Box>
 
-      <Box role="listbox" aria-label="Results" sx={{ p: 0.75, maxHeight: 340, overflowY: 'auto' }}>
+      <Box
+        id="palette-results"
+        role="listbox"
+        aria-label="Results"
+        sx={{ p: 0.75, maxHeight: 340, overflowY: 'auto' }}
+      >
         {results.length === 0 && (
           <Typography sx={{ px: 2, py: 3, color: 'text.secondary', textAlign: 'center' }}>
             Nothing matches “{query}”.
@@ -168,6 +184,7 @@ function PaletteBody({ onClose }) {
         {results.map((result, index) => (
           <Box
             key={result.key}
+            id={`palette-option-${index}`}
             role="option"
             aria-selected={index === selected}
             component={motion.div}
@@ -192,7 +209,7 @@ function PaletteBody({ onClose }) {
               cursor: 'pointer',
               fontSize: '0.9375rem',
               border: '1px solid transparent',
-              transition: 'background 150ms, box-shadow 150ms, color 150ms',
+              transition: 'background-color 150ms, border-color 150ms, color 150ms',
               ...(index === selected && {
                 ...liquid.tile,
                 color: 'accent.700',
