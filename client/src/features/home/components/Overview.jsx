@@ -233,8 +233,7 @@ export function HomeFrame({ header, top, main, todo, side, bottom }) {
         display: 'flex',
         flexDirection: 'column',
         gap: GAP,
-        height: { lg: 'calc(100vh / var(--ui-zoom, 1) - 88px)' },
-        minHeight: { lg: 760 },
+        minHeight: { lg: 'max(760px, calc(100vh / var(--ui-zoom, 1) - 88px))' },
       }}
     >
       {header}
@@ -277,7 +276,7 @@ export function HeroCard({ badge, line, title, actions, loading }) {
         position: 'relative',
         overflow: 'hidden',
         p: '18px',
-        minHeight: 140,
+        minHeight: 124,
         color: '#FFFFFF',
         border: 'none',
         background: `radial-gradient(160px 120px at 30% 20%, ${palette.ember[500]}, transparent 70%), radial-gradient(200px 160px at 90% 10%, #FF5A00, transparent 70%), linear-gradient(160deg, ${palette.accent[600]}, #3A0008 85%)`,
@@ -360,7 +359,7 @@ export function FigureCard({ icon: Icon, tag, tagTone = 'grey', label, value, mo
     </>
   );
   return (
-    <HomeCard delay={delay} sx={{ p: '18px', minHeight: 140 }}>
+    <HomeCard delay={delay} sx={{ p: '18px', minHeight: 124 }}>
       {to ? (
         <ButtonBase
           component={RouterLink}
@@ -657,7 +656,7 @@ export function WeekBoard({ cols, rows, overlay }) {
           flex: 1,
           display: 'grid',
           gridTemplateColumns: `96px repeat(${cols.length}, minmax(0, 1fr))`,
-          gridTemplateRows: `20px repeat(${rows.length}, minmax(52px, 1fr))`,
+          gridTemplateRows: `20px repeat(${rows.length}, minmax(46px, 1fr))`,
           gap: '5px',
           ...(overlay && { opacity: 0.55 }),
         }}
@@ -739,57 +738,62 @@ export function WeekBoard({ cols, rows, overlay }) {
   );
 }
 
-function ClassBlock({ name, code, room, type, group, next }) {
+function ClassBlock({ name, code, room, type, next }) {
   const tone = sessionTone(type);
-  const line = {
-    fontSize: 11.5,
-    opacity: 0.85,
-    whiteSpace: 'nowrap',
-    overflow: 'hidden',
-    textOverflow: 'ellipsis',
-  };
   return (
     <Box
       sx={{
+        position: 'relative',
         height: '100%',
         borderRadius: '10px',
         bgcolor: next ? palette.ink[900] : tone.bg,
         color: next ? '#FFFFFF' : tone.fg,
-        px: '9px',
-        py: '6px',
+        px: '10px',
+        py: '4px',
         display: 'flex',
         flexDirection: 'column',
         justifyContent: 'center',
-        gap: '1px',
-        overflow: 'hidden',
+        gap: '2px',
       }}
     >
+      {next && (
+        <Box
+          component="span"
+          aria-label="Next class"
+          sx={{
+            position: 'absolute',
+            top: 6,
+            right: 6,
+            width: 7,
+            height: 7,
+            borderRadius: '50%',
+            bgcolor: palette.ember[500],
+          }}
+        />
+      )}
       <Typography
         component="b"
         sx={{
           fontSize: 12.5,
           fontWeight: 600,
-          whiteSpace: 'nowrap',
-          overflow: 'hidden',
-          textOverflow: 'ellipsis',
+          lineHeight: 1.2,
           color: 'inherit',
+          display: '-webkit-box',
+          WebkitLineClamp: 2,
+          WebkitBoxOrient: 'vertical',
+          overflow: 'hidden',
+          overflowWrap: 'anywhere',
+          pr: next ? 1 : 0,
         }}
       >
         {name ?? code}
       </Typography>
-      <Box component="span" sx={{ ...line, fontFamily: monoFamily }}>
+      <Box
+        component="span"
+        sx={{ fontSize: 11, opacity: 0.85, fontFamily: monoFamily, whiteSpace: 'nowrap' }}
+      >
         {code}
         {room ? ` · ${room}` : ''}
-      </Box>
-      <Box component="span" sx={line}>
-        {labelFor(type)}
-        {group ? ` · G${group}` : ''}
-        {next && (
-          <Box component="span" sx={{ color: palette.ember[500] }}>
-            {' '}
-            · next
-          </Box>
-        )}
       </Box>
     </Box>
   );
@@ -803,7 +807,7 @@ export function KeyDatesStrip({ term, delay = 0.25 }) {
   const dates = keyDateTiles(term);
   const next = dates.find((item) => item.highlight);
   return (
-    <HomeCard delay={delay} sx={{ p: '14px 20px 16px', flexShrink: 0 }}>
+    <HomeCard delay={delay} sx={{ p: '12px 20px 12px', flexShrink: 0 }}>
       <CardTitle
         title="Key dates"
         right={
@@ -854,7 +858,7 @@ export function KeyDatesStrip({ term, delay = 0.25 }) {
                   display: 'flex',
                   flexDirection: 'column',
                   alignItems: 'center',
-                  gap: '6px',
+                  gap: '4px',
                   textAlign: 'center',
                 }}
               >
@@ -1029,10 +1033,10 @@ export function DetailRows({ items }) {
       component="dl"
       sx={{
         m: 0,
-        flex: 1,
+        flex: 'none',
         display: 'flex',
         flexDirection: 'column',
-        justifyContent: 'space-between',
+        justifyContent: 'flex-start',
       }}
     >
       {items.map((item, index) => (
@@ -1182,6 +1186,65 @@ export function PeopleTiles({ items, columns = 3, loading, empty, more }) {
           </PillLink>
         </Box>
       )}
+    </Box>
+  );
+}
+
+/**
+ * As many rows as fit in the space left in a card: rows that don't fit wrap into a hidden second
+ * column, so no row is ever cut in half. `items`: [{ key, title, meta, to }]
+ */
+export function FillList({ title, items }) {
+  if (!items.length) return null;
+  return (
+    <Box sx={{ flex: '1 1 0', minHeight: 64, display: 'flex', flexDirection: 'column', gap: 0.5 }}>
+      <Typography sx={{ fontSize: 13, color: 'text.secondary', mt: 0.5 }}>{title}</Typography>
+      <Box
+        component="ul"
+        sx={{
+          listStyle: 'none',
+          m: 0,
+          p: 0,
+          flex: '1 1 0',
+          minHeight: 0,
+          overflow: 'hidden',
+          display: 'flex',
+          flexDirection: 'column',
+          flexWrap: 'wrap',
+          alignContent: 'flex-start',
+        }}
+      >
+        {items.map((item) => (
+          <Box
+            component="li"
+            key={item.key}
+            sx={{
+              width: '100%',
+              display: 'flex',
+              alignItems: 'center',
+              gap: 1.25,
+              py: 1,
+              borderTop: '1px solid rgba(17,17,17,.06)',
+            }}
+          >
+            <Box sx={{ minWidth: 0, flex: 1 }}>
+              <Typography noWrap title={item.title} sx={{ fontSize: 13.5, fontWeight: 500 }}>
+                {item.title}
+              </Typography>
+              {item.meta && (
+                <Typography noWrap sx={{ fontSize: 12, color: 'text.secondary' }}>
+                  {item.meta}
+                </Typography>
+              )}
+            </Box>
+            {item.to && (
+              <PillLink tone="soft" size={12} to={item.to}>
+                Open
+              </PillLink>
+            )}
+          </Box>
+        ))}
+      </Box>
     </Box>
   );
 }

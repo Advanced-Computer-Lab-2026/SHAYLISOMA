@@ -43,7 +43,7 @@ export const STEP_HINTS = {
   NORMAL: [
     'Your group schedule is published',
     'Check your week',
-    'Swap your whole tutorial if you need to',
+    'Swap with a student',
     'No more changes',
   ],
 };
@@ -146,13 +146,13 @@ export const STUDENT_HERO = {
   SCHEDULE_ASSIGNED: ['Your schedule is assigned', 'Check your week below.'],
   SWAP_REQUEST_OPEN: [
     'Your swap request is open',
-    "We'll let you know when a matching swap is found.",
+    "We'll let you know when a student who takes exactly your courses agrees to swap.",
   ],
   SWAP_COMPLETED: ['Your swap is complete', 'Your updated schedule is final.'],
   SWAP_WITHDRAWN: ['You withdrew your swap request', 'Your assigned schedule stays as it is.'],
   SWAP_EXPIRED: [
     'Your swap request expired',
-    'No match was found before the deadline. Your assigned schedule stays.',
+    'No student to swap with was found before the deadline. Your assigned schedule stays.',
   ],
 };
 

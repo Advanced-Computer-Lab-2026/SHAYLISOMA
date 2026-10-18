@@ -40,6 +40,7 @@ import {
   CardTitle,
   DetailRows,
   FigureCard,
+  FillList,
   HeroCard,
   HomeCard,
   HomeFrame,
@@ -184,7 +185,7 @@ function studentActions(type, status, swapOpen) {
   }
   if (swapOpen && status !== 'SWAP_COMPLETED') {
     return [
-      link('Find a swap', '/eligible-swap-groups'),
+      link('Find a student', '/eligible-swap-groups'),
       link('My schedule', '/my-schedule', 'glass'),
     ];
   }
@@ -202,6 +203,7 @@ function StudentHome({ user, term, header }) {
   const advisor = student.assignedAdvisor;
   const schedule = useFetch(() => schedulesApi.mine(), []);
   const unread = useFetch(() => notificationsApi.list({ status: 'unread', limit: 3 }), []);
+  const recent = useFetch(() => notificationsApi.list({ limit: 10 }), []);
   const wallet = useFetch(
     () => (advising ? walletApi.getBalance() : Promise.resolve({ data: null })),
     [advising],
@@ -301,14 +303,14 @@ function StudentHome({ user, term, header }) {
       todo.push({
         key: 'swap',
         title: 'Your swap request is open',
-        meta: 'Waiting for a matching tutorial',
+        meta: 'Waiting for a student who takes exactly your courses',
         action: { label: 'View', to: '/eligible-swap-groups', primary: true },
       });
     } else if (swapOpen && status !== 'SWAP_COMPLETED') {
       todo.push({
         key: 'swap',
-        title: 'Swap your tutorial if you need to',
-        meta: `Swap window until ${shortDay(term.swapDeadline)}`,
+        title: 'Find a student to swap with',
+        meta: `Trade whole tutorial schedules · until ${shortDay(term.swapDeadline)}`,
         action: { label: 'Find', to: '/eligible-swap-groups', primary: true },
       });
     }
@@ -445,6 +447,7 @@ function StudentHome({ user, term, header }) {
       status={status}
       advisor={advisor}
       preference={preference}
+      notes={recent.data ?? []}
     />
   ) : (
     <SwapCard
@@ -453,6 +456,7 @@ function StudentHome({ user, term, header }) {
       hasSchedule={meetings.length > 0}
       courses={items.length}
       classes={meetings.length}
+      notes={recent.data ?? []}
     />
   );
 
@@ -493,7 +497,7 @@ const PREF_LABEL = {
 };
 
 /** The advising student's advisor: who, Email, and what the student told them */
-function AdvisorCard({ user, student, status, advisor, preference }) {
+function AdvisorCard({ user, student, status, advisor, preference, notes }) {
   const pills = (preference?.items ?? [])
     .map((item) => PREF_LABEL[item.kind]?.(item.value))
     .filter(Boolean)
@@ -567,6 +571,15 @@ function AdvisorCard({ user, student, status, advisor, preference }) {
           },
         ].filter(Boolean)}
       />
+      <FillList
+        title="Recent notifications"
+        items={notes.map((note) => ({
+          key: note._id,
+          title: note.title,
+          meta: `${note.isRead ? '' : 'New · '}${formatRelative(note.createdAt)}`,
+          to: note.link || '/notifications',
+        }))}
+      />
       <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1 }}>
         {pills.map((label) => (
           <Tag key={label} sx={{ bgcolor: '#F4F3F4', fontWeight: 500 }}>
@@ -582,7 +595,7 @@ function AdvisorCard({ user, student, status, advisor, preference }) {
 }
 
 /** A normal student's swap window: until when, what a swap is, the button */
-function SwapCard({ term, status, hasSchedule, courses, classes }) {
+function SwapCard({ term, status, hasSchedule, courses, classes, notes }) {
   const deadline = term?.swapDeadline;
   const open = deadline && daysUntil(deadline) >= 0;
   return (
@@ -598,14 +611,10 @@ function SwapCard({ term, status, hasSchedule, courses, classes }) {
         </Box>
         {open && hasSchedule && status !== 'SWAP_COMPLETED' && (
           <PillLink tone="ink" to="/eligible-swap-groups">
-            {status === 'SWAP_REQUEST_OPEN' ? 'My request' : 'Find a swap'}
+            {status === 'SWAP_REQUEST_OPEN' ? 'My request' : 'Find a student'}
           </PillLink>
         )}
       </Box>
-      <NoteTile>
-        A swap trades your whole tutorial schedule with a student in another tutorial who takes
-        exactly your courses.
-      </NoteTile>
       <DetailRows
         items={[
           { label: 'Your schedule', value: labelFor(status) },
@@ -616,6 +625,15 @@ function SwapCard({ term, status, hasSchedule, courses, classes }) {
             tone: open ? 'red' : undefined,
           },
         ].filter(Boolean)}
+      />
+      <FillList
+        title="Recent notifications"
+        items={notes.map((note) => ({
+          key: note._id,
+          title: note.title,
+          meta: `${note.isRead ? '' : 'New · '}${formatRelative(note.createdAt)}`,
+          to: note.link || '/notifications',
+        }))}
       />
     </HomeCard>
   );
