@@ -10,24 +10,33 @@ import ToggleButton from '@mui/material/ToggleButton';
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 import Typography from '@mui/material/Typography';
 import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import EmptyState from '../../../components/common/EmptyState';
 import ErrorState from '../../../components/common/ErrorState';
 import LoadingState from '../../../components/common/LoadingState';
 import PageLayout from '../../../components/layout/PageLayout';
 import { useFetch } from '../../../hooks/useFetch';
 import { useToast } from '../../../hooks/useToast';
-import { Stagger, StaggerItem } from '../../../motion';
 import { announceNotificationsChanged, notificationsApi, onNotificationsChanged } from '../api';
 import NotificationDialog from '../components/NotificationDialog';
 import NotificationItem from '../components/NotificationItem';
 
-const PAGE_SIZE = 20;
+const PAGE_SIZE = 10;
 
 // REQ-5
 export default function NotificationsPage() {
   const toast = useToast();
-  const [status, setStatus] = useState('all');
-  const [page, setPage] = useState(1);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const status = searchParams.get('tab') === 'unread' ? 'unread' : 'all';
+  const requestedPage = Number(searchParams.get('page'));
+  const page = Number.isSafeInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1;
+  const setPage = (next) =>
+    setSearchParams((previous) => {
+      const params = new URLSearchParams(previous);
+      if (next === 1) params.delete('page');
+      else params.set('page', String(next));
+      return params;
+    });
   const [busyId, setBusyId] = useState(null);
   const [opened, setOpened] = useState(null);
 
@@ -44,8 +53,13 @@ export default function NotificationsPage() {
 
   const changeStatus = (_event, next) => {
     if (!next) return; // keep one option selected
-    setStatus(next);
-    setPage(1);
+    setSearchParams((previous) => {
+      const params = new URLSearchParams(previous);
+      if (next === 'all') params.delete('tab');
+      else params.set('tab', next);
+      params.delete('page');
+      return params;
+    });
   };
 
   const markAsRead = async (notification) => {
@@ -87,7 +101,7 @@ export default function NotificationsPage() {
       title="Notifications"
       subtitle="Updates about your account, schedule and requests."
       breadcrumbs={[{ label: 'Home', to: '/' }, { label: 'Notifications' }]}
-      maxWidth={760}
+      maxWidth={960}
       actions={
         <Button
           variant="contained"
@@ -147,13 +161,12 @@ export default function NotificationsPage() {
 
       {!error && data?.length > 0 && (
         <Card sx={{ opacity: loading ? 0.6 : 1, transition: 'opacity 150ms' }}>
-          {/* Re-keyed per page so each page's rows rise in */}
-          <Stagger key={`${status}-${page}`}>
+          <Box component="ul" sx={{ listStyle: 'none', m: 0, p: 0 }}>
             {data.map((notification, index) => (
-              <StaggerItem
+              <Box
+                component="li"
                 key={notification._id}
-                index={index}
-                sx={{ borderTop: index > 0 ? '1px solid rgba(17,17,17,.06)' : 0 }}
+                sx={{ borderTop: index > 0 ? '1px solid' : 0, borderColor: 'divider' }}
               >
                 <NotificationItem
                   notification={notification}
@@ -161,9 +174,9 @@ export default function NotificationsPage() {
                   onMarkAsRead={markAsRead}
                   busy={busyId === notification._id}
                 />
-              </StaggerItem>
+              </Box>
             ))}
-          </Stagger>
+          </Box>
         </Card>
       )}
 

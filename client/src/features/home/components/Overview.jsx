@@ -156,13 +156,14 @@ export function NextStepCard({ chips, title, line, actions, aside, loading, dela
       delay={delay}
       sx={{
         display: 'grid',
+        gridArea: 'action',
         gridTemplateColumns: {
           xs: 'minmax(0, 1fr)',
-          lg: aside ? 'minmax(0, 1fr) minmax(0, 1fr)' : 'minmax(0, 1fr)',
+          md: aside ? 'minmax(0, 1.2fr) minmax(0, 1fr)' : 'minmax(0, 1fr)',
         },
         alignItems: 'center',
         columnGap: 3,
-        rowGap: 2.5,
+        rowGap: 2,
       }}
     >
       <Box sx={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: 1 }}>
@@ -192,9 +193,8 @@ export function InfoTile({ label, value, mono, note, to, children }) {
     <>
       <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>{label}</Typography>
       <Typography
-        noWrap
         variant={mono ? 'mono' : undefined}
-        sx={{ fontSize: 17, fontWeight: 600, mt: 0.25, display: 'block' }}
+        sx={{ fontSize: 17, fontWeight: 600, mt: 0.25, display: 'block', overflowWrap: 'anywhere' }}
       >
         {value}
       </Typography>
@@ -329,20 +329,9 @@ const visuallyHidden = {
  * rows with a white label, a grey caption and a mark. `items`: [{ key, title, meta, mark:
  * done|now|warn|red|todo, onClick? }]
  */
-export function DarkList({ title, badge, items, loading, empty, footer, delay = 0 }) {
-  const sheet = (inset, top, bg) => ({
-    position: 'absolute',
-    left: inset,
-    right: inset,
-    top,
-    height: 60,
-    borderRadius: '22px',
-    bgcolor: bg,
-  });
+export function DarkList({ title, badge, items, loading, empty, footer, delay = 0, gridArea }) {
   return (
-    <Box sx={{ position: 'relative', pt: '22px', display: 'flex', flexDirection: 'column' }}>
-      <Box aria-hidden sx={sheet(36, 0, 'rgba(17,17,17,.28)')} />
-      <Box aria-hidden sx={sheet(18, 10, 'rgba(17,17,17,.6)')} />
+    <Box sx={{ minWidth: 0, display: 'flex', flexDirection: 'column', gridArea }}>
       <HomeCard
         delay={delay}
         sx={{

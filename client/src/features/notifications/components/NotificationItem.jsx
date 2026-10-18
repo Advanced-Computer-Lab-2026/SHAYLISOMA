@@ -2,6 +2,8 @@ import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import ButtonBase from '@mui/material/ButtonBase';
 import CircularProgress from '@mui/material/CircularProgress';
+import DoneRounded from '@mui/icons-material/DoneRounded';
+import IconButton from '@mui/material/IconButton';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import { tones } from '../../../theme/tokens';
@@ -20,16 +22,18 @@ export default function NotificationItem({ notification, onOpen, onMarkAsRead, b
         display: 'flex',
         alignItems: 'flex-start',
         gap: 1.5,
-        px: compact ? 2 : 2.5,
-        py: compact ? 1.5 : 2,
+        px: { xs: 1.5, sm: compact ? 2 : 3 },
+        py: 1.25,
+        bgcolor: isRead ? 'transparent' : tones.blue.bg,
         transition: 'background-color 200ms',
-        '&:hover': { bgcolor: 'rgba(255,255,255,.45)' },
+        '&:hover': { bgcolor: 'action.hover' },
       }}
     >
       {/* A div, not a <button>: a button may not contain paragraphs */}
       <ButtonBase
         component="div"
         role="button"
+        aria-label={`Open ${isRead ? '' : 'unread notification: '}${title}`}
         onClick={() => onOpen(notification)}
         sx={{
           flex: 1,
@@ -40,6 +44,7 @@ export default function NotificationItem({ notification, onOpen, onMarkAsRead, b
           gap: 1.5,
           textAlign: 'left',
           borderRadius: 2,
+          '&.Mui-focusVisible': { outline: '2px solid', outlineColor: 'accent.500' },
         }}
       >
         <Box
@@ -50,17 +55,19 @@ export default function NotificationItem({ notification, onOpen, onMarkAsRead, b
             mt: compact ? 0.9 : 1,
             borderRadius: '50%',
             flexShrink: 0,
-            // Unread: a glowing red bead, like StatusChip's dot
-            ...(!isRead && {
-              bgcolor: tones.blue.solid,
-              backgroundImage:
-                'radial-gradient(circle at 35% 30%, rgba(255,255,255,.85), rgba(255,255,255,0) 55%)',
-              boxShadow: `0 0 0 2px rgba(255,255,255,.7), 0 0 8px ${tones.blue.glow}`,
-            }),
+            bgcolor: isRead ? 'transparent' : tones.blue.solid,
           }}
         />
-        <Box sx={{ minWidth: 0 }}>
-          <Typography sx={{ fontSize: compact ? 14 : 15, fontWeight: isRead ? 500 : 600 }}>
+        <Box sx={{ minWidth: 0, flex: 1 }}>
+          <Typography
+            sx={{
+              fontSize: 15,
+              fontWeight: isRead ? 500 : 600,
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
+            }}
+          >
             {!isRead && (
               <Box component="span" sx={visuallyHidden}>
                 Unread:{' '}
@@ -68,14 +75,25 @@ export default function NotificationItem({ notification, onOpen, onMarkAsRead, b
             )}
             {title}
           </Typography>
-          <Typography sx={{ fontSize: compact ? 13 : 14, color: 'text.secondary', mt: 0.25 }}>
+          <Typography
+            sx={{
+              fontSize: 13,
+              color: 'text.secondary',
+              mt: 0.25,
+              display: '-webkit-box',
+              WebkitLineClamp: 2,
+              WebkitBoxOrient: 'vertical',
+              overflow: 'hidden',
+              overflowWrap: 'anywhere',
+            }}
+          >
             {message}
           </Typography>
           <Tooltip title={formatDateTime(createdAt)}>
             <Typography
               variant="mono"
               component="p"
-              sx={{ fontSize: compact ? 11 : 12, color: 'text.secondary', mt: 0.75 }}
+              sx={{ fontSize: 12, color: 'text.secondary', mt: 0.5 }}
             >
               {formatRelative(createdAt)}
             </Typography>
@@ -84,16 +102,38 @@ export default function NotificationItem({ notification, onOpen, onMarkAsRead, b
       </ButtonBase>
 
       {!isRead && (
-        <Button
-          variant="outlined"
-          size="small"
-          onClick={() => onMarkAsRead(notification)}
-          disabled={busy}
-          startIcon={busy ? <CircularProgress size={14} color="inherit" /> : null}
-          sx={{ flexShrink: 0, whiteSpace: 'nowrap' }}
-        >
-          Mark as read
-        </Button>
+        <Box sx={{ flexShrink: 0 }}>
+          <Tooltip title="Mark as read">
+            <span>
+              <IconButton
+                aria-label={`Mark ${title} as read`}
+                onClick={() => onMarkAsRead(notification)}
+                disabled={busy}
+                sx={{
+                  display: { xs: 'inline-flex', sm: compact ? 'inline-flex' : 'none' },
+                  width: 44,
+                  height: 44,
+                }}
+              >
+                {busy ? <CircularProgress size={18} color="inherit" /> : <DoneRounded />}
+              </IconButton>
+            </span>
+          </Tooltip>
+          <Button
+            variant="outlined"
+            size="small"
+            onClick={() => onMarkAsRead(notification)}
+            disabled={busy}
+            startIcon={busy ? <CircularProgress size={14} color="inherit" /> : null}
+            aria-label={`Mark ${title} as read`}
+            sx={{
+              display: { xs: 'none', sm: compact ? 'none' : 'inline-flex' },
+              whiteSpace: 'nowrap',
+            }}
+          >
+            Mark as read
+          </Button>
+        </Box>
       )}
     </Box>
   );

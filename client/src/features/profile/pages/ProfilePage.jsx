@@ -1,7 +1,10 @@
 import Box from '@mui/material/Box';
 import Card from '@mui/material/Card';
 import Typography from '@mui/material/Typography';
-import { motion } from 'motion/react';
+import Tabs from '@mui/material/Tabs';
+import Tab from '@mui/material/Tab';
+import { alpha } from '@mui/material/styles';
+import { useSearchParams } from 'react-router-dom';
 import DetailsCard from '../../../components/common/DetailsCard';
 import ErrorState from '../../../components/common/ErrorState';
 import LoadingState from '../../../components/common/LoadingState';
@@ -11,8 +14,8 @@ import { UserAvatar } from '../../../components/layout/UserMenu';
 import { ROLES, STUDENT_TYPES } from '../../../constants/enums';
 import { labelFor, roleLabelOf } from '../../../constants/labels';
 import { useFetch } from '../../../hooks/useFetch';
-import { FadeIn, ease } from '../../../motion';
-import { liquid, tones } from '../../../theme/tokens';
+import { FadeIn } from '../../../motion';
+import { displayFamily, palette } from '../../../theme/tokens';
 import { formatDateTime } from '../../../utils/format';
 import { profileApi } from '../api';
 
@@ -90,151 +93,101 @@ export default function ProfilePage() {
 
   const student = profile?.role === ROLES.STUDENT ? profile.studentProfile : null;
   const roleLabel = roleLabelOf(profile);
-  const facts = student
-    ? [
-        ['Student ID', student.studentId],
-        ['Major', labelFor(student.major)],
-        ['Semester', student.currentSemester],
-      ]
-    : [
-        ['Role', roleLabel],
-        ['Faculty', 'MET'],
-      ];
-
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tab = searchParams.get('tab') === 'scheduling' ? 'scheduling' : 'academic';
+  const items = student ? studentItems(student) : [];
+  function changeTab(_event, value) {
+    const next = new URLSearchParams(searchParams);
+    next.set('tab', value);
+    setSearchParams(next);
+  }
   return (
     <PageLayout
       title="My profile"
+      subtitle="Your university identity and account details."
       breadcrumbs={[{ label: 'Home', to: '/' }, { label: 'My profile' }]}
     >
       {loading && <LoadingState variant="details" rows={6} />}
-
       {!loading && error && (
         <Card>
           <ErrorState title="We couldn't load your profile" error={error} onRetry={reload} />
         </Card>
       )}
-
       {!loading && !error && profile && (
-        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2.5 }}>
+        <Box sx={{ display: 'grid', gap: 2 }}>
           <FadeIn variant="drop">
             <Card
+              component="section"
+              aria-label="Your identity"
               sx={{
-                position: 'relative',
-                overflow: 'hidden',
-                borderRadius: '28px',
-                p: { xs: 2.75, md: '28px 32px' },
+                p: 3,
                 display: 'flex',
                 alignItems: 'center',
-                gap: 3.5,
-                flexWrap: 'wrap',
+                gap: 2,
+                bgcolor: alpha(palette.ink[900], 0.92),
+                color: palette.paper,
+                borderColor: alpha(palette.paper, 0.12),
               }}
             >
-              <Box
-                aria-hidden
-                sx={{
-                  position: 'absolute',
-                  width: 420,
-                  height: 420,
-                  right: -120,
-                  top: -200,
-                  borderRadius: '50%',
-                  background: 'radial-gradient(circle, rgba(226,0,26,.20), transparent 70%)',
-                  pointerEvents: 'none',
-                }}
-              />
-              <Box
-                component={motion.div}
-                initial={{ scale: 0.4, opacity: 0 }}
-                animate={{ scale: 1, opacity: 1 }}
-                transition={{ duration: 0.8, ease: ease.overshoot, delay: 0.1 }}
-              >
-                <UserAvatar name={profile.fullName} size={96} ring />
+              <Box sx={{ flexShrink: 0, display: { xs: 'none', sm: 'block' } }}>
+                <UserAvatar name={profile.fullName} size={64} />
               </Box>
-              <Box sx={{ position: 'relative', flex: '1 1 260px', minWidth: 0 }}>
+              <Box sx={{ minWidth: 0, flex: 1 }}>
                 <Typography
-                  component="p"
-                  sx={{ fontSize: 32, fontWeight: 600, letterSpacing: '-0.035em', lineHeight: 1.1 }}
+                  sx={{ color: palette.ember[300], fontSize: 13, fontWeight: 600, mb: 1 }}
+                >
+                  {roleLabel}
+                  {!student && ' · MET'}
+                </Typography>
+                <Typography
+                  component="h2"
+                  sx={{
+                    fontFamily: displayFamily,
+                    fontSize: { xs: 24, sm: 28 },
+                    lineHeight: 1.25,
+                    fontWeight: 600,
+                    overflowWrap: 'anywhere',
+                  }}
                 >
                   {profile.fullName}
                 </Typography>
                 <Typography
                   variant="mono"
                   component="p"
-                  sx={{ fontSize: 13, color: 'text.secondary', mt: 0.75 }}
+                  sx={{ fontSize: 13, color: palette.ink[200], mt: 1, overflowWrap: 'anywhere' }}
                 >
                   {profile.email}
                 </Typography>
-                <Box
-                  component="span"
-                  sx={{
-                    display: 'inline-block',
-                    mt: 1.25,
-                    px: 1.5,
-                    py: 0.5,
-                    borderRadius: 999,
-                    fontSize: 13,
-                    fontWeight: 600,
-                    // A tinted glass pill, like StatusChip
-                    bgcolor: tones.blue.bg,
-                    backgroundImage:
-                      'linear-gradient(180deg, rgba(255,255,255,.62), rgba(255,255,255,.12) 55%, rgba(255,255,255,.28))',
-                    border: '1px solid rgba(255,255,255,.7)',
-                    boxShadow: `inset 0 1px 0 rgba(255,255,255,.95), 0 3px 10px -4px ${tones.blue.glow}`,
-                    color: tones.blue.fg,
-                  }}
-                >
-                  {roleLabel}
-                </Box>
-              </Box>
-              <Box sx={{ position: 'relative', display: 'flex', gap: 1.25, flexWrap: 'wrap' }}>
-                {facts.map(([label, value], index) => (
-                  <Box
-                    key={label}
-                    component={motion.div}
-                    initial={{ opacity: 0, y: 18, filter: 'blur(8px)' }}
-                    animate={{
-                      opacity: 1,
-                      y: 0,
-                      filter: 'blur(0px)',
-                      transitionEnd: { filter: 'none' },
-                    }}
-                    whileHover={{ y: -3 }}
-                    transition={{ duration: 0.7, ease: ease.standard, delay: 0.3 + index * 0.08 }}
-                    sx={{
-                      ...liquid.tile,
-                      minWidth: 120,
-                      p: '14px 18px',
-                      borderRadius: '18px',
-                    }}
-                  >
-                    <Typography sx={{ fontSize: 13, fontWeight: 500, color: 'text.secondary' }}>
-                      {label}
-                    </Typography>
-                    <Typography sx={{ fontSize: 20, fontWeight: 600, letterSpacing: '-0.02em' }}>
-                      {value ?? '—'}
-                    </Typography>
-                  </Box>
-                ))}
               </Box>
             </Card>
           </FadeIn>
-
-          <FadeIn variant="drop" delay={0.15}>
-            <DetailsCard
-              title="Account"
-              columns={2}
-              items={[
-                { label: 'Full name', value: profile.fullName },
-                { label: 'Role', value: labelFor(profile.role) },
-                // Full width, so the address never breaks mid-word
-                { label: 'GUC email', value: mono(profile.email), fullWidth: true },
-              ]}
-            />
-          </FadeIn>
           {student && (
-            <FadeIn variant="drop" delay={0.27}>
-              <DetailsCard title="Student details" columns={2} items={studentItems(student)} />
-            </FadeIn>
+            <Box>
+              <Tabs value={tab} onChange={changeTab} aria-label="Profile details" sx={{ mb: 2 }}>
+                <Tab
+                  value="academic"
+                  label="Academic details"
+                  id="profile-academic-tab"
+                  aria-controls="profile-details-panel"
+                />
+                <Tab
+                  value="scheduling"
+                  label="Scheduling"
+                  id="profile-scheduling-tab"
+                  aria-controls="profile-details-panel"
+                />
+              </Tabs>
+              <Box
+                role="tabpanel"
+                id="profile-details-panel"
+                aria-labelledby={`profile-${tab}-tab`}
+              >
+                <DetailsCard
+                  columns={3}
+                  items={tab === 'academic' ? items.slice(0, 6) : items.slice(6)}
+                />
+              </Box>
+            </Box>
           )}
         </Box>
       )}

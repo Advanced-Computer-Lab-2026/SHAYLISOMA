@@ -12,6 +12,10 @@ import Card from '@mui/material/Card';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
+import Tab from '@mui/material/Tab';
+import Tabs from '@mui/material/Tabs';
+import { useSearchParams } from 'react-router';
+import DesignDirection from '../components/DesignDirection';
 import { useMemo, useState } from 'react';
 import ConfirmDialog from '../../../components/common/ConfirmDialog';
 import DataTable from '../../../components/common/DataTable';
@@ -143,8 +147,10 @@ const TODAY = 3; // Tuesday
 const DAY_OFF = 4; // Wednesday
 
 function Section({ title, description, children }) {
+  const [params] = useSearchParams();
+  if (params.get('tab') !== title.toLowerCase().replaceAll(' ', '-')) return null;
   return (
-    <Box component="section" sx={{ mb: 7 }}>
+    <Box component="section" sx={{ mb: 3 }}>
       <Typography variant="overline" component="h2" sx={{ color: 'text.secondary' }}>
         {title}
       </Typography>
@@ -179,6 +185,27 @@ function Swatch({ name, value, dark }) {
 }
 
 export default function DesignSystemPage() {
+  const [params, setParams] = useSearchParams();
+  const sections = [
+    'Direction',
+    'Colour',
+    'Type',
+    'Actions',
+    'Status',
+    'The rail',
+    'The grid',
+    'Numbers',
+    'Lists',
+    'Details',
+    'States',
+    'Feedback',
+    'Motion',
+  ];
+  const selected = sections
+    .map((label) => label.toLowerCase().replaceAll(' ', '-'))
+    .includes(params.get('tab'))
+    ? params.get('tab')
+    : 'direction';
   const toast = useToast();
   const [filters, setFilters] = useState({ search: '', major: '', workflowStatus: '' });
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -202,7 +229,7 @@ export default function DesignSystemPage() {
   return (
     <PageLayout
       title="Design system"
-      subtitle="GUC Glass: every shared component, token and motion pattern. Development builds only. Full style guide: the Advisa projects in Claude Design."
+      subtitle="Flat glass, confident colour. Review the visual direction, then explore the components."
       breadcrumbs={[{ label: 'Home', to: '/' }, { label: 'Design system' }]}
       actions={
         <Button variant="contained" startIcon={<AddRounded />} onClick={() => setFormOpen(true)}>
@@ -210,6 +237,25 @@ export default function DesignSystemPage() {
         </Button>
       }
     >
+      <Tabs
+        value={selected}
+        variant="scrollable"
+        scrollButtons="auto"
+        aria-label="Design system sections"
+        onChange={(_, value) =>
+          setParams((current) => {
+            const next = new URLSearchParams(current);
+            next.set('tab', value);
+            return next;
+          })
+        }
+        sx={{ mb: 3 }}
+      >
+        {sections.map((label) => (
+          <Tab key={label} label={label} value={label.toLowerCase().replaceAll(' ', '-')} />
+        ))}
+      </Tabs>
+      {selected === 'direction' && <DesignDirection />}
       <Section
         title="Colour"
         description="Ink and greys carry the interface; primary buttons are ink. GUC red marks links, focus, the active page and anything new; gold is warm punctuation; the red → gold gradient marks progress. Every surface is liquid glass over a neutral page lit with faint red, gold and rose."

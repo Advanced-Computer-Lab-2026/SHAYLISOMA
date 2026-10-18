@@ -2,25 +2,31 @@ import AccountBalanceWalletRounded from '@mui/icons-material/AccountBalanceWalle
 import ArrowDownwardRounded from '@mui/icons-material/ArrowDownwardRounded';
 import ArrowUpwardRounded from '@mui/icons-material/ArrowUpwardRounded';
 import ReceiptLongRounded from '@mui/icons-material/ReceiptLongRounded';
+import CloseRounded from '@mui/icons-material/CloseRounded';
 import Box from '@mui/material/Box';
+import ButtonBase from '@mui/material/ButtonBase';
 import Card from '@mui/material/Card';
+import Drawer from '@mui/material/Drawer';
+import IconButton from '@mui/material/IconButton';
 import Pagination from '@mui/material/Pagination';
 import Typography from '@mui/material/Typography';
+import { alpha } from '@mui/material/styles';
 import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import DetailsCard from '../../../components/common/DetailsCard';
 import EmptyState from '../../../components/common/EmptyState';
 import ErrorState from '../../../components/common/ErrorState';
 import LoadingState from '../../../components/common/LoadingState';
-import StatCard from '../../../components/common/StatCard';
 import PageLayout from '../../../components/layout/PageLayout';
 import { WALLET_TX_TYPES } from '../../../constants/enums';
 import { humanize } from '../../../constants/labels';
 import { useFetch } from '../../../hooks/useFetch';
-import { FadeIn, Stagger, StaggerItem } from '../../../motion';
-import { liquid, tones } from '../../../theme/tokens';
+import { FadeIn } from '../../../motion';
+import { displayFamily, liquid, palette, tones } from '../../../theme/tokens';
 import { formatDateTime, formatMoney } from '../../../utils/format';
 import { walletApi } from '../api';
 
-const PAGE_SIZE = 20;
+const PAGE_SIZE = 10;
 
 // "ExtraHoursRequest" -> "Extra-hours request" (the Sprint 2 models a transaction can point to)
 const RELATED_LABELS = {
@@ -39,7 +45,10 @@ const relatedLabel = (tx) => {
 // REQ-89: balance + history (refund credits and payment debits, with amount, date, related
 // request or payment, and the resulting balance)
 export default function WalletPage() {
-  const [page, setPage] = useState(1);
+  const [params, setParams] = useSearchParams();
+  const requestedPage = Number(params.get('page'));
+  const page = Number.isSafeInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1;
+  const [selected, setSelected] = useState(null);
   const balance = useFetch(() => walletApi.getBalance(), []);
   const history = useFetch(() => walletApi.listTransactions({ page, limit: PAGE_SIZE }), [page]);
   const pageCount = history.meta ? Math.ceil(history.meta.total / PAGE_SIZE) : 0;
@@ -47,10 +56,11 @@ export default function WalletPage() {
   return (
     <PageLayout
       title="My wallet"
+      subtitle="Your available balance and every credit or payment, in one place."
       breadcrumbs={[{ label: 'Home', to: '/' }, { label: 'My wallet' }]}
-      maxWidth={860}
+      maxWidth={1040}
     >
-      <Box sx={{ mb: 2.5, maxWidth: { sm: 420 } }}>
+      <Box sx={{ mb: 2 }}>
         {balance.error ? (
           <Card>
             <ErrorState
@@ -61,14 +71,53 @@ export default function WalletPage() {
           </Card>
         ) : balance.data ? (
           <FadeIn variant="drop">
-            <StatCard
-              icon={AccountBalanceWalletRounded}
-              label="Current balance"
-              value={balance.data.balance}
-              format={(amount) => formatMoney(Math.round(amount))}
-              sub="Refunds are credited here. Available for extra-hours payments."
-              tone="ink"
-            />
+            <Card
+              sx={{
+                ...liquid.card,
+                p: 3,
+                background: alpha(palette.ink[900], 0.92),
+                color: palette.paper,
+                display: 'flex',
+                flexWrap: 'wrap',
+                alignItems: 'center',
+                gap: 2,
+                justifyContent: 'space-between',
+              }}
+            >
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+                <Box
+                  sx={{
+                    display: 'grid',
+                    placeItems: 'center',
+                    width: 48,
+                    height: 48,
+                    borderRadius: 4,
+                    bgcolor: palette.ember[500],
+                    color: palette.ink[900],
+                  }}
+                >
+                  <AccountBalanceWalletRounded />
+                </Box>
+                <Box>
+                  <Typography sx={{ fontSize: 13, color: palette.ink[300] }}>
+                    Available balance
+                  </Typography>
+                  <Typography
+                    sx={{
+                      fontFamily: displayFamily,
+                      fontWeight: 600,
+                      fontSize: { xs: 28, sm: 36 },
+                      lineHeight: 1.2,
+                    }}
+                  >
+                    {formatMoney(balance.data.balance)}
+                  </Typography>
+                </Box>
+              </Box>
+              <Typography sx={{ maxWidth: 280, fontSize: 13, color: palette.ink[300] }}>
+                Refunds are credited here. Use your balance for extra-hours payments.
+              </Typography>
+            </Card>
           </FadeIn>
         ) : (
           <LoadingState variant="cards" count={1} />
@@ -85,9 +134,7 @@ export default function WalletPage() {
                 fontSize: 17,
                 fontWeight: 600,
                 letterSpacing: '-0.02em',
-                px: 2.5,
-                pt: 2.25,
-                pb: 1.25,
+                p: 3,
               }}
             >
               Transactions
@@ -103,26 +150,30 @@ export default function WalletPage() {
             )}
 
             {history.data?.length > 0 && (
-              <Stagger>
-                {history.data.map((tx, index) => {
+              <Box aria-label="Transaction history">
+                {history.data.map((tx) => {
                   const isCredit = tx.type === WALLET_TX_TYPES.CREDIT;
-                  const related = relatedLabel(tx);
                   const tone = isCredit ? tones.green : tones.red;
                   const Arrow = isCredit ? ArrowDownwardRounded : ArrowUpwardRounded;
                   return (
-                    <StaggerItem
+                    <ButtonBase
+                      component="div"
+                      role="button"
                       key={tx._id}
-                      index={index}
+                      onClick={() => setSelected(tx)}
+                      aria-label={`View transaction: ${tx.reason}, ${isCredit ? 'credit' : 'debit'} ${formatMoney(tx.amount)}`}
                       sx={{
+                        width: '100%',
+                        textAlign: 'left',
                         display: 'grid',
                         gridTemplateColumns: 'auto minmax(0, 1fr) auto',
-                        gap: 1.75,
+                        gap: { xs: 1, sm: 2 },
                         alignItems: 'center',
-                        px: 2.5,
-                        py: 1.75,
-                        borderTop: '1px solid rgba(17,17,17,.06)',
-                        transition: 'background-color 200ms',
-                        '&:hover': { bgcolor: 'rgba(255,255,255,.45)' },
+                        px: { xs: 2, sm: 3 },
+                        py: 1,
+                        borderTop: 1,
+                        borderColor: 'divider',
+                        '&:hover, &.Mui-focusVisible': { bgcolor: alpha(palette.paper, 0.7) },
                       }}
                     >
                       {/* Credit or debit: a small glass bead tinted by the direction of the money */}
@@ -130,8 +181,8 @@ export default function WalletPage() {
                         aria-hidden
                         sx={{
                           ...liquid.tile,
-                          width: 36,
-                          height: 36,
+                          width: 32,
+                          height: 32,
                           borderRadius: '12px',
                           display: 'grid',
                           placeItems: 'center',
@@ -142,10 +193,11 @@ export default function WalletPage() {
                         <Arrow sx={{ fontSize: 18 }} />
                       </Box>
                       <Box sx={{ minWidth: 0 }}>
-                        <Typography sx={{ fontSize: 15, fontWeight: 500 }}>{tx.reason}</Typography>
+                        <Typography noWrap sx={{ fontSize: 15, fontWeight: 500 }}>
+                          {tx.reason}
+                        </Typography>
                         <Typography sx={{ fontSize: 13, color: 'text.secondary', mt: 0.25 }}>
                           {formatDateTime(tx.createdAt)}
-                          {related ? ` · ${related}` : ''}
                         </Typography>
                       </Box>
                       <Box sx={{ textAlign: 'right' }}>
@@ -153,7 +205,7 @@ export default function WalletPage() {
                           variant="mono"
                           component="p"
                           sx={{
-                            fontSize: 15,
+                            fontSize: { xs: 13, sm: 15 },
                             fontWeight: 600,
                             color: tone.fg,
                           }}
@@ -169,10 +221,10 @@ export default function WalletPage() {
                           Bal. {formatMoney(tx.balanceAfter)}
                         </Typography>
                       </Box>
-                    </StaggerItem>
+                    </ButtonBase>
                   );
                 })}
-              </Stagger>
+              </Box>
             )}
           </Card>
         )}
@@ -180,9 +232,64 @@ export default function WalletPage() {
 
       {pageCount > 1 && (
         <Box sx={{ display: 'flex', justifyContent: 'center', mt: 2.5 }}>
-          <Pagination count={pageCount} page={page} onChange={(_event, next) => setPage(next)} />
+          <Pagination
+            count={pageCount}
+            page={page}
+            onChange={(_event, next) =>
+              setParams((current) => {
+                const updated = new URLSearchParams(current);
+                updated.set('page', String(next));
+                return updated;
+              })
+            }
+          />
         </Box>
       )}
+      <Drawer
+        anchor="right"
+        open={Boolean(selected)}
+        onClose={() => setSelected(null)}
+        slotProps={{
+          paper: {
+            sx: {
+              ...liquid.card,
+              width: { xs: '100%', sm: 440 },
+              maxWidth: '100%',
+              p: 3,
+              boxSizing: 'border-box',
+            },
+          },
+        }}
+      >
+        <Box role="region" aria-labelledby="wallet-transaction-title">
+          <Box
+            sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}
+          >
+            <Typography id="wallet-transaction-title" variant="h5" component="h2">
+              Transaction details
+            </Typography>
+            <IconButton aria-label="Close transaction details" onClick={() => setSelected(null)}>
+              <CloseRounded />
+            </IconButton>
+          </Box>
+          {selected && (
+            <DetailsCard
+              columns={1}
+              items={[
+                { label: 'Reason', value: selected.reason },
+                {
+                  label: 'Type',
+                  value: selected.type === WALLET_TX_TYPES.CREDIT ? 'Credit' : 'Debit',
+                },
+                { label: 'Amount', value: formatMoney(selected.amount) },
+                { label: 'Date', value: formatDateTime(selected.createdAt) },
+                { label: 'Balance after transaction', value: formatMoney(selected.balanceAfter) },
+                { label: 'Related request or payment', value: relatedLabel(selected) },
+              ]}
+            />
+          )}
+        </Box>
+      </Drawer>
     </PageLayout>
   );
 }

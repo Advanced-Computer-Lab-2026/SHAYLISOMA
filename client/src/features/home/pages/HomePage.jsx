@@ -78,26 +78,22 @@ const statusOf = (student) => student.studentProfile?.workflowStatus ?? 'NOT_STA
 const updatedOf = (student) => student.studentProfile?.workflowUpdatedAt;
 const newestFirst = (a, b) => new Date(updatedOf(b) ?? 0) - new Date(updatedOf(a) ?? 0);
 
-// Every Home is two columns on laptops: the next-step card and the main card on the left, the
-// dark list and one more card on the right. Both columns end on the same line (the last card of
-// each column stretches), so nothing sits out of line.
+// The next action spans the dashboard; the timetable or queue leads below it.
 const columns = {
   display: 'grid',
   gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'minmax(0, 1.85fr) minmax(300px, 1fr)' },
+  gridTemplateAreas: {
+    xs: '"action" "main" "side" "secondary"',
+    md: '"action action" "main side" "main secondary"',
+  },
   gap: 2,
-  alignItems: 'stretch',
+  alignItems: 'start',
 };
-const column = {
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 2,
-  minWidth: 0,
-  '& > :last-child': { flex: 1 },
-};
+const column = { display: 'contents' };
 
 function KeyDatesCard({ term, delay }) {
   return (
-    <HomeCard delay={delay}>
+    <HomeCard delay={delay} sx={{ gridArea: 'secondary' }}>
       <CardHeader title="Key dates" sub={term?.name} />
       <KeyDatesList term={term} />
     </HomeCard>
@@ -108,6 +104,7 @@ function KeyDatesCard({ term, delay }) {
 function AttentionList({ attention, loading, onOpen, delay }) {
   return (
     <DarkList
+      gridArea="side"
       delay={delay}
       title="Needs attention"
       badge={loading ? null : attention.length}
@@ -367,7 +364,7 @@ function StudentHome({ user, term }) {
           }
         />
 
-        <HomeCard delay={0.1}>
+        <HomeCard delay={0.1} sx={{ gridArea: 'main' }}>
           <CardHeader
             title="This week"
             sub={
@@ -406,6 +403,7 @@ function StudentHome({ user, term }) {
 
       <Box sx={column}>
         <DarkList
+          gridArea="side"
           delay={0.15}
           title="Your steps"
           badge={`${current} / ${n}`}
@@ -443,7 +441,7 @@ function StagesCard({ students, total, loading, delay }) {
   const done = students.filter((s) => DONE_STATUSES.includes(statusOf(s))).length;
   const count = students.length || 1;
   return (
-    <HomeCard delay={delay}>
+    <HomeCard delay={delay} sx={{ gridArea: 'main' }}>
       <CardHeader
         title="Where students are"
         sub={loading ? undefined : `${done} of ${total} schedules done`}
@@ -503,7 +501,7 @@ function AdvisorLoadCard({ students, loading, delay }) {
   const most = Math.max(1, ...advisors.map((advisor) => advisor.count));
 
   return (
-    <HomeCard delay={delay}>
+    <HomeCard delay={delay} sx={{ gridArea: 'secondary' }}>
       <CardHeader
         title="Advisor load"
         right={byAdvisor.size > 0 && <Tag>{plural(byAdvisor.size, 'advisor')}</Tag>}
@@ -775,7 +773,7 @@ function AdvisorHome({ user, term, isMember }) {
           />
         )}
 
-        <HomeCard delay={0.1}>
+        <HomeCard delay={0.1} sx={{ gridArea: 'main' }}>
           <CardHeader
             title="Your advising students"
             sub={
@@ -815,6 +813,7 @@ function AdvisorHome({ user, term, isMember }) {
 
       <Box sx={column}>
         <DarkList
+          gridArea="side"
           delay={0.15}
           title="Latest emails"
           badge={emails.loading ? null : emailTotal}
