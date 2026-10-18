@@ -5,12 +5,23 @@ import Card from '@mui/material/Card';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import { Link as RouterLink, useLocation, useParams } from 'react-router-dom';
-import DetailsCard from '../../../components/common/DetailsCard';
 import EmptyState from '../../../components/common/EmptyState';
 import ErrorState from '../../../components/common/ErrorState';
 import LoadingState from '../../../components/common/LoadingState';
 import StatusChip from '../../../components/common/StatusChip';
 import PageLayout from '../../../components/layout/PageLayout';
+import {
+  Facts,
+  InkPanel,
+  InkRow,
+  Metric,
+  MetricRow,
+  Panel,
+  PanelTitle,
+} from '../../../components/layout/surfaces';
+import { rowRule } from '../../../components/layout/surfaceTokens';
+import { ACADEMIC_STANDING } from '../../../constants/enums';
+import { palette } from '../../../theme/tokens';
 import { Stagger, StaggerItem } from '../../../motion';
 import { labelFor } from '../../../constants/labels';
 import { useFetch } from '../../../hooks/useFetch';
@@ -104,95 +115,158 @@ export default function AdvisorStudentDetailsPage() {
         </Card>
       ) : (
         <Stagger stagger={0.06} sx={{ display: 'grid', gap: 2 }}>
-          {/* 1. Lead with the next step: where the workflow stands and what it waits on */}
+          {/* 1. Lead with the next step: the black card is where the workflow stands, then the
+              numbers that shape the schedule */}
           <StaggerItem index={0} variant="drop">
-            <DetailsCard
-              title="Advising workflow"
-              columns={3}
-              items={[
-                {
-                  label: 'Workflow status',
-                  value: <StatusChip status={profile?.workflowStatus} />,
-                },
-                { label: 'Blocking step', value: profile?.blockingStep ?? '—' },
-                { label: 'Last update', value: formatDateTime(profile?.workflowUpdatedAt) },
-              ]}
-            />
+            <MetricRow lead count={4}>
+              <InkPanel>
+                <Box
+                  sx={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    gap: 1,
+                    mb: 1.25,
+                  }}
+                >
+                  <Typography sx={{ fontSize: 13, color: '#A6A6A6' }}>Advising workflow</Typography>
+                  <StatusChip status={profile?.workflowStatus} size="small" />
+                </Box>
+                <InkRow label="Blocking step" value={profile?.blockingStep ?? '—'} tone="gold" />
+                <InkRow label="Last update" value={formatDateTime(profile?.workflowUpdatedAt)} />
+              </InkPanel>
+              <Metric
+                label="Current semester"
+                value={profile?.currentSemester ?? '—'}
+                sub={labelFor(profile?.major)}
+                tile="ink"
+              />
+              <Metric
+                label="Academic standing"
+                value={labelFor(profile?.academicStanding)}
+                valueColor={
+                  profile?.academicStanding === ACADEMIC_STANDING.PROBATION
+                    ? palette.accent[700]
+                    : palette.success
+                }
+                tile={profile?.academicStanding === ACADEMIC_STANDING.PROBATION ? 'red' : 'green'}
+                sub={labelFor(profile?.studentType)}
+              />
+              <Metric
+                label="Advising reason"
+                value={labelFor(profile?.advisingReason)}
+                valueSize={20}
+                tile="gold"
+                sub={advisor ? `Advisor: ${advisor.fullName}` : 'Unassigned'}
+              />
+            </MetricRow>
           </StaggerItem>
-          {/* 2. Who the student is (the name is the page title) */}
-          <StaggerItem index={1} variant="drop">
-            <DetailsCard
-              title="Student information"
-              columns={3}
-              items={[
-                {
-                  label: 'Student ID',
-                  value: <Typography variant="mono">{profile?.studentId}</Typography>,
-                },
-                { label: 'GUC email', value: student?.email },
-                { label: 'Student type', value: labelFor(profile?.studentType) },
-                { label: 'Major', value: labelFor(profile?.major) },
-                { label: 'Current semester', value: profile?.currentSemester },
-                { label: 'Advising reason', value: labelFor(profile?.advisingReason) },
-                {
-                  label: 'Academic standing',
-                  value: <StatusChip status={profile?.academicStanding} />,
-                },
-                {
-                  label: 'Assigned Advisor',
-                  value: advisor ? (
-                    <>
-                      {advisor.fullName}
-                      {advisor.email && (
-                        <Typography
-                          component="span"
-                          sx={{
-                            display: 'block',
-                            fontSize: 13,
-                            fontWeight: 400,
-                            color: 'text.secondary',
-                          }}
-                        >
-                          {advisor.email}
-                        </Typography>
-                      )}
-                    </>
-                  ) : (
-                    'Unassigned'
-                  ),
-                },
-                {
-                  label: 'Account status',
-                  value: <StatusChip status={student?.isActive ? 'ACTIVE' : 'INACTIVE'} />,
-                },
-              ]}
-            />
-          </StaggerItem>
-          {/* 3. What the student asked for, priorities in one tile instead of a card per item */}
-          <StaggerItem index={2} variant="drop">
-            <DetailsCard
-              title="Scheduling preferences"
-              columns={3}
-              items={[
-                { label: 'Last updated', value: preferencesUpdated },
-                { label: 'Note', value: schedulingPreference?.note || '—' },
-                {
-                  label: 'Priority order',
-                  value: preferenceItems.length ? (
+          {/* 2. Who the student is beside what they asked for */}
+          <StaggerItem
+            index={1}
+            variant="drop"
+            sx={{
+              display: 'grid',
+              gap: 2,
+              alignItems: 'start',
+              gridTemplateColumns: { xs: '1fr', lg: 'minmax(0, 1.3fr) minmax(0, 1fr)' },
+            }}
+          >
+            <Panel>
+              <PanelTitle
+                action={<StatusChip status={student?.isActive ? 'ACTIVE' : 'INACTIVE'} />}
+              >
+                Student information
+              </PanelTitle>
+              <Facts
+                columns={3}
+                items={[
+                  { label: 'Student ID', value: profile?.studentId, mono: true },
+                  { label: 'Student type', value: labelFor(profile?.studentType) },
+                  { label: 'Major', value: labelFor(profile?.major) },
+                  { label: 'GUC email', value: student?.email, mono: true, span: 2 },
+                  {
+                    label: 'Assigned Advisor',
+                    value: advisor ? (
+                      <>
+                        {advisor.fullName}
+                        {advisor.email && (
+                          <Typography
+                            component="span"
+                            sx={{
+                              display: 'block',
+                              fontSize: 13,
+                              fontWeight: 400,
+                              color: 'text.secondary',
+                              overflowWrap: 'anywhere',
+                            }}
+                          >
+                            {advisor.email}
+                          </Typography>
+                        )}
+                      </>
+                    ) : (
+                      'Unassigned'
+                    ),
+                  },
+                ]}
+              />
+            </Panel>
+            {/* 3. What the student asked for, in priority order */}
+            <Panel>
+              <PanelTitle
+                color="gold"
+                action={
+                  <Typography sx={{ fontSize: 12.5, color: 'text.secondary' }}>
+                    {preferencesUpdated}
+                  </Typography>
+                }
+              >
+                Scheduling preferences
+              </PanelTitle>
+              {preferenceItems.length ? (
+                <Box
+                  component="ol"
+                  sx={{ m: 0, p: 0, listStyle: 'none', display: 'grid', gap: 0.75 }}
+                >
+                  {preferenceItems.map((item, index) => (
                     <Box
-                      component="ol"
-                      sx={{ m: 0, pl: 2.5, display: 'grid', gap: 0.25, fontSize: 15 }}
+                      component="li"
+                      key={item.priority}
+                      sx={{ display: 'flex', alignItems: 'center', gap: 1.25, fontSize: 14 }}
                     >
-                      {preferenceItems.map((item) => (
-                        <li key={item.priority}>{preferenceLabel(item)}</li>
-                      ))}
+                      <Box
+                        sx={{
+                          width: 22,
+                          height: 22,
+                          borderRadius: '7px',
+                          flexShrink: 0,
+                          display: 'grid',
+                          placeItems: 'center',
+                          fontSize: 12,
+                          fontWeight: 700,
+                          bgcolor: index === 0 ? palette.ink[900] : 'rgba(17,17,17,.06)',
+                          color: index === 0 ? '#FFFFFF' : 'text.primary',
+                        }}
+                      >
+                        {index + 1}
+                      </Box>
+                      {preferenceLabel(item)}
                     </Box>
-                  ) : (
-                    '—'
-                  ),
-                },
-              ]}
-            />
+                  ))}
+                </Box>
+              ) : (
+                <Typography sx={{ fontSize: 14, color: 'text.secondary' }}>
+                  No priorities submitted.
+                </Typography>
+              )}
+              <Box sx={{ mt: 1.5, pt: 1.25, borderTop: rowRule, fontSize: 14 }}>
+                <Box component="span" sx={{ color: 'text.secondary' }}>
+                  Note:{' '}
+                </Box>
+                {schedulingPreference?.note || '—'}
+              </Box>
+            </Panel>
           </StaggerItem>
         </Stagger>
       )}

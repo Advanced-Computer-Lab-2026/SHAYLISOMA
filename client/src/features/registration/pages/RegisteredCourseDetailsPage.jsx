@@ -1,11 +1,9 @@
-import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { Link as RouterLink, useParams } from 'react-router-dom';
 import PageLayout from '../../../components/layout/PageLayout';
-import DetailsCard from '../../../components/common/DetailsCard';
 import DataTable from '../../../components/common/DataTable';
 import LoadingState from '../../../components/common/LoadingState';
 import EmptyState from '../../../components/common/EmptyState';
@@ -16,6 +14,7 @@ import { sessionTone } from '../../../theme/tokens';
 import ScheduleNotReady from '../../schedules/components/ScheduleNotReady';
 import { isScheduleNotReady } from '../../schedules/scheduleErrors';
 import StackedRows from '../../schedules/components/StackedRows';
+import SummaryStrip from '../../schedules/components/SummaryStrip';
 import { registrationApi } from '../api';
 
 const columns = [
@@ -51,20 +50,20 @@ const columns = [
 function SessionHeading({ type }) {
   const tone = sessionTone(type);
   return (
-    <Stack direction="row" spacing={1.25} sx={{ alignItems: 'center' }}>
-      <Box
-        aria-hidden
-        sx={{
-          width: 14,
-          height: 14,
-          borderRadius: '5px',
-          bgcolor: tone.bg,
-        }}
-      />
-      <Typography variant="h5" component="h2">
-        {labelFor(type)}
-      </Typography>
-    </Stack>
+    <Typography
+      variant="h6"
+      component="h2"
+      sx={{
+        alignSelf: 'flex-start',
+        px: 1.75,
+        py: 0.5,
+        borderRadius: 999,
+        bgcolor: tone.bg,
+        color: tone.fg,
+      }}
+    >
+      {labelFor(type)}
+    </Typography>
   );
 }
 
@@ -102,12 +101,19 @@ export default function RegisteredCourseDetailsPage() {
         <ErrorState error={error} onRetry={reload} />
       ) : (
         <Stack spacing={2}>
-          <DetailsCard
-            items={[
-              { label: 'Course name', value: data.course.name || 'Name unavailable' },
+          <SummaryStrip
+            lead={{ label: data.course.code, value: data.course.name || 'Name unavailable' }}
+            stats={[
               {
-                label: 'Course code',
-                value: <Typography variant="mono">{data.course.code}</Typography>,
+                label: 'Sessions a week',
+                value: data.slots.flatMap((slot) => slot.meetings).length,
+              },
+              {
+                label: 'Groups',
+                value:
+                  data.slots
+                    .map((slot) => `${labelFor(slot.type)} ${slot.groupNumber}`)
+                    .join(' · ') || '—',
               },
             ]}
           />
@@ -125,7 +131,7 @@ export default function RegisteredCourseDetailsPage() {
             const hours = data.course[`${type.toLowerCase()}Hours`];
             if (!rows.length && !hours) return null;
             return (
-              <Stack key={type} spacing={1.25} sx={{ pt: 1 }}>
+              <Stack key={type} spacing={1}>
                 <SessionHeading type={type} />
                 {phone && rows.length ? (
                   // Phones: one stacked row per meeting so the room never hides off-screen.

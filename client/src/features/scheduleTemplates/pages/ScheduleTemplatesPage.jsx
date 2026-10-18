@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { tutorialLabel } from '../../../utils/scheduleGroup';
 import AddRounded from '@mui/icons-material/AddRounded';
+import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import CircularProgress from '@mui/material/CircularProgress';
 import Pagination from '@mui/material/Pagination';
@@ -176,47 +177,63 @@ export default function ScheduleTemplatesPage() {
           )}
         </Stack>
       ) : (
-        <DataTable
-          rows={data}
-          loading={loading}
-          error={error}
-          onRetry={reload}
-          page={page}
-          total={meta?.total}
-          onPageChange={setPage}
-          emptyTitle="No schedule templates yet"
-          emptyDescription="Create a template, then publish it before assigning students."
-          columns={[
-            { field: 'term', headerName: 'Academic term', render: (t) => t.term.name },
-            {
-              field: 'cohort',
-              headerName: 'Cohort',
-              render: (t) => `${t.major} · Semester ${t.semester}`,
-            },
-            {
-              field: 'groupNumber',
-              headerName: 'Group and tutorial',
-              render: (t) => (
-                <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                  {tutorialLabel(t)}
-                </Typography>
-              ),
-            },
-            {
-              field: 'remainingSeats',
-              headerName: 'Free seats',
-              render: (t) => <SeatsChip template={t} />,
-            },
-            {
-              field: 'isPublished',
-              headerName: 'Status',
-              render: (t) => (
-                <StatusChip status={t.isPublished ? 'PUBLISHED' : 'DRAFT'} size="small" />
-              ),
-            },
-            { field: 'actions', headerName: 'Actions', align: 'right', render: actions },
-          ]}
-        />
+        // 20 groups a page (server paging): compact rows keep the page near one screen
+        <Box sx={{ '& .MuiTableCell-body': { py: 0.75 } }}>
+          <DataTable
+            rows={data}
+            loading={loading}
+            error={error}
+            onRetry={reload}
+            page={page}
+            total={meta?.total}
+            onPageChange={setPage}
+            emptyTitle="No schedule templates yet"
+            emptyDescription="Create a template, then publish it before assigning students."
+            columns={[
+              { field: 'term', headerName: 'Academic term', render: (t) => t.term.name },
+              {
+                field: 'cohort',
+                headerName: 'Cohort',
+                render: (t) => `${t.major} · Semester ${t.semester}`,
+              },
+              {
+                field: 'groupNumber',
+                headerName: 'Group and tutorial',
+                render: (t) => (
+                  <Box
+                    component="span"
+                    sx={{
+                      display: 'inline-block',
+                      px: 1.25,
+                      py: 0.375,
+                      borderRadius: 999,
+                      bgcolor: 'grey.900',
+                      color: 'common.white',
+                      fontSize: '0.8125rem',
+                      fontWeight: 600,
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    {tutorialLabel(t)}
+                  </Box>
+                ),
+              },
+              {
+                field: 'remainingSeats',
+                headerName: 'Free seats',
+                render: (t) => <SeatsChip template={t} />,
+              },
+              {
+                field: 'isPublished',
+                headerName: 'Status',
+                render: (t) => (
+                  <StatusChip status={t.isPublished ? 'PUBLISHED' : 'DRAFT'} size="small" />
+                ),
+              },
+              { field: 'actions', headerName: 'Actions', align: 'right', render: actions },
+            ]}
+          />
+        </Box>
       )}
       {(creating || editing) && (
         <TemplateForm

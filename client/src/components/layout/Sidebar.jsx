@@ -15,8 +15,8 @@ const isActivePath = (pathname, path) =>
   path === '/' ? pathname === '/' : pathname === path || pathname.startsWith(`${path}/`);
 
 /**
- * The side rail: brand, one row per page the role can open (the active row is a flat white glass
- * tile that slides between rows; hovering a row fades a clear glass tile in under it), the live
+ * The side rail: brand, one row per page the role can open (the active row is a solid ink pill
+ * that slides between rows; hovering a row fades a clear glass tile in under it), the live
  * unread badge on Notifications (a flat red pill), then the user and Log out.
  * Rendered inside a glass card on desktop and inside the drawer on phones.
  */
@@ -62,18 +62,18 @@ export default function Sidebar({ onNavigate }) {
               gap: 1.25,
               height: 38,
               px: 1.25,
-              borderRadius: '12px',
+              borderRadius: 999,
               textDecoration: 'none',
               fontSize: 14,
               fontWeight: active ? 600 : 400,
               letterSpacing: '-0.01em',
-              color: active ? 'accent.700' : 'grey.700',
+              color: active ? '#FFFFFF' : 'grey.700',
               transition: 'color 150ms',
               // Hover: a clear glass tile fades in under the row
               '&::before': navHoverTile,
               '&:hover': {
                 textDecoration: 'none',
-                color: active ? 'accent.700' : 'grey.900',
+                color: active ? '#FFFFFF' : 'grey.900',
               },
               '&:hover::before': { opacity: active ? 0 : 1 },
               '&:active .nav-icon': { transform: 'scale(0.9)' },
@@ -127,7 +127,11 @@ export default function Sidebar({ onNavigate }) {
             {item.dev && (
               <Typography
                 component="span"
-                sx={{ position: 'relative', fontSize: 12, color: 'text.disabled' }}
+                sx={{
+                  position: 'relative',
+                  fontSize: 12,
+                  color: active ? 'rgba(255,255,255,.6)' : 'text.disabled',
+                }}
               >
                 dev
               </Typography>

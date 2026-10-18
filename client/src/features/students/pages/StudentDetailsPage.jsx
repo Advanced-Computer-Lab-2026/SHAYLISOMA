@@ -8,14 +8,23 @@ import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import { useState } from 'react';
 import { Link as RouterLink, useParams } from 'react-router-dom';
-import DetailsCard from '../../../components/common/DetailsCard';
 import EmptyState from '../../../components/common/EmptyState';
 import HistoryRail from '../../../components/common/HistoryRail';
 import ErrorState from '../../../components/common/ErrorState';
 import LoadingState from '../../../components/common/LoadingState';
 import StatusChip from '../../../components/common/StatusChip';
 import PageLayout from '../../../components/layout/PageLayout';
-import { SCHEDULE_SOURCES } from '../../../constants/enums';
+import {
+  Facts,
+  InkPanel,
+  InkRow,
+  Metric,
+  MetricRow,
+  Panel,
+  PanelTitle,
+} from '../../../components/layout/surfaces';
+import { ACADEMIC_STANDING, SCHEDULE_SOURCES } from '../../../constants/enums';
+import { palette } from '../../../theme/tokens';
 import { labelFor } from '../../../constants/labels';
 import { useFetch } from '../../../hooks/useFetch';
 import { formatDateTime } from '../../../utils/format';
@@ -95,64 +104,53 @@ export default function StudentDetailsPage() {
         </Card>
       ) : (
         <Stack spacing={2}>
-          {/* The name is the page title, so the card starts with the ID */}
-          <DetailsCard
-            title="Student information"
-            columns={3}
-            items={[
-              { label: 'Student ID', value: profile?.studentId },
-              { label: 'Student type', value: labelFor(profile?.studentType) },
-              { label: 'GUC email', value: student?.email },
-              { label: 'Major', value: labelFor(profile?.major) },
-              { label: 'Current semester', value: profile?.currentSemester },
-              {
-                label: 'Assigned Advisor',
-                value: advisor ? (
-                  <>
-                    {advisor.fullName}
-                    {advisor.email && (
-                      <Typography
-                        component="span"
-                        sx={{
-                          display: 'block',
-                          fontSize: 13,
-                          fontWeight: 400,
-                          color: 'text.secondary',
-                        }}
-                      >
-                        {advisor.email}
-                      </Typography>
-                    )}
-                  </>
-                ) : (
-                  '—'
-                ),
-              },
-              {
-                label: 'Schedule group',
-                value: (
-                  <Typography
-                    component="span"
-                    sx={{
-                      font: 'inherit',
-                      color: schedule.data?.schedule ? 'inherit' : 'text.secondary',
-                    }}
-                  >
-                    {scheduleGroupLabel(schedule)}
-                  </Typography>
-                ),
-              },
-              {
-                label: 'Academic standing',
-                value: <StatusChip status={profile?.academicStanding} />,
-              },
-              {
-                label: 'Account status',
-                value: <StatusChip status={student?.isActive ? 'ACTIVE' : 'INACTIVE'} />,
-              },
-            ]}
-          />
-          {/* Workflow and advisor history side by side on desktop */}
+          {/* The black card is where scheduling stands; then the three numbers that matter */}
+          <MetricRow lead count={4}>
+            <InkPanel>
+              <Box
+                sx={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  gap: 1,
+                  mb: 1.25,
+                }}
+              >
+                <Typography sx={{ fontSize: 13, color: '#A6A6A6' }} title="Read only">
+                  Scheduling workflow
+                </Typography>
+                <StatusChip status={profile?.workflowStatus} size="small" />
+              </Box>
+              <InkRow label="Blocking step" value={labelFor(profile?.blockingStep)} tone="gold" />
+              <InkRow label="Last update" value={formatDateTime(profile?.workflowUpdatedAt)} />
+            </InkPanel>
+            <Metric
+              label="Current semester"
+              value={profile?.currentSemester ?? '—'}
+              sub={labelFor(profile?.major)}
+              tile="ink"
+            />
+            <Metric
+              label="Academic standing"
+              value={labelFor(profile?.academicStanding)}
+              valueColor={
+                profile?.academicStanding === ACADEMIC_STANDING.PROBATION
+                  ? palette.accent[700]
+                  : palette.success
+              }
+              tile={profile?.academicStanding === ACADEMIC_STANDING.PROBATION ? 'red' : 'green'}
+              sub={labelFor(profile?.studentType)}
+            />
+            <Metric
+              label="Schedule group"
+              value={scheduleGroupLabel(schedule)}
+              valueColor={schedule.data?.schedule ? undefined : 'text.secondary'}
+              tile="gold"
+              sub="Current term"
+              valueSize={20}
+            />
+          </MetricRow>
+          {/* Who the student is beside their advisor history */}
           <Box
             sx={{
               display: 'grid',
@@ -164,21 +162,45 @@ export default function StudentDetailsPage() {
               },
             }}
           >
-            <DetailsCard
-              title="Scheduling workflow (read only)"
-              columns={3}
-              items={[
-                {
-                  label: 'Workflow status',
-                  value: <StatusChip status={profile?.workflowStatus} />,
-                },
-                { label: 'Blocking step', value: labelFor(profile?.blockingStep) },
-                {
-                  label: 'Last workflow update',
-                  value: formatDateTime(profile?.workflowUpdatedAt),
-                },
-              ]}
-            />
+            <Panel>
+              <PanelTitle
+                action={<StatusChip status={student?.isActive ? 'ACTIVE' : 'INACTIVE'} />}
+              >
+                Student information
+              </PanelTitle>
+              <Facts
+                columns={3}
+                items={[
+                  { label: 'Student ID', value: profile?.studentId, mono: true },
+                  { label: 'Student type', value: labelFor(profile?.studentType) },
+                  { label: 'Major', value: labelFor(profile?.major) },
+                  { label: 'GUC email', value: student?.email, mono: true, span: 2 },
+                  {
+                    label: 'Assigned Advisor',
+                    value: advisor ? (
+                      <>
+                        {advisor.fullName}
+                        {advisor.email && (
+                          <Typography
+                            component="span"
+                            sx={{
+                              display: 'block',
+                              fontSize: 13,
+                              fontWeight: 400,
+                              color: 'text.secondary',
+                            }}
+                          >
+                            {advisor.email}
+                          </Typography>
+                        )}
+                      </>
+                    ) : (
+                      '—'
+                    ),
+                  },
+                ]}
+              />
+            </Panel>
             {profile?.advisorHistory?.length > 0 && (
               // REQ-14: reassignment keeps the history; newest assignment first
               <AdvisorHistory history={profile.advisorHistory} />
@@ -199,10 +221,8 @@ function AdvisorHistory({ history }) {
   const pages = Math.ceil(entries.length / HISTORY_PER_PAGE);
   const visible = entries.slice((page - 1) * HISTORY_PER_PAGE, page * HISTORY_PER_PAGE);
   return (
-    <Card sx={{ p: 3 }}>
-      <Typography variant="h5" component="h2" sx={{ mb: 2.25 }}>
-        Advisor history
-      </Typography>
+    <Panel>
+      <PanelTitle color="gold">Advisor history</PanelTitle>
       <HistoryRail
         key={page}
         items={visible.map((entry) => ({
@@ -223,6 +243,6 @@ function AdvisorHistory({ history }) {
           />
         </Box>
       )}
-    </Card>
+    </Panel>
   );
 }

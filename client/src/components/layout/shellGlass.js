@@ -2,14 +2,13 @@
 // pill, the Back and menu buttons). 2D: a tint and a hairline edge, no gloss or shadow.
 import { liquid } from '../../theme/tokens';
 
-// The active rail row: a whiter glass tile with a hairline edge. Absolutely positioned behind the
-// row's icon and label.
+// The active rail row: a solid ink pill (the approved designs). Absolutely positioned behind the
+// row's icon and label, which turn white.
 export const navBead = {
-  ...liquid.tile,
   position: 'absolute',
   inset: 0,
-  borderRadius: '12px',
-  background: 'rgba(255,255,255,.92)',
+  borderRadius: 999,
+  background: '#111111',
 };
 
 // A rail row's hover: a clear glass tile that fades in (use as the row's `&::before`)

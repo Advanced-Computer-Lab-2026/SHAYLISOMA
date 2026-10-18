@@ -12,16 +12,24 @@ const byPriority = (items = []) => [...items].sort((a, b) => a.priority - b.prio
  * REQ-57/58: the student's latest scheduling preferences, read-only, beside the advising draft.
  * Preferences are requests: the last line says what always comes first.
  */
-export default function PreferencesSummaryCard({ preference }) {
+export default function PreferencesSummaryCard({ preference, bare = false }) {
+  // `bare`: a section inside another card (the advising page's Student card), not its own card
   return (
-    <Card sx={{ p: 3 }}>
-      <Typography variant="h6" component="h2">
-        Student preferences
+    <Box
+      component={bare ? 'section' : Card}
+      aria-label={bare ? 'Student preferences' : undefined}
+      sx={bare ? { mt: 1.5, pt: 1.5, borderTop: '1px solid', borderColor: 'divider' } : { p: 3 }}
+    >
+      <Typography
+        variant={bare ? 'body2' : 'h6'}
+        component={bare ? 'h3' : 'h2'}
+        sx={bare ? { fontWeight: 600 } : undefined}
+      >
+        {bare ? 'Preferences' : 'Student preferences'}
       </Typography>
       {!preference ? (
         <Typography sx={{ color: 'text.secondary', mt: 0.5, fontSize: '0.875rem' }}>
-          This student has not submitted any scheduling preferences. You can still create a
-          schedule.
+          No scheduling preferences submitted. You can still create a schedule.
         </Typography>
       ) : (
         <>
@@ -34,7 +42,7 @@ export default function PreferencesSummaryCard({ preference }) {
               direction="row"
               useFlexGap
               aria-label="Preferences by priority"
-              sx={{ flexWrap: 'wrap', gap: 0.75, listStyle: 'none', m: 0, mt: 1.5, p: 0 }}
+              sx={{ flexWrap: 'wrap', gap: 0.75, listStyle: 'none', m: 0, mt: 1, p: 0 }}
             >
               {byPriority(preference.items).map((item) => (
                 <Box
@@ -107,12 +115,12 @@ export default function PreferencesSummaryCard({ preference }) {
               {preference.note}
             </Typography>
           )}
-          <Typography sx={{ color: 'text.secondary', mt: 1.5, fontSize: '0.75rem' }}>
+          <Typography sx={{ color: 'text.secondary', mt: bare ? 1 : 1.5, fontSize: '0.75rem' }}>
             Preferences only: they never override mandatory courses, prerequisites, offerings,
             capacity, clashes, credit-hour limits or approved extra-hour rules.
           </Typography>
         </>
       )}
-    </Card>
+    </Box>
   );
 }

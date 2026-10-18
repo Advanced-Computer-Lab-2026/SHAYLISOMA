@@ -21,7 +21,7 @@ export const SHORT = '@media (max-height: 760px)';
 /**
  * Login / forgot password / reset password: floating timetable blocks (AuthScene), a top bar with
  * an optional Back pill and the logo (`mark` → BrandMark props, so it reacts to typing), and one
- * flat liquid-glass card in the middle: an optional `icon` tile, the form (`children`) and `below`
+ * flat liquid-glass card in the middle: an optional solid ink `icon` tile, the form (`children`) and `below`
  * (demo accounts). `exiting` fades the page out after a successful login.
  *
  * Back pill: `backTo` (path), `backLabel` (visible text, default "Back"), `backState` (router
@@ -137,7 +137,7 @@ export default function AuthLayout({
               gap: 2.5,
               p: { xs: '28px 22px', sm: '32px 32px 28px' },
               [SHORT]: { p: { xs: '24px 20px', sm: '26px 30px 24px' }, gap: 2 },
-              borderRadius: '28px',
+              borderRadius: '24px',
               // Flat liquid glass: a white tint over a blur and a hairline edge. No sheen, rim or
               // shadow; white enough to keep the form readable over the blocks behind it.
               background: 'rgba(255,255,255,.74)',
@@ -151,16 +151,15 @@ export default function AuthLayout({
               <Box
                 aria-hidden
                 sx={{
-                  // A flat glass tile: a little whiter than the card
-                  ...liquid.tile,
+                  // A solid ink tile with a white icon (the approved designs' icon tiles)
                   alignSelf: 'center',
                   width: 48,
                   height: 48,
                   borderRadius: '14px',
                   display: 'grid',
                   placeItems: 'center',
-                  color: 'text.primary',
-                  background: 'rgba(255,255,255,.9)',
+                  color: '#FFFFFF',
+                  background: '#111111',
                   // Short laptop screens: drop the tile so the longest form still fits
                   [SHORT]: { display: 'none' },
                 }}

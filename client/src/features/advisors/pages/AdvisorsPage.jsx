@@ -2,10 +2,12 @@ import { useState } from 'react';
 import AddRounded from '@mui/icons-material/AddRounded';
 import Button from '@mui/material/Button';
 import Alert from '@mui/material/Alert';
-import Typography from '@mui/material/Typography';
-import DataTable from '../../../components/common/DataTable';
+import Box from '@mui/material/Box';
 import StatusChip from '../../../components/common/StatusChip';
+import DenseTable from '../../../components/layout/DenseTable';
 import PageLayout from '../../../components/layout/PageLayout';
+import { InkNumber, InkPanel, InkRow, NameCode, Panel } from '../../../components/layout/surfaces';
+import { monoFamily } from '../../../theme/tokens';
 import { useFetch } from '../../../hooks/useFetch';
 import { formatDateTime } from '../../../utils/format';
 import { advisorsApi } from '../api';
@@ -15,26 +17,22 @@ import RemoveAdvisorDialog from '../components/RemoveAdvisorDialog';
 const columns = [
   {
     field: 'fullName',
-    headerName: 'Full name',
-    render: (row) => (
-      <Typography sx={{ fontWeight: 600, fontSize: '0.9375rem' }}>{row.fullName}</Typography>
-    ),
-  },
-  {
-    field: 'email',
-    headerName: 'GUC email',
-    render: (advisor) => <Typography variant="mono">{advisor.email}</Typography>,
+    headerName: 'Advisor',
+    render: (advisor) => <NameCode name={advisor.fullName} code={advisor.email} />,
   },
   {
     field: 'addedAt',
     headerName: 'Added on',
     render: (advisor) => (
-      <Typography variant="mono">{formatDateTime(advisor.advisorProfile?.addedAt)}</Typography>
+      <Box component="span" sx={{ fontFamily: monoFamily, fontSize: 13 }}>
+        {formatDateTime(advisor.advisorProfile?.addedAt)}
+      </Box>
     ),
   },
   {
     field: 'isActive',
     headerName: 'Account status',
+    align: 'right',
     render: (advisor) => (
       <StatusChip status={advisor.isActive ? 'ACTIVE' : 'INACTIVE'} size="small" />
     ),
@@ -50,6 +48,7 @@ export default function AdvisorsPage() {
   const [isRemoving, setIsRemoving] = useState(false);
   const [notificationMessage, setNotificationMessage] = useState('');
   const { data, meta, loading, error, reload } = useFetch(() => advisorsApi.list(page), [page]);
+  const allShown = (data?.length ?? 0) >= (meta?.total ?? 0);
 
   return (
     <PageLayout
@@ -72,18 +71,49 @@ export default function AdvisorsPage() {
           {notificationMessage}
         </Alert>
       )}
-      <DataTable
-        columns={columns}
-        rows={data}
-        loading={loading}
-        error={error}
-        onRetry={reload}
-        page={page}
-        total={meta?.total}
-        onPageChange={setPage}
-        emptyTitle="No advisors in the advising system"
-        emptyDescription="Add an advisor using their existing GUC email account."
-      />
+      <Box
+        sx={{
+          display: 'grid',
+          gap: 2,
+          alignItems: 'start',
+          gridTemplateColumns: { xs: '1fr', lg: 'minmax(0, 1fr) 300px' },
+        }}
+      >
+        <Panel flush aria-label="Advisors">
+          <DenseTable
+            columns={columns}
+            rows={data}
+            loading={loading}
+            error={error}
+            onRetry={reload}
+            page={page}
+            total={meta?.total}
+            onPageChange={setPage}
+            serverPageSize={meta?.limit ?? 20}
+            emptyTitle="No advisors in the advising system"
+            emptyDescription="Add an advisor using their existing GUC email account."
+          />
+        </Panel>
+        {/* The focal card: how many advisors the system has, and who can log in */}
+        <InkPanel>
+          <InkNumber label="Advisors in the system" value={meta?.total ?? 0} />
+          <Box sx={{ mt: 1.5 }}>
+            <InkRow
+              label={allShown ? 'Active accounts' : 'Active on this page'}
+              value={(data ?? []).filter((advisor) => advisor.isActive).length}
+              tone="green"
+            />
+            <InkRow
+              label={allShown ? 'Inactive accounts' : 'Inactive on this page'}
+              value={(data ?? []).filter((advisor) => !advisor.isActive).length}
+              tone="gold"
+            />
+          </Box>
+          <Box sx={{ mt: 1.5, fontSize: 13, color: 'rgba(255,255,255,.72)' }}>
+            Add an advisor with their existing GUC email. Removing one keeps their history.
+          </Box>
+        </InkPanel>
+      </Box>
       {isAdding && (
         <AddAdvisorDialog
           onClose={() => setIsAdding(false)}

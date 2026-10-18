@@ -21,7 +21,7 @@ import './processedSchedule.css';
 // processedSchedule.css strips all of it for print (plain black-on-white, every border).
 const screenTable = {
   '@media screen': {
-    '& th, & td': { border: 0, borderBottom: '1px solid', borderColor: 'divider', px: 2, py: 1.5 },
+    '& th, & td': { border: 0, borderBottom: '1px solid', borderColor: 'divider', px: 2, py: 1 },
     '& th': {
       fontSize: '0.8125rem',
       fontWeight: 600,
@@ -76,8 +76,24 @@ export default function ProcessedSchedulePage() {
           <Card
             component="article"
             className="processed-schedule-sheet"
-            sx={{ p: { xs: 2, md: 3.5 } }}
+            sx={{ p: { xs: 2, md: 3 } }}
           >
+            <Typography
+              className="processed-schedule-eyebrow"
+              sx={{
+                display: 'inline-block',
+                mb: 1,
+                px: 1.25,
+                py: 0.25,
+                borderRadius: 999,
+                bgcolor: 'grey.900',
+                color: 'common.white',
+                fontSize: '0.75rem',
+                fontWeight: 600,
+              }}
+            >
+              Processed
+            </Typography>
             <Typography variant="h4" component="h1">
               Processed weekly schedule
             </Typography>
@@ -125,21 +141,23 @@ export default function ProcessedSchedulePage() {
                       <td className="mono">{row.code}</td>
                       <td className="course-name">{row.name}</td>
                       <td>
-                        {/* The session colour, on screen only */}
+                        {/* A solid chip of the session colour on screen; plain text on paper */}
                         <Box
                           component="span"
-                          className="session-dot"
-                          aria-hidden
+                          className="session-chip"
                           sx={{
                             display: 'inline-block',
-                            width: 9,
-                            height: 9,
-                            mr: 1,
-                            borderRadius: '3px',
+                            px: 1.25,
+                            py: 0.25,
+                            borderRadius: 999,
+                            fontSize: '0.8125rem',
+                            fontWeight: 600,
                             bgcolor: sessionTone(row.type).bg,
+                            color: sessionTone(row.type).fg,
                           }}
-                        />
-                        {labelFor(row.type)}
+                        >
+                          {labelFor(row.type)}
+                        </Box>
                       </td>
                       <td>{row.groupNumber}</td>
                       <td>{labelFor(row.day)}</td>

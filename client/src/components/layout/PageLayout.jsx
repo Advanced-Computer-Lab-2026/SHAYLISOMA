@@ -95,7 +95,7 @@ export default function PageLayout({
     <Box>
       {/* One compact block: breadcrumbs, then Back · title · actions on one centred row, then the
           one-sentence subtitle */}
-      <Box component="header" sx={{ mb: 2.5 }}>
+      <Box component="header" sx={{ mb: 2 }}>
         {crumbs}
         <Box
           sx={{
@@ -132,7 +132,16 @@ export default function PageLayout({
           <Typography
             variant="h4"
             component="h1"
-            sx={{ flex: '1 1 260px', minWidth: 0, overflowWrap: 'anywhere', textWrap: 'balance' }}
+            sx={{
+              flex: '1 1 260px',
+              minWidth: 0,
+              overflowWrap: 'anywhere',
+              textWrap: 'balance',
+              fontSize: { xs: 26, md: 32 },
+              fontWeight: 600,
+              letterSpacing: '-0.04em',
+              lineHeight: 1.15,
+            }}
           >
             <RevealText>{title}</RevealText>
           </Typography>

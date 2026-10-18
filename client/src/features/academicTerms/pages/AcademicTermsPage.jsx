@@ -5,12 +5,21 @@ import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
-import DataTable from '../../../components/common/DataTable';
 import StatusChip from '../../../components/common/StatusChip';
+import DenseTable from '../../../components/layout/DenseTable';
 import PageLayout from '../../../components/layout/PageLayout';
+import {
+  InkPanel,
+  InkRow,
+  Metric,
+  MetricRow,
+  Panel,
+  Progress,
+} from '../../../components/layout/surfaces';
+import { displayFamily } from '../../../theme/tokens';
 import { useFetch } from '../../../hooks/useFetch';
 import { useToast } from '../../../hooks/useToast';
-import { formatDateTime } from '../../../utils/format';
+import { formatDate, formatDateTime, formatRelative } from '../../../utils/format';
 import { academicTermsApi } from '../api';
 import AcademicTermForm from '../components/AcademicTermForm';
 
@@ -89,6 +98,8 @@ export default function AcademicTermsPage() {
     [page],
   );
 
+  const current = data?.find((term) => term.isCurrent);
+
   async function makeCurrent(term) {
     setSwitchingId(term._id);
     try {
@@ -113,48 +124,53 @@ export default function AcademicTermsPage() {
         </Button>
       }
     >
-      <DataTable
-        columns={[
-          ...columns,
-          {
-            field: 'actions',
-            headerName: 'Actions',
-            render: (term) => (
-              <Stack direction="row" spacing={1}>
-                <Button
-                  size="small"
-                  variant="outlined"
-                  onClick={() => setEditingTerm(term)}
-                  aria-label={`Edit ${term.name}`}
-                >
-                  Edit
-                </Button>
-                {!term.isCurrent && (
+      {current && <CurrentTerm term={current} onEdit={() => setEditingTerm(current)} />}
+      <Panel flush aria-label="Academic terms">
+        <DenseTable
+          columns={[
+            ...columns,
+            {
+              field: 'actions',
+              headerName: 'Actions',
+              render: (term) => (
+                <Stack direction="row" spacing={1}>
                   <Button
                     size="small"
                     variant="outlined"
-                    onClick={() => makeCurrent(term)}
-                    disabled={Boolean(switchingId)}
-                    aria-label={`Make ${term.name} the current term`}
+                    onClick={() => setEditingTerm(term)}
+                    aria-label={`Edit ${term.name}`}
                   >
-                    Make current
+                    Edit
                   </Button>
-                )}
-              </Stack>
-            ),
-          },
-        ]}
-        rows={data}
-        loading={loading}
-        error={error}
-        onRetry={reload}
-        page={page}
-        total={meta?.total}
-        onPageChange={setPage}
-        emptyIcon={CalendarMonthRounded}
-        emptyTitle="No academic terms yet"
-        emptyDescription="Create a term to define its dates and deadlines."
-      />
+                  {!term.isCurrent && (
+                    <Button
+                      size="small"
+                      variant="outlined"
+                      onClick={() => makeCurrent(term)}
+                      disabled={Boolean(switchingId)}
+                      aria-label={`Make ${term.name} the current term`}
+                    >
+                      Make current
+                    </Button>
+                  )}
+                </Stack>
+              ),
+            },
+          ]}
+          rows={data}
+          loading={loading}
+          error={error}
+          onRetry={reload}
+          page={page}
+          total={meta?.total}
+          onPageChange={setPage}
+          emptyIcon={CalendarMonthRounded}
+          emptyTitle="No academic terms yet"
+          emptyDescription="Create a term to define its dates and deadlines."
+          serverPageSize={meta?.limit ?? 20}
+          rowSx={(term) => (term.isCurrent ? { bgcolor: 'rgba(255,194,14,.08)' } : null)}
+        />
+      </Panel>
       {(isCreating || editingTerm) && (
         <AcademicTermForm
           key={editingTerm?._id ?? 'create'}
@@ -172,5 +188,61 @@ export default function AcademicTermsPage() {
         />
       )}
     </PageLayout>
+  );
+}
+
+// The focal row: the current term in black (how far through it we are), then its next deadlines
+function CurrentTerm({ term, onEdit }) {
+  const start = new Date(term.startDate).getTime();
+  const end = new Date(term.endDate).getTime();
+  const [now] = useState(() => Date.now());
+  const through = end > start ? (now - start) / (end - start) : 0;
+  const upcoming = (value) =>
+    new Date(value).getTime() > now ? `Due ${formatRelative(value)}` : 'Passed';
+  return (
+    <MetricRow lead count={4} sx={{ mb: 2 }}>
+      <InkPanel>
+        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <Typography sx={{ fontSize: 13, color: '#A6A6A6' }}>Current term</Typography>
+          <Button size="small" variant="outlined" sx={{ color: '#FFFFFF' }} onClick={onEdit} aria-label={`Edit ${term.name}`}>
+            Edit
+          </Button>
+        </Box>
+        <Typography
+          sx={{
+            fontFamily: displayFamily,
+            fontWeight: 600,
+            fontSize: 24,
+            letterSpacing: '-0.03em',
+          }}
+        >
+          {term.name}
+        </Typography>
+        <Progress dark value={through} sx={{ my: 1.25 }} />
+        <InkRow
+          label={`${formatDate(term.startDate)} → ${formatDate(term.endDate)}`}
+          value={`${Math.round(Math.max(0, Math.min(1, through)) * 100)}% through`}
+          tone="gold"
+        />
+      </InkPanel>
+      <Metric
+        label="Teaching"
+        value={formatDate(term.teachingStartDate)}
+        sub={`Until ${formatDate(term.teachingEndDate)}`}
+        tile="ink"
+      />
+      <Metric
+        label="Advising deadline"
+        value={formatDate(term.advisingDeadline)}
+        sub={upcoming(term.advisingDeadline)}
+        tile="red"
+      />
+      <Metric
+        label="Swap deadline"
+        value={formatDate(term.swapDeadline)}
+        sub={upcoming(term.swapDeadline)}
+        tile="gold"
+      />
+    </MetricRow>
   );
 }

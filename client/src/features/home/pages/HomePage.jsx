@@ -1,65 +1,64 @@
-import CalendarMonthRounded from '@mui/icons-material/CalendarMonthRounded';
+import AccountBalanceWalletRounded from '@mui/icons-material/AccountBalanceWalletRounded';
+import EventRounded from '@mui/icons-material/EventRounded';
 import GroupsRounded from '@mui/icons-material/GroupsRounded';
+import LayersRounded from '@mui/icons-material/LayersRounded';
 import MailOutlineRounded from '@mui/icons-material/MailOutlineRounded';
+import NotificationsNoneRounded from '@mui/icons-material/NotificationsNoneRounded';
+import PersonOffRounded from '@mui/icons-material/PersonOffRounded';
+import ScheduleRounded from '@mui/icons-material/ScheduleRounded';
+import WarningAmberRounded from '@mui/icons-material/WarningAmberRounded';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
-import Link from '@mui/material/Link';
 import Skeleton from '@mui/material/Skeleton';
 import Typography from '@mui/material/Typography';
-import { Link as RouterLink, useNavigate } from 'react-router-dom';
-import EmptyState from '../../../components/common/EmptyState';
+import { useNavigate } from 'react-router-dom';
 import ErrorState from '../../../components/common/ErrorState';
-import Rail from '../../../components/common/Rail';
-import StatusChip from '../../../components/common/StatusChip';
-import PageLayout from '../../../components/layout/PageLayout';
 import { ROLES, STUDENT_TYPES, WALLET_TX_TYPES } from '../../../constants/enums';
 import { labelFor } from '../../../constants/labels';
 import { useAuth } from '../../../hooks/useAuth';
+import { useDocumentTitle } from '../../../hooks/useDocumentTitle';
 import { useFetch } from '../../../hooks/useFetch';
-import {
-  formatDate,
-  formatMoney,
-  formatRelative,
-  formatShortDateTime,
-  greeting,
-} from '../../../utils/format';
+import { displayFamily } from '../../../theme/tokens';
+import { formatDate, formatMoney, formatRelative } from '../../../utils/format';
 import { gucMailComposeUrl } from '../../../utils/gucMail';
 import { academicTermsApi } from '../../academicTerms/api';
 import { advisorEmailsApi } from '../../advisorEmails/api';
 import { advisorStudentsApi } from '../../advisorStudents/api';
 import { coursesApi } from '../../courses/api';
+import { notificationsApi } from '../../notifications/api';
 import { offeringsApi } from '../../offerings/api';
+import { getMySchedulingPreferences } from '../../preferences/api';
 import { profileApi } from '../../profile/api';
 import { schedulesApi } from '../../schedules/api';
-import {
-  compactTimetable,
-  currentCairoDay,
-  meetingsByDay,
-  scheduleDays,
-  weeklyMeetings,
-} from '../../schedules/scheduleCalendar';
+import { currentCairoDay, scheduleDays, weeklyMeetings } from '../../schedules/scheduleCalendar';
 import { studentsApi } from '../../students/api';
+import { usersApi } from '../../users/api';
 import { walletApi } from '../../wallet/api';
 import { welcomeApi } from '../../welcome/api';
+import { keyDateTiles } from '../../welcome/welcomeData';
 import {
   Bar,
-  CardHeader,
-  CardLink,
-  DarkList,
-  DayList,
+  CardTitle,
+  DetailRows,
+  FigureCard,
+  HeroCard,
   HomeCard,
-  InfoTile,
-  KeyDatesList,
-  NextStepCard,
-  PeopleList,
+  HomeFrame,
+  HomeHeader,
+  KeyDatesStrip,
+  NoteTile,
+  PeopleTiles,
+  PillLink,
+  RowList,
   SessionLegend,
+  StageBoard,
   Tag,
-  WeekGrid,
+  TodoCard,
+  WeekBoard,
 } from '../components/Overview';
 import {
   ATTENTION_STATUSES,
   DONE_STATUSES,
-  ROLE_LINE,
+  JOURNEYS,
   STAGES,
   STEP_HINTS,
   STUDENT_HERO,
@@ -67,74 +66,37 @@ import {
 } from '../homeData';
 
 const SLOT_TIMES = ['08:15', '10:00', '11:45', '13:45', '15:45'];
-const DAY_LABELS = ['Sat', 'Sun', 'Mon', 'Tue', 'Wed', 'Thu'];
-const STUCK = ['REOPENED', 'CHANGE_REQUEST_PENDING', 'AWAITING_PAYMENT_CHOICE'];
 // Statuses where the advisor has to act
 const ADVISOR_ACTION = ['NOT_STARTED', 'DRAFT', 'CHANGE_REQUEST_PENDING', 'REOPENED'];
+// Who an advising student is waiting on, by status
+const BALL = [
+  ['You', ADVISOR_ACTION],
+  ['The student', ['READY_FOR_STUDENT_REVIEW', 'AWAITING_PAYMENT_CHOICE']],
+  ['The coordinator', ['PENDING_APPROVAL', 'READY_TO_PROCESS', 'DEFERRED_TO_NEXT_INSTALLMENT']],
+  ['Done', ['PROCESSED']],
+];
+const STUCK = ['REOPENED', 'CHANGE_REQUEST_PENDING', 'AWAITING_PAYMENT_CHOICE'];
 
 const shortDay = (value) => formatDate(value).replace(/ \d{4}$/, '');
 const plural = (count, one, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
 const statusOf = (student) => student.studentProfile?.workflowStatus ?? 'NOT_STARTED';
 const updatedOf = (student) => student.studentProfile?.workflowUpdatedAt;
-const newestFirst = (a, b) => new Date(updatedOf(b) ?? 0) - new Date(updatedOf(a) ?? 0);
-
-// The next action spans the dashboard; the timetable or queue leads below it.
-const columns = {
-  display: 'grid',
-  gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'minmax(0, 1.85fr) minmax(300px, 1fr)' },
-  gridTemplateAreas: {
-    xs: '"action" "main" "side" "secondary"',
-    md: '"action action" "main side" "main secondary"',
-  },
-  gap: 2,
-  alignItems: 'start',
+const oldestFirst = (a, b) => new Date(updatedOf(a) ?? 0) - new Date(updatedOf(b) ?? 0);
+const toMin = (time) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
+const daysUntil = (value) => {
+  const day = (d) => {
+    const x = new Date(d);
+    x.setHours(0, 0, 0, 0);
+    return x;
+  };
+  return Math.round((day(value) - day(new Date())) / 86_400_000);
 };
-const column = { display: 'contents' };
+const inDays = (value) => {
+  const days = daysUntil(value);
+  return days < 0 ? 'Passed' : days === 0 ? 'Today' : days === 1 ? 'Tomorrow' : `in ${days} days`;
+};
 
-function KeyDatesCard({ term, delay }) {
-  return (
-    <HomeCard delay={delay} sx={{ gridArea: 'secondary' }}>
-      <CardHeader title="Key dates" sub={term?.name} />
-      <KeyDatesList term={term} />
-    </HomeCard>
-  );
-}
-
-/** "Needs attention" (staff): the newest five students waiting on someone, in the dark list */
-function AttentionList({ attention, loading, onOpen, delay }) {
-  return (
-    <DarkList
-      gridArea="side"
-      delay={delay}
-      title="Needs attention"
-      badge={loading ? null : attention.length}
-      loading={loading}
-      empty="Nothing needs attention right now."
-      items={[...attention]
-        .sort(newestFirst)
-        .slice(0, 5)
-        .map((student) => {
-          const status = statusOf(student);
-          return {
-            key: student._id,
-            title: student.fullName,
-            meta: `${labelFor(status)} · ${formatRelative(updatedOf(student))}`,
-            mark: status === 'REOPENED' ? 'red' : status === 'NOT_STARTED' ? 'todo' : 'warn',
-            onClick: () => onOpen(student),
-          };
-        })}
-      footer={
-        attention.length > 5 && (
-          <Link component={RouterLink} to="/students">
-            All {attention.length} students →
-          </Link>
-        )
-      }
-    />
-  );
-}
-
-/** The next meeting from now (Cairo time), or null */
+/** The next meeting from now (Cairo time) and how many minutes away it is, or null */
 function nextMeeting(meetings, now = new Date()) {
   if (!meetings.length) return null;
   const parts = new Intl.DateTimeFormat('en-GB', {
@@ -147,7 +109,6 @@ function nextMeeting(meetings, now = new Date()) {
     Number(parts.find((p) => p.type === 'hour').value) * 60 +
     Number(parts.find((p) => p.type === 'minute').value);
   const today = currentCairoDay(now); // -1 on Friday
-  const toMin = (time) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
   for (let offset = 0; offset < 7; offset += 1) {
     const day = today < 0 ? offset : (today + offset) % 6;
     if (today < 0 && offset >= 6) break;
@@ -155,339 +116,555 @@ function nextMeeting(meetings, now = new Date()) {
       .filter((m) => scheduleDays.indexOf(m.day) === day)
       .filter((m) => offset > 0 || today < 0 || toMin(m.startTime) > minutes)
       .sort((a, b) => toMin(a.startTime) - toMin(b.startTime));
-    if (candidates.length) return candidates[0];
+    if (candidates.length) {
+      // Days ahead in the calendar (Friday sits between Thursday and Saturday)
+      const calendarDays = today < 0 ? offset + 1 : offset + (today + offset >= 6 ? 1 : 0);
+      return {
+        meeting: candidates[0],
+        away: calendarDays * 1440 + toMin(candidates[0].startTime) - minutes,
+      };
+    }
   }
   return null;
 }
 
+/** "in 1h 20m" today, otherwise "Sat 08:15"; "Starts 24 Oct" before teaching begins */
+function countdown(next, term) {
+  if (term?.teachingStartDate && daysUntil(term.teachingStartDate) > 0) {
+    return `Starts ${shortDay(term.teachingStartDate)}`;
+  }
+  if (next.away < 1440) {
+    const h = Math.floor(next.away / 60);
+    const m = next.away % 60;
+    return `in ${[h && `${h}h`, (m || !h) && `${m}m`].filter(Boolean).join(' ')}`;
+  }
+  return `${labelFor(next.meeting.day).slice(0, 3)} ${next.meeting.startTime}`;
+}
+
+/** The next key date as a top-row figure (when there is no class or wallet to show) */
+function NextDateCard({ term, delay }) {
+  const next = keyDateTiles(term).find((item) => item.highlight);
+  return (
+    <FigureCard
+      delay={delay}
+      icon={EventRounded}
+      label={next?.label ?? 'Key dates'}
+      value={next ? next.date : 'Not set yet'}
+      tag={next?.when}
+      tagTone="red"
+    />
+  );
+}
+
 /* ─────────────── Students (Normal + Advising) ─────────────── */
 
-/** The one or two buttons that move a student forward from their status */
+/** The hero's buttons for a student's status: they link to the existing flows */
 function studentActions(type, status, swapOpen) {
-  const mySchedule = (variant) => (
-    <Button key="schedule" variant={variant} component={RouterLink} to="/my-schedule">
-      My schedule
-    </Button>
+  const link = (label, to, tone = 'white') => (
+    <PillLink key={label} to={to} tone={tone}>
+      {label}
+    </PillLink>
   );
   if (type === 'ADVISING') {
     if (status === 'READY_FOR_STUDENT_REVIEW') {
-      return (
-        <Button variant="contained" component={RouterLink} to="/my-schedule">
-          Review my schedule
-        </Button>
-      );
+      return [link('Accept', '/my-schedule'), link('Request a change', '/my-schedule', 'glass')];
     }
-    if (status === 'AWAITING_PAYMENT_CHOICE') {
-      return (
-        <Button variant="contained" component={RouterLink} to="/my-schedule">
-          Choose how to pay
-        </Button>
-      );
-    }
+    if (status === 'AWAITING_PAYMENT_CHOICE') return link('Choose how to pay', '/my-schedule');
     if (['NOT_STARTED', 'DRAFT', 'REOPENED'].includes(status)) {
-      return (
-        <Button variant="contained" component={RouterLink} to="/preferences">
-          Scheduling preferences
-        </Button>
-      );
+      return link('Scheduling preferences', '/preferences');
     }
-    return mySchedule('outlined');
+    return link('My schedule', '/my-schedule');
   }
-  if (status === 'NOT_STARTED') return null;
+  if (status === 'NOT_STARTED') return link('Notifications', '/notifications');
   if (status === 'SWAP_REQUEST_OPEN') {
     return [
-      <Button key="swap" variant="contained" component={RouterLink} to="/eligible-swap-groups">
-        View my swap request
-      </Button>,
-      mySchedule('outlined'),
+      link('View my swap request', '/eligible-swap-groups'),
+      link('My schedule', '/my-schedule', 'glass'),
     ];
   }
   if (swapOpen && status !== 'SWAP_COMPLETED') {
     return [
-      <Button key="swap" variant="contained" component={RouterLink} to="/eligible-swap-groups">
-        Find a swap
-      </Button>,
-      mySchedule('outlined'),
+      link('Find a swap', '/eligible-swap-groups'),
+      link('My schedule', '/my-schedule', 'glass'),
     ];
   }
-  return mySchedule('outlined');
+  return link('My schedule', '/my-schedule');
 }
 
-function StudentHome({ user, term }) {
+const FULL_DAYS = scheduleDays.map((day) => labelFor(day));
+
+function StudentHome({ user, term, header }) {
   const { data: profile } = useFetch(() => profileApi.getMine(), []);
   const student = profile?.studentProfile ?? user.studentProfile ?? {};
   const type = student.studentType === STUDENT_TYPES.ADVISING ? 'ADVISING' : 'NORMAL';
+  const advising = type === 'ADVISING';
   const status = student.workflowStatus ?? 'NOT_STARTED';
   const advisor = student.assignedAdvisor;
   const schedule = useFetch(() => schedulesApi.mine(), []);
+  const unread = useFetch(() => notificationsApi.list({ status: 'unread', limit: 3 }), []);
   const wallet = useFetch(
-    () => (type === 'ADVISING' ? walletApi.getBalance() : Promise.resolve({ data: null })),
-    [type],
+    () => (advising ? walletApi.getBalance() : Promise.resolve({ data: null })),
+    [advising],
   );
   const history = useFetch(
-    () =>
-      type === 'ADVISING'
-        ? walletApi.listTransactions({ limit: 1 })
-        : Promise.resolve({ data: [] }),
-    [type],
+    () => (advising ? walletApi.listTransactions({ limit: 1 }) : Promise.resolve({ data: [] })),
+    [advising],
+  );
+  const prefs = useFetch(
+    () => (advising ? getMySchedulingPreferences() : Promise.resolve({ data: null })),
+    [advising],
   );
 
   const items = schedule.error ? [] : (schedule.data?.schedule?.items ?? []);
+  const group = schedule.data?.schedule?.template;
   const meetings = weeklyMeetings(items);
-  const { blocks } = compactTimetable(meetings);
   const next = nextMeeting(meetings);
   const journey = studentJourney(type, status, term);
   const n = journey.steps.length;
   const current = Math.min(journey.current, n);
   const latestTx = history.data?.[0];
-  const swapOpen = Boolean(term?.swapDeadline) && new Date() <= new Date(term.swapDeadline);
+  const swapOpen = Boolean(term?.swapDeadline) && daysUntil(term.swapDeadline) >= 0;
+  const preference = prefs.data?.preference;
+  const unreadCount = unread.meta?.unreadCount ?? unread.meta?.total ?? 0;
 
   const copy = STUDENT_HERO[status];
-  const [title, line] = Array.isArray(copy) ? copy : (copy?.[type] ?? [labelFor(status), '']);
-  const deadline =
-    type === 'ADVISING'
-      ? term?.advisingDeadline && `Due ${shortDay(term.advisingDeadline)}`
-      : term?.swapDeadline &&
-        `Swaps ${swapOpen ? 'until' : 'closed'} ${shortDay(term.swapDeadline)}`;
+  const [heroTitle] = Array.isArray(copy) ? copy : (copy?.[type] ?? [labelFor(status)]);
+  const title = status === 'READY_FOR_STUDENT_REVIEW' ? 'Review your schedule' : heroTitle;
+  const stepLine =
+    current >= n
+      ? `All ${n} steps done`
+      : `Step ${current + 1} of ${n} · ${STEP_HINTS[type][current].toLowerCase()}`;
+  const deadline = advising
+    ? term?.advisingDeadline && `Due ${shortDay(term.advisingDeadline)}`
+    : term?.swapDeadline && `Swaps ${swapOpen ? 'until' : 'closed'} ${shortDay(term.swapDeadline)}`;
 
+  // The week: days down the left, the five slots across
   const today = currentCairoDay();
-  // The week: days down the left, slots across; each block shows the course name, code under it
-  const rows = DAY_LABELS.map((day, dayIndex) => ({
+  const rows = scheduleDays.map((day, d) => ({
     key: day,
-    label: day,
-    highlight: dayIndex === today,
-    cells: SLOT_TIMES.map((_, slot) => {
-      const index = blocks.findIndex((b) => b.day === dayIndex && b.slot === slot);
-      if (index < 0) return {};
-      const block = blocks[index];
-      const meeting = meetings[index]; // compactTimetable keeps the meetings' order
+    label: FULL_DAYS[d],
+    today: d === today,
+    cells: SLOT_TIMES.map((time) => {
+      const meeting = meetings.find((m) => m.day === day && m.startTime === time);
+      if (!meeting) return null;
+      const code = meeting.course?.code;
       return {
-        title: `${meeting.course?.name ?? block.code} · ${block.code} · ${labelFor(block.type)}${meeting.room ? ` · ${meeting.room}` : ''}`,
-        slot: {
-          name: meeting.course?.name,
-          code: block.code,
-          type: block.type,
-          state: next && meeting.key === next.key ? 'next' : undefined,
-        },
+        name: meeting.course?.name,
+        code,
+        room: meeting.room,
+        type: meeting.type,
+        group: meeting.groupNumber,
+        next: next?.meeting.key === meeting.key,
+        title: `${meeting.course?.name ?? code} · ${code} · ${labelFor(meeting.type)} · ${time}–${meeting.endTime}${meeting.room ? ` · ${meeting.room}` : ''}`,
       };
     }),
   }));
-  // Phones: one day at a time
-  const days = meetingsByDay(meetings).map((d, i) => ({
-    key: d.day,
-    label: DAY_LABELS[i],
-    meetings: d.meetings.map((m) => ({
-      key: m.key,
-      startTime: m.startTime,
-      name: m.course?.name,
-      code: m.course?.code,
-      type: m.type,
-      room: m.room,
-      next: next?.key === m.key,
-    })),
-  }));
 
-  return (
-    <Box sx={columns}>
-      <Box sx={column}>
-        <NextStepCard
-          chips={
-            <>
-              <StatusChip status={status} size="small" />
-              {deadline && <Tag>{deadline}</Tag>}
-            </>
+  // To do: real tasks only, open ones first
+  const todo = [];
+  if (advising) {
+    if (status === 'READY_FOR_STUDENT_REVIEW') {
+      todo.push({
+        key: 'review',
+        title: 'Accept or request a change',
+        meta: 'Your advisor shared your schedule',
+        action: { label: 'Review', to: '/my-schedule', primary: true },
+      });
+    }
+    if (status === 'AWAITING_PAYMENT_CHOICE') {
+      todo.push({
+        key: 'pay',
+        title: 'Choose how to pay for extra hours',
+        meta: 'Needed before processing',
+        action: { label: 'Choose', to: '/my-schedule', primary: true },
+      });
+    }
+    if (!prefs.loading) {
+      todo.push(
+        preference
+          ? {
+              key: 'prefs',
+              title: 'Scheduling preferences sent',
+              meta: `Updated ${formatRelative(preference.updatedAt)}`,
+              done: true,
+            }
+          : {
+              key: 'prefs',
+              title: 'Submit scheduling preferences',
+              meta: `Helps your advisor${term?.advisingDeadline ? ` · due ${shortDay(term.advisingDeadline)}` : ''}`,
+              action: { label: 'Start', to: '/preferences', primary: true },
+            },
+      );
+    }
+  } else if (meetings.length) {
+    if (status === 'SWAP_REQUEST_OPEN') {
+      todo.push({
+        key: 'swap',
+        title: 'Your swap request is open',
+        meta: 'Waiting for a matching tutorial',
+        action: { label: 'View', to: '/eligible-swap-groups', primary: true },
+      });
+    } else if (swapOpen && status !== 'SWAP_COMPLETED') {
+      todo.push({
+        key: 'swap',
+        title: 'Swap your tutorial if you need to',
+        meta: `Swap window until ${shortDay(term.swapDeadline)}`,
+        action: { label: 'Find', to: '/eligible-swap-groups', primary: true },
+      });
+    }
+    todo.push({
+      key: 'week',
+      title: 'Check your week',
+      meta: `${plural(items.length, 'course')} · ${plural(meetings.length, 'class', 'classes')} a week`,
+      action: { label: 'Open', to: '/my-schedule' },
+    });
+  }
+  if (!unread.loading) {
+    todo.push(
+      unreadCount
+        ? {
+            key: 'notes',
+            title: `Read ${plural(unreadCount, 'new notification')}`,
+            meta: (unread.data ?? []).map((note) => note.title).join(' · '),
+            action: { label: 'Open', to: '/notifications' },
           }
-          title={title}
-          line={line}
-          actions={studentActions(type, status, swapOpen)}
-          aside={
-            type === 'ADVISING' && (
+        : { key: 'notes', title: 'No new notifications', meta: "You're up to date", done: true },
+    );
+  }
+  todo.sort((a, b) => Number(Boolean(a.done)) - Number(Boolean(b.done)));
+
+  const nextCard = next ? (
+    <FigureCard
+      delay={0.05}
+      icon={ScheduleRounded}
+      label="Next class"
+      value={`${next.meeting.course?.code ?? ''}${next.meeting.room ? ` · ${next.meeting.room}` : ''}`}
+      tag={countdown(next, term)}
+      to="/my-schedule"
+    />
+  ) : (
+    <NextDateCard term={term} delay={0.05} />
+  );
+
+  const thirdCard = advising ? (
+    <FigureCard
+      delay={0.1}
+      icon={AccountBalanceWalletRounded}
+      label="Wallet balance"
+      mono
+      value={
+        wallet.loading ? (
+          <Skeleton width={120} />
+        ) : wallet.data ? (
+          formatMoney(wallet.data.balance)
+        ) : (
+          '—'
+        )
+      }
+      tag={
+        latestTx &&
+        `${latestTx.type === WALLET_TX_TYPES.CREDIT ? '+' : '−'}${formatMoney(latestTx.amount).replace('EGP ', '')} ${latestTx.type === WALLET_TX_TYPES.CREDIT ? 'refund' : 'paid'}`
+      }
+      tagTone={latestTx?.type === WALLET_TX_TYPES.CREDIT ? 'green' : 'red'}
+      to="/wallet"
+    />
+  ) : group ? (
+    <FigureCard
+      delay={0.1}
+      icon={GroupsRounded}
+      label="Your tutorial"
+      value={`${group.major} ${group.semester} · G${group.groupNumber} T${group.tutorialNumber}`}
+      tag={plural(items.length, 'course')}
+      to="/my-schedule"
+    />
+  ) : (
+    <FigureCard
+      delay={0.1}
+      icon={NotificationsNoneRounded}
+      label="Notifications"
+      value={unread.loading ? <Skeleton width={80} /> : `${unreadCount} unread`}
+      tag={unreadCount ? 'New' : undefined}
+      tagTone="red"
+      to="/notifications"
+    />
+  );
+
+  const week = (
+    <HomeCard delay={0.12} sx={{ flex: 1, gap: 1.25 }}>
+      <CardTitle title="This week" right={<SessionLegend />} />
+      {schedule.loading ? (
+        <Skeleton variant="rounded" sx={{ flex: 1, minHeight: 300 }} />
+      ) : (
+        <WeekBoard
+          cols={SLOT_TIMES}
+          rows={rows}
+          overlay={
+            !meetings.length && (
               <Box
                 sx={{
-                  display: 'grid',
-                  gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: 'repeat(2, minmax(0, 1fr))' },
-                  gap: 1.5,
+                  bgcolor: '#FFFFFF',
+                  borderRadius: '18px',
+                  p: '18px 22px',
+                  maxWidth: 380,
+                  textAlign: 'center',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  gap: 1.25,
                 }}
               >
-                <InfoTile
-                  label="Your advisor"
-                  value={advisor?.fullName ?? 'Not assigned yet'}
-                  note={advisor ? advisor.email : 'The coordinator will assign one.'}
-                >
-                  {advisor && (
-                    // Opens a drafted message to the advisor in GUC webmail
-                    <Button
-                      variant="outlined"
-                      size="small"
-                      href={gucMailComposeUrl({
-                        to: advisor.email,
-                        subject: `Advising: ${user.fullName} (${student.studentId})`,
-                        body: [
-                          `Dear ${advisor.fullName},`,
-                          '',
-                          '',
-                          'Best regards,',
-                          user.fullName,
-                          `${student.studentId} · ${student.major} ${student.currentSemester}`,
-                        ].join('\n'),
-                      })}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      startIcon={<MailOutlineRounded />}
-                      sx={{ alignSelf: 'flex-start', mt: 1 }}
-                    >
-                      Email
-                    </Button>
-                  )}
-                </InfoTile>
-                <InfoTile
-                  to="/wallet"
-                  label="Wallet balance"
-                  mono
-                  value={
-                    wallet.loading ? (
-                      <Skeleton width={100} />
-                    ) : wallet.data ? (
-                      formatMoney(wallet.data.balance)
-                    ) : (
-                      '—'
-                    )
-                  }
-                  note={
-                    latestTx
-                      ? `${latestTx.type === WALLET_TX_TYPES.CREDIT ? 'Refund +' : 'Payment −'}${formatMoney(latestTx.amount)} on ${shortDay(latestTx.createdAt)}`
-                      : 'No transactions yet'
-                  }
-                />
+                <Typography sx={{ fontFamily: displayFamily, fontWeight: 600, fontSize: 18 }}>
+                  No timetable yet
+                </Typography>
+                <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
+                  {advising
+                    ? 'Your week fills in once your advisor shares your schedule. Tell them what suits you meanwhile.'
+                    : 'Your week fills in as soon as your schedule group is published.'}
+                </Typography>
+                {advising ? (
+                  <PillLink tone="ink" to="/preferences">
+                    Scheduling preferences
+                  </PillLink>
+                ) : (
+                  <PillLink tone="ink" to="/notifications">
+                    Notifications
+                  </PillLink>
+                )}
               </Box>
             )
           }
         />
+      )}
+    </HomeCard>
+  );
 
-        <HomeCard delay={0.1} sx={{ gridArea: 'main' }}>
-          <CardHeader
-            title="This week"
-            sub={
-              next
-                ? `Next class: ${labelFor(next.day).slice(0, 3)} ${next.startTime} · ${next.course?.code ?? ''}`
-                : undefined
-            }
-            right={meetings.length > 0 && <SessionLegend />}
+  const side = advising ? (
+    <AdvisorCard
+      user={user}
+      student={student}
+      status={status}
+      advisor={advisor}
+      preference={preference}
+    />
+  ) : (
+    <SwapCard
+      term={term}
+      status={status}
+      hasSchedule={meetings.length > 0}
+      courses={items.length}
+      classes={meetings.length}
+    />
+  );
+
+  return (
+    <HomeFrame
+      header={header}
+      top={
+        <>
+          <HeroCard
+            badge={deadline}
+            line={stepLine}
+            title={title}
+            actions={studentActions(type, status, swapOpen)}
           />
-          {schedule.loading ? (
-            <Skeleton variant="rounded" height={320} />
-          ) : meetings.length ? (
+          {nextCard}
+          {thirdCard}
+        </>
+      }
+      main={week}
+      todo={
+        <TodoCard
+          items={todo}
+          loading={unread.loading && prefs.loading}
+          empty="Nothing to do right now."
+        />
+      }
+      side={side}
+      bottom={<KeyDatesStrip term={term} />}
+    />
+  );
+}
+
+const PREF_LABEL = {
+  PREFERRED_DAY: (v) => `Prefers ${labelFor(v).slice(0, 3)}`,
+  AVOIDED_DAY: (v) => `Avoids ${labelFor(v).slice(0, 3)}`,
+  PREFERRED_TIME: (v) => v.replace('-', '–'),
+  PREFERRED_GROUP: (v) => `Group ${v}`,
+};
+
+/** The advising student's advisor: who, Email, and what the student told them */
+function AdvisorCard({ user, student, status, advisor, preference }) {
+  const pills = (preference?.items ?? [])
+    .map((item) => PREF_LABEL[item.kind]?.(item.value))
+    .filter(Boolean)
+    .slice(0, 4);
+  return (
+    <HomeCard delay={0.18} sx={{ flex: 1, gap: 1.25 }}>
+      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 1 }}>
+        <Box sx={{ minWidth: 0 }}>
+          <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>Your advisor</Typography>
+          <Typography noWrap sx={{ fontFamily: displayFamily, fontWeight: 600, fontSize: 20 }}>
+            {advisor?.fullName ?? 'Not assigned yet'}
+          </Typography>
+        </Box>
+        {advisor && (
+          <PillLink
+            tone="ink"
+            href={gucMailComposeUrl({
+              to: advisor.email,
+              subject: `Advising: ${user.fullName} (${student.studentId})`,
+              body: [
+                `Dear ${advisor.fullName},`,
+                '',
+                '',
+                'Best regards,',
+                user.fullName,
+                `${student.studentId} · ${student.major} ${student.currentSemester}`,
+              ].join('\n'),
+            })}
+          >
+            Email
+          </PillLink>
+        )}
+      </Box>
+      <NoteTile>
+        {advisor ? (
+          preference ? (
             <>
-              <Box sx={{ display: { xs: 'none', md: 'block' } }}>
-                <WeekGrid cols={SLOT_TIMES} rows={rows} />
-              </Box>
-              <Box sx={{ display: { md: 'none' } }}>
-                <DayList days={days} initial={Math.max(0, today)} />
-              </Box>
+              <b>
+                Your note to {advisor.fullName.split(' ')[0]} ·{' '}
+                {formatRelative(preference.updatedAt)}
+              </b>
+              <br />
+              {preference.note || 'No note added to your preferences.'}
             </>
           ) : (
-            <EmptyState
-              icon={CalendarMonthRounded}
-              title="No timetable yet"
-              description={
-                type === 'ADVISING'
-                  ? 'Your week appears here once your advisor shares your schedule for review.'
-                  : 'Your week appears here once your schedule group is published.'
-              }
-              sx={{ py: 2, my: 'auto' }}
-            />
-          )}
-          {meetings.length > 0 && <CardLink to="/my-schedule">Open my schedule</CardLink>}
-        </HomeCard>
+            <>
+              <b>No preferences sent yet</b>
+              <br />
+              Tell your advisor which days and times suit you before they build your schedule.
+            </>
+          )
+        ) : (
+          'The coordinator will assign you an advisor. You will get a notification.'
+        )}
+      </NoteTile>
+      <DetailRows
+        items={[
+          advisor && { label: 'Email', value: advisor.email, mono: true },
+          {
+            label: 'Your schedule',
+            value: `${labelFor(status)} · ${formatRelative(student.workflowUpdatedAt)}`,
+          },
+          student.academicStanding && {
+            label: 'Standing',
+            value: labelFor(student.academicStanding),
+            tone: student.academicStanding === 'GOOD_STANDING' ? undefined : 'red',
+          },
+          student.major && {
+            label: 'Programme',
+            value: `${student.major} · semester ${student.currentSemester}`,
+          },
+        ].filter(Boolean)}
+      />
+      <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1 }}>
+        {pills.map((label) => (
+          <Tag key={label} sx={{ bgcolor: '#F4F3F4', fontWeight: 500 }}>
+            {label}
+          </Tag>
+        ))}
+        <PillLink tone="soft" size={12} to="/preferences" sx={{ ml: 'auto' }}>
+          {preference ? 'Edit preferences' : 'Add preferences'}
+        </PillLink>
       </Box>
+    </HomeCard>
+  );
+}
 
-      <Box sx={column}>
-        <DarkList
-          gridArea="side"
-          delay={0.15}
-          title="Your steps"
-          badge={`${current} / ${n}`}
-          items={journey.steps.map((step, i) => ({
-            key: step,
-            title: step,
-            meta: journey.notes[i] ?? STEP_HINTS[type][i],
-            mark:
-              i < current
-                ? 'done'
-                : i === current
-                  ? STUCK.includes(status)
-                    ? 'warn'
-                    : 'now'
-                  : 'todo',
-          }))}
-        />
-        <KeyDatesCard term={term} delay={0.2} />
+/** A normal student's swap window: until when, what a swap is, the button */
+function SwapCard({ term, status, hasSchedule, courses, classes }) {
+  const deadline = term?.swapDeadline;
+  const open = deadline && daysUntil(deadline) >= 0;
+  return (
+    <HomeCard delay={0.18} sx={{ flex: 1, gap: 1.25 }}>
+      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 1 }}>
+        <Box sx={{ minWidth: 0 }}>
+          <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>Swap window</Typography>
+          <Typography noWrap sx={{ fontFamily: displayFamily, fontWeight: 600, fontSize: 20 }}>
+            {deadline
+              ? `${open ? 'Open until' : 'Closed on'} ${shortDay(deadline)}`
+              : 'Not set yet'}
+          </Typography>
+        </Box>
+        {open && hasSchedule && status !== 'SWAP_COMPLETED' && (
+          <PillLink tone="ink" to="/eligible-swap-groups">
+            {status === 'SWAP_REQUEST_OPEN' ? 'My request' : 'Find a swap'}
+          </PillLink>
+        )}
       </Box>
-    </Box>
+      <NoteTile>
+        A swap trades your whole tutorial schedule with a student in another tutorial who takes
+        exactly your courses.
+      </NoteTile>
+      <DetailRows
+        items={[
+          { label: 'Your schedule', value: labelFor(status) },
+          courses > 0 && { label: 'Courses', value: `${courses} · ${classes} classes a week` },
+          deadline && {
+            label: 'Swap deadline',
+            value: `${shortDay(deadline)} · ${open ? inDays(deadline) : 'closed'}`,
+            tone: open ? 'red' : undefined,
+          },
+        ].filter(Boolean)}
+      />
+    </HomeCard>
   );
 }
 
 /* ─────────────── Shared by staff ─────────────── */
 
-/** "4 not started · 3 pending approval": what the attention list is made of */
-const attentionLine = (students) =>
-  ATTENTION_STATUSES.map((status) => [status, students.filter((s) => statusOf(s) === status)])
-    .filter(([, list]) => list.length > 0)
-    .map(([status, list]) => `${list.length} ${labelFor(status).toLowerCase()}`)
-    .join(' · ');
+/** Students in the six workflow stages, each a button that opens the student */
+function stageColumns(students, onOpen) {
+  return STAGES.map((stage) => ({
+    label: stage.label,
+    tone:
+      stage.label === 'Student review' || stage.label === 'Approval & payment' ? 'red' : undefined,
+    students: students
+      .filter((s) => stage.statuses.includes(statusOf(s)))
+      .sort(oldestFirst)
+      .map((s) => ({
+        key: s._id,
+        name: s.fullName,
+        meta: formatRelative(updatedOf(s)),
+        onClick: () => onOpen(s),
+      })),
+  }));
+}
 
-/** Where every student is in the workflow: one bar per stage */
-function StagesCard({ students, total, loading, delay }) {
+function StagesPanel({ title, students, total, loading, onOpen }) {
   const done = students.filter((s) => DONE_STATUSES.includes(statusOf(s))).length;
-  const count = students.length || 1;
   return (
-    <HomeCard delay={delay} sx={{ gridArea: 'main' }}>
-      <CardHeader
-        title="Where students are"
-        sub={loading ? undefined : `${done} of ${total} schedules done`}
+    <HomeCard delay={0.12} sx={{ flex: 1, gap: 1.25 }}>
+      <CardTitle
+        title={title}
+        right={
+          !loading && (
+            <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>
+              {done} of {total} done · oldest first
+            </Typography>
+          )
+        }
       />
-      {loading ? (
-        <Skeleton variant="rounded" height={220} />
-      ) : (
-        <Box component="dl" sx={{ m: 0, display: 'flex', flexDirection: 'column', gap: 1.75 }}>
-          {STAGES.map((stage, index) => {
-            const value = students.filter((s) => stage.statuses.includes(statusOf(s))).length;
-            return (
-              <Box
-                key={stage.label}
-                sx={{
-                  display: 'grid',
-                  gridTemplateColumns: {
-                    xs: '130px minmax(0, 1fr) 32px',
-                    sm: '170px minmax(0, 1fr) 40px',
-                  },
-                  alignItems: 'center',
-                  columnGap: 2,
-                }}
-              >
-                <Typography component="dt" noWrap sx={{ fontSize: 15 }}>
-                  {stage.label}
-                </Typography>
-                <Box component="dd" sx={{ m: 0, display: 'contents' }}>
-                  <Bar value={value / count} delay={0.3 + index * 0.06} />
-                  <Typography
-                    variant="mono"
-                    sx={{ fontSize: 15, fontWeight: 600, textAlign: 'right' }}
-                  >
-                    {value}
-                  </Typography>
-                </Box>
-              </Box>
-            );
-          })}
-        </Box>
-      )}
-      <CardLink to="/student-schedules">Student schedules</CardLink>
+      <StageBoard
+        stages={stageColumns(students, onOpen)}
+        total={students.length}
+        loading={loading}
+      />
     </HomeCard>
   );
 }
 
-function AdvisorLoadCard({ students, loading, delay }) {
+function AdvisorLoadCard({ students, loading }) {
   const byAdvisor = new Map();
   for (const student of students) {
     const advisor = student.studentProfile?.assignedAdvisor;
@@ -497,37 +674,58 @@ function AdvisorLoadCard({ students, loading, delay }) {
     if (!DONE_STATUSES.includes(statusOf(student))) entry.open += 1;
     byAdvisor.set(advisor.email, entry);
   }
-  const advisors = [...byAdvisor.values()].sort((a, b) => b.count - a.count).slice(0, 4);
-  const most = Math.max(1, ...advisors.map((advisor) => advisor.count));
-
+  const advisors = [...byAdvisor.values()].sort((a, b) => b.open - a.open);
+  const most = Math.max(1, ...advisors.map((a) => a.count));
+  const unassigned = students.filter(
+    (s) =>
+      s.studentProfile?.studentType === STUDENT_TYPES.ADVISING &&
+      !s.studentProfile?.assignedAdvisor,
+  ).length;
   return (
-    <HomeCard delay={delay} sx={{ gridArea: 'secondary' }}>
-      <CardHeader
+    <HomeCard delay={0.18} sx={{ flex: 1, gap: 1.25 }}>
+      <CardTitle
         title="Advisor load"
-        right={byAdvisor.size > 0 && <Tag>{plural(byAdvisor.size, 'advisor')}</Tag>}
+        right={
+          <PillLink tone="ink" size={12} to="/advisors">
+            Advisors
+          </PillLink>
+        }
       />
-      {loading && <Skeleton variant="rounded" height={80} />}
-      {!loading && advisors.length === 0 && (
-        <Typography sx={{ fontSize: 15, color: 'text.secondary' }}>
+      {loading && <Skeleton variant="rounded" height={120} />}
+      {!loading && !advisors.length && (
+        <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
           No advising students are assigned to an advisor yet.
         </Typography>
       )}
-      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
-        {advisors.map((advisor, index) => (
+      <Box
+        sx={{
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 1.5,
+          flex: 1,
+          justifyContent: 'space-around',
+        }}
+      >
+        {advisors.slice(0, 5).map((advisor, index) => (
           <Box key={advisor.name}>
-            <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 1, mb: 0.75 }}>
-              <Typography noWrap sx={{ fontSize: 15, fontWeight: 500 }}>
+            <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 1, mb: 0.5 }}>
+              <Typography noWrap sx={{ fontSize: 14, fontWeight: 500 }}>
                 {advisor.name}
               </Typography>
-              <Typography sx={{ fontSize: 13, color: 'text.secondary', whiteSpace: 'nowrap' }}>
-                {advisor.count} · {advisor.open} open
+              <Typography sx={{ fontSize: 12, color: 'text.secondary', whiteSpace: 'nowrap' }}>
+                {plural(advisor.count, 'student')} · {advisor.open} open
               </Typography>
             </Box>
             <Bar value={advisor.count / most} delay={0.35 + index * 0.08} />
           </Box>
         ))}
       </Box>
-      {advisors.length > 0 && <CardLink to="/advisors">All advisors</CardLink>}
+      {unassigned > 0 && (
+        <NoteTile>
+          <b>{plural(unassigned, 'advising student')} without an advisor.</b> Assign one from
+          Students.
+        </NoteTile>
+      )}
     </HomeCard>
   );
 }
@@ -540,74 +738,69 @@ const SETUP_LINKS = {
   window: ['/academic-terms', 'Academic terms'],
 };
 
-/** The admin's semester setup: term → catalogue → offerings → groups → advising window */
-function useSemesterSetup() {
-  const terms = useFetch(() => academicTermsApi.list(1), []);
-  const courses = useFetch(() => coursesApi.list(1), []);
+/** The admin's semester setup: term → catalogue → offerings → (groups) → advising window */
+function useSemesterSetup(enabled) {
+  const terms = useFetch(
+    () => (enabled ? academicTermsApi.list(1) : Promise.resolve({ data: [] })),
+    [enabled],
+  );
+  const courses = useFetch(
+    () => (enabled ? coursesApi.list(1, 1) : Promise.resolve({ data: [], meta: { total: 0 } })),
+    [enabled],
+  );
   const currentTerm = terms.data?.find((term) => term.isCurrent);
   const courseCount = courses.meta?.total ?? 0;
   const offerings = useFetch(
     () =>
       currentTerm
-        ? offeringsApi.list({ term: currentTerm._id, limit: 1 })
+        ? offeringsApi.list({ term: currentTerm._id, limit: 100 })
         : Promise.resolve({ data: [], meta: { total: 0 } }),
     [currentTerm?._id],
   );
   const offeringCount = offerings.meta?.total ?? 0;
-
+  const unpublished = (offerings.data ?? []).filter((o) => !o.isPublished).length;
   const steps = [
     {
       key: 'term',
-      label: 'Term',
+      label: 'Current term set',
       done: Boolean(currentTerm),
-      caption: currentTerm ? 'Set' : undefined,
       todo: 'Set the current academic term',
     },
     {
       key: 'catalogue',
-      label: 'Catalogue',
+      label: `${courseCount} courses in the catalogue`,
       done: courseCount > 0,
-      caption: courseCount ? `${courseCount} courses` : undefined,
       todo: 'Add courses to the catalogue',
     },
     {
       key: 'offerings',
-      label: 'Offerings',
+      label: `${offeringCount} courses offered`,
       done: offeringCount > 0,
-      caption: offeringCount ? `${offeringCount} offered` : undefined,
       todo: 'Offer courses for this term',
     },
-    // Schedule groups are built by the Coordinator once offerings are published
-    { key: 'groups', label: 'Groups', done: false, caption: 'Coordinator' },
     {
       key: 'window',
-      label: 'Advising',
+      label: currentTerm?.advisingDeadline
+        ? `Advising until ${shortDay(currentTerm.advisingDeadline)}`
+        : 'Advising deadline',
       done: Boolean(currentTerm?.advisingDeadline),
-      caption: currentTerm?.advisingDeadline
-        ? `Until ${shortDay(currentTerm.advisingDeadline)}`
-        : undefined,
       todo: 'Set the advising deadline',
     },
   ];
-  // The admin's next step; the groups step waits on the coordinator
-  const next = steps.find((step) => !step.done && step.key !== 'groups');
-  const current = next ?? steps[3];
   return {
     loading: terms.loading || courses.loading,
+    offeringsLoading: offerings.loading,
     steps,
-    next,
+    next: steps.find((step) => !step.done),
     doneCount: steps.filter((step) => step.done).length,
-    railSteps: steps.map((step) => ({
-      label: step.label,
-      caption: step.caption,
-      state: step.done ? 'done' : step === current ? 'current' : 'upcoming',
-    })),
+    offeringCount,
+    unpublished,
   };
 }
 
 /* ─────────────── Coordinator + Admin ─────────────── */
 
-function StaffHome({ user, term }) {
+function StaffHome({ user, term, header }) {
   const navigate = useNavigate();
   const isAdmin = user.role === ROLES.ADMIN;
   // Up to 100 students is plenty for the counts; a summary endpoint can replace this later
@@ -615,94 +808,283 @@ function StaffHome({ user, term }) {
     () => studentsApi.list({ limit: 100 }),
     [],
   );
-  const setup = useSemesterSetup();
+  const setup = useSemesterSetup(isAdmin);
+  const users = useFetch(
+    () => (isAdmin ? usersApi.list({ limit: 100 }) : Promise.resolve({ data: [], meta: {} })),
+    [isAdmin],
+  );
   const students = data ?? [];
-  const attention = students.filter((s) => ATTENTION_STATUSES.includes(statusOf(s)));
   const total = meta?.total ?? students.length;
   const open = (student) => navigate(`/students?selected=${student._id}`);
+  const openSchedule = (student) => navigate(`/advising-schedules/${student._id}`);
 
   if (error) return <ErrorState error={error} onRetry={reload} />;
 
-  const chips = (
+  const attention = students
+    .filter((s) => ATTENTION_STATUSES.includes(statusOf(s)))
+    .sort(oldestFirst);
+  const pending = attention.filter((s) => statusOf(s) === 'PENDING_APPROVAL');
+  const stuck = students.filter((s) => STUCK.includes(statusOf(s)));
+  const notStarted = students.filter((s) => statusOf(s) === 'NOT_STARTED');
+  const badge = term?.advisingDeadline && `Advising due ${shortDay(term.advisingDeadline)}`;
+
+  let hero;
+  if (isAdmin) {
+    const link = setup.next && SETUP_LINKS[setup.next.key];
+    hero = (
+      <HeroCard
+        loading={setup.loading}
+        badge={term?.name}
+        line={`Semester setup · ${setup.doneCount} of ${setup.steps.length} steps done`}
+        title={setup.next ? setup.next.todo : 'The semester is set up'}
+        actions={[
+          link ? (
+            <PillLink key="next" to={link[0]}>
+              Open {link[1].toLowerCase()}
+            </PillLink>
+          ) : (
+            <PillLink key="terms" to="/academic-terms">
+              Academic terms
+            </PillLink>
+          ),
+          <PillLink key="students" to="/students" tone="glass">
+            Students
+          </PillLink>,
+        ]}
+      />
+    );
+  } else {
+    const first = pending[0] ?? attention[0];
+    hero = (
+      <HeroCard
+        loading={loading}
+        badge={badge}
+        line={
+          pending.length
+            ? `Approval queue · oldest ${formatRelative(updatedOf(pending[0]))}`
+            : `${plural(attention.length, 'student')} need${attention.length === 1 ? 's' : ''} attention`
+        }
+        title={
+          pending.length
+            ? `${plural(pending.length, 'schedule')} awaiting approval`
+            : attention.length
+              ? 'Students need attention'
+              : 'Every student is on track'
+        }
+        actions={[
+          first && (
+            <PillLink
+              key="first"
+              onClick={() =>
+                statusOf(first) === 'PENDING_APPROVAL' ? openSchedule(first) : open(first)
+              }
+            >
+              {pending.length ? 'Review' : 'Open'} {first.fullName.split(' ')[0]}
+            </PillLink>
+          ),
+          <PillLink key="all" to="/students" tone="glass">
+            All students
+          </PillLink>,
+        ].filter(Boolean)}
+      />
+    );
+  }
+
+  const usersList = users.data ?? [];
+  const inactive = usersList.filter((u) => u.isActive === false);
+  const top = isAdmin ? (
     <>
-      {term?.name && <Tag>{term.name}</Tag>}
-      {term?.advisingDeadline && <Tag>Advising deadline {shortDay(term.advisingDeadline)}</Tag>}
+      {hero}
+      <FigureCard
+        delay={0.05}
+        icon={GroupsRounded}
+        label="User accounts"
+        value={users.loading ? <Skeleton width={80} /> : (users.meta?.total ?? usersList.length)}
+        tag={inactive.length ? `${inactive.length} inactive` : 'All active'}
+        tagTone={inactive.length ? 'red' : 'green'}
+        to="/users"
+      />
+      <FigureCard
+        delay={0.1}
+        icon={LayersRounded}
+        label="Offered this term"
+        value={
+          setup.offeringsLoading ? <Skeleton width={80} /> : plural(setup.offeringCount, 'course')
+        }
+        tag={setup.unpublished ? `${setup.unpublished} unpublished` : 'All published'}
+        tagTone={setup.unpublished ? 'gold' : 'green'}
+        to="/course-offerings"
+      />
+    </>
+  ) : (
+    <>
+      {hero}
+      <FigureCard
+        delay={0.05}
+        icon={WarningAmberRounded}
+        label="Stuck students"
+        value={loading ? <Skeleton width={60} /> : stuck.length}
+        tag={stuck.length ? 'Reopened · changes · payment' : 'None'}
+        tagTone={stuck.length ? 'gold' : 'green'}
+        to="/students"
+      />
+      <FigureCard
+        delay={0.1}
+        icon={PersonOffRounded}
+        label="Not started"
+        value={loading ? <Skeleton width={60} /> : notStarted.length}
+        tag={`of ${total} students`}
+        to="/students"
+      />
     </>
   );
-  const nextLink = setup.next && SETUP_LINKS[setup.next.key];
+
+  const todo = isAdmin
+    ? [
+        ...setup.steps
+          .filter((step) => !step.done)
+          .map((step) => ({
+            key: step.key,
+            title: step.todo,
+            meta: 'Semester setup',
+            action: { label: 'Open', to: SETUP_LINKS[step.key][0], primary: true },
+          })),
+        ...(setup.unpublished
+          ? [
+              {
+                key: 'unpublished',
+                title: `Publish ${plural(setup.unpublished, 'offering')}`,
+                meta: 'Students and advisors cannot see them yet',
+                action: { label: 'Fix', to: '/course-offerings', primary: true },
+              },
+            ]
+          : []),
+        ...(inactive.length
+          ? [
+              {
+                key: 'inactive',
+                title: `Review ${plural(inactive.length, 'inactive account')}`,
+                meta: inactive.map((u) => u.fullName).join(' · '),
+                action: { label: 'Users', to: '/users' },
+              },
+            ]
+          : []),
+        ...(notStarted.length
+          ? [
+              {
+                key: 'notstarted',
+                title: `${plural(notStarted.length, 'student')} not started`,
+                meta: notStarted.map((s) => s.fullName).join(' · '),
+                action: { label: 'Students', to: '/students' },
+              },
+            ]
+          : []),
+        ...setup.steps
+          .filter((step) => step.done)
+          .map((step) => ({ key: step.key, title: step.label, meta: 'Semester setup', done: true }))
+          .slice(0, 2),
+      ]
+    : attention.slice(0, 5).map((student) => {
+        const status = statusOf(student);
+        return {
+          key: student._id,
+          title: student.fullName,
+          meta: `${labelFor(status)} · ${formatRelative(updatedOf(student))}`,
+          action:
+            status === 'PENDING_APPROVAL'
+              ? { label: 'Review', onClick: () => openSchedule(student), primary: true }
+              : { label: 'Open', onClick: () => open(student) },
+        };
+      });
 
   return (
-    <Box sx={columns}>
-      <Box sx={column}>
-        {isAdmin ? (
-          <NextStepCard
-            loading={setup.loading}
-            chips={chips}
-            title={setup.next ? setup.next.todo : 'The semester is set up'}
-            line={`${setup.doneCount} of ${setup.steps.length} setup steps done. The coordinator builds the schedule groups.`}
-            actions={
-              <>
-                {nextLink && (
-                  <Button variant="contained" component={RouterLink} to={nextLink[0]}>
-                    Open {nextLink[1].toLowerCase()}
-                  </Button>
-                )}
-                <Button variant="outlined" component={RouterLink} to="/students">
-                  Students
-                </Button>
-              </>
-            }
-            aside={
-              <>
-                <Rail sx={{ display: { xs: 'none', sm: 'grid' } }} steps={setup.railSteps} />
-                <Typography sx={{ display: { sm: 'none' }, fontSize: 13, color: 'text.secondary' }}>
-                  Setup: {setup.doneCount} of {setup.steps.length} steps done
-                </Typography>
-              </>
-            }
-          />
+    <HomeFrame
+      header={header}
+      top={top}
+      main={
+        <StagesPanel
+          title="Where students are"
+          students={students}
+          total={total}
+          loading={loading}
+          onOpen={open}
+        />
+      }
+      todo={
+        <TodoCard
+          title={isAdmin ? 'To do' : 'Needs attention'}
+          items={todo}
+          loading={isAdmin ? setup.loading : loading}
+          empty="Nothing needs attention right now."
+        />
+      }
+      side={
+        isAdmin ? (
+          <AccountsCard users={usersList} loading={users.loading} />
         ) : (
-          <NextStepCard
-            loading={loading}
-            chips={chips}
-            title={
-              attention.length
-                ? `${plural(attention.length, 'student')} ${attention.length === 1 ? 'needs' : 'need'} attention`
-                : 'Every student is on track'
-            }
-            line={
-              attention.length ? attentionLine(attention) : 'Nothing is waiting on you right now.'
-            }
-            actions={
-              <>
-                <Button variant="contained" component={RouterLink} to="/students">
-                  Review students
-                </Button>
-                <Button variant="outlined" component={RouterLink} to="/advisors">
-                  Advisors
-                </Button>
-              </>
-            }
-          />
-        )}
-        <StagesCard students={students} total={total} loading={loading} delay={0.1} />
-      </Box>
+          <AdvisorLoadCard students={students} loading={loading} />
+        )
+      }
+      bottom={<KeyDatesStrip term={term} />}
+    />
+  );
+}
 
-      <Box sx={column}>
-        <AttentionList attention={attention} loading={loading} onOpen={open} delay={0.15} />
-        {isAdmin ? (
-          <KeyDatesCard term={term} delay={0.2} />
-        ) : (
-          <AdvisorLoadCard students={students} loading={loading} delay={0.2} />
-        )}
-      </Box>
-    </Box>
+const ROLE_ORDER = [ROLES.STUDENT, ROLES.ADVISOR, ROLES.COORDINATOR, ROLES.ADMIN];
+
+/** The admin's accounts by role, with the share that is inactive */
+function AccountsCard({ users, loading }) {
+  const most = Math.max(
+    1,
+    ...ROLE_ORDER.map((role) => users.filter((u) => u.role === role).length),
+  );
+  return (
+    <HomeCard delay={0.18} sx={{ flex: 1, gap: 1.25 }}>
+      <CardTitle
+        title="Accounts"
+        right={
+          <PillLink tone="ink" size={12} to="/users">
+            Manage users
+          </PillLink>
+        }
+      />
+      {loading ? (
+        <Skeleton variant="rounded" height={140} />
+      ) : (
+        <Box
+          sx={{
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 1.5,
+            flex: 1,
+            justifyContent: 'space-around',
+          }}
+        >
+          {ROLE_ORDER.map((role, index) => {
+            const list = users.filter((u) => u.role === role);
+            const off = list.filter((u) => u.isActive === false).length;
+            return (
+              <Box key={role}>
+                <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 1, mb: 0.5 }}>
+                  <Typography sx={{ fontSize: 14, fontWeight: 500 }}>{labelFor(role)}s</Typography>
+                  <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>
+                    {list.length}
+                    {off ? ` · ${off} inactive` : ''}
+                  </Typography>
+                </Box>
+                <Bar value={list.length / most} delay={0.35 + index * 0.08} />
+              </Box>
+            );
+          })}
+        </Box>
+      )}
+    </HomeCard>
   );
 }
 
 /* ─────────────── Advisor ─────────────── */
 
-function AdvisorHome({ user, term, isMember }) {
+function AdvisorHome({ user, term, isMember, header }) {
   const navigate = useNavigate();
   const emails = useFetch(() => advisorEmailsApi.list(1), []);
   const mine = useFetch(
@@ -713,162 +1095,248 @@ function AdvisorHome({ user, term, isMember }) {
     [isMember, user._id],
   );
   const students = mine.data ?? [];
-  const waiting = students.filter((s) => ADVISOR_ACTION.includes(statusOf(s)));
-  const nextUp = waiting[0];
-  const emailTotal = emails.meta?.total ?? 0;
-  const open = (student) => navigate(`/advising-students/${student._id}`);
-  // Students waiting on the advisor first, then the rest
+  const waiting = students.filter((s) => ADVISOR_ACTION.includes(statusOf(s))).sort(oldestFirst);
+  const done = students.filter((s) => DONE_STATUSES.includes(statusOf(s))).length;
+  const first = waiting[0];
   const ordered = [...waiting, ...students.filter((s) => !waiting.includes(s))];
+  const emailList = emails.data ?? [];
+  const emailTotal = emails.meta?.total ?? emailList.length;
+  const open = (student) => navigate(`/advising-students/${student._id}`);
+  const deadline = term?.advisingDeadline;
+
+  const emailRows = emailList.map((email) => ({
+    key: email._id,
+    title: email.subject,
+    meta: formatRelative(email.createdAt),
+    action: { label: 'Open', to: `/inbox/${email._id}` },
+  }));
+
+  const inboxCard = (
+    <FigureCard
+      delay={0.05}
+      icon={MailOutlineRounded}
+      label="Inbox"
+      value={emails.loading ? <Skeleton width={80} /> : plural(emailTotal, 'email')}
+      tag={emailList[0] ? `Latest ${formatRelative(emailList[0].createdAt)}` : undefined}
+      to="/inbox"
+    />
+  );
+
+  if (!isMember) {
+    return (
+      <HomeFrame
+        header={header}
+        top={
+          <>
+            <HeroCard
+              badge={term?.name}
+              line="No advising students are assigned to you"
+              title="You're not in the advising system"
+              actions={<PillLink to="/inbox">Open inbox</PillLink>}
+            />
+            {inboxCard}
+            <NextDateCard term={term} delay={0.1} />
+          </>
+        }
+        main={
+          <HomeCard delay={0.12} sx={{ flex: 1, gap: 1 }}>
+            <CardTitle
+              title="Inbox"
+              right={
+                <PillLink tone="ink" size={12} to="/inbox">
+                  All emails
+                </PillLink>
+              }
+            />
+            {emails.loading ? (
+              <Skeleton variant="rounded" height={160} />
+            ) : (
+              <RowList items={emailRows} max={8} />
+            )}
+          </HomeCard>
+        }
+        todo={
+          <TodoCard
+            items={[
+              {
+                key: 'join',
+                title: 'Ask a coordinator to add you',
+                meta: 'Then your advising students appear here',
+                action: { label: 'Profile', to: '/profile' },
+              },
+            ]}
+          />
+        }
+        side={
+          <HomeCard delay={0.18} sx={{ flex: 1, gap: 1.25 }}>
+            <CardTitle title="What you can still do" />
+            <NoteTile sx={{ flex: 1 }}>
+              Read the emails Advisa sends you about the advising system, and keep your profile up
+              to date for when a coordinator adds you.
+            </NoteTile>
+          </HomeCard>
+        }
+        bottom={<KeyDatesStrip term={term} />}
+      />
+    );
+  }
 
   return (
-    <Box sx={columns}>
-      <Box sx={column}>
-        {isMember ? (
-          <NextStepCard
+    <HomeFrame
+      header={header}
+      top={
+        <>
+          <HeroCard
             loading={mine.loading}
-            chips={
-              <>
-                {term?.name && <Tag>{term.name}</Tag>}
-                {term?.advisingDeadline && (
-                  <Tag>Advising deadline {shortDay(term.advisingDeadline)}</Tag>
-                )}
-              </>
+            badge={deadline && `Due ${shortDay(deadline)}`}
+            line={
+              first
+                ? `Next: ${first.fullName} · ${labelFor(statusOf(first)).toLowerCase()}`
+                : 'Nothing is waiting on you'
             }
             title={
               waiting.length
                 ? `${plural(waiting.length, 'student')} ${waiting.length === 1 ? 'is' : 'are'} waiting on you`
                 : 'All caught up'
             }
-            line={
-              nextUp
-                ? `Next: ${nextUp.fullName} (${labelFor(statusOf(nextUp)).toLowerCase()}).`
-                : 'Nothing is waiting on you right now.'
-            }
-            actions={
-              <>
-                {nextUp && (
-                  <Button
-                    variant="contained"
-                    component={RouterLink}
-                    to={`/advising-students/${nextUp._id}`}
-                  >
-                    Open {nextUp.fullName.split(' ')[0]}&apos;s schedule
-                  </Button>
-                )}
-                <Button variant="outlined" component={RouterLink} to="/advising-students">
-                  Advising students
-                </Button>
-              </>
-            }
+            actions={[
+              first && (
+                <PillLink key="first" to={`/advising-schedules/${first._id}`}>
+                  Open {first.fullName.split(' ')[0]}
+                </PillLink>
+              ),
+              <PillLink key="all" to="/advising-students" tone="glass">
+                My students
+              </PillLink>,
+            ].filter(Boolean)}
           />
-        ) : (
-          <NextStepCard
-            title="You're not in the advising system"
-            line="No advising students are assigned to you. A coordinator can add you to the advising system."
-            actions={
-              <Button variant="outlined" component={RouterLink} to="/inbox">
-                Open inbox
-              </Button>
-            }
+          {inboxCard}
+          <FigureCard
+            delay={0.1}
+            icon={EventRounded}
+            label="Advising deadline"
+            value={deadline ? shortDay(deadline) : 'Not set'}
+            tag={deadline ? inDays(deadline) : undefined}
+            tagTone="red"
           />
-        )}
-
-        <HomeCard delay={0.1} sx={{ gridArea: 'main' }}>
-          <CardHeader
+        </>
+      }
+      main={
+        <HomeCard delay={0.12} sx={{ flex: 1, gap: 1.25 }}>
+          <CardTitle
             title="Your advising students"
-            sub={
-              isMember && !mine.loading && students.length
-                ? `${students.length} students · waiting on you first`
+            right={
+              !mine.loading && (
+                <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>
+                  {done} of {students.length} done · waiting on you first
+                </Typography>
+              )
+            }
+          />
+          <PeopleTiles
+            loading={mine.loading}
+            items={ordered.slice(0, ordered.length > 9 ? 8 : 9).map((student) => {
+              const status = statusOf(student);
+              const step = Math.min(JOURNEYS.ADVISING.stepOf[status] ?? 0, 5);
+              const urgent = ADVISOR_ACTION.includes(status);
+              return {
+                key: student._id,
+                name: student.fullName,
+                sub: `${student.studentProfile?.studentId ?? ''} · ${student.studentProfile?.major ?? ''} ${student.studentProfile?.currentSemester ?? ''}`,
+                status,
+                progress: step / 5,
+                progressLabel: step >= 5 ? 'All 5 steps done' : `Step ${step + 1} of 5`,
+                meta: formatRelative(updatedOf(student)),
+                urgent,
+                action: { label: urgent ? 'Open' : 'View', onClick: () => open(student) },
+              };
+            })}
+            more={
+              ordered.length % 3 !== 0 || ordered.length > 9
+                ? {
+                    title: 'All your students',
+                    sub: 'Search, filter and open any record',
+                    label: `Advising students${ordered.length > 9 ? ` (${ordered.length})` : ''}`,
+                    to: '/advising-students',
+                  }
                 : undefined
             }
-          />
-          <PeopleList
-            loading={mine.loading}
-            items={ordered.map((student) => ({
-              key: student._id,
-              name: student.fullName,
-              sub: student.studentProfile?.studentId,
-              status: statusOf(student),
-              updatedAt: updatedOf(student),
-              onClick: () => open(student),
-            }))}
             empty={
-              <EmptyState
-                icon={GroupsRounded}
-                title="No advising students yet"
-                description={
-                  isMember
-                    ? 'Students appear here once the coordinator assigns them to you.'
-                    : 'You are not in the advising system, so no students are assigned to you.'
-                }
-                sx={{ py: 2 }}
-              />
+              <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
+                Students appear here once the coordinator assigns them to you.
+              </Typography>
             }
           />
-          {students.length > 6 && (
-            <CardLink to="/advising-students">All {students.length} students</CardLink>
-          )}
         </HomeCard>
-      </Box>
-
-      <Box sx={column}>
-        <DarkList
-          gridArea="side"
-          delay={0.15}
-          title="Latest emails"
-          badge={emails.loading ? null : emailTotal}
-          loading={emails.loading}
-          empty="No emails yet."
-          items={(emails.data ?? []).slice(0, 3).map((email) => ({
-            key: email._id,
-            title: email.subject,
-            meta: formatShortDateTime(email.createdAt),
-            onClick: () => navigate(`/inbox/${email._id}`),
+      }
+      todo={
+        <TodoCard
+          items={waiting.slice(0, 5).map((student) => ({
+            key: student._id,
+            title: student.fullName,
+            meta: `${labelFor(statusOf(student))} · ${formatRelative(updatedOf(student))}`,
+            action: { label: 'Open', onClick: () => open(student), primary: true },
           }))}
-          footer={
-            <Link component={RouterLink} to="/inbox">
-              Open inbox →
-            </Link>
-          }
+          loading={mine.loading}
+          empty="No student is waiting on you."
         />
-        <KeyDatesCard term={term} delay={0.2} />
-      </Box>
-    </Box>
+      }
+      side={
+        <HomeCard delay={0.18} sx={{ flex: 1, gap: 0.5 }}>
+          <CardTitle
+            title="Latest emails"
+            right={
+              <PillLink tone="ink" size={12} to="/inbox">
+                Inbox
+              </PillLink>
+            }
+          />
+          {emails.loading ? (
+            <Skeleton variant="rounded" height={120} />
+          ) : emailRows.length ? (
+            <RowList items={emailRows} max={2} />
+          ) : (
+            <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>No emails yet.</Typography>
+          )}
+          <Typography sx={{ fontSize: 13, color: 'text.secondary', mt: 1 }}>
+            Who each student is waiting on
+          </Typography>
+          <DetailRows
+            items={BALL.map(([label, statuses]) => {
+              const count = students.filter((s) => statuses.includes(statusOf(s))).length;
+              return {
+                key: label,
+                label,
+                value: mine.loading ? '…' : plural(count, 'student'),
+                tone: label === 'You' && count ? 'red' : undefined,
+              };
+            })}
+          />
+        </HomeCard>
+      }
+      bottom={<KeyDatesStrip term={term} />}
+    />
   );
 }
 
-/** Role Home: the next step first, the main list or timetable under it, a short side column. */
+/** Role Home: the main action first, the week or the student pipeline, a to-do, key dates. */
 export default function HomePage() {
   const { user } = useAuth();
+  useDocumentTitle('Home');
   const { data: term } = useFetch(() => welcomeApi.keyDates(), []);
-  const isStudent = user.role === ROLES.STUDENT;
-  const isAdvisingMember = user.advisorProfile?.isInAdvisingSystem === true;
-  const roleKey = isStudent
-    ? user.studentProfile?.studentType === STUDENT_TYPES.ADVISING
-      ? 'ADVISING'
-      : 'NORMAL'
-    : user.role === ROLES.ADVISOR && !isAdvisingMember
-      ? 'ADVISOR_OUTSIDE'
-      : user.role;
   const firstName = user.firstName ?? user.fullName?.split(' ')[0];
-  const today = new Date().toLocaleDateString('en-GB', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'short',
-  });
+  const header = <HomeHeader firstName={firstName} />;
 
-  return (
-    <PageLayout
-      title="Home"
-      subtitle={`${today} · ${greeting()}, ${firstName}. ${ROLE_LINE[roleKey] ?? ''}`}
-    >
-      {isStudent && <StudentHome user={user} term={term} />}
-      {(user.role === ROLES.COORDINATOR || user.role === ROLES.ADMIN) && (
-        <StaffHome user={user} term={term} />
-      )}
-      {user.role === ROLES.ADVISOR && (
-        <AdvisorHome user={user} term={term} isMember={isAdvisingMember} />
-      )}
-    </PageLayout>
-  );
+  if (user.role === ROLES.STUDENT) return <StudentHome user={user} term={term} header={header} />;
+  if (user.role === ROLES.ADVISOR) {
+    return (
+      <AdvisorHome
+        user={user}
+        term={term}
+        isMember={user.advisorProfile?.isInAdvisingSystem === true}
+        header={header}
+      />
+    );
+  }
+  return <StaffHome user={user} term={term} header={header} />;
 }

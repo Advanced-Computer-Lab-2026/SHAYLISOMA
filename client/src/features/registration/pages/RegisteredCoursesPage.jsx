@@ -1,5 +1,3 @@
-import SchoolRounded from '@mui/icons-material/SchoolRounded';
-import Box from '@mui/material/Box';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import Button from '@mui/material/Button';
@@ -9,12 +7,12 @@ import PageLayout from '../../../components/layout/PageLayout';
 import DataTable from '../../../components/common/DataTable';
 import LoadingState from '../../../components/common/LoadingState';
 import ErrorState from '../../../components/common/ErrorState';
-import StatCard from '../../../components/common/StatCard';
 import { useFetch } from '../../../hooks/useFetch';
 import { FadeIn } from '../../../motion';
 import ScheduleNotReady from '../../schedules/components/ScheduleNotReady';
 import { isScheduleNotReady } from '../../schedules/scheduleErrors';
 import StackedRows from '../../schedules/components/StackedRows';
+import SummaryStrip from '../../schedules/components/SummaryStrip';
 import { registrationApi } from '../api';
 
 function DetailsButton({ course }) {
@@ -80,15 +78,16 @@ export default function RegisteredCoursesPage() {
       ) : (
         <Stack spacing={2}>
           <FadeIn variant="drop">
-            <Box sx={{ maxWidth: { sm: 360 } }}>
-              <StatCard
-                icon={SchoolRounded}
-                label="Total registered credit hours"
-                value={data?.totalCreditHours ?? 0}
-                sub={`${data?.courses?.length ?? 0} registered courses`}
-                tone="live"
-              />
-            </Box>
+            <SummaryStrip
+              lead={{
+                label: 'Registered credit hours',
+                value: data?.totalCreditHours ?? 0,
+              }}
+              stats={[
+                { label: 'Courses', value: data?.courses?.length ?? 0 },
+                ...(data?.term?.name ? [{ label: 'Term', value: data.term.name }] : []),
+              ]}
+            />
           </FadeIn>
           {phone && data?.courses.length ? (
             // Phones: one stacked row per course so no column hides off-screen.

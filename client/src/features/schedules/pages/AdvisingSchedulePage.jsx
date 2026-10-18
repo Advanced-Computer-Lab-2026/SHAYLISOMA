@@ -21,7 +21,8 @@ import WeeklySchedule from '../components/WeeklySchedule.jsx';
 import CourseGroupsTable from '../components/advising/CourseGroupsTable.jsx';
 import MandatoryCoursesCard from '../components/advising/MandatoryCoursesCard.jsx';
 import PreferencesSummaryCard from '../components/advising/PreferencesSummaryCard.jsx';
-import DetailsCard from '../../../components/common/DetailsCard.jsx';
+import DraftSummaryCard from '../components/advising/DraftSummaryCard.jsx';
+import { countClashes } from '../components/advising/slotOptions.js';
 import EmptyState from '../../../components/common/EmptyState.jsx';
 import ErrorState from '../../../components/common/ErrorState.jsx';
 import LoadingState from '../../../components/common/LoadingState.jsx';
@@ -30,19 +31,10 @@ import PageLayout from '../../../components/layout/PageLayout.jsx';
 import { ROLES } from '../../../constants/enums.js';
 import { labelFor } from '../../../constants/labels.js';
 import { useAuth } from '../../../hooks/useAuth.js';
-import { gradient, liquid, tones } from '../../../theme/tokens.js';
 import { useToast } from '../../../hooks/useToast.js';
 import { formatDateTime } from '../../../utils/format.js';
 
-const COURSES_PER_PAGE = 10;
-
-// A smaller second line under a summary value (the student ID, the term)
-const secondaryLine = {
-  display: 'block',
-  fontSize: '0.8125rem !important',
-  fontWeight: 500,
-  color: 'text.secondary',
-};
+const COURSES_PER_PAGE = 7;
 
 function getSlotScheduleItem(slot) {
   return {
@@ -184,7 +176,7 @@ export default function AdvisingSchedulePage() {
     );
   }, [readOnly, selectedSlots, slotPool, mandatoryIds]);
 
-  // Long course lists page 10 at a time; the page stays valid when the list shrinks
+  // Long course lists page 7 at a time (the table fits one screen); the page stays valid when the list shrinks
   const coursePages = Math.max(1, Math.ceil(groupedOptions.length / COURSES_PER_PAGE));
   const currentCoursePage = Math.min(coursePage, coursePages);
   const shownOptions = groupedOptions.slice(
@@ -281,6 +273,12 @@ export default function AdvisingSchedulePage() {
     );
   };
 
+  const mandatoryIncluded = mandatoryCourses.filter((entry) =>
+    selectedCourseIds.has(String(entry.course?._id)),
+  ).length;
+  const firstShown = groupedOptions.length ? (currentCoursePage - 1) * COURSES_PER_PAGE + 1 : 0;
+  const lastShown = Math.min(currentCoursePage * COURSES_PER_PAGE, groupedOptions.length);
+
   return (
     <PageLayout
       title="Advising schedule"
@@ -288,7 +286,28 @@ export default function AdvisingSchedulePage() {
         student?.fullName ?? 'this student'
       }.`}
       breadcrumbs={breadcrumbs}
-      actions={saveButton}
+      actions={
+        <Stack direction="row" spacing={1.25} sx={{ alignItems: 'center' }}>
+          {term?.advisingDeadline && (
+            <Box
+              component="span"
+              sx={{
+                fontSize: '0.8125rem',
+                fontWeight: 600,
+                color: 'accent.700',
+                bgcolor: 'accent.50',
+                px: 1.75,
+                py: 1,
+                borderRadius: 999,
+                whiteSpace: 'nowrap',
+              }}
+            >
+              Deadline {formatDateTime(term.advisingDeadline)}
+            </Box>
+          )}
+          {saveButton}
+        </Stack>
+      }
     >
       <Stack spacing={2}>
         {processedAt ? (
@@ -300,111 +319,16 @@ export default function AdvisingSchedulePage() {
           lock && <Alert severity="warning">{lock}</Alert>
         )}
 
-        {/* One summary row: who, where they stand, the credit hours picked, the deadline */}
-        <DetailsCard
-          columns={4}
-          sx={{
-            '& dl': { gridTemplateColumns: { xs: '1fr 1fr', md: 'repeat(4, minmax(0, 1fr))' } },
-          }}
-          items={[
-            {
-              label: 'Student',
-              value: (
-                <>
-                  {student?.fullName ?? '—'}
-                  <Typography component="span" variant="mono" sx={secondaryLine}>
-                    {profile?.studentId}
-                  </Typography>
-                </>
-              ),
-            },
-            {
-              label: 'Major and semester',
-              value: (
-                <>
-                  {labelFor(profile?.major)} · Semester {profile?.currentSemester ?? '—'}
-                  {profile?.academicStanding && (
-                    <Box component="span" sx={{ display: 'block', mt: 0.5 }}>
-                      <StatusChip status={profile.academicStanding} size="small" />
-                    </Box>
-                  )}
-                </>
-              ),
-            },
-            {
-              label: 'Credit hours',
-              value: (
-                <>
-                  <Box component="span" sx={{ color: overAllowance ? 'error.main' : 'inherit' }}>
-                    {totalCreditHours}
-                  </Box>
-                  {allowance !== null && (
-                    <>
-                      <Box
-                        component="span"
-                        sx={{ color: 'text.secondary', fontWeight: 500, fontSize: '0.9375rem' }}
-                      >
-                        {` of ${allowance} allowed`}
-                      </Box>
-                      <Box
-                        component="span"
-                        role="progressbar"
-                        aria-label="Selected credit hours"
-                        aria-valuemin={0}
-                        aria-valuemax={allowance}
-                        aria-valuenow={totalCreditHours}
-                        sx={{
-                          ...liquid.groove,
-                          display: 'block',
-                          mt: 0.75,
-                          height: 6,
-                          borderRadius: 999,
-                          overflow: 'hidden',
-                        }}
-                      >
-                        <Box
-                          component="span"
-                          sx={{
-                            display: 'block',
-                            height: '100%',
-                            width: `${allowance ? Math.min(100, (totalCreditHours / allowance) * 100) : 0}%`,
-                            borderRadius: 999,
-                            background: overAllowance ? tones.red.solid : gradient.progress,
-                            transition: 'width 300ms ease',
-                          }}
-                        />
-                      </Box>
-                    </>
-                  )}
-                </>
-              ),
-            },
-            {
-              label: 'Advising deadline',
-              value: (
-                <>
-                  {term?.advisingDeadline ? formatDateTime(term.advisingDeadline) : '—'}
-                  {term && (
-                    <Typography component="span" sx={secondaryLine}>
-                      {labelFor(term.season)} {term.academicYear}
-                    </Typography>
-                  )}
-                </>
-              ),
-            },
-          ]}
-        />
-
         <Box
           sx={{
             display: 'grid',
             gap: 2,
-            gridTemplateColumns: { xs: 'minmax(0, 1fr)', lg: 'minmax(0, 1fr) 340px' },
+            gridTemplateColumns: { xs: 'minmax(0, 1fr)', lg: 'minmax(0, 1fr) 320px' },
             alignItems: 'start',
           }}
         >
-          {/* The main job: pick the groups, or check them on the week */}
-          <Card sx={{ p: { xs: 2, md: 3 } }}>
+          {/* The main job: pick the groups, or check them on the week. Sized to its rows. */}
+          <Card sx={{ p: 0, overflow: 'hidden' }}>
             <Stack
               direction="row"
               useFlexGap
@@ -413,46 +337,54 @@ export default function AdvisingSchedulePage() {
                 alignItems: 'center',
                 justifyContent: 'space-between',
                 gap: 1.5,
-                mb: 2,
+                px: 2.5,
+                py: 1.5,
+                borderBottom: '1px solid',
+                borderColor: 'divider',
               }}
             >
-              <Box sx={{ minWidth: 0 }}>
-                <Typography variant="h5" component="h2">
-                  {processedAt ? 'Processed schedule' : 'Draft schedule'}
-                </Typography>
-                <Typography sx={{ color: 'text.secondary', mt: 0.25, fontSize: '0.875rem' }}>
-                  {readOnly
-                    ? `The groups in the ${processedAt ? 'processed schedule' : 'draft'}.`
-                    : 'Pick the lecture, tutorial and lab group for each course. Full groups can’t be picked.'}
-                </Typography>
-              </Box>
               <ToggleButtonGroup
                 exclusive
                 size="small"
                 value={tab}
                 aria-label="Show the courses or the week"
                 onChange={setTab}
+                sx={{
+                  gap: 0.75,
+                  '& .MuiToggleButton-root': { fontSize: '0.875rem', minHeight: 36, px: 2 },
+                  '& .MuiToggleButton-root.Mui-selected, & .MuiToggleButton-root.Mui-selected:hover':
+                    { bgcolor: 'grey.900', color: 'common.white', fontWeight: 600 },
+                }}
               >
                 <ToggleButton value="groups">Courses · {groupedOptions.length}</ToggleButton>
                 <ToggleButton value="preview">Week preview · {selectedSlots.length}</ToggleButton>
               </ToggleButtonGroup>
+              <Typography sx={{ color: 'text.secondary', fontSize: '0.8125rem' }}>
+                {readOnly
+                  ? `The groups in the ${processedAt ? 'processed schedule' : 'draft'}.`
+                  : 'Pick one group per session · full groups can\u2019t be picked'}
+              </Typography>
             </Stack>
 
             {tab === 'preview' ? (
               selectedSlots.length ? (
-                <WeeklySchedule items={selectedSlots.map(getSlotScheduleItem)} framed={false} />
+                <Box sx={{ px: 2.5, py: 2 }}>
+                  <WeeklySchedule items={selectedSlots.map(getSlotScheduleItem)} framed={false} />
+                </Box>
               ) : (
                 <EmptyState
                   icon={EventNoteRounded}
                   title="No groups picked yet"
                   description="Pick a lecture, tutorial or lab group under Courses, then check it on the week here."
-                  sx={{ py: 3 }}
+                  sx={{ py: 4 }}
                 />
               )
             ) : groupedOptions.length === 0 ? (
-              <Alert severity="warning">
-                No published course groups are currently available for this student.
-              </Alert>
+              <Box sx={{ p: 2.5 }}>
+                <Alert severity="warning">
+                  No published course groups are currently available for this student.
+                </Alert>
+              </Box>
             ) : (
               <>
                 <CourseGroupsTable
@@ -462,19 +394,35 @@ export default function AdvisingSchedulePage() {
                   readOnly={readOnly}
                   onChange={handleComponentSlotChange}
                 />
-                {coursePages > 1 && (
-                  <Pagination
-                    count={coursePages}
-                    page={currentCoursePage}
-                    onChange={(_event, next) => setCoursePage(next)}
-                    sx={{ mt: 2, '& ul': { justifyContent: 'center' } }}
-                  />
-                )}
+                <Stack
+                  direction="row"
+                  sx={{
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    px: 2.5,
+                    py: 1,
+                    minHeight: 52,
+                    borderTop: '1px solid',
+                    borderColor: 'divider',
+                  }}
+                >
+                  <Typography sx={{ fontSize: '0.875rem', color: 'text.secondary' }}>
+                    Courses {firstShown}–{lastShown} of {groupedOptions.length}
+                  </Typography>
+                  {coursePages > 1 && (
+                    <Pagination
+                      size="small"
+                      count={coursePages}
+                      page={currentCoursePage}
+                      onChange={(_event, next) => setCoursePage(next)}
+                    />
+                  )}
+                </Stack>
               </>
             )}
           </Card>
 
-          {/* What the draft must hold and what the student asked for, beside it */}
+          {/* Where the draft stands, who it's for, and what it still lacks */}
           <Box
             sx={{
               display: 'grid',
@@ -483,12 +431,48 @@ export default function AdvisingSchedulePage() {
               alignItems: 'start',
             }}
           >
+            <DraftSummaryCard
+              totalCreditHours={totalCreditHours}
+              allowance={allowance}
+              overAllowance={overAllowance}
+              mandatoryIncluded={mandatoryIncluded}
+              mandatoryTotal={mandatoryCourses.length}
+              sessionsPicked={selectedSlots.length}
+              clashes={countClashes(selectedSlots)}
+            />
+            <Card sx={{ p: 2.5 }}>
+              <Stack
+                direction="row"
+                sx={{ alignItems: 'center', justifyContent: 'space-between', gap: 1 }}
+              >
+                <Typography variant="h6" component="h2">
+                  Student
+                </Typography>
+                {profile?.academicStanding && (
+                  <StatusChip status={profile.academicStanding} size="small" />
+                )}
+              </Stack>
+              <Typography sx={{ fontWeight: 600, mt: 1 }}>{student?.fullName ?? '—'}</Typography>
+              <Typography
+                variant="mono"
+                component="p"
+                sx={{ fontSize: '0.8125rem', color: 'text.secondary' }}
+              >
+                {profile?.studentId} · {labelFor(profile?.major)} · semester{' '}
+                {profile?.currentSemester ?? '—'}
+              </Typography>
+              {term && (
+                <Typography sx={{ fontSize: '0.8125rem', color: 'text.secondary' }}>
+                  {labelFor(term.season)} {term.academicYear}
+                </Typography>
+              )}
+              <PreferencesSummaryCard preference={preference} bare />
+            </Card>
             <MandatoryCoursesCard
               courses={mandatoryCourses}
               selectedCourseIds={selectedCourseIds}
               readOnly={readOnly}
             />
-            <PreferencesSummaryCard preference={preference} />
           </Box>
         </Box>
       </Stack>

@@ -13,6 +13,7 @@ import DeleteRounded from '@mui/icons-material/DeleteRounded';
 import AddRounded from '@mui/icons-material/AddRounded';
 import FormDialog from '../../../components/common/FormDialog';
 import { useToast } from '../../../hooks/useToast';
+import { barTitleSx } from '../../../components/layout/surfaceTokens';
 
 /**
  * Form for updating an individual course slot.
@@ -192,7 +193,9 @@ export default function SlotForm({ open, onClose, onSubmit, initialData = null, 
             direction="row"
             sx={{ mb: 1, justifyContent: 'space-between', alignItems: 'center' }}
           >
-            <Typography variant="subtitle2">Meetings</Typography>
+            <Typography variant="subtitle2" sx={barTitleSx('red')}>
+              Meetings
+            </Typography>
             <Button startIcon={<AddRounded />} size="small" onClick={addMeeting}>
               Add meeting
             </Button>

@@ -5,14 +5,26 @@ import ConfirmDialog from '../../../components/common/ConfirmDialog';
 import { useToast } from '../../../hooks/useToast';
 import Button from '@mui/material/Button';
 import Card from '@mui/material/Card';
-import Typography from '@mui/material/Typography';
-import DetailsCard from '../../../components/common/DetailsCard';
+import Box from '@mui/material/Box';
+import Stack from '@mui/material/Stack';
 import EmptyState from '../../../components/common/EmptyState';
 import ErrorState from '../../../components/common/ErrorState';
 import LoadingState from '../../../components/common/LoadingState';
 import PageLayout from '../../../components/layout/PageLayout';
+import {
+  Chip,
+  Facts,
+  InkNumber,
+  InkPanel,
+  InkRow,
+  Metric,
+  MetricRow,
+  Panel,
+  PanelTitle,
+} from '../../../components/layout/surfaces';
 import { labelFor } from '../../../constants/labels';
 import { useFetch } from '../../../hooks/useFetch';
+import { monoFamily, sessionTone } from '../../../theme/tokens';
 import { coursesApi } from '../api';
 
 // REQ-19
@@ -41,11 +53,6 @@ export default function CourseDetailsPage() {
       setIsDeleting(false);
     }
   }
-  const mono = (value) => (
-    <Typography component="span" variant="mono">
-      {value}
-    </Typography>
-  );
   return (
     <PageLayout
       title={course?.name ?? 'Course details'}
@@ -114,23 +121,91 @@ export default function CourseDetailsPage() {
         </Card>
       ) : (
         course && (
-          // The name is the page title; three rows: identity, hours, then planning
-          <DetailsCard
-            columns={4}
-            items={[
-              { label: 'Code', value: mono(course.code) },
-              { label: 'Type', value: labelFor(course.type) },
-              { label: 'Faculty', value: course.faculty },
-              { label: 'Majors', value: course.majors.map(labelFor).join(', ') },
-              { label: 'Credit hours', value: mono(course.creditHours) },
-              { label: 'Lecture hours', value: mono(course.lectureHours) },
-              { label: 'Tutorial hours', value: mono(course.tutorialHours) },
-              { label: 'Lab hours', value: mono(course.labHours) },
-              { label: 'Recommended semester', value: course.recommendedSemester },
-              { label: 'Offering seasons', value: course.offeringSeasons.map(labelFor).join(', ') },
-              { label: 'Prerequisites', value: mono(course.prerequisites.join(', ') || 'None') },
-            ]}
-          />
+          // The name is the page title. The black card is the course at a glance; the three
+          // hour cards use the session colours; planning and prerequisites sit side by side.
+          <Stack spacing={2}>
+            <MetricRow lead count={4}>
+              <InkPanel sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+                <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 1 }}>
+                  <Box
+                    component="span"
+                    sx={{ fontFamily: monoFamily, fontSize: 13, color: '#A6A6A6' }}
+                  >
+                    {course.code}
+                  </Box>
+                  <Box
+                    component="span"
+                    sx={{
+                      fontSize: 12,
+                      fontWeight: 600,
+                      bgcolor: 'rgba(255,255,255,.14)',
+                      borderRadius: 99,
+                      px: 1.25,
+                      py: 0.25,
+                    }}
+                  >
+                    {labelFor(course.type)}
+                  </Box>
+                </Box>
+                <InkNumber value={course.creditHours} suffix="credit hours" />
+                <InkRow label="Faculty" value={course.faculty} />
+              </InkPanel>
+              <Metric
+                label="Lecture hours"
+                value={course.lectureHours}
+                tile={sessionTone('LECTURE').bg}
+                sub="Per week"
+              />
+              <Metric
+                label="Tutorial hours"
+                value={course.tutorialHours}
+                tile={sessionTone('TUTORIAL').bg}
+                sub="Per week"
+              />
+              <Metric
+                label="Lab hours"
+                value={course.labHours}
+                tile={sessionTone('LAB').bg}
+                sub="Per week"
+              />
+            </MetricRow>
+            <Box
+              sx={{
+                display: 'grid',
+                gap: 2,
+                gridTemplateColumns: { xs: '1fr', md: 'minmax(0, 1.4fr) minmax(0, 1fr)' },
+              }}
+            >
+              <Panel>
+                <PanelTitle color="gold">Planning</PanelTitle>
+                <Facts
+                  columns={3}
+                  items={[
+                    { label: 'Majors', value: course.majors.map(labelFor).join(', ') },
+                    { label: 'Recommended semester', value: course.recommendedSemester },
+                    {
+                      label: 'Offering seasons',
+                      value: course.offeringSeasons.map(labelFor).join(', '),
+                    },
+                  ]}
+                />
+              </Panel>
+              <Panel>
+                <PanelTitle>Prerequisites</PanelTitle>
+                <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
+                  {course.prerequisites.length ? (
+                    course.prerequisites.map((code) => (
+                      <Chip key={code} sx={{ fontFamily: monoFamily }}>
+                        {code}
+                      </Chip>
+                    ))
+                  ) : (
+                    <Chip tone="green">None: open to every student</Chip>
+                  )}
+                </Box>
+              </Panel>
+            </Box>
+          </Stack>
         )
       )}
     </PageLayout>

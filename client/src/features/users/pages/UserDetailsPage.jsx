@@ -1,13 +1,17 @@
 import Button from '@mui/material/Button';
+import Box from '@mui/material/Box';
 import Card from '@mui/material/Card';
 import Typography from '@mui/material/Typography';
 import { Link as RouterLink, useParams } from 'react-router-dom';
-import DetailsCard from '../../../components/common/DetailsCard';
 import EmptyState from '../../../components/common/EmptyState';
 import ErrorState from '../../../components/common/ErrorState';
 import LoadingState from '../../../components/common/LoadingState';
 import StatusChip from '../../../components/common/StatusChip';
 import PageLayout from '../../../components/layout/PageLayout';
+import { Facts, InkPanel, InkRow, Panel, PanelTitle } from '../../../components/layout/surfaces';
+import { rowRule } from '../../../components/layout/surfaceTokens';
+import { displayFamily, gradient, monoFamily } from '../../../theme/tokens';
+import { formatDate, initials } from '../../../utils/format';
 import { labelFor } from '../../../constants/labels';
 import { useFetch } from '../../../hooks/useFetch';
 import { usersApi } from '../api';
@@ -46,22 +50,88 @@ export default function UserDetailsPage() {
           <ErrorState error={error} onRetry={reload} />
         </Card>
       ) : account ? (
-        <DetailsCard
-          title="Account information"
-          columns={3}
-          items={[
-            // The full name is the page title, so it isn't repeated here
-            {
-              label: 'GUC email',
-              value: <Typography variant="mono">{account.email}</Typography>,
-            },
-            { label: 'Role', value: labelFor(account.role) },
-            {
-              label: 'Account status',
-              value: <StatusChip status={account.isActive ? 'ACTIVE' : 'INACTIVE'} />,
-            },
-          ]}
-        />
+        // The black card says who this is; the facts beside it are everything else on the account
+        <Box
+          sx={{
+            display: 'grid',
+            gap: 2,
+            alignItems: 'start',
+            gridTemplateColumns: { xs: '1fr', md: '360px minmax(0, 1fr)' },
+          }}
+        >
+          <InkPanel sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.75 }}>
+              <Box
+                aria-hidden
+                sx={{
+                  width: 56,
+                  height: 56,
+                  borderRadius: '50%',
+                  background: gradient.progress,
+                  display: 'grid',
+                  placeItems: 'center',
+                  fontFamily: displayFamily,
+                  fontWeight: 700,
+                  fontSize: 20,
+                  flexShrink: 0,
+                }}
+              >
+                {initials(account.fullName)}
+              </Box>
+              <Box sx={{ minWidth: 0 }}>
+                <Typography sx={{ fontWeight: 600, fontSize: 17 }} noWrap>
+                  {account.fullName}
+                </Typography>
+                <Typography sx={{ fontFamily: monoFamily, fontSize: 12, color: '#A6A6A6' }} noWrap>
+                  {account.email}
+                </Typography>
+              </Box>
+            </Box>
+            <Box>
+              <InkRow label="Role" value={labelFor(account.role)} />
+              <InkRow
+                label="Account status"
+                value={account.isActive ? 'Active' : 'Inactive'}
+                tone={account.isActive ? 'green' : 'red'}
+              />
+              {account.studentProfile?.studentId && (
+                <InkRow label="Student ID" value={account.studentProfile.studentId} tone="gold" />
+              )}
+            </Box>
+          </InkPanel>
+          <Panel>
+            <PanelTitle action={<StatusChip status={account.isActive ? 'ACTIVE' : 'INACTIVE'} />}>
+              Account information
+            </PanelTitle>
+            <Facts
+              columns={3}
+              items={[
+                { label: 'GUC email', value: account.email, mono: true, span: 2 },
+                { label: 'Role', value: labelFor(account.role) },
+                account.studentProfile?.studentId && {
+                  label: 'Student ID',
+                  value: account.studentProfile.studentId,
+                  mono: true,
+                },
+                account.createdAt && {
+                  label: 'Member since',
+                  value: formatDate(account.createdAt),
+                },
+                account.updatedAt && {
+                  label: 'Last updated',
+                  value: formatDate(account.updatedAt),
+                },
+              ]}
+            />
+            <Typography
+              sx={{ mt: 2, pt: 1.5, borderTop: rowRule, fontSize: 13, color: 'text.secondary' }}
+            >
+              {account.isActive
+                ? 'This account can log in. Deactivate it to block access; its history is kept.'
+                : 'This account cannot log in. Activate it to restore access.'}
+            </Typography>
+          </Panel>
+        </Box>
       ) : null}
     </PageLayout>
   );

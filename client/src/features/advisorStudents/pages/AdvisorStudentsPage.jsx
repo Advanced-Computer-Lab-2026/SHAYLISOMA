@@ -2,7 +2,8 @@ import Card from '@mui/material/Card';
 import Typography from '@mui/material/Typography';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import PageLayout from '../../../components/layout/PageLayout';
-import DataTable from '../../../components/common/DataTable';
+import DenseTable from '../../../components/layout/DenseTable';
+import { NameCode, Panel, PanelBar, PillTabs } from '../../../components/layout/surfaces';
 import ErrorState from '../../../components/common/ErrorState';
 import FilterBar from '../../../components/common/FilterBar';
 import StatusChip from '../../../components/common/StatusChip';
@@ -19,7 +20,7 @@ const FILTER_KEYS = Object.keys(EMPTY_FILTERS);
 // REQ-51: search by student ID, name or GUC email. REQ-52: combinable filters.
 // REQ-53: click a row to open the student's details.
 // Search, filters and page live in the URL, so coming back from a student keeps the results.
-// The list pages with DataTable's glass pager (the server's page size).
+// One card: All / My students tabs (the advisor filter) on top, then the paged list.
 export default function AdvisorStudentsPage() {
   const navigate = useNavigate();
   const location = useLocation();
@@ -51,6 +52,9 @@ export default function AdvisorStudentsPage() {
 
   // The logged-in advisor comes first and reads "My assigned students".
   const advisorList = advisors.data ?? [];
+  const me = advisorList.find((a) => a.isMe);
+  const tabValue =
+    filters.advisor && filters.advisor === me?._id ? 'mine' : filters.advisor ? 'other' : '';
   const advisorOptions = [
     ...advisorList.filter((a) => a.isMe),
     ...advisorList.filter((a) => !a.isMe),
@@ -89,8 +93,6 @@ export default function AdvisorStudentsPage() {
         onChange={(next) => updateQuery(next, 1)}
         searchPlaceholder="Search by student ID, name or GUC email"
         filters={filterDefinitions}
-        resultCount={meta?.total}
-        resultLabel="students"
       />
       {advisors.error && (
         <Card sx={{ mb: 2 }}>
@@ -101,73 +103,95 @@ export default function AdvisorStudentsPage() {
           />
         </Card>
       )}
-      <DataTable
-        rows={data}
-        loading={loading}
-        error={error}
-        onRetry={reload}
-        onRowClick={(student) =>
-          navigate(`/advising-students/${student._id}`, {
-            state: { backSearch: location.search },
-          })
-        }
-        page={meta?.page ?? page}
-        total={meta?.total}
-        onPageChange={(nextPage) => updateQuery(filters, nextPage)}
-        pageSize={meta?.limit}
-        emptyTitle="No students found"
-        emptyDescription="Try a different search or clear the filters."
-        columns={[
-          {
-            field: 'fullName',
-            headerName: 'Student',
-            render: (student) => (
-              <>
-                <Typography sx={{ fontSize: '0.9375rem', fontWeight: 600 }}>
-                  {student.fullName}
-                </Typography>
-                <Typography variant="mono" sx={{ color: 'text.secondary' }}>
-                  {student.studentProfile.studentId}
-                </Typography>
-              </>
-            ),
-          },
-          {
-            field: 'assignedAdvisor',
-            headerName: 'Assigned advisor',
-            render: (s) =>
-              s.studentProfile.assignedAdvisor?.fullName ?? (
-                <Typography component="span" sx={{ color: 'text.secondary', fontSize: 'inherit' }}>
-                  Unassigned
+      <Panel flush aria-label="Advising students">
+        <PanelBar end="Open a row for the student’s details">
+          <PillTabs
+            label="Whose students"
+            value={tabValue}
+            onChange={(tab) => {
+              if (tab === 'other') return; // already showing that advisor's students
+              updateQuery({ ...filters, advisor: tab === 'mine' ? (me?._id ?? '') : '' }, 1);
+            }}
+            items={[
+              { value: '', label: 'All advising students' },
+              ...(me ? [{ value: 'mine', label: 'My assigned students' }] : []),
+              ...(filters.advisor && filters.advisor !== me?._id
+                ? [
+                    {
+                      value: 'other',
+                      label:
+                        advisorList.find((a) => a._id === filters.advisor)?.fullName ?? 'Advisor',
+                    },
+                  ]
+                : []),
+            ].map((tab) => ({ ...tab, count: tabValue === tab.value ? meta?.total : undefined }))}
+          />
+        </PanelBar>
+        <DenseTable
+          rows={data}
+          loading={loading}
+          error={error}
+          onRetry={reload}
+          onRowClick={(student) =>
+            navigate(`/advising-students/${student._id}`, {
+              state: { backSearch: location.search },
+            })
+          }
+          page={meta?.page ?? page}
+          total={meta?.total}
+          onPageChange={(nextPage) => updateQuery(filters, nextPage)}
+          serverPageSize={meta?.limit ?? 20}
+          emptyTitle="No students found"
+          emptyDescription="Try a different search or clear the filters."
+          columns={[
+            {
+              field: 'fullName',
+              headerName: 'Student',
+              render: (student) => (
+                <NameCode name={student.fullName} code={student.studentProfile.studentId} />
+              ),
+            },
+            {
+              field: 'assignedAdvisor',
+              headerName: 'Assigned advisor',
+              render: (s) =>
+                s.studentProfile.assignedAdvisor?.fullName ?? (
+                  <Typography
+                    component="span"
+                    sx={{ color: 'text.secondary', fontSize: 'inherit' }}
+                  >
+                    Unassigned
+                  </Typography>
+                ),
+            },
+            {
+              // The status and what it waits on, in one cell (the next step reads at a glance)
+              field: 'workflowStatus',
+              headerName: 'Workflow status',
+              render: (s) => (
+                <>
+                  <StatusChip status={s.studentProfile.workflowStatus} size="small" />
+                  {s.studentProfile.blockingStep && (
+                    <Typography sx={{ fontSize: 13, color: 'text.secondary', mt: 0.5 }}>
+                      Waiting on: {s.studentProfile.blockingStep}
+                    </Typography>
+                  )}
+                </>
+              ),
+            },
+            {
+              field: 'lastUpdate',
+              headerName: 'Last update',
+              align: 'right',
+              render: (s) => (
+                <Typography variant="mono" sx={{ color: 'text.secondary', fontSize: 13 }}>
+                  {formatDateTime(s.studentProfile.workflowUpdatedAt)}
                 </Typography>
               ),
-          },
-          {
-            // The status and what it waits on, in one cell (the next step reads at a glance)
-            field: 'workflowStatus',
-            headerName: 'Workflow status',
-            render: (s) => (
-              <>
-                <StatusChip status={s.studentProfile.workflowStatus} size="small" />
-                {s.studentProfile.blockingStep && (
-                  <Typography sx={{ fontSize: 13, color: 'text.secondary', mt: 0.5 }}>
-                    Waiting on: {s.studentProfile.blockingStep}
-                  </Typography>
-                )}
-              </>
-            ),
-          },
-          {
-            field: 'lastUpdate',
-            headerName: 'Last update',
-            render: (s) => (
-              <Typography variant="mono" sx={{ color: 'text.secondary' }}>
-                {formatDateTime(s.studentProfile.workflowUpdatedAt)}
-              </Typography>
-            ),
-          },
-        ]}
-      />
+            },
+          ]}
+        />
+      </Panel>
     </PageLayout>
   );
 }

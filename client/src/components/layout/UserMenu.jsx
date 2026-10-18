@@ -115,12 +115,12 @@ export function RailUser({ onNavigate }) {
             position: 'relative',
             inset: 'auto',
             borderRadius: '14px',
+            color: '#FFFFFF',
           }),
           transition: 'background 200ms, border-color 200ms, transform 200ms',
-          '&:hover': {
-            background: 'rgba(255,255,255,.92)',
-            borderColor: 'rgba(17,17,17,.12)',
-          },
+          '&:hover': onProfile
+            ? { background: navBead.background }
+            : { background: 'rgba(255,255,255,.92)', borderColor: 'rgba(17,17,17,.12)' },
           '&:focus-visible': { outline: '2px solid', outlineColor: 'accent.500', outlineOffset: 2 },
           '&:hover .rail-user-arrow': { transform: 'translateX(2px)', color: 'text.primary' },
           '&:active': { transform: 'scale(.98)' },
@@ -146,7 +146,7 @@ export function RailUser({ onNavigate }) {
             sx={{
               fontSize: 12,
               lineHeight: 1.3,
-              color: onProfile ? 'accent.600' : 'text.secondary',
+              color: onProfile ? 'ember.500' : 'text.secondary',
             }}
           >
             {onProfile ? 'Viewing my profile' : roleLabelOf(user)}

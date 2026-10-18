@@ -6,10 +6,9 @@ import Typography from '@mui/material/Typography';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { labelFor } from '../../../constants/labels';
 import { FadeIn } from '../../../motion';
-import { liquid, liveGradient, monoFamily, sessionTone } from '../../../theme/tokens';
+import { monoFamily, sessionTone } from '../../../theme/tokens';
 import {
   weeklyMeetings,
-  calendarBounds,
   currentCairoDay,
   daysWithoutMeetings,
   meetingsByDay,
@@ -18,12 +17,23 @@ import {
 } from '../scheduleCalendar';
 
 // A whole week (Sat–Thu) fits one 1440×900 screen with the page header (design-system §3.3):
-// one lane per day row, ~60px tall. A day with overlapping meetings (a clash in an advising
-// draft) gets one more lane per overlap; a day off is a slim row.
-const LANE_HEIGHT = 60;
-const LANE_GAP = 4;
-const DAY_OFF_HEIGHT = 34;
+// days down the left, the five GUC slots across the top, one 72px lane per day. A day with
+// overlapping meetings (a clash in an advising draft) gets one more lane per overlap; a day off
+// is a dashed row.
+const DEFAULT_LANE_HEIGHT = 72;
+const LANE_GAP = 6;
+const DAY_OFF_HEIGHT = 56;
+const CELL_INSET = 4; // half the 8px gap between slot cells
 const SESSION_TYPES = ['LECTURE', 'TUTORIAL', 'LAB'];
+
+// The five GUC teaching slots (docs/approved-designs/Schedule.dc.html)
+const SLOTS = [
+  { label: '1st', start: '08:15', end: '09:45' },
+  { label: '2nd', start: '10:00', end: '11:30' },
+  { label: '3rd', start: '11:45', end: '13:15' },
+  { label: '4th', start: '13:45', end: '15:15' },
+  { label: '5th', start: '15:45', end: '17:15' },
+];
 
 const visuallyHidden = {
   position: 'absolute',
@@ -33,6 +43,22 @@ const visuallyHidden = {
   clip: 'rect(0 0 0 0)',
   whiteSpace: 'nowrap',
 };
+
+// Where a time falls across the five slot columns (0 → 1). A meeting that fills a slot fills its
+// column exactly; the short breaks between slots collapse onto the column edge, and anything
+// outside the teaching day clamps to the first or last edge.
+function slotFraction(time) {
+  const minute = minutes(time);
+  for (let index = 0; index < SLOTS.length; index += 1) {
+    const start = minutes(SLOTS[index].start);
+    const end = minutes(SLOTS[index].end);
+    if (minute <= start) return index / SLOTS.length;
+    if (minute <= end) return (index + (minute - start) / (end - start)) / SLOTS.length;
+  }
+  return 1;
+}
+
+const percent = (fraction) => `${fraction * 100}%`;
 
 // Overlapping meetings on one day stack into separate lanes instead of hiding each other.
 function lanesFor(dayMeetings) {
@@ -81,9 +107,8 @@ const line = {
   whiteSpace: 'nowrap',
 };
 
-// One meeting as a flat block of its session colour (the SlotBlock look): course name, the code
-// smaller under it with the room, then the time when the block is wide enough (all of it is also
-// in the tooltip).
+// One meeting as a solid block of its session colour: the course name, then "CODE · room"
+// (the slot column already says when; the full time and group are in the tooltip).
 function MeetingBlock({ meeting }) {
   const tone = sessionTone(meeting.type);
   return (
@@ -91,15 +116,15 @@ function MeetingBlock({ meeting }) {
       <Box
         sx={{
           height: '100%',
-          borderRadius: '12px',
-          px: 1,
-          py: 0.5,
+          borderRadius: '14px',
+          px: 1.5,
+          py: 1,
           display: 'flex',
           flexDirection: 'column',
           justifyContent: 'center',
+          gap: 0.25,
           minWidth: 0,
           overflow: 'hidden',
-          containerType: 'inline-size',
           bgcolor: tone.bg,
           color: tone.fg,
           cursor: 'default',
@@ -107,11 +132,10 @@ function MeetingBlock({ meeting }) {
       >
         <Box
           component="span"
-          sx={{ ...line, fontSize: '0.8125rem', fontWeight: 600, lineHeight: 1.25 }}
+          sx={{ ...line, fontSize: '0.875rem', fontWeight: 600, lineHeight: 1.3 }}
         >
           {courseName(meeting)}
         </Box>
-        {/* The code always; the room and the time once the block is wide enough for them */}
         <Box
           component="span"
           sx={{
@@ -122,33 +146,8 @@ function MeetingBlock({ meeting }) {
             opacity: 0.9,
           }}
         >
-          {meeting.course?.name && meeting.course.code}
-          <Box
-            component="span"
-            aria-hidden
-            sx={{
-              display: meeting.course?.name ? 'none' : 'inline',
-              '@container (min-width: 118px)': { display: 'inline' },
-            }}
-          >
-            {meeting.course?.name ? ' · ' : ''}
-            {meeting.room || 'Room pending'}
-          </Box>
-        </Box>
-        <Box
-          component="span"
-          aria-hidden
-          sx={{
-            ...line,
-            display: 'none',
-            fontFamily: monoFamily,
-            fontSize: '0.75rem',
-            lineHeight: 1.3,
-            opacity: 0.85,
-            '@container (min-width: 84px)': { display: 'block' },
-          }}
-        >
-          {meeting.startTime}–{meeting.endTime}
+          {meeting.course?.name ? `${meeting.course.code} · ` : ''}
+          {meeting.room || 'Room pending'}
         </Box>
         {/* Screen readers always get the whole meeting */}
         <Box component="span" sx={visuallyHidden}>
@@ -159,31 +158,24 @@ function MeetingBlock({ meeting }) {
   );
 }
 
-function DayLabel({ day, today, sx }) {
+// Today is GUC red with a dot; a day off is muted
+function DayLabel({ day, today, off, sx }) {
   return (
     <Box
       aria-current={today ? 'date' : undefined}
-      sx={{
-        ...(today && liquid.tile),
-        display: 'flex',
-        alignItems: 'center',
-        gap: 1,
-        px: 1.25,
-        borderRadius: '12px',
-        ...sx,
-      }}
+      sx={{ display: 'flex', alignItems: 'center', gap: 0.75, ...sx }}
     >
       {today && (
         <Box
           aria-hidden
-          sx={{ width: 7, height: 7, borderRadius: '50%', background: liveGradient, flexShrink: 0 }}
+          sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: 'accent.700', flexShrink: 0 }}
         />
       )}
       <Typography
         sx={{
           fontSize: '0.9375rem',
-          fontWeight: today ? 600 : 500,
-          color: today ? 'accent.700' : 'text.primary',
+          fontWeight: today ? 700 : 600,
+          color: today ? 'accent.700' : off ? 'grey.500' : 'text.primary',
         }}
       >
         {labelFor(day)}
@@ -192,7 +184,7 @@ function DayLabel({ day, today, sx }) {
   );
 }
 
-// Phones get a day-by-day list: a timeline across the screen would show only a few hours.
+// Phones get a day-by-day list: five slot columns would be too narrow to read.
 // One compact row per meeting: name and code on the left, time and room on the right.
 function DayList({ meetings, today }) {
   return (
@@ -217,7 +209,7 @@ function DayList({ meetings, today }) {
                       alignItems: 'center',
                       px: 1.5,
                       py: 0.875,
-                      borderRadius: '12px',
+                      borderRadius: '14px',
                       bgcolor: tone.bg,
                       color: tone.fg,
                     }}
@@ -256,9 +248,16 @@ function DayList({ meetings, today }) {
           <Stack
             key={day}
             direction="row"
-            sx={{ alignItems: 'center', justifyContent: 'space-between', px: 0.5, minHeight: 30 }}
+            sx={{
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              px: 1.5,
+              minHeight: 40,
+              borderRadius: '14px',
+              border: '1px dashed rgba(17,17,17,.15)',
+            }}
           >
-            <DayLabel day={day} today={dayIndex === today} sx={{ px: 0 }} />
+            <DayLabel day={day} today={dayIndex === today} off />
             <Typography sx={{ fontSize: '0.8125rem', color: 'text.secondary' }}>Day off</Typography>
           </Stack>
         ),
@@ -267,161 +266,141 @@ function DayList({ meetings, today }) {
   );
 }
 
-const hourLabel = (minute) =>
-  `${String(Math.floor(minute / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`;
-
 // REQ-31: render all meetings, including several meetings in a lecture/tutorial group.
-// Days run down the left and Cairo time across the top; real start/end times place each block
-// (the miniature homepage grid is not the data source).
+// Days run down the left and the five GUC slots across the top; real start/end times place each
+// block, and overlapping meetings stack into extra lanes (clash lanes).
 // `framed={false}` drops the glass card, for a timetable that already sits inside one.
-export default function WeeklySchedule({ items, framed = true }) {
+// `laneHeight` lets a page whose main job is the week grow it to fill the screen.
+// `summary={false}` drops the days-off / colour legend line when the page already shows it.
+export default function WeeklySchedule({
+  items,
+  framed = true,
+  summary = true,
+  laneHeight: LANE_HEIGHT = DEFAULT_LANE_HEIGHT,
+}) {
   const phone = useMediaQuery((theme) => theme.breakpoints.down('sm'));
   const meetings = weeklyMeetings(items);
-  const { first, last } = calendarBounds(meetings);
-  const span = last - first;
-  const at = (time) => `${((minutes(time) - first) / span) * 100}%`;
-  const width = (start, end) => `${((minutes(end) - minutes(start)) / span) * 100}%`;
-  const hours = Array.from({ length: Math.floor(span / 60) + 1 }, (_, index) => first + index * 60);
   const daysOff = daysWithoutMeetings(meetings);
   const today = currentCairoDay();
   let blockIndex = 0;
   return (
-    <Box component={framed ? Card : 'div'} sx={framed ? { p: { xs: 2, md: 2.5 } } : undefined}>
-      <Stack
-        direction="row"
-        useFlexGap
-        sx={{
-          mb: 1.5,
-          flexWrap: 'wrap',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: 1.5,
-        }}
-      >
-        <Typography sx={{ fontSize: '0.875rem', color: 'text.secondary' }}>
-          Days off:{' '}
-          <Box component="span" sx={{ color: 'text.primary', fontWeight: 600 }}>
-            {[...daysOff.map(labelFor), 'Friday'].join(', ')}
-          </Box>
-        </Typography>
-        {/* Session colours: the same in every timetable */}
-        <Stack direction="row" spacing={1.75} aria-hidden>
-          {SESSION_TYPES.map((type) => (
-            <Stack key={type} direction="row" spacing={0.75} sx={{ alignItems: 'center' }}>
-              <Box
-                sx={{ width: 12, height: 12, borderRadius: '4px', bgcolor: sessionTone(type).bg }}
-              />
-              <Typography sx={{ fontSize: '0.8125rem', color: 'text.secondary' }}>
-                {labelFor(type)}
-              </Typography>
-            </Stack>
-          ))}
+    <Box
+      component={framed ? Card : 'div'}
+      sx={framed ? { px: { xs: 2, md: 2.75 }, py: { xs: 2, md: 2.25 } } : undefined}
+    >
+      {summary && (
+        <Stack
+          direction="row"
+          useFlexGap
+          sx={{
+            mb: 1.5,
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 1.5,
+          }}
+        >
+          <Typography sx={{ fontSize: '0.875rem', color: 'text.secondary' }}>
+            Days off:{' '}
+            <Box component="span" sx={{ color: 'text.primary', fontWeight: 600 }}>
+              {[...daysOff.map(labelFor), 'Friday'].join(', ')}
+            </Box>
+          </Typography>
+          {/* Session colours: the same in every timetable */}
+          <Stack direction="row" spacing={1.75} aria-hidden>
+            {SESSION_TYPES.map((type) => (
+              <Stack key={type} direction="row" spacing={0.75} sx={{ alignItems: 'center' }}>
+                <Box
+                  sx={{ width: 12, height: 12, borderRadius: '4px', bgcolor: sessionTone(type).bg }}
+                />
+                <Typography sx={{ fontSize: '0.8125rem', color: 'text.secondary' }}>
+                  {labelFor(type)}
+                </Typography>
+              </Stack>
+            ))}
+          </Stack>
         </Stack>
-      </Stack>
+      )}
       {phone ? (
         <DayList meetings={meetings} today={today} />
       ) : (
-        <Box sx={{ overflowX: 'auto', mx: -1, px: 1, pb: 0.5 }}>
+        <Box sx={{ overflowX: 'auto' }}>
           <Box
             role="region"
             aria-label="Weekly schedule in Cairo time"
             tabIndex={0}
             sx={{
               display: 'grid',
-              gridTemplateColumns: '108px minmax(0, 1fr)',
-              columnGap: 1,
-              rowGap: 0.75,
+              gridTemplateColumns: '106px minmax(0, 1fr)',
+              rowGap: 1,
               minWidth: 760,
-              pr: 2, // room for the last hour label
               borderRadius: '12px',
               '&:focus-visible': { outline: '2px solid', outlineColor: 'accent.500' },
             }}
           >
-            <Typography
-              sx={{
-                alignSelf: 'end',
-                fontSize: '0.75rem',
-                color: 'text.secondary',
-                lineHeight: 1.6,
-                pl: 1.25,
-              }}
-            >
-              Cairo time
-            </Typography>
-            {/* Time runs left → right: one tick per hour from the first meeting's hour */}
-            <Box sx={{ position: 'relative', height: 20 }}>
-              {hours.map((minute) => (
+            <Box aria-hidden />
+            {/* The five slots across the top: ordinal, then the start time */}
+            <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0, 1fr))' }}>
+              {SLOTS.map((slot) => (
                 <Typography
-                  key={minute}
-                  variant="mono"
-                  sx={{
-                    position: 'absolute',
-                    bottom: 2,
-                    left: `${((minute - first) / span) * 100}%`,
-                    transform: 'translateX(-50%)',
-                    fontSize: '0.75rem',
-                    color: 'text.secondary',
-                    whiteSpace: 'nowrap',
-                  }}
+                  key={slot.label}
+                  sx={{ textAlign: 'center', fontSize: '0.8125rem', lineHeight: '26px' }}
                 >
-                  {hourLabel(minute)}
+                  <Box component="span" sx={{ fontWeight: 600 }}>
+                    {slot.label}
+                  </Box>{' '}
+                  <Box component="span" sx={{ fontFamily: monoFamily, color: 'text.secondary' }}>
+                    {slot.start}
+                  </Box>
                 </Typography>
               ))}
             </Box>
             {days.map((day, dayIndex) => {
               const { placed, count } = lanesFor(meetings.filter((m) => m.day === day));
               const off = daysOff.includes(day);
+              const height = count * LANE_HEIGHT + (count - 1) * LANE_GAP;
               return [
-                <DayLabel key={`${day}-label`} day={day} today={dayIndex === today} />,
-                <Box
-                  key={day}
-                  sx={{
-                    position: 'relative',
-                    height: off ? DAY_OFF_HEIGHT : count * LANE_HEIGHT + (count - 1) * LANE_GAP,
-                    borderRadius: '12px',
-                  }}
-                >
-                  {/* An empty glass well with faint hour lines behind the blocks */}
+                <DayLabel key={`${day}-label`} day={day} today={dayIndex === today} off={off} />,
+                off ? (
                   <Box
-                    aria-hidden
+                    key={day}
                     sx={{
-                      ...liquid.groove,
-                      position: 'absolute',
-                      inset: 0,
-                      borderRadius: '12px',
-                      opacity: 0.55,
+                      height: DAY_OFF_HEIGHT,
+                      mx: `${CELL_INSET}px`,
+                      borderRadius: '14px',
+                      border: '1px dashed rgba(17,17,17,.15)',
+                      display: 'grid',
+                      placeItems: 'center',
+                      fontSize: '0.875rem',
+                      color: 'grey.500',
                     }}
-                  />
-                  {off ? (
-                    <Typography
-                      sx={{
-                        position: 'absolute',
-                        inset: 0,
-                        display: 'grid',
-                        placeItems: 'center',
-                        fontSize: '0.8125rem',
-                        fontWeight: 500,
-                        color: 'text.secondary',
-                      }}
-                    >
-                      Day off
-                    </Typography>
-                  ) : (
-                    <>
-                      {hours.slice(1, -1).map((minute) => (
+                  >
+                    Day off
+                  </Box>
+                ) : (
+                  <Box key={day} sx={{ position: 'relative', height }}>
+                    {/* An empty well for every slot of every lane, behind the blocks */}
+                    {Array.from({ length: count }, (_, lane) =>
+                      SLOTS.map((slot, index) => (
                         <Box
-                          key={minute}
+                          key={`${lane}-${slot.label}`}
                           aria-hidden
                           sx={{
                             position: 'absolute',
-                            top: 6,
-                            bottom: 6,
-                            left: `${((minute - first) / span) * 100}%`,
-                            borderLeft: '1px dashed rgba(17,17,17,.08)',
+                            top: lane * (LANE_HEIGHT + LANE_GAP),
+                            height: LANE_HEIGHT,
+                            left: `calc(${percent(index / SLOTS.length)} + ${CELL_INSET}px)`,
+                            width: `calc(${percent(1 / SLOTS.length)} - ${CELL_INSET * 2}px)`,
+                            borderRadius: '14px',
+                            bgcolor: 'rgba(17,17,17,.04)',
                           }}
                         />
-                      ))}
-                      {placed.map(({ meeting, lane }) => (
+                      )),
+                    )}
+                    {placed.map(({ meeting, lane }) => {
+                      const from = slotFraction(meeting.startTime);
+                      const to = Math.max(slotFraction(meeting.endTime), from + 0.04);
+                      return (
                         <FadeIn
                           key={meeting.key}
                           variant="pop"
@@ -430,16 +409,16 @@ export default function WeeklySchedule({ items, framed = true }) {
                             position: 'absolute',
                             top: lane * (LANE_HEIGHT + LANE_GAP),
                             height: LANE_HEIGHT,
-                            left: `calc(${at(meeting.startTime)} + 2px)`,
-                            width: `calc(${width(meeting.startTime, meeting.endTime)} - 4px)`,
+                            left: `calc(${percent(from)} + ${CELL_INSET}px)`,
+                            width: `calc(${percent(to - from)} - ${CELL_INSET * 2}px)`,
                           }}
                         >
                           <MeetingBlock meeting={meeting} />
                         </FadeIn>
-                      ))}
-                    </>
-                  )}
-                </Box>,
+                      );
+                    })}
+                  </Box>
+                ),
               ];
             })}
           </Box>

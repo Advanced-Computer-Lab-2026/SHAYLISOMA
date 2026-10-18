@@ -7,10 +7,11 @@ import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import DataTable from '../../../components/common/DataTable';
 import ErrorState from '../../../components/common/ErrorState';
 import FilterBar from '../../../components/common/FilterBar';
+import DenseTable from '../../../components/layout/DenseTable';
 import PageLayout from '../../../components/layout/PageLayout';
+import { NameCode, Panel, PanelBar, PillTabs } from '../../../components/layout/surfaces';
 import StatusChip from '../../../components/common/StatusChip';
 import {
   ACADEMIC_STANDING,
@@ -42,16 +43,12 @@ function workflowOptionsFor(studentType) {
   return optionsFor(WORKFLOW_STATUSES);
 }
 
+// The student type is the card's tab row; the rest are the filter pills above it
+const typeTabs = [
+  { value: '', label: 'All students' },
+  ...optionsFor(STUDENT_TYPES).map((option) => ({ value: option.value, label: option.label })),
+];
 const studentFilters = [
-  {
-    name: 'studentType',
-    label: 'Student type',
-    segmented: true,
-    options: optionsFor(STUDENT_TYPES).map((option) => ({
-      ...option,
-      short: option.label.replace(' Student', ''),
-    })),
-  },
   { name: 'assignedAdvisor', label: 'Assigned Advisor', options: [] },
   { name: 'major', label: 'Major', options: optionsFor(MAJORS) },
   { name: 'currentSemester', label: 'Current semester', options: CURRENT_SEMESTERS },
@@ -108,25 +105,9 @@ const columns = [
     render: (student) => {
       const idAndEmail = `${student.studentProfile?.studentId ?? '—'} · ${student.email}`;
       return (
-        <Box sx={{ minWidth: 0, maxWidth: 280 }}>
-          <Typography component="span" sx={{ display: 'block', fontWeight: 500, fontSize: 15 }}>
-            {student.fullName}
-          </Typography>
-          {/* A long email is cut off with "…"; the full text shows on hover */}
-          <Typography
-            variant="mono"
-            title={idAndEmail}
-            sx={{
-              display: 'block',
-              fontSize: 12,
-              color: 'text.secondary',
-              whiteSpace: 'nowrap',
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-            }}
-          >
-            {idAndEmail}
-          </Typography>
+        // A long email is cut off with "…"; the full text shows on hover
+        <Box sx={{ minWidth: 0, maxWidth: 280 }} title={idAndEmail}>
+          <NameCode name={student.fullName} code={idAndEmail} />
         </Box>
       );
     },
@@ -292,9 +273,7 @@ export default function StudentsPage() {
         onChange={changeFilters}
         searchPlaceholder="Search by student ID, name or GUC email"
         filters={filtersWithAdvisors}
-        resultCount={meta?.total}
-        resultLabel="students"
-        actionFilterNames={['blockingStep']}
+        actionFilterNames={['blockingStep', 'studentType']}
         actions={
           <TextField
             size="small"
@@ -331,21 +310,36 @@ export default function StudentsPage() {
           />
         </Card>
       )}
-      <DataTable
-        columns={columns}
-        rows={data}
-        loading={loading}
-        error={error}
-        onRetry={reload}
-        onRowClick={(student) => select(student._id)}
-        selectedId={selectedId}
-        total={meta?.total}
-        page={meta?.page ?? page}
-        onPageChange={setPage}
-        pageSize={meta?.limit ?? PAGE_SIZE}
-        emptyTitle="No students found"
-        emptyDescription="Try a different search or clear the filters."
-      />
+      <Panel flush aria-label="Students">
+        <PanelBar
+          end={selectedId ? '↑ ↓ move between students' : 'Select a student to open their record'}
+        >
+          <PillTabs
+            label="Student type"
+            value={filters.studentType}
+            onChange={(studentType) => changeFilters({ studentType })}
+            items={typeTabs.map((tab) => ({
+              ...tab,
+              count: tab.value === filters.studentType ? meta?.total : undefined,
+            }))}
+          />
+        </PanelBar>
+        <DenseTable
+          columns={columns}
+          rows={data}
+          loading={loading}
+          error={error}
+          onRetry={reload}
+          onRowClick={(student) => select(student._id)}
+          selectedId={selectedId}
+          total={meta?.total}
+          page={meta?.page ?? page}
+          onPageChange={setPage}
+          serverPageSize={meta?.limit ?? PAGE_SIZE}
+          emptyTitle="No students found"
+          emptyDescription="Try a different search or clear the filters."
+        />
+      </Panel>
       <StudentDrawer
         studentId={selectedId}
         position={position}

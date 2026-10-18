@@ -6,16 +6,23 @@ import Card from '@mui/material/Card';
 import Stack from '@mui/material/Stack';
 import Button from '@mui/material/Button';
 import IconButton from '@mui/material/IconButton';
-import ToggleButton from '@mui/material/ToggleButton';
-import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 import Tooltip from '@mui/material/Tooltip';
 import EditRounded from '@mui/icons-material/EditRounded';
 import DeleteRounded from '@mui/icons-material/DeleteRounded';
 import EventNoteRounded from '@mui/icons-material/EventNoteRounded';
 import PageLayout from '../../../components/layout/PageLayout';
-import DataTable from '../../../components/common/DataTable';
-import DetailsCard from '../../../components/common/DetailsCard';
-import StatusChip from '../../../components/common/StatusChip';
+import DenseTable from '../../../components/layout/DenseTable';
+import {
+  InkNumber,
+  InkPanel,
+  InkRow,
+  Metric,
+  MetricRow,
+  Panel,
+  PanelBar,
+  PillTabs,
+  Progress,
+} from '../../../components/layout/surfaces';
 import ConfirmDialog from '../../../components/common/ConfirmDialog';
 import EmptyState from '../../../components/common/EmptyState';
 import ErrorState from '../../../components/common/ErrorState';
@@ -226,39 +233,16 @@ export default function OfferingDetailsPage() {
         </>
       }
     >
-      <Stack spacing={2.5}>
-        <DetailsCard
-          columns={4}
-          items={[
-            { label: 'Term', value: termInfo?.name || '—' },
-            { label: 'Instructors', value: offering.instructors?.join(', ') || '—' },
-            {
-              label: 'Eligible groups',
-              value:
-                offering.eligibleGroups?.map((g) => `${g.major} S${g.semester}`).join(', ') || '—',
-            },
-            {
-              label: 'Publication status',
-              value: (
-                <Stack
-                  direction="row"
-                  spacing={1}
-                  sx={{ alignItems: 'center', flexWrap: 'wrap', rowGap: 0.5 }}
-                >
-                  <StatusChip
-                    status={offering.isPublished ? 'PUBLISHED' : 'UNPUBLISHED'}
-                    label={offering.isPublished ? 'Published' : 'Draft'}
-                  />
-                  <Button size="small" onClick={handleTogglePublish} disabled={saving}>
-                    {offering.isPublished ? 'Unpublish' : 'Publish'}
-                  </Button>
-                </Stack>
-              ),
-            },
-          ]}
+      <Stack spacing={2}>
+        <OfferingSummary
+          offering={offering}
+          termName={termInfo?.name}
+          saving={saving}
+          onTogglePublish={handleTogglePublish}
         />
 
         <SlotsTable
+          offering={offering}
           slots={offering.slots ?? []}
           saving={saving}
           onEdit={setSlotToEdit}
@@ -317,9 +301,51 @@ export default function OfferingDetailsPage() {
   );
 }
 
+// The focal black card (seats taken across every group, term, people, publication) and one
+// card per session type in its timetable colour
+function OfferingSummary({ offering, termName, saving, onTogglePublish }) {
+  const slots = offering.slots ?? [];
+  const capacity = slots.reduce((sum, slot) => sum + (slot.capacity || 0), 0);
+  const assigned = slots.reduce((sum, slot) => sum + (slot.assignedCount || 0), 0);
+  return (
+    <MetricRow lead count={4}>
+      <InkPanel>
+        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+          <InkNumber label="Seats taken" value={assigned} suffix={`/ ${capacity}`} />
+          <Button size="small" variant="outlined" sx={{ color: '#FFFFFF' }} onClick={onTogglePublish} disabled={saving}>
+            {offering.isPublished ? 'Unpublish' : 'Publish'}
+          </Button>
+        </Box>
+        <Progress dark value={capacity ? assigned / capacity : 0} sx={{ my: 1.25 }} />
+        <InkRow label="Term" value={termName || '—'} />
+        <InkRow
+          label="Status"
+          value={offering.isPublished ? 'Published' : 'Draft'}
+          tone={offering.isPublished ? 'green' : 'gold'}
+        />
+      </InkPanel>
+      {SLOT_TYPES.map(([value, label]) => {
+        const ofType = slots.filter((slot) => slot.type === value);
+        const free = ofType.reduce((sum, slot) => sum + (slot.remainingCapacity || 0), 0);
+        const cap = ofType.reduce((sum, slot) => sum + (slot.capacity || 0), 0);
+        return (
+          <Metric
+            key={value}
+            label={`${label} groups`}
+            value={ofType.length}
+            tile={sessionTone(value).bg}
+            progress={cap ? (cap - free) / cap : 0}
+            sub={ofType.length ? `${free} of ${cap} seats free` : 'None yet'}
+          />
+        );
+      })}
+    </MetricRow>
+  );
+}
+
 // Every group of every session type in one paged table (10 a page), narrowed by a segmented
 // control kept in the URL (?type=). Seats filled are a thin bar with the numbers beside it.
-function SlotsTable({ slots, saving, onEdit, onDelete }) {
+function SlotsTable({ offering, slots, saving, onEdit, onDelete }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const typeParam = searchParams.get('type');
   const type = TYPE_ORDER.includes(typeParam) ? typeParam : '';
@@ -345,19 +371,21 @@ function SlotsTable({ slots, saving, onEdit, onDelete }) {
       headerName: 'Type',
       width: 140,
       render: (slot) => (
-        <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-          <Box
-            aria-hidden
-            sx={{
-              width: 10,
-              height: 10,
-              borderRadius: '50%',
-              bgcolor: sessionTone(slot.type).bg,
-              flexShrink: 0,
-            }}
-          />
-          <span>{typeLabel(slot.type)}</span>
-        </Stack>
+        <Box
+          component="span"
+          sx={{
+            display: 'inline-block',
+            px: 1.25,
+            py: 0.5,
+            borderRadius: '10px',
+            fontSize: 13,
+            fontWeight: 600,
+            bgcolor: sessionTone(slot.type).bg,
+            color: sessionTone(slot.type).fg,
+          }}
+        >
+          {typeLabel(slot.type)}
+        </Box>
       ),
     },
     {
@@ -467,38 +495,34 @@ function SlotsTable({ slots, saving, onEdit, onDelete }) {
   ];
 
   return (
-    <Box component="section" aria-labelledby="course-slots-title">
-      <Box
-        sx={{
-          display: 'flex',
-          flexWrap: 'wrap',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: 1.5,
-          mb: 1.5,
-        }}
+    <Panel flush aria-label="Course slots">
+      <PanelBar
+        end={
+          <>
+            <span>
+              Instructors: <b>{offering.instructors?.join(', ') || '—'}</b>
+            </span>
+            <span>·</span>
+            <span>
+              Eligible:{' '}
+              <b>
+                {offering.eligibleGroups?.map((g) => `${g.major} S${g.semester}`).join(', ') || '—'}
+              </b>
+            </span>
+          </>
+        }
       >
-        <Typography id="course-slots-title" variant="h5" component="h2">
-          Course slots
-        </Typography>
-        <ToggleButtonGroup
-          exclusive
-          size="small"
+        <PillTabs
+          label="Session type"
           value={type}
-          onChange={changeType}
-          aria-label="Session type"
-        >
-          <ToggleButton value="" sx={{ gap: 0.75 }}>
-            All <Count value={slots.length} />
-          </ToggleButton>
-          {SLOT_TYPES.map(([value, label]) => (
-            <ToggleButton key={value} value={value} sx={{ gap: 0.75 }}>
-              {label} <Count value={countOf(value)} />
-            </ToggleButton>
-          ))}
-        </ToggleButtonGroup>
-      </Box>
-      <DataTable
+          onChange={(next) => changeType(null, next)}
+          items={[
+            { value: '', label: 'All slots', count: slots.length },
+            ...SLOT_TYPES.map(([value, label]) => ({ value, label, count: countOf(value) })),
+          ]}
+        />
+      </PanelBar>
+      <DenseTable
         key={type}
         columns={columns}
         rows={rows}
@@ -506,7 +530,7 @@ function SlotsTable({ slots, saving, onEdit, onDelete }) {
         emptyTitle={type ? `No ${typeLabel(type).toLowerCase()} slots yet` : 'No slots yet'}
         emptyDescription="Add groups with Edit offering."
       />
-    </Box>
+    </Panel>
   );
 }
 
@@ -518,11 +542,3 @@ const visuallyHidden = {
   clip: 'rect(0 0 0 0)',
   whiteSpace: 'nowrap',
 };
-
-function Count({ value }) {
-  return (
-    <Box component="span" sx={{ color: 'text.secondary', fontWeight: 500 }}>
-      {value}
-    </Box>
-  );
-}

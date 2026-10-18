@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import Typography from '@mui/material/Typography';
 import Button from '@mui/material/Button';
 import AddRounded from '@mui/icons-material/AddRounded';
 import EventNoteRounded from '@mui/icons-material/EventNoteRounded';
 import PageLayout from '../../../components/layout/PageLayout';
-import DataTable from '../../../components/common/DataTable';
+import DenseTable from '../../../components/layout/DenseTable';
+import { BarSlot, NameCode, Panel, PanelBar, PillTabs } from '../../../components/layout/surfaces';
 import FilterBar from '../../../components/common/FilterBar';
 import StatusChip from '../../../components/common/StatusChip';
 import { useFetch } from '../../../hooks/useFetch';
@@ -35,23 +35,10 @@ const columns = [
     minWidth: 200,
     // The course name leads; its code sits under it, smaller (as in the timetable blocks)
     render: (offering) => (
-      <>
-        {offering.courseName && (
-          <Typography sx={{ display: 'block', fontWeight: 600, fontSize: '0.9375rem' }}>
-            {offering.courseName}
-          </Typography>
-        )}
-        <Typography
-          variant="mono"
-          sx={{
-            display: 'block',
-            color: offering.courseName ? 'text.secondary' : undefined,
-            fontSize: offering.courseName ? '0.75rem' : undefined,
-          }}
-        >
-          {offering.courseCode || '—'}
-        </Typography>
-      </>
+      <NameCode
+        name={offering.courseName || offering.courseCode || '—'}
+        code={offering.courseName ? offering.courseCode : undefined}
+      />
     ),
   },
   {
@@ -73,6 +60,7 @@ const columns = [
   {
     field: 'isPublished',
     headerName: 'Status',
+    align: 'right',
     // The same chip as the offering's details page
     render: (offering) => (
       <StatusChip
@@ -128,6 +116,11 @@ export default function OfferingsPage() {
     }
   };
 
+  const update = (next) => {
+    setFilters(next);
+    setPage(1); // a new filter starts from the first page
+  };
+
   const termFilters = [
     {
       name: 'term',
@@ -147,30 +140,46 @@ export default function OfferingsPage() {
         </Button>
       }
     >
-      <FilterBar
-        values={filters}
-        onChange={(next) => {
-          setFilters(next);
-          setPage(1); // a new filter starts from the first page
-        }}
-        filters={termFilters}
-        resultCount={meta?.total}
-        resultLabel="offerings"
-      />
-      <DataTable
-        columns={columns}
-        rows={resolvedData}
-        loading={loading || !courses || !terms}
-        error={error}
-        onRetry={reload}
-        page={page}
-        total={meta?.total}
-        onPageChange={setPage}
-        onRowClick={(offering) => navigate(`/course-offerings/${offering._id}`)}
-        emptyIcon={EventNoteRounded}
-        emptyTitle="No offerings found"
-        emptyDescription="No course offerings available for the selected term."
-      />
+      {/* One card: term tabs (the term filter) and search on top, then the paged list */}
+      <Panel flush aria-label="Course offerings">
+        <PanelBar
+          end={
+            <BarSlot>
+              <FilterBar
+                values={filters}
+                onChange={update}
+                actionFilterNames={['term']}
+                searchPlaceholder="Search offerings"
+              />
+            </BarSlot>
+          }
+        >
+          <PillTabs
+            label="Academic term"
+            value={filters.term}
+            onChange={(term) => update({ ...filters, term })}
+            items={[{ value: '', label: 'All terms' }, ...termFilters[0].options].map((tab) => ({
+              ...tab,
+              count: tab.value === filters.term ? meta?.total : undefined,
+            }))}
+          />
+        </PanelBar>
+        <DenseTable
+          columns={columns}
+          rows={resolvedData}
+          loading={loading || !courses || !terms}
+          error={error}
+          onRetry={reload}
+          page={page}
+          total={meta?.total}
+          onPageChange={setPage}
+          serverPageSize={meta?.limit ?? 20}
+          onRowClick={(offering) => navigate(`/course-offerings/${offering._id}`)}
+          emptyIcon={EventNoteRounded}
+          emptyTitle="No offerings found"
+          emptyDescription="No course offerings available for the selected term."
+        />
+      </Panel>
       {isCreating && (
         <OfferingForm
           open={isCreating}

@@ -25,6 +25,7 @@ import ErrorState from '../../../components/common/ErrorState.jsx';
 import EmptyState from '../../../components/common/EmptyState.jsx';
 import LoadingState from '../../../components/common/LoadingState.jsx';
 import PageLayout from '../../../components/layout/PageLayout.jsx';
+import SummaryStrip from '../../schedules/components/SummaryStrip.jsx';
 import { Stagger, StaggerItem } from '../../../motion/index.js';
 import { monoFamily } from '../../../theme/tokens.js';
 import { formatDateTime } from '../../../utils/format.js';
@@ -335,11 +336,20 @@ export default function SchedulingPreferencesPage() {
   return (
     <PageLayout title="Scheduling Preferences" subtitle={subtitle} breadcrumbs={breadcrumbs}>
       <Stack spacing={2}>
+        {/* What matters first: the deadline and whether preferences can still change */}
         {term && (
-          <Alert severity={deadlinePassed ? 'warning' : 'info'}>
-            <strong>Advising deadline:</strong> {formatDeadline(term.advisingDeadline)}
-            {deadlinePassed && <> You can no longer update your scheduling preferences.</>}
-          </Alert>
+          <SummaryStrip
+            lead={{
+              label: 'Advising deadline',
+              value: formatDeadline(term.advisingDeadline),
+              status: deadlinePassed ? 'EXPIRED' : 'OPEN',
+              statusLabel: deadlinePassed ? 'Closed' : 'Open',
+            }}
+            stats={[{ label: 'Preferences', value: `${items.length} / ${MAX_PREFERENCES}` }]}
+          />
+        )}
+        {term && deadlinePassed && (
+          <Alert severity="warning">You can no longer update your scheduling preferences.</Alert>
         )}
 
         <Card sx={{ p: { xs: 2, md: 3 } }}>
@@ -408,7 +418,7 @@ export default function SchedulingPreferencesPage() {
                       columnGap: 1.5,
                       rowGap: 1.25,
                       alignItems: 'start',
-                      py: 1.5,
+                      py: 1.25,
                       borderTop: '1px solid',
                       borderColor: 'divider',
                     }}

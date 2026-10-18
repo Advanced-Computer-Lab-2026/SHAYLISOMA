@@ -13,6 +13,7 @@ import {
 import DeleteRounded from '@mui/icons-material/DeleteRounded';
 import AddRounded from '@mui/icons-material/AddRounded';
 import FormDialog from '../../../components/common/FormDialog';
+import { barTitleSx } from '../../../components/layout/surfaceTokens';
 
 const MAJORS = ['CS', 'DMET'];
 const SEMESTERS = Array.from({ length: 10 }, (_, i) => i + 1);
@@ -383,7 +384,9 @@ export default function OfferingForm({
             direction="row"
             sx={{ mb: 1, justifyContent: 'space-between', alignItems: 'center' }}
           >
-            <Typography variant="subtitle2">Eligible groups</Typography>
+            <Typography variant="subtitle2" sx={barTitleSx('gold')}>
+              Eligible groups
+            </Typography>
             <Button startIcon={<AddRounded />} size="small" onClick={addGroup}>
               Add group
             </Button>
@@ -463,7 +466,7 @@ export default function OfferingForm({
             direction="row"
             sx={{ mb: 1, justifyContent: 'space-between', alignItems: 'center' }}
           >
-            <Typography variant="subtitle2">
+            <Typography variant="subtitle2" sx={barTitleSx('red')}>
               {isEditing ? 'Add new slots' : 'Course slots'}
             </Typography>
             <Button startIcon={<AddRounded />} size="small" onClick={addSlot}>

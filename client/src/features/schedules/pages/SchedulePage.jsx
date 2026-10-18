@@ -5,15 +5,16 @@ import Button from '@mui/material/Button';
 import Stack from '@mui/material/Stack';
 import { Link as RouterLink, useParams } from 'react-router-dom';
 import PageLayout from '../../../components/layout/PageLayout';
-import DetailsCard from '../../../components/common/DetailsCard';
 import LoadingState from '../../../components/common/LoadingState';
 import ErrorState from '../../../components/common/ErrorState';
 import EmptyState from '../../../components/common/EmptyState';
-import StatusChip from '../../../components/common/StatusChip';
+import { labelFor } from '../../../constants/labels';
 import { useFetch } from '../../../hooks/useFetch';
 import { schedulesApi } from '../api';
 import WeeklySchedule from '../components/WeeklySchedule';
 import ScheduleNotReady from '../components/ScheduleNotReady';
+import SummaryStrip from '../components/SummaryStrip';
+import { daysWithoutMeetings, weeklyMeetings } from '../scheduleCalendar';
 import { isScheduleNotReady } from '../scheduleErrors';
 
 const OBJECT_ID = /^[a-f\d]{24}$/i;
@@ -28,6 +29,7 @@ export default function SchedulePage() {
     [id],
   );
   const schedule = data?.schedule;
+  const meetings = schedule ? weeklyMeetings(schedule.items) : [];
   const notFound = malformedId || (Boolean(id) && error?.status === 404);
   return (
     <PageLayout
@@ -103,34 +105,34 @@ export default function SchedulePage() {
       ) : (
         <Stack spacing={2}>
           {/* One short summary row, then the timetable: the whole week fits one screen */}
-          <DetailsCard
-            columns={4}
-            // two tiles a row on phones too, so the timetable starts sooner
-            sx={{
-              '& dl': { gridTemplateColumns: { xs: '1fr 1fr', sm: 'repeat(4, minmax(0, 1fr))' } },
+          <SummaryStrip
+            lead={{
+              label: schedule.template ? 'Tutorial' : 'Schedule',
+              value: schedule.template ? tutorialLabel(schedule.template) : 'Advising schedule',
+              status: schedule.processedAt
+                ? 'PROCESSED'
+                : data.student.studentProfile.workflowStatus,
             }}
-            items={[
-              { label: 'Student ID', value: data.student.studentProfile.studentId },
-              { label: 'Academic term', value: data.term.name },
+            stats={[
+              ...(id
+                ? [
+                    {
+                      label: data.student.fullName,
+                      value: data.student.studentProfile.studentId,
+                      mono: true,
+                    },
+                  ]
+                : []),
+              { label: 'Term', value: data.term.name },
+              { label: 'Courses', value: schedule.items.length },
+              { label: 'Sessions a week', value: meetings.length },
               {
-                label: 'Group and tutorial',
-                value: schedule.template ? tutorialLabel(schedule.template) : 'Advising schedule',
-              },
-              {
-                label: 'Schedule state',
-                value: (
-                  <StatusChip
-                    status={
-                      schedule.processedAt
-                        ? 'PROCESSED'
-                        : data.student.studentProfile.workflowStatus
-                    }
-                  />
-                ),
+                label: 'Days off',
+                value: [...daysWithoutMeetings(meetings).map(labelFor), 'Friday'].join(', '),
               },
             ]}
           />
-          <WeeklySchedule items={schedule.items} />
+          <WeeklySchedule items={schedule.items} summary={false} laneHeight={96} />
         </Stack>
       )}
     </PageLayout>

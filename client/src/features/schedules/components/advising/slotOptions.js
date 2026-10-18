@@ -1,5 +1,6 @@
 // REQ-58: how a lecture / tutorial / lab group reads in the advising draft's group pickers.
 import { labelFor } from '../../../../constants/labels.js';
+import { minutesFromTime } from '../../scheduleCalendar.js';
 
 const ORDER = { LECTURE: 1, TUTORIAL: 2, LAB: 3 };
 
@@ -56,4 +57,35 @@ export function slotCompactLabel(slot) {
 /** 'CSEN 601 Lecture 1' for the list of chosen groups */
 export function slotShortLabel(slot) {
   return `${slot.course?.code ?? 'Course'} ${labelFor(slot.type)} ${slot.groupNumber ?? ''}`;
+}
+
+/** 'G1 · Sat 08:15': a picked group as a solid chip in the advising table */
+export function slotChipLabel(slot) {
+  const meetings = slot.meetings ?? [];
+  const when = meetings.length
+    ? meetings
+        .map((meeting) => `${labelFor(meeting.day).slice(0, 3)} ${meeting.startTime}`)
+        .join(', ')
+    : 'Time pending';
+  return `G${slot.groupNumber ?? ''} · ${when}`;
+}
+
+/** How many pairs of picked meetings overlap on the same day (shown, never enforced here). */
+export function countClashes(slots) {
+  const meetings = slots.flatMap((slot, slotIndex) =>
+    (slot.meetings ?? []).map((meeting) => ({ ...meeting, slotIndex })),
+  );
+  let clashes = 0;
+  meetings.forEach((a, index) => {
+    meetings.slice(index + 1).forEach((b) => {
+      if (
+        a.slotIndex !== b.slotIndex &&
+        a.day === b.day &&
+        minutesFromTime(a.startTime) < minutesFromTime(b.endTime) &&
+        minutesFromTime(b.startTime) < minutesFromTime(a.endTime)
+      )
+        clashes += 1;
+    });
+  });
+  return clashes;
 }

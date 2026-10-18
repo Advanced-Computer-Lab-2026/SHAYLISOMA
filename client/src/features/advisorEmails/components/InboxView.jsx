@@ -15,6 +15,8 @@ import EmptyState from '../../../components/common/EmptyState';
 import ErrorState from '../../../components/common/ErrorState';
 import LoadingState from '../../../components/common/LoadingState';
 import PageLayout from '../../../components/layout/PageLayout';
+import { Panel } from '../../../components/layout/surfaces';
+import { displayFamily, gradient } from '../../../theme/tokens';
 import { useFetch } from '../../../hooks/useFetch';
 import { FadeIn } from '../../../motion';
 import { formatDateTime, formatShortDateTime } from '../../../utils/format';
@@ -155,7 +157,7 @@ export default function InboxView() {
 function EmailList({ emails, loading, total, page, openId, hrefFor }) {
   const pages = Math.ceil(total / PAGE_SIZE);
   return (
-    <Card component="section" aria-label="Emails" sx={{ overflow: 'hidden' }}>
+    <Panel flush aria-label="Emails">
       <Stack
         direction="row"
         sx={{
@@ -167,7 +169,15 @@ function EmailList({ emails, loading, total, page, openId, hrefFor }) {
           borderBottom: '1px solid rgba(17,17,17,.06)',
         }}
       >
-        <Typography component="h2" sx={{ fontSize: 15, fontWeight: 600 }}>
+        <Typography
+          component="h2"
+          sx={{
+            fontFamily: displayFamily,
+            fontSize: 20,
+            fontWeight: 600,
+            letterSpacing: '-0.03em',
+          }}
+        >
           {loading ? 'Emails' : `${total} ${total === 1 ? 'email' : 'emails'}`}
         </Typography>
         <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>Newest first</Typography>
@@ -297,7 +307,7 @@ function EmailList({ emails, loading, total, page, openId, hrefFor }) {
           />
         </Box>
       )}
-    </Card>
+    </Panel>
   );
 }
 
@@ -315,59 +325,78 @@ function ReadingPane({ id }) {
   // REQ-13: plain-text rendering keeps received content safe without inserting raw HTML
   return (
     <FadeIn>
-      <Card component="article" aria-labelledby="email-subject" sx={{ p: { xs: 2.5, sm: 3 } }}>
-        <Typography
-          id="email-subject"
-          component="h2"
-          variant="h5"
-          sx={{ overflowWrap: 'anywhere', textWrap: 'balance' }}
-        >
-          {data.subject}
-        </Typography>
-        <Stack
-          direction="row"
-          sx={{
-            alignItems: 'center',
-            gap: 1.5,
-            mt: 2,
-            pb: 2,
-            borderBottom: '1px solid rgba(17,17,17,.06)',
-          }}
-        >
-          <SenderAvatar size={36} />
-          <Box sx={{ flex: 1, minWidth: 0 }}>
-            <Typography sx={{ fontSize: 15, fontWeight: 600 }}>Advisa</Typography>
-            <Typography sx={{ fontSize: 13, color: 'text.secondary', overflowWrap: 'anywhere' }}>
-              To{' '}
-              <Typography component="span" variant="mono" sx={{ fontSize: 13 }}>
-                {data.recipientEmail}
+      <Panel flush component="article" aria-labelledby="email-subject">
+        <Box sx={{ bgcolor: 'grey.900', color: '#FFFFFF', p: { xs: 2.5, sm: '22px 26px' } }}>
+          <Typography
+            id="email-subject"
+            component="h2"
+            sx={{
+              fontFamily: displayFamily,
+              fontWeight: 600,
+              fontSize: 24,
+              letterSpacing: '-0.03em',
+              lineHeight: 1.25,
+              overflowWrap: 'anywhere',
+              textWrap: 'balance',
+            }}
+          >
+            {data.subject}
+          </Typography>
+          <Stack direction="row" sx={{ alignItems: 'center', gap: 1.5, mt: 2 }}>
+            <Box
+              aria-hidden
+              sx={{
+                width: 36,
+                height: 36,
+                flexShrink: 0,
+                borderRadius: '50%',
+                display: 'grid',
+                placeItems: 'center',
+                background: gradient.progress,
+                fontWeight: 700,
+                fontSize: 14,
+              }}
+            >
+              A
+            </Box>
+            <Box sx={{ flex: 1, minWidth: 0 }}>
+              <Typography sx={{ fontSize: 15, fontWeight: 600 }}>Advisa</Typography>
+              <Typography sx={{ fontSize: 13, color: '#A6A6A6', overflowWrap: 'anywhere' }}>
+                To{' '}
+                <Typography
+                  component="span"
+                  variant="mono"
+                  sx={{ fontSize: 13, color: 'ember.500' }}
+                >
+                  {data.recipientEmail}
+                </Typography>
               </Typography>
-            </Typography>
-            {/* Phones: the date goes under the recipient instead of squeezing it */}
+              {/* Phones: the date goes under the recipient instead of squeezing it */}
+              <Typography
+                component="time"
+                dateTime={data.createdAt}
+                variant="mono"
+                sx={{ display: { xs: 'block', sm: 'none' }, fontSize: 13, color: '#A6A6A6' }}
+              >
+                {formatDateTime(data.createdAt)}
+              </Typography>
+            </Box>
             <Typography
               component="time"
               dateTime={data.createdAt}
               variant="mono"
-              sx={{ display: { xs: 'block', sm: 'none' }, fontSize: 13, color: 'text.secondary' }}
+              sx={{
+                display: { xs: 'none', sm: 'block' },
+                fontSize: 13,
+                color: '#A6A6A6',
+                flexShrink: 0,
+              }}
             >
               {formatDateTime(data.createdAt)}
             </Typography>
-          </Box>
-          <Typography
-            component="time"
-            dateTime={data.createdAt}
-            variant="mono"
-            sx={{
-              display: { xs: 'none', sm: 'block' },
-              fontSize: 13,
-              color: 'text.secondary',
-              flexShrink: 0,
-            }}
-          >
-            {formatDateTime(data.createdAt)}
-          </Typography>
-        </Stack>
-        <Stack spacing={1.75} sx={{ pt: 2.5, maxWidth: 680 }}>
+          </Stack>
+        </Box>
+        <Stack spacing={1.75} sx={{ p: { xs: 2.5, sm: '22px 26px' }, maxWidth: 740 }}>
           {data.text.split(/\r?\n[\t ]*\r?\n/).map((paragraph, index) => (
             <Typography
               key={index}
@@ -383,7 +412,7 @@ function ReadingPane({ id }) {
             </Typography>
           ))}
         </Stack>
-      </Card>
+      </Panel>
     </FadeIn>
   );
 }

@@ -1,9 +1,9 @@
 .processed-schedule {
-  margin: 24px auto;
+  margin: 8px auto;
   padding: 16px;
   max-width: 1200px;
   display: grid;
-  gap: 20px;
+  gap: 16px;
 }
 .processed-schedule table {
   width: 100%;
@@ -57,8 +57,16 @@
   }
   .schedule-print-controls,
   .processed-schedule-scroll-hint,
-  .processed-schedule .session-dot {
+  .processed-schedule .processed-schedule-eyebrow {
     display: none !important;
+  }
+  /* Session chips print as plain text */
+  .processed-schedule .session-chip {
+    background: none !important;
+    color: black !important;
+    padding: 0 !important;
+    font-weight: inherit !important;
+    font-size: inherit !important;
   }
   /* The screen's glass card and tile print as plain paper */
   .processed-schedule .processed-schedule-sheet,

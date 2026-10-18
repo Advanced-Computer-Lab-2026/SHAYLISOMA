@@ -13,7 +13,9 @@ import StatusChip from '../../../components/common/StatusChip';
 import { labelFor } from '../../../constants/labels';
 import { useFetch } from '../../../hooks/useFetch';
 import { FadeIn } from '../../../motion';
-import { glass, liquid } from '../../../theme/tokens';
+import { InkPanel, InkRow } from '../../../components/layout/surfaces';
+import { rowRule } from '../../../components/layout/surfaceTokens';
+import { displayFamily, glass, liquid } from '../../../theme/tokens';
 import { formatDateTime } from '../../../utils/format';
 import AccountStatusAction from '../../users/components/AccountStatusAction';
 import AssignAdvisorAction from '../../advisors/components/AssignAdvisorAction';
@@ -37,8 +39,9 @@ export default function StudentDrawer({ studentId, position, onClose, onUpdated 
             ...glass.sheet,
             top: 16,
             right: 16,
-            bottom: 16,
+            bottom: 'auto',
             height: 'auto',
+            maxHeight: 'calc(100% - 32px)',
             width: 400,
             maxWidth: 'calc(100vw - 32px)',
             borderRadius: '24px',
@@ -90,7 +93,15 @@ function DrawerBody({ studentId, position, onClose, onUpdated }) {
             </>
           ) : (
             <FadeIn variant="word">
-              <Typography variant="h5" component="h2">
+              <Typography
+                component="h2"
+                sx={{
+                  fontFamily: displayFamily,
+                  fontWeight: 600,
+                  fontSize: 24,
+                  letterSpacing: '-0.03em',
+                }}
+              >
                 {student?.fullName ?? 'Student'}
               </Typography>
               {student && (
@@ -130,32 +141,24 @@ function DrawerBody({ studentId, position, onClose, onUpdated }) {
         </Box>
       ) : (
         <>
-          <FadeIn
-            delay={0.05}
-            sx={{
-              ...liquid.tile,
-              borderRadius: '16px',
-              p: 2,
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 0.75,
-            }}
-          >
-            <Typography variant="overline" component="p" sx={{ color: 'text.secondary' }}>
-              Scheduling workflow
-            </Typography>
-            <span>
-              <StatusChip status={profile?.workflowStatus} size="small" />
-            </span>
-            <Typography sx={{ fontSize: 14 }}>
-              Blocking step:{' '}
-              <Box component="b" sx={{ fontWeight: 500 }}>
-                {labelFor(profile?.blockingStep)}
+          {/* The focal card: where the student's scheduling stands */}
+          <FadeIn delay={0.05}>
+            <InkPanel sx={{ p: '18px 20px' }}>
+              <Box
+                sx={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  gap: 1,
+                  mb: 1.25,
+                }}
+              >
+                <Typography sx={{ fontSize: 13, color: '#A6A6A6' }}>Scheduling workflow</Typography>
+                <StatusChip status={profile?.workflowStatus} size="small" />
               </Box>
-            </Typography>
-            <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
-              Updated {formatDateTime(profile?.workflowUpdatedAt)}
-            </Typography>
+              <InkRow label="Blocking step" value={labelFor(profile?.blockingStep)} tone="gold" />
+              <InkRow label="Updated" value={formatDateTime(profile?.workflowUpdatedAt)} />
+            </InkPanel>
           </FadeIn>
 
           {/* Label / value rows on one glass tile */}
@@ -243,10 +246,11 @@ function DrawerBody({ studentId, position, onClose, onUpdated }) {
         </>
       )}
 
-      <Box sx={{ flex: 1 }} />
       <Box
         sx={{
           display: 'flex',
+          pt: 1.5,
+          borderTop: rowRule,
           justifyContent: 'space-between',
           fontSize: 12,
           color: 'text.secondary',

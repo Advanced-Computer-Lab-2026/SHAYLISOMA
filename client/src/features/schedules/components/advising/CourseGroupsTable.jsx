@@ -2,11 +2,11 @@ import Box from '@mui/material/Box';
 import FormControl from '@mui/material/FormControl';
 import MenuItem from '@mui/material/MenuItem';
 import Select from '@mui/material/Select';
+import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
-import StatusChip from '../../../../components/common/StatusChip';
 import { labelFor } from '../../../../constants/labels';
 import { monoFamily, sessionTone } from '../../../../theme/tokens';
-import { isFull, meetingsLabel, slotCompactLabel, slotOptionLabel } from './slotOptions';
+import { isFull, meetingsLabel, slotChipLabel, slotOptionLabel } from './slotOptions';
 
 const COMPONENTS = ['LECTURE', 'TUTORIAL', 'LAB'];
 
@@ -19,37 +19,34 @@ const visuallyHidden = {
   whiteSpace: 'nowrap',
 };
 
-// Course, then one column per component: the whole draft reads as one dense table
+// Course, one column per session type, then the credit hours: the draft reads as one table
 const columns = {
   display: 'grid',
   gridTemplateColumns: {
     xs: '1fr',
     sm: 'minmax(0, 1fr) minmax(0, 1fr)',
-    md: 'minmax(200px, 1.25fr) repeat(3, minmax(0, 1fr))',
+    md: 'minmax(190px, 1.3fr) repeat(3, minmax(0, 1fr)) 44px',
   },
-  columnGap: 1.5,
+  columnGap: 1,
   rowGap: 1,
   alignItems: 'center',
 };
 
 const ellipsis = { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' };
 
-function ComponentHeading({ type }) {
-  return (
-    <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
-      <Box
-        aria-hidden
-        sx={{ width: 10, height: 10, borderRadius: '3px', bgcolor: sessionTone(type).bg }}
-      />
-      {labelFor(type)}
-    </Box>
-  );
-}
+// A picked group: a solid chip of its session colour. Nothing picked: a dashed "Choose …" well.
+const chip = (slot, type) => {
+  const tone = sessionTone(type);
+  return slot
+    ? { bgcolor: tone.bg, color: tone.fg, fontWeight: 600 }
+    : { color: 'text.secondary', outline: '1px dashed rgba(17,17,17,.2)', outlineOffset: -1 };
+};
 
 /**
- * REQ-58: one row per course (mandatory first), with the lecture / tutorial / lab group pickers
- * inline. Read-only drafts show the chosen groups as text. Full groups can't be picked, but a
- * full group that is already chosen stays shown.
+ * REQ-58: one row per course (mandatory first, tinted gold), with the lecture / tutorial / lab
+ * group pickers inline; the chosen group shows as a solid session-colour chip. Read-only drafts
+ * show the same chips without a picker. Full groups can't be picked, but a full group that is
+ * already chosen stays shown.
  */
 export default function CourseGroupsTable({
   courses,
@@ -66,53 +63,80 @@ export default function CourseGroupsTable({
         sx={{
           ...columns,
           display: { xs: 'none', md: 'grid' },
-          px: 1.5,
-          pb: 1,
+          pl: 2.5,
+          pr: 2.5,
+          py: 1.25,
           fontSize: '0.8125rem',
           fontWeight: 600,
           color: 'text.secondary',
-          borderBottom: '1px solid',
-          borderColor: 'divider',
         }}
       >
         <Box>Course</Box>
         {COMPONENTS.map((type) => (
-          <ComponentHeading key={type} type={type} />
+          <Box key={type} sx={{ pl: 0.5 }}>
+            {labelFor(type)}
+          </Box>
         ))}
+        <Box sx={{ textAlign: 'right' }}>Hrs</Box>
       </Box>
       <Box component="ul" aria-label="Courses" sx={{ listStyle: 'none', m: 0, p: 0 }}>
         {courses.map(({ course, slots }) => {
           const mandatory = mandatoryIds.has(String(course?._id));
+          const anyPicked = selectedSlots.some(
+            (slot) => String(slot.course?._id) === String(course?._id),
+          );
           return (
             <Box
               component="li"
               key={String(course?._id)}
               sx={{
                 ...columns,
-                px: 1.5,
+                pl: 2.5,
+                pr: 2.5,
                 py: 1,
-                borderBottom: '1px solid',
+                minHeight: 62,
+                borderTop: '1px solid',
                 borderColor: 'divider',
-                '&:last-of-type': { borderBottom: 0 },
-                '&:hover': { bgcolor: 'rgba(255,255,255,.35)' },
+                bgcolor: mandatory ? 'rgba(255,194,14,.08)' : 'transparent',
               }}
             >
               <Box sx={{ minWidth: 0, gridColumn: { sm: '1 / -1', md: 'auto' } }}>
-                <Typography
-                  title={course?.name}
-                  sx={{ ...ellipsis, fontSize: '0.9375rem', fontWeight: 600, lineHeight: 1.35 }}
-                >
-                  {course?.name}
-                </Typography>
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 0.25 }}>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}>
                   <Typography
-                    variant="mono"
-                    sx={{ fontSize: '0.8125rem', color: 'text.secondary', whiteSpace: 'nowrap' }}
+                    title={course?.name}
+                    sx={{ ...ellipsis, fontSize: '0.9375rem', fontWeight: 600, lineHeight: 1.35 }}
                   >
-                    {course?.code} · {course?.creditHours ?? '—'} CH
+                    {course?.name}
                   </Typography>
-                  {mandatory && <StatusChip status="PENDING" label="Mandatory" size="small" />}
+                  {mandatory && (
+                    <Box
+                      component="span"
+                      sx={{
+                        flexShrink: 0,
+                        fontSize: '0.75rem',
+                        fontWeight: 700,
+                        color: 'ember.700',
+                        bgcolor: 'ember.100',
+                        borderRadius: 999,
+                        px: 1,
+                        py: 0.125,
+                      }}
+                    >
+                      Mandatory
+                    </Box>
+                  )}
                 </Box>
+                <Typography
+                  variant="mono"
+                  component="p"
+                  sx={{ fontSize: '0.8125rem', color: 'text.secondary', whiteSpace: 'nowrap' }}
+                >
+                  {course?.code}
+                  <Box component="span" sx={{ display: { md: 'none' } }}>
+                    {' '}
+                    · {course?.creditHours ?? '—'} CH
+                  </Box>
+                </Typography>
               </Box>
               {COMPONENTS.map((type) => {
                 const options = slots
@@ -132,7 +156,7 @@ export default function CourseGroupsTable({
                         display: { xs: 'none', md: 'block' },
                         color: 'text.disabled',
                         fontSize: '0.875rem',
-                        pl: 1.5,
+                        pl: 1.25,
                       }}
                     >
                       <span aria-hidden>—</span>
@@ -143,39 +167,29 @@ export default function CourseGroupsTable({
                   );
                 if (readOnly)
                   return (
-                    <Box key={type} sx={{ minWidth: 0 }}>
-                      <Typography
+                    <Tooltip
+                      key={type}
+                      title={selected ? meetingsLabel(selected) : ''}
+                      describeChild
+                    >
+                      <Box
                         sx={{
-                          display: { md: 'none' },
-                          fontSize: '0.75rem',
-                          color: 'text.secondary',
+                          ...ellipsis,
+                          ...chip(selected, type),
+                          ...(!selected && { outline: 0 }),
+                          minWidth: 0,
+                          px: 1.25,
+                          py: 0.875,
+                          borderRadius: '10px',
+                          fontSize: '0.8125rem',
                         }}
                       >
-                        {labelFor(type)}
-                      </Typography>
-                      {selected ? (
-                        <>
-                          <Typography sx={{ fontSize: '0.875rem', fontWeight: 600 }}>
-                            Group {selected.groupNumber}
-                          </Typography>
-                          <Typography
-                            title={meetingsLabel(selected)}
-                            sx={{
-                              ...ellipsis,
-                              fontFamily: monoFamily,
-                              fontSize: '0.75rem',
-                              color: 'text.secondary',
-                            }}
-                          >
-                            {meetingsLabel(selected)}
-                          </Typography>
-                        </>
-                      ) : (
-                        <Typography sx={{ fontSize: '0.875rem', color: 'text.secondary' }}>
-                          Not included
-                        </Typography>
-                      )}
-                    </Box>
+                        <Box component="span" sx={{ display: { md: 'none' } }}>
+                          {labelFor(type)}:{' '}
+                        </Box>
+                        {selected ? slotChipLabel(selected) : 'Not included'}
+                      </Box>
+                    </Tooltip>
                   );
                 return (
                   <FormControl key={type} size="small" fullWidth sx={{ minWidth: 0 }}>
@@ -187,23 +201,30 @@ export default function CourseGroupsTable({
                       displayEmpty
                       value={selected ? String(selected._id) : ''}
                       onChange={(event) => onChange(course?._id, type, event.target.value)}
+                      sx={{
+                        ...chip(selected, type),
+                        borderRadius: '10px',
+                        background: selected ? undefined : 'transparent',
+                        '& fieldset': { border: '0 !important' },
+                        '& .MuiSelect-select': {
+                          py: '8px !important',
+                          pl: '12px !important',
+                          fontSize: '0.8125rem',
+                        },
+                        '& .MuiSelect-icon': { color: 'inherit' },
+                      }}
                       renderValue={(value) => {
                         const slot = options.find((option) => String(option._id) === value);
                         return (
                           <Box
                             component="span"
                             title={slot ? slotOptionLabel(slot) : undefined}
-                            sx={{
-                              ...ellipsis,
-                              display: 'block',
-                              fontSize: '0.875rem',
-                              color: slot ? 'text.primary' : 'text.secondary',
-                            }}
+                            sx={{ ...ellipsis, display: 'block', fontFamily: 'inherit' }}
                           >
                             <Box component="span" sx={{ display: { md: 'none' } }}>
                               {labelFor(type)}:{' '}
                             </Box>
-                            {slot ? slotCompactLabel(slot) : 'Not included'}
+                            {slot ? slotChipLabel(slot) : `Choose ${labelFor(type).toLowerCase()}`}
                           </Box>
                         );
                       }}
@@ -226,6 +247,18 @@ export default function CourseGroupsTable({
                   </FormControl>
                 );
               })}
+              <Typography
+                sx={{
+                  display: { xs: 'none', md: 'block' },
+                  textAlign: 'right',
+                  fontFamily: monoFamily,
+                  fontSize: '0.875rem',
+                  fontWeight: anyPicked ? 600 : 400,
+                  color: anyPicked ? 'text.primary' : 'text.secondary',
+                }}
+              >
+                {course?.creditHours ?? '—'}
+              </Typography>
             </Box>
           );
         })}
