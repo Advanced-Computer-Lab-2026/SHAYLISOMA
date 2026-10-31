@@ -132,7 +132,10 @@ export default function StudentDetailsPage() {
               { label: 'Last workflow update', value: formatDateTime(profile?.workflowUpdatedAt) },
             ]}
           />
-          {profile?.studentType === STUDENT_TYPES.ADVISING && <ScheduleActivityHistory studentId={id} />}
+          {/* REQ-123 */}
+          {profile?.studentType === STUDENT_TYPES.ADVISING && (
+            <ScheduleActivityHistory studentId={id} />
+          )}
           {profile?.advisorHistory?.length > 0 && (
             // REQ-14: reassignment keeps the history; newest assignment first
             <DetailsCard

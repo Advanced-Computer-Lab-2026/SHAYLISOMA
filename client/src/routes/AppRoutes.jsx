@@ -154,7 +154,8 @@ export default function AppRoutes() {
           <Route element={<ProtectedRoute roles={[ROLES.COORDINATOR, ROLES.ADMIN]} />}>
             <Route path="/students" element={<StudentsPage />} />
             <Route path="/students/:id" element={<StudentDetailsPage />} />
-          <Route path="/schedule-history" element={<ScheduleHistoryPage />} />
+            {/* REQ-123–126 */}
+            <Route path="/schedule-history" element={<ScheduleHistoryPage />} />
           </Route>
 
           {/* Person 6 — Course offerings (REQ-23) */}
