@@ -42,6 +42,9 @@ import AdvisingMemberRoute from '../features/advisorStudents/components/Advising
 import TranscriptPage from '../features/transcript/pages/TranscriptPage';
 import StudentTranscriptPage from '../features/transcript/pages/StudentTranscriptPage';
 import SchedulingPreferencesPage from '../features/preferences/pages/SchedulingPreferencesPage.jsx';
+import OfferingDuplicationPage from '../features/offeringDuplication/pages/OfferingDuplicationPage.jsx';
+import WorkflowDashboardPage from '../features/workflowDashboard/pages/WorkflowDashboardPage.jsx';
+import ScheduleHistoryPage from '../features/scheduleHistory/pages/ScheduleHistoryPage.jsx';
 
 const DesignSystemPage = lazy(() => import('../features/system/pages/DesignSystemPage'));
 
@@ -151,12 +154,14 @@ export default function AppRoutes() {
           <Route element={<ProtectedRoute roles={[ROLES.COORDINATOR, ROLES.ADMIN]} />}>
             <Route path="/students" element={<StudentsPage />} />
             <Route path="/students/:id" element={<StudentDetailsPage />} />
+          <Route path="/schedule-history" element={<ScheduleHistoryPage />} />
           </Route>
 
           {/* Person 6 — Course offerings (REQ-23) */}
           <Route element={<ProtectedRoute roles={[ROLES.ADMIN]} />}>
             <Route path="/course-offerings" element={<OfferingsPage />} />
             <Route path="/course-offerings/:id" element={<OfferingDetailsPage />} />
+            <Route path="/course-offering-duplication" element={<OfferingDuplicationPage />} />
           </Route>
           {/* Person 5 — REQ-16 */}
           <Route element={<ProtectedRoute roles={[ROLES.ADMIN]} />}>
@@ -167,6 +172,7 @@ export default function AppRoutes() {
           <Route element={<ProtectedRoute roles={[ROLES.COORDINATOR]} />}>
             <Route path="/advisors" element={<AdvisorsPage />} />
             <Route path="/schedule-templates" element={<ScheduleTemplatesPage />} />
+            <Route path="/pending-work" element={<WorkflowDashboardPage />} />
           </Route>
           {/* Person 4 — REQ-13 */}
           <Route element={<ProtectedRoute roles={[ROLES.ADVISOR]} />}>

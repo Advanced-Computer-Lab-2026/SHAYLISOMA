@@ -8,7 +8,7 @@ import ErrorState from '../../../components/common/ErrorState';
 import LoadingState from '../../../components/common/LoadingState';
 import StatusChip from '../../../components/common/StatusChip';
 import PageLayout from '../../../components/layout/PageLayout';
-import { SCHEDULE_SOURCES } from '../../../constants/enums';
+import { SCHEDULE_SOURCES, STUDENT_TYPES } from '../../../constants/enums';
 import { labelFor } from '../../../constants/labels';
 import { useFetch } from '../../../hooks/useFetch';
 import { formatDateTime } from '../../../utils/format';
@@ -18,6 +18,7 @@ import AccountStatusAction from '../../users/components/AccountStatusAction';
 import AssignAdvisorAction from '../../advisors/components/AssignAdvisorAction';
 import AssignScheduleAction from '../../schedules/components/AssignScheduleAction';
 import { schedulesApi } from '../../schedules/api';
+import ScheduleActivityHistory from '../../scheduleHistory/components/ScheduleActivityHistory';
 
 // REQ-30: the student's schedule for the current term, e.g. "CS 5 · Group 2"
 function scheduleGroupLabel({ data, loading, error }) {
@@ -131,6 +132,7 @@ export default function StudentDetailsPage() {
               { label: 'Last workflow update', value: formatDateTime(profile?.workflowUpdatedAt) },
             ]}
           />
+          {profile?.studentType === STUDENT_TYPES.ADVISING && <ScheduleActivityHistory studentId={id} />}
           {profile?.advisorHistory?.length > 0 && (
             // REQ-14: reassignment keeps the history; newest assignment first
             <DetailsCard
