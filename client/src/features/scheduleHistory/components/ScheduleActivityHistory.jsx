@@ -12,7 +12,6 @@ import ErrorState from '../../../components/common/ErrorState';
 import FilterBar from '../../../components/common/FilterBar';
 import HistoryRail from '../../../components/common/HistoryRail';
 import LoadingState from '../../../components/common/LoadingState';
-import { useDebounce } from '../../../hooks/useDebounce';
 import { useFetch } from '../../../hooks/useFetch';
 import { useToast } from '../../../hooks/useToast';
 import { formatDateTime } from '../../../utils/format';
@@ -97,8 +96,10 @@ function downloadCsv(rows) {
   const anchor = document.createElement('a');
   anchor.href = url;
   anchor.download = 'schedule-activity-history.csv';
+  document.body.appendChild(anchor);
   anchor.click();
-  URL.revokeObjectURL(url);
+  anchor.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 // REQ-123–126: shared by the global history page and selected advising student details.
@@ -107,7 +108,7 @@ export default function ScheduleActivityHistory({ studentId }) {
   const [filters, setFilters] = useState({ search: '', action: '', fromDate: '', toDate: '' });
   const [page, setPage] = useState(1);
   const [isExporting, setIsExporting] = useState(false);
-  const search = useDebounce(filters.search);
+  const search = filters.search;
   const query = {
     ...(studentId && { studentId }),
     ...(isGlobal && { search, action: filters.action, fromDate: filters.fromDate, toDate: filters.toDate }),
@@ -195,6 +196,7 @@ export default function ScheduleActivityHistory({ studentId }) {
       <FilterBar
         values={filters}
         onChange={updateFilters}
+        actionFilterNames={['fromDate', 'toDate']}
         searchPlaceholder="Search student ID, staff name or GUC email"
         filters={[{ name: 'action', label: 'Action', options: ACTIONS }]}
         resultCount={meta?.total}

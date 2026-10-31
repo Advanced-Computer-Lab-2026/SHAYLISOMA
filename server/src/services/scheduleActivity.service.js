@@ -1,4 +1,8 @@
+import dayjs from 'dayjs';
+import timezone from 'dayjs/plugin/timezone.js';
+import utc from 'dayjs/plugin/utc.js';
 import { ROLES, STUDENT_TYPES } from '../constants/enums.js';
+import { TIMEZONE } from '../constants/rules.js';
 import { SCHEDULE_ACTIVITY_ACTIONS } from '../constants/scheduleActivity.js';
 import { ScheduleActivity } from '../models/ScheduleActivity.js';
 import { User } from '../models/User.js';
@@ -6,6 +10,8 @@ import { AppError } from '../utils/AppError.js';
 import { paginate, searchFilter } from '../utils/query.js';
 
 const STAFF_ROLES = [ROLES.ADVISOR, ROLES.COORDINATOR, ROLES.ADMIN];
+dayjs.extend(utc);
+dayjs.extend(timezone);
 const ACTIVITY_FIELDS = [
   'studentId',
   'action',
@@ -16,6 +22,10 @@ const ACTIVITY_FIELDS = [
   'occurredAt',
   'reason',
 ].join(' ');
+
+function startOfCairoDay(date) {
+  return dayjs.tz(`${date} 00:00`, TIMEZONE).toDate();
+}
 
 // REQ-123: call inside the process/reopen transaction when one is available.
 export async function recordScheduleActivity({
@@ -86,11 +96,14 @@ export async function listScheduleActivities(query) {
   if (query.action) filter.action = query.action;
   if (query.fromDate || query.toDate) {
     filter.occurredAt = {};
-    if (query.fromDate) filter.occurredAt.$gte = new Date(`${query.fromDate}T00:00:00.000Z`);
+    // REQ-124 dates are inclusive calendar days in the app's configured timezone.
+    if (query.fromDate) filter.occurredAt.$gte = startOfCairoDay(query.fromDate);
     if (query.toDate) {
-      const endExclusive = new Date(`${query.toDate}T00:00:00.000Z`);
-      endExclusive.setUTCDate(endExclusive.getUTCDate() + 1);
-      filter.occurredAt.$lt = endExclusive;
+      const nextDate = dayjs
+        .utc(`${query.toDate}T00:00:00.000Z`)
+        .add(1, 'day')
+        .format('YYYY-MM-DD');
+      filter.occurredAt.$lt = startOfCairoDay(nextDate);
     }
   }
 

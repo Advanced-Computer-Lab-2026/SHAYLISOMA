@@ -32,17 +32,20 @@ test('REQ-124/125 filters persisted history by action, date range and staff/stud
   const parsed = scheduleActivityQuery.parse({
     studentId: '64-12345',
     action: 'reopened',
-    fromDate: '2026-10-01',
-    toDate: '2026-10-31',
+    fromDate: '2026-02-01',
+    toDate: '2026-02-28',
     search: 'coordinator@guc.edu.eg',
   });
   const result = await listScheduleActivities(parsed);
 
   assert.equal(historyFilter.student, 'student-doc');
   assert.equal(historyFilter.action, 'reopened');
-  assert.equal(historyFilter.occurredAt.$gte.toISOString(), '2026-10-01T00:00:00.000Z');
-  assert.equal(historyFilter.occurredAt.$lt.toISOString(), '2026-11-01T00:00:00.000Z');
-  assert.equal(historyFilter.$or.some((entry) => Object.hasOwn(entry, 'staffEmail')), true);
+  assert.equal(historyFilter.occurredAt.$gte.toISOString(), '2026-01-31T22:00:00.000Z');
+  assert.equal(historyFilter.occurredAt.$lt.toISOString(), '2026-02-28T22:00:00.000Z');
+  assert.deepEqual(
+    historyFilter.$or.map((entry) => Object.keys(entry)[0]).sort(),
+    ['staffEmail', 'staffFullName', 'studentId'],
+  );
   assert.deepEqual(result.data, []);
 });
 
