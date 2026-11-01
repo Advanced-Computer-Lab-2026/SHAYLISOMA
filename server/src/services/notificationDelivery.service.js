@@ -15,9 +15,14 @@ async function resolvePayload(delivery, recipient, now) {
   if (!student) return null;
   const audience = notificationEvents[delivery.eventType]?.audience;
   if (!audience) return null;
+  // Queued work can outlive role or student-type changes; recheck the same audience as publishing.
+  const isStaffAudience = ['ADVISOR', 'COORDINATOR'].includes(audience);
+  if (isStaffAudience && student.studentProfile.studentType !== 'ADVISING') return null;
+  if (!isStaffAudience && recipient.role !== 'STUDENT') return null;
   if (['NORMAL', 'ADVISING'].includes(audience) && student.studentProfile.studentType !== audience)
     return null;
   if (audience === 'COORDINATOR' && recipient.role !== 'COORDINATOR') return null;
+  if (audience === 'ADVISOR' && !expectedAdvisorId) return null;
   if (
     expectedAdvisorId &&
     (recipient.role !== 'ADVISOR' ||
@@ -30,28 +35,29 @@ async function resolvePayload(delivery, recipient, now) {
 }
 
 // REQ-117–121: the DB lease covers multiple server processes; in-app writes are transactional.
-export async function drainNotificationDeliveries({
-  now = new Date(),
-  send = sendEmail,
-  limit = 100,
-} = {}) {
+export async function drainNotificationDeliveries({ now, send = sendEmail, limit = 100 } = {}) {
   let handled = 0;
   for (; handled < limit; handled++) {
+    // A batch may take minutes; each claim needs a fresh lease, eligibility check and retry clock.
+    const deliveryNow = now ?? new Date();
     const leaseId = randomUUID();
     const delivery = await NotificationDelivery.findOneAndUpdate(
       {
         state: 'PENDING',
-        nextAttemptAt: { $lte: now },
-        $or: [{ leaseUntil: { $exists: false } }, { leaseUntil: { $lte: now } }],
+        nextAttemptAt: { $lte: deliveryNow },
+        $or: [{ leaseUntil: { $exists: false } }, { leaseUntil: { $lte: deliveryNow } }],
       },
-      { $set: { leaseId, leaseUntil: new Date(now.getTime() + 120_000) }, $inc: { attempts: 1 } },
+      {
+        $set: { leaseId, leaseUntil: new Date(deliveryNow.getTime() + 120_000) },
+        $inc: { attempts: 1 },
+      },
       { returnDocument: 'after', sort: { nextAttemptAt: 1, _id: 1 } },
     );
     if (!delivery) break;
     const guard = { _id: delivery._id, state: 'PENDING', leaseId };
     try {
       const recipient = await User.findById(delivery.recipient);
-      const payload = await resolvePayload(delivery, recipient, now);
+      const payload = await resolvePayload(delivery, recipient, deliveryNow);
       if (!payload) {
         await NotificationDelivery.updateOne(guard, {
           $set: { state: 'CANCELLED' },
@@ -64,7 +70,7 @@ export async function drainNotificationDeliveries({
         if (!result.delivered)
           throw Object.assign(new Error('Email transport unavailable'), { code: 'SMTP_DISABLED' });
         await NotificationDelivery.updateOne(guard, {
-          $set: { state: 'DELIVERED', deliveredAt: now },
+          $set: { state: 'DELIVERED', deliveredAt: now ?? new Date() },
           $unset: { leaseId: 1, leaseUntil: 1, lastErrorCode: 1 },
         });
       } else {
@@ -72,7 +78,7 @@ export async function drainNotificationDeliveries({
           const claimed = await NotificationDelivery.updateOne(
             guard,
             {
-              $set: { state: 'DELIVERED', deliveredAt: now },
+              $set: { state: 'DELIVERED', deliveredAt: now ?? new Date() },
               $unset: { leaseId: 1, leaseUntil: 1, lastErrorCode: 1 },
             },
             { session },
@@ -106,7 +112,10 @@ export async function drainNotificationDeliveries({
       const code = safeCodes.includes(error?.code) ? error.code : 'DELIVERY_FAILED';
       const retryMs = Math.min(3_600_000, 60_000 * 2 ** Math.min(delivery.attempts - 1, 6));
       await NotificationDelivery.updateOne(guard, {
-        $set: { lastErrorCode: code, nextAttemptAt: new Date(now.getTime() + retryMs) },
+        $set: {
+          lastErrorCode: code,
+          nextAttemptAt: new Date((now ?? new Date()).getTime() + retryMs),
+        },
         $unset: { leaseId: 1, leaseUntil: 1 },
       });
     }

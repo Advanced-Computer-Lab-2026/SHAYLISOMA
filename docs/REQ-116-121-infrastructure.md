@@ -1,7 +1,7 @@
-# Calendar and alert storage prerequisite (REQ-116–121)
+# Calendar and alert storage (REQ-116–121)
 
-This small prerequisite PR proposes two new models under AGENTS.md §5.4. The feature PR
-depends on it. The relevant model owners should review these additions before merging.
+Storage and feature changes are consolidated into one PR at the user's explicit request.
+The relevant model owners should review these additions before merging (AGENTS.md §5.4).
 
 ⚠️ NEW FIELD — needs team agreement: `CalendarConnection` stores a student's encrypted OAuth
 token bundle, Google-created calendar ID, expiring single-use authorization state, session

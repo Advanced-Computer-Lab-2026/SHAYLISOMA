@@ -14,6 +14,12 @@ const scope = 'https://www.googleapis.com/auth/calendar.app.created';
 const leaseAvailable = (now) => ({
   $or: [{ leaseUntil: { $exists: false } }, { leaseUntil: { $lte: now } }],
 });
+const activeLease = (connection) => ({
+  _id: connection._id,
+  leaseId: connection.leaseId,
+  leaseUntil: { $gt: new Date() },
+});
+const changedConnection = () => new AppError(409, 'This connection changed. Reload My schedule');
 export const calendarConfigured = () =>
   Boolean(
     env.GOOGLE_CLIENT_ID &&
@@ -25,11 +31,12 @@ export const calendarConfigured = () =>
 function oauthClient() {
   if (!calendarConfigured())
     throw new AppError(409, 'Google Calendar is not configured. Contact the Administrator');
-  return new google.auth.OAuth2(
-    env.GOOGLE_CLIENT_ID,
-    env.GOOGLE_CLIENT_SECRET,
-    env.GOOGLE_REDIRECT_URI,
-  );
+  return new google.auth.OAuth2({
+    clientId: env.GOOGLE_CLIENT_ID,
+    clientSecret: env.GOOGLE_CLIENT_SECRET,
+    redirectUri: env.GOOGLE_REDIRECT_URI,
+    transporterOptions: { timeout: 15_000 },
+  });
 }
 
 export async function calendarStatus(studentId) {
@@ -38,6 +45,7 @@ export async function calendarStatus(studentId) {
     configured: calendarConfigured(),
     connected: Boolean(connection?.connectedAt),
     lastSyncedAt: connection?.lastSyncedAt ?? null,
+    syncedSchedule: connection?.syncedSchedule ? String(connection.syncedSchedule) : null,
     syncedVersion: connection?.syncedVersion ?? null,
   };
 }
@@ -154,15 +162,23 @@ async function authorizedClient(connection) {
     refresh_token: credentials.refresh_token ?? tokens.refresh_token,
   };
   oauth.setCredentials(updatedTokens);
-  await CalendarConnection.updateOne(
-    { _id: connection._id, leaseId: connection.leaseId },
-    { $set: { encryptedTokens: encryptTokens(updatedTokens, env.CALENDAR_ENCRYPTION_KEY) } },
-  );
+  const saved = await CalendarConnection.updateOne(activeLease(connection), {
+    $set: { encryptedTokens: encryptTokens(updatedTokens, env.CALENDAR_ENCRYPTION_KEY) },
+  });
+  if (!saved.matchedCount) throw changedConnection();
   return oauth;
 }
 
 function calendarFailure(error) {
   if (error instanceof AppError) return error;
+  const reasons = error.response?.data?.error?.errors ?? [];
+  if (
+    reasons.some(({ reason }) =>
+      ['rateLimitExceeded', 'userRateLimitExceeded', 'quotaExceeded'].includes(reason),
+    )
+  ) {
+    return new AppError(502, 'Google Calendar is temporarily limiting requests. Try again later');
+  }
   if (
     [400, 401, 403].includes(Number(error.code)) ||
     error.response?.data?.error === 'invalid_grant'
@@ -188,31 +204,36 @@ export async function syncCalendar(
     throw new AppError(409, 'Your schedule must be processed before synchronization');
   const connection = await claimConnection(user._id);
   const guard = { _id: connection._id, leaseId: connection.leaseId };
+  const save = async (update) => {
+    const result = await CalendarConnection.updateOne(activeLease(connection), update);
+    if (!result.matchedCount) throw changedConnection();
+  };
+  const renew = async () => {
+    await save({ $set: { leaseUntil: new Date(Date.now() + 120_000) } });
+  };
   try {
     const auth = await authorize(connection);
+    // Authorization can wait on Google long enough for another worker to take over.
+    await renew();
     const calendar = createCalendar(auth);
-    const renew = async () => {
-      const result = await CalendarConnection.updateOne(guard, {
-        $set: { leaseUntil: new Date(Date.now() + 120_000) },
-      });
-      if (!result.matchedCount)
-        throw new AppError(409, 'This connection changed. Reload My schedule');
-    };
     if (connection.calendarId) {
       try {
         await calendar.calendars.get({ calendarId: connection.calendarId });
       } catch (error) {
-        if (![403, 404, 410].includes(Number(error.code))) throw error;
+        // 403 also represents rate limits: never replace a calendar merely for denied access.
+        if (![404, 410].includes(Number(error.code))) throw error;
+        await renew();
+        await save({ $unset: { calendarId: 1 } });
         connection.calendarId = undefined;
-        await CalendarConnection.updateOne(guard, { $unset: { calendarId: 1 } });
       }
     }
     if (!connection.calendarId) {
+      await renew();
       const { data } = await calendar.calendars.insert({
         requestBody: { summary: 'Advisa', timeZone: 'Africa/Cairo' },
       });
+      await save({ $set: { calendarId: data.id } });
       connection.calendarId = data.id;
-      await CalendarConnection.updateOne(guard, { $set: { calendarId: data.id } });
     }
     await renew();
     const events = scheduleCalendarEvents(schedule, term);
@@ -237,7 +258,7 @@ export async function syncCalendar(
         'Your schedule changed while synchronizing. Sync the latest processed schedule again',
       );
     }
-    await CalendarConnection.updateOne(guard, {
+    await save({
       $set: {
         lastSyncedAt: new Date(),
         syncedSchedule: schedule._id,
@@ -264,21 +285,19 @@ export async function disconnectCalendar(studentId) {
       // Local disconnect must still work if Google is down or the encryption key was rotated.
       revoked = Number(error.code) === 400;
     }
-    await CalendarConnection.updateOne(
-      { _id: connection._id, leaseId: connection.leaseId },
-      {
-        $unset: {
-          encryptedTokens: 1,
-          connectedAt: 1,
-          stateHash: 1,
-          browserHash: 1,
-          stateExpiresAt: 1,
-          lastSyncedAt: 1,
-          syncedSchedule: 1,
-          syncedVersion: 1,
-        },
+    const disconnected = await CalendarConnection.updateOne(activeLease(connection), {
+      $unset: {
+        encryptedTokens: 1,
+        connectedAt: 1,
+        stateHash: 1,
+        browserHash: 1,
+        stateExpiresAt: 1,
+        lastSyncedAt: 1,
+        syncedSchedule: 1,
+        syncedVersion: 1,
       },
-    );
+    });
+    if (!disconnected.matchedCount) throw changedConnection();
     return { revoked };
   } finally {
     await CalendarConnection.updateOne(

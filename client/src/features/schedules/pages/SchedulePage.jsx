@@ -53,6 +53,7 @@ export default function SchedulePage() {
           <CalendarConnectionCard
             processed={Boolean(schedule?.processedAt)}
             version={schedule?.version}
+            scheduleId={schedule?._id}
           />
         </Box>
       )}

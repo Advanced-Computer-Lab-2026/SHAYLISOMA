@@ -92,7 +92,12 @@ export async function reconcileCalendarEvents(
   for (const event of existing) {
     if (!expectedIds.has(event.id)) {
       await renew();
-      await calendar.events.delete({ calendarId, eventId: event.id });
+      try {
+        await calendar.events.delete({ calendarId, eventId: event.id });
+      } catch (error) {
+        // Google returns 410 when an obsolete series was already removed by another client.
+        if (Number(error.code) !== 410) throw error;
+      }
     }
   }
   return events.length;

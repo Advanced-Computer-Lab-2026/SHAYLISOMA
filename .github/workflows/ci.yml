@@ -15,7 +15,7 @@ concurrency:
 jobs:
   checks:
     name: Lint, build, server loads
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
@@ -34,25 +34,40 @@ jobs:
       - name: Build the client (npm run build)
         run: npm run build
 
-      # Transactions need a replica set. This database is disposable and uses no Atlas secrets.
+      # Transactions need a replica set. Use a portable binary, with no Docker or Atlas secrets.
       - name: Start MongoDB for integration tests
         run: |
-          docker run --detach --name schedule-test-mongo --publish 127.0.0.1:27017:27017 mongo:8.0 --replSet schedule-tests --bind_ip_all
-          for attempt in $(seq 1 30); do
-            if docker exec schedule-test-mongo mongosh --quiet --eval 'db.adminCommand({ ping: 1 })' > /dev/null 2>&1; then
-              break
-            fi
-            sleep 1
-          done
-          docker exec schedule-test-mongo mongosh --quiet --eval 'rs.initiate({ _id: "schedule-tests", members: [{ _id: 0, host: "127.0.0.1:27017" }] })'
-          for attempt in $(seq 1 30); do
-            if docker exec schedule-test-mongo mongosh --quiet --eval 'if (!db.hello().isWritablePrimary) quit(1)' > /dev/null 2>&1; then
-              exit 0
-            fi
-            sleep 1
-          done
-          echo 'MongoDB replica set did not become writable' >&2
-          exit 1
+          mongo_dir="$RUNNER_TEMP/schedule-test-mongo"
+          mkdir -p "$mongo_dir/data"
+          archive=mongodb-linux-x86_64-ubuntu2404-8.0.15.tgz
+          curl --fail --silent --show-error --location "https://fastdl.mongodb.org/linux/$archive" --output "$mongo_dir/$archive"
+          curl --fail --silent --show-error --location "https://fastdl.mongodb.org/linux/$archive.sha256" --output "$mongo_dir/$archive.sha256"
+          cd "$mongo_dir"
+          sha256sum --check "$archive.sha256"
+          tar --extract --gzip --file "$archive" --strip-components=2 --wildcards '*/bin/mongod'
+          ./mongod --dbpath "$mongo_dir/data" --port 27017 --bind_ip 127.0.0.1 --replSet schedule-tests --fork --logpath "$mongo_dir/mongod.log" --pidfilepath "$mongo_dir/mongod.pid"
+          cd "$GITHUB_WORKSPACE"
+          node --input-type=module <<'NODE'
+          import mongoose from 'mongoose';
+          import { setTimeout } from 'node:timers/promises';
+          await mongoose.connect('mongodb://127.0.0.1:27017/?directConnection=true', { serverSelectionTimeoutMS: 30000 });
+          try {
+            await mongoose.connection.db.admin().command({
+              replSetInitiate: { _id: 'schedule-tests', members: [{ _id: 0, host: '127.0.0.1:27017' }] },
+            });
+            let ready = false;
+            for (let attempt = 0; attempt < 30; attempt++) {
+              if ((await mongoose.connection.db.admin().command({ hello: 1 })).isWritablePrimary) {
+                ready = true;
+                break;
+              }
+              await setTimeout(1000);
+            }
+            if (!ready) throw new Error('MongoDB replica set did not become writable');
+          } finally {
+            await mongoose.disconnect();
+          }
+          NODE
 
       - name: Server, calendar and live module integration tests
         env:
@@ -77,3 +92,11 @@ jobs:
             await import('./src/seed/seeders.js');
             console.log('server code loads');
           "
+
+      - name: Stop test MongoDB
+        if: always()
+        run: |
+          pid_file="$RUNNER_TEMP/schedule-test-mongo/mongod.pid"
+          if [ -f "$pid_file" ]; then
+            kill "$(cat "$pid_file")"
+          fi

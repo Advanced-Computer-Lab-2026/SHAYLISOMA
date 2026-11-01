@@ -25,13 +25,16 @@ const results = {
 };
 
 // REQ-116
-export default function CalendarConnectionCard({ processed, version }) {
+export default function CalendarConnectionCard({ processed, version, scheduleId }) {
   const { data, loading, error, reload } = useFetch(calendarApi.status, []);
   const [busy, setBusy] = useState('');
   const [confirmDisconnect, setConfirmDisconnect] = useState(false);
   const [search, setSearch] = useSearchParams();
   const toast = useToast();
   const result = results[search.get('calendar')];
+  const hasScheduleChanged =
+    data?.lastSyncedAt &&
+    (String(data.syncedSchedule) !== String(scheduleId) || data.syncedVersion !== version);
   async function run(action) {
     setBusy(action);
     try {
@@ -82,7 +85,7 @@ export default function CalendarConnectionCard({ processed, version }) {
               {data?.lastSyncedAt && (
                 <Typography variant="body2" sx={{ color: 'text.secondary' }}>
                   Last synchronized: {formatDateTime(data.lastSyncedAt)}
-                  {data.syncedVersion !== version ? ' · Schedule changed; sync again.' : ''}
+                  {hasScheduleChanged ? ' · Schedule changed; sync again.' : ''}
                 </Typography>
               )}
               {!processed && (

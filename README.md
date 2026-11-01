@@ -15,7 +15,8 @@ deadline reminders. Google credentials and SMTP must be configured for real prov
 See the [setup, APIs, seeded scenarios and integration guide](docs/REQ-116-121-calendar-alerts.md)
 and [Postman checks](docs/postman/REQ-116-121.postman_collection.json). Notification hooks for
 unfinished Sprint 2 workflows are implemented and tested; their end-to-end integration remains
-with those workflow owners. Shared models and `googleapis` are in a separate prerequisite branch.
+with those workflow owners. Storage, `googleapis`, and feature changes are delivered together.
+See the [testing report and reproduction steps](docs/testing/REQ-116-121.md).
 
 ## Registered courses (REQ-32)
 

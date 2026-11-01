@@ -1,0 +1,28 @@
+{
+  "automatedRunDate": "2026-11-01",
+  "database": "portable MongoDB 8.0.15, isolated replica set, loopback only",
+  "providers": "Google OAuth/Calendar and SMTP mocked in-process",
+  "suite": { "passed": 407, "failed": 0, "skipped": 0 },
+  "postman": {
+    "cliVersion": "1.83.1",
+    "requests": 62,
+    "assertions": 141,
+    "failed": 0,
+    "postRunPersistenceAssertions": 13,
+    "providerCalls": {
+      "exchanges": 1,
+      "refreshes": 2,
+      "revocations": 1,
+      "creates": 5,
+      "updates": 5
+    },
+    "retainedCalendarEvents": 5,
+    "mockedEmails": 1
+  },
+  "lint": "passed",
+  "build": "passed; existing large-bundle warning",
+  "formatChangedCode": "passed",
+  "serverAndSeedImports": "passed",
+  "manualUiWidths": [1280, 1024, 390],
+  "externalChecksPending": ["live Google consent and API", "SMTP inbox receipt"]
+}

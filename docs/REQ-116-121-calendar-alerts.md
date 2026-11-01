@@ -51,13 +51,13 @@ no target student IDs, and return `{ data, message? }`.
 
 | Method | Path | Behavior |
 | --- | --- | --- |
-| GET | `/google` | Configuration, connection status, last sync time/version; no tokens |
+| GET | `/google` | Configuration, connection status, last sync time and schedule identity/version; no tokens |
 | POST | `/google/connect` | Empty body; authorization URL and temporary httpOnly cookie |
 | GET | `/google/callback` | Browser-bound state verification; redirects to My schedule with a static outcome |
 | POST | `/google/sync` | Empty body; sync current processed schedule; return event count/version |
 | DELETE | `/google` | Empty body; disconnect, retaining existing events |
 
-Complete OAuth in the UI: Postman's cookie jar is separate from the browser. The
+For a live Google account, complete OAuth in the UI: Postman's cookie jar is separate from the browser. The
 [Postman collection](postman/REQ-116-121.postman_collection.json) includes these APIs and
 existing assignment/inbox routes. There is no public arbitrary-alert or send-warning endpoint.
 
@@ -135,9 +135,7 @@ node server/src/integration-tests/run-team-tests.js --live
 DB tests use uniquely named temporary databases and mocked Google/SMTP transports. They never
 authorize a real Google account or send email. Record manual external checks separately.
 
-Implementation verification: the full live suite passed **376 tests, zero skipped**; lint,
-formatting checks for new code, and the client build passed. Desktop UI was inspected with
-an isolated test student. [Setup-required screenshot](screenshots/req-116-121/calendar-setup-required.png).
-[Cancellation feedback](screenshots/req-116-121/calendar-cancelled.png) was inspected and dismissed
-successfully. The screenshots use disposable fixture accounts, not real student records.
-Real Google consent and SMTP delivery remain unverified because credentials are not configured.
+The [testing report](testing/REQ-116-121.md) records the combined regression suite, real
+Postman CLI execution, concurrency and failure tests, and desktop/mobile UI checks.
+Screenshots use disposable fixture accounts. Google and SMTP transports were mocked;
+real Google consent and SMTP delivery remain unverified because credentials are not configured.
