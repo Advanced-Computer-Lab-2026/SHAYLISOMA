@@ -1,0 +1,20 @@
+import * as slotChangeRequestService from '../services/slotChangeRequest.service.js';
+
+export async function options(req, res) {
+  res.json({ data: await slotChangeRequestService.getSubmissionOptions(req.user) });
+}
+
+export async function create(req, res) {
+  const data = await slotChangeRequestService.createSlotChangeRequest(req.user, req.body);
+  res.status(201).json({ data, message: 'Slot-change request submitted' });
+}
+
+export async function list(req, res) {
+  res.json(await slotChangeRequestService.listSlotChangeRequests(req.user, req.valid.query));
+}
+
+export async function details(req, res) {
+  res.json({
+    data: await slotChangeRequestService.getSlotChangeRequest(req.user, req.valid.params.id),
+  });
+}

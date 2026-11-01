@@ -42,6 +42,8 @@ import AdvisingMemberRoute from '../features/advisorStudents/components/Advising
 import TranscriptPage from '../features/transcript/pages/TranscriptPage';
 import StudentTranscriptPage from '../features/transcript/pages/StudentTranscriptPage';
 import SchedulingPreferencesPage from '../features/preferences/pages/SchedulingPreferencesPage.jsx';
+import SlotChangeRequestsPage from '../features/slotChangeRequests/pages/SlotChangeRequestsPage';
+import SlotChangeRequestDetailsPage from '../features/slotChangeRequests/pages/SlotChangeRequestDetailsPage';
 
 const DesignSystemPage = lazy(() => import('../features/system/pages/DesignSystemPage'));
 
@@ -78,6 +80,15 @@ export default function AppRoutes() {
           }
         >
           <Route index element={<HomePage />} />
+          {/* P3 — REQ-40, REQ-41 */}
+          <Route
+            element={
+              <ProtectedRoute roles={[ROLES.STUDENT]} studentTypes={[STUDENT_TYPES.ADVISING]} />
+            }
+          >
+            <Route path="/slot-change-requests" element={<SlotChangeRequestsPage />} />
+            <Route path="/slot-change-requests/:id" element={<SlotChangeRequestDetailsPage />} />
+          </Route>
           {/* REQ-34 */}
           <Route
             element={

@@ -69,6 +69,12 @@ export const NAVIGATION = {
       studentTypes: [STUDENT_TYPES.NORMAL, STUDENT_TYPES.ADVISING],
     }, // REQ-32
     { label: 'My schedule', path: '/my-schedule', icon: CalendarViewWeekRounded }, // Person 7 — REQ-31
+    {
+      label: 'Slot-change requests',
+      path: '/slot-change-requests',
+      icon: CalendarViewWeekRounded,
+      studentTypes: [STUDENT_TYPES.ADVISING],
+    }, // P3 — REQ-40, REQ-41
      { label: 'Transcript', path: '/transcript', icon: HistoryEduRounded, studentTypes: [STUDENT_TYPES.ADVISING] }, // Person 10
      { label: 'Scheduling Preferences', path: '/preferences', icon: CalendarViewWeekRounded, studentTypes: [STUDENT_TYPES.ADVISING] }, // Person 10 — REQ-57
     {
