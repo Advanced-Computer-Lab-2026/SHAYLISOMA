@@ -1,9 +1,14 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import test, { beforeEach } from 'node:test';
+import { NotificationDelivery } from '../models/NotificationDelivery.js';
 import { User } from '../models/User.js';
 import { setAccountActive } from './user.service.js';
 import { assignAdvisor } from './advisorAssignment.service.js';
 import { removeAdvisor } from './advisor.service.js';
+
+beforeEach((t) => {
+  t.mock.method(NotificationDelivery, 'updateOne', async () => ({ upsertedCount: 1 }));
+});
 
 const advisorId = '000000000000000000000001';
 const studentId = '000000000000000000000002';

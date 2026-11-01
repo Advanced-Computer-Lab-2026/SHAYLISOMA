@@ -251,6 +251,7 @@ const demoStudents = (advisors) => [
       major: MAJORS.DMET,
       currentSemester: 4,
       academicStanding: ACADEMIC_STANDING.PROBATION,
+      consecutiveProbationSemesters: 2, // REQ-118: warning-email evaluation scenario.
       advisingReason: ADVISING_REASONS.MORE_THAN_TWO_FAILED,
       assignedAdvisor: advisors[0]._id,
       workflowStatus: ADVISING_WORKFLOW_STATUSES.PENDING_APPROVAL,

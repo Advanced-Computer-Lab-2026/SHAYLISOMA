@@ -49,11 +49,12 @@ export async function startTestEnvironment(t, { empty = false } = {}) {
   await mongoose.connection.syncIndexes();
   server = createApp().listen(0, '127.0.0.1');
   await once(server, 'listening');
+  const baseUrl = `http://127.0.0.1:${server.address().port}`;
   const cookies = new Map();
   async function request(path, actor, method = 'GET', body) {
     const actorId = actor && String(actor._id);
     if (actor && !cookies.has(actorId)) cookies.set(actorId, `token=${signToken(actor)}`);
-    const response = await fetch(`http://127.0.0.1:${server.address().port}/api${path}`, {
+    const response = await fetch(`${baseUrl}/api${path}`, {
       method,
       headers: {
         ...(actor && { cookie: cookies.get(actorId) }),
@@ -64,7 +65,7 @@ export async function startTestEnvironment(t, { empty = false } = {}) {
     });
     return { status: response.status, ...(await response.json()) };
   }
-  const environment = { request, resetDatabase, dbName };
+  const environment = { request, resetDatabase, dbName, baseUrl };
   if (empty) return environment;
 
   const { User, AcademicTerm, CourseOffering, StudentSchedule, Slot } = models;

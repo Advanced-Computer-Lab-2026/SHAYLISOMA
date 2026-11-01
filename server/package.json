@@ -17,6 +17,7 @@
     "csv-parse": "^7.0.3",
     "dayjs": "^1.11.23",
     "express": "^5.2.1",
+    "googleapis": "^186.0.0",
     "jsonwebtoken": "^9.0.3",
     "jspdf": "^4.2.1",
     "jspdf-autotable": "^5.0.8",

@@ -1,0 +1,2060 @@
+{
+  "info": {
+    "name": "Advisa REQ-116–121 Calendar and alerts",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Run with server/src/integration-tests/run-calendar-alerts-postman.js for a disposable database, real role logins, and in-process Google/SMTP mocks. This collection never publishes missing teammate workflows. Fixture-generated inbox alerts verify their internal hooks only. Real Google consent and SMTP delivery require a separate credentialed acceptance check. Each request disables the shared cookie jar so bearer-tab isolation and explicit OAuth browser cookies are testable."
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5000/api"
+    }
+  ],
+  "item": [
+    {
+      "name": "Visitor cannot inspect calendar",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/calendar-connections/google",
+        "header": []
+      },
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 401', () => pm.response.to.have.status(401));",
+              "pm.test('Standard actionable error envelope', () => pm.expect(pm.response.json().message).to.be.a('string').and.not.empty);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Visitor cannot inspect inbox",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/notifications",
+        "header": []
+      },
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 401', () => pm.response.to.have.status(401));",
+              "pm.test('Standard actionable error envelope', () => pm.expect(pm.response.json().message).to.be.a('string').and.not.empty);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Login normal with real auth API",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/auth/login",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\":\"{{normalEmail}}\",\"password\":\"{{password}}\"}"
+        }
+      },
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Tab session and role are returned', () => { const d=pm.response.json().data; pm.expect(d.tabToken).to.be.a('string').and.not.empty; pm.environment.set('normalToken',d.tabToken); });",
+              "pm.test('No password or OAuth credentials exposed', () => pm.expect(pm.response.text()).not.to.match(/passwordHash|resetOtpHash|encryptedTokens|refresh_token|access_token|stateHash|browserHash/));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Login secondNormal with real auth API",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/auth/login",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\":\"{{secondNormalEmail}}\",\"password\":\"{{password}}\"}"
+        }
+      },
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Tab session and role are returned', () => { const d=pm.response.json().data; pm.expect(d.tabToken).to.be.a('string').and.not.empty; pm.environment.set('secondNormalToken',d.tabToken); });",
+              "pm.test('No password or OAuth credentials exposed', () => pm.expect(pm.response.text()).not.to.match(/passwordHash|resetOtpHash|encryptedTokens|refresh_token|access_token|stateHash|browserHash/));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Login advising with real auth API",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/auth/login",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\":\"{{advisingEmail}}\",\"password\":\"{{password}}\"}"
+        }
+      },
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Tab session and role are returned', () => { const d=pm.response.json().data; pm.expect(d.tabToken).to.be.a('string').and.not.empty; pm.environment.set('advisingToken',d.tabToken); });",
+              "pm.test('No password or OAuth credentials exposed', () => pm.expect(pm.response.text()).not.to.match(/passwordHash|resetOtpHash|encryptedTokens|refresh_token|access_token|stateHash|browserHash/));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Login advisor with real auth API",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/auth/login",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\":\"{{advisorEmail}}\",\"password\":\"{{password}}\"}"
+        }
+      },
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Tab session and role are returned', () => { const d=pm.response.json().data; pm.expect(d.tabToken).to.be.a('string').and.not.empty; pm.environment.set('advisorToken',d.tabToken); });",
+              "pm.test('No password or OAuth credentials exposed', () => pm.expect(pm.response.text()).not.to.match(/passwordHash|resetOtpHash|encryptedTokens|refresh_token|access_token|stateHash|browserHash/));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Login secondAdvisor with real auth API",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/auth/login",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\":\"{{secondAdvisorEmail}}\",\"password\":\"{{password}}\"}"
+        }
+      },
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Tab session and role are returned', () => { const d=pm.response.json().data; pm.expect(d.tabToken).to.be.a('string').and.not.empty; pm.environment.set('secondAdvisorToken',d.tabToken); });",
+              "pm.test('No password or OAuth credentials exposed', () => pm.expect(pm.response.text()).not.to.match(/passwordHash|resetOtpHash|encryptedTokens|refresh_token|access_token|stateHash|browserHash/));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Login coordinator with real auth API",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/auth/login",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\":\"{{coordinatorEmail}}\",\"password\":\"{{password}}\"}"
+        }
+      },
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Tab session and role are returned', () => { const d=pm.response.json().data; pm.expect(d.tabToken).to.be.a('string').and.not.empty; pm.environment.set('coordinatorToken',d.tabToken); });",
+              "pm.test('No password or OAuth credentials exposed', () => pm.expect(pm.response.text()).not.to.match(/passwordHash|resetOtpHash|encryptedTokens|refresh_token|access_token|stateHash|browserHash/));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Login admin with real auth API",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/auth/login",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\":\"{{adminEmail}}\",\"password\":\"{{password}}\"}"
+        }
+      },
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Tab session and role are returned', () => { const d=pm.response.json().data; pm.expect(d.tabToken).to.be.a('string').and.not.empty; pm.environment.set('adminToken',d.tabToken); });",
+              "pm.test('No password or OAuth credentials exposed', () => pm.expect(pm.response.text()).not.to.match(/passwordHash|resetOtpHash|encryptedTokens|refresh_token|access_token|stateHash|browserHash/));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Inactive session rejected on every calendar request",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/calendar-connections/google",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{inactiveToken}}"
+          }
+        ]
+      },
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 401', () => pm.response.to.have.status(401));",
+              "pm.test('Standard actionable error envelope', () => pm.expect(pm.response.json().message).to.be.a('string').and.not.empty);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "advisor forbidden: GET calendar",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/calendar-connections/google",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{advisorToken}}"
+          }
+        ]
+      },
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 403', () => pm.response.to.have.status(403));",
+              "pm.test('Standard actionable error envelope', () => pm.expect(pm.response.json().message).to.be.a('string').and.not.empty);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "advisor forbidden: POST calendar/connect",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/calendar-connections/google/connect",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{advisorToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        }
+      },
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 403', () => pm.response.to.have.status(403));",
+              "pm.test('Standard actionable error envelope', () => pm.expect(pm.response.json().message).to.be.a('string').and.not.empty);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "advisor forbidden: POST calendar/sync",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/calendar-connections/google/sync",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{advisorToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        }
+      },
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 403', () => pm.response.to.have.status(403));",
+              "pm.test('Standard actionable error envelope', () => pm.expect(pm.response.json().message).to.be.a('string').and.not.empty);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "advisor forbidden: DELETE calendar",
+      "request": {
+        "method": "DELETE",
+        "url": "{{baseUrl}}/calendar-connections/google",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{advisorToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        }
+      },
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 403', () => pm.response.to.have.status(403));",
+              "pm.test('Standard actionable error envelope', () => pm.expect(pm.response.json().message).to.be.a('string').and.not.empty);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "coordinator forbidden: GET calendar",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/calendar-connections/google",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{coordinatorToken}}"
+          }
+        ]
+      },
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 403', () => pm.response.to.have.status(403));",
+              "pm.test('Standard actionable error envelope', () => pm.expect(pm.response.json().message).to.be.a('string').and.not.empty);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "coordinator forbidden: POST calendar/connect",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/calendar-connections/google/connect",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{coordinatorToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        }
+      },
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 403', () => pm.response.to.have.status(403));",
+              "pm.test('Standard actionable error envelope', () => pm.expect(pm.response.json().message).to.be.a('string').and.not.empty);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "coordinator forbidden: POST calendar/sync",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/calendar-connections/google/sync",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{coordinatorToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        }
+      },
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 403', () => pm.response.to.have.status(403));",
+              "pm.test('Standard actionable error envelope', () => pm.expect(pm.response.json().message).to.be.a('string').and.not.empty);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "coordinator forbidden: DELETE calendar",
+      "request": {
+        "method": "DELETE",
+        "url": "{{baseUrl}}/calendar-connections/google",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{coordinatorToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        }
+      },
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 403', () => pm.response.to.have.status(403));",
+              "pm.test('Standard actionable error envelope', () => pm.expect(pm.response.json().message).to.be.a('string').and.not.empty);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "admin forbidden: GET calendar",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/calendar-connections/google",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{adminToken}}"
+          }
+        ]
+      },
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 403', () => pm.response.to.have.status(403));",
+              "pm.test('Standard actionable error envelope', () => pm.expect(pm.response.json().message).to.be.a('string').and.not.empty);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "admin forbidden: POST calendar/connect",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/calendar-connections/google/connect",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{adminToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        }
+      },
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 403', () => pm.response.to.have.status(403));",
+              "pm.test('Standard actionable error envelope', () => pm.expect(pm.response.json().message).to.be.a('string').and.not.empty);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "admin forbidden: POST calendar/sync",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/calendar-connections/google/sync",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{adminToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        }
+      },
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 403', () => pm.response.to.have.status(403));",
+              "pm.test('Standard actionable error envelope', () => pm.expect(pm.response.json().message).to.be.a('string').and.not.empty);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "admin forbidden: DELETE calendar",
+      "request": {
+        "method": "DELETE",
+        "url": "{{baseUrl}}/calendar-connections/google",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{adminToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        }
+      },
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 403', () => pm.response.to.have.status(403));",
+              "pm.test('Standard actionable error envelope', () => pm.expect(pm.response.json().message).to.be.a('string').and.not.empty);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Student status before connection",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/calendar-connections/google",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{normalToken}}"
+          }
+        ]
+      },
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Configured, disconnected and cache private', () => { const d=pm.response.json().data; pm.expect(d.configured).to.eql(true); pm.expect(d.connected).to.eql(false); pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store'); });",
+              "pm.test('No password or OAuth credentials exposed', () => pm.expect(pm.response.text()).not.to.match(/passwordHash|resetOtpHash|encryptedTokens|refresh_token|access_token|stateHash|browserHash/));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject injected identity on /connect",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/calendar-connections/google/connect",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{normalToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"studentId\":\"{{advisingId}}\"}"
+        }
+      },
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+              "pm.test('Standard actionable error envelope', () => pm.expect(pm.response.json().message).to.be.a('string').and.not.empty);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject injected identity on /sync",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/calendar-connections/google/sync",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{normalToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"studentId\":\"{{advisingId}}\"}"
+        }
+      },
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+              "pm.test('Standard actionable error envelope', () => pm.expect(pm.response.json().message).to.be.a('string').and.not.empty);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject injected identity on disconnect",
+      "request": {
+        "method": "DELETE",
+        "url": "{{baseUrl}}/calendar-connections/google",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{normalToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"studentId\":\"{{advisingId}}\"}"
+        }
+      },
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+              "pm.test('Standard actionable error envelope', () => pm.expect(pm.response.json().message).to.be.a('string').and.not.empty);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Malformed callback rejected",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/calendar-connections/google/callback?state=invalid&code=invalid",
+        "header": []
+      },
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+              "pm.test('Standard actionable error envelope', () => pm.expect(pm.response.json().message).to.be.a('string').and.not.empty);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Callback needs code XOR provider error",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/calendar-connections/google/callback?state=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa&code=x&error=denied",
+        "header": []
+      },
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+              "pm.test('Standard actionable error envelope', () => pm.expect(pm.response.json().message).to.be.a('string').and.not.empty);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Unprocessed student cannot synchronize",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/calendar-connections/google/sync",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{secondNormalToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        }
+      },
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 409', () => pm.response.to.have.status(409));",
+              "pm.test('Standard actionable error envelope', () => pm.expect(pm.response.json().message).to.be.a('string').and.not.empty);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Processed student still requires connection",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/calendar-connections/google/sync",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{normalToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        }
+      },
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 409', () => pm.response.to.have.status(409));",
+              "pm.test('Standard actionable error envelope', () => pm.expect(pm.response.json().message).to.be.a('string').and.not.empty);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Begin browser-bound authorization",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/calendar-connections/google/connect",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{normalToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        }
+      },
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('OAuth scope and state are restricted', () => { const u=new URL(pm.response.json().data.url); pm.expect(u.hostname).to.eql('accounts.google.com'); pm.expect(u.searchParams.get('scope')).to.eql('https://www.googleapis.com/auth/calendar.app.created'); pm.expect(u.searchParams.get('access_type')).to.eql('offline'); pm.expect(u.searchParams.get('state')).to.match(/^[a-f0-9]{64}$/); pm.environment.set('oauthState',u.searchParams.get('state')); });",
+              "pm.test('Browser cookie is httpOnly and expires', () => { const c=pm.response.headers.get('Set-Cookie'); pm.expect(c).to.include('HttpOnly'); pm.expect(c).to.include('SameSite=Lax'); pm.expect(c).to.include('Max-Age=600'); pm.environment.set('oauthBrowserCookie',c.split(';')[0]); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Missing browser cookie cannot complete OAuth",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/calendar-connections/google/callback?state={{oauthState}}&code=fixture-code",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{secondNormalToken}}"
+          }
+        ]
+      },
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 303', () => pm.response.to.have.status(303));",
+              "pm.test('Redirect only exposes safe error outcome', () => { pm.expect(pm.response.headers.get('Location')).to.include('calendar=error'); pm.expect(pm.response.headers.get('Referrer-Policy')).to.eql('no-referrer'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Originating browser connects normal despite another tab login",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/calendar-connections/google/callback?state={{oauthState}}&code=fixture-code",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{secondNormalToken}}"
+          },
+          {
+            "key": "Cookie",
+            "value": "{{oauthBrowserCookie}}"
+          }
+        ]
+      },
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 303', () => pm.response.to.have.status(303));",
+              "pm.test('Successful callback redirects to My schedule', () => pm.expect(pm.response.headers.get('Location')).to.include('/my-schedule?calendar=connected'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Replayed state cannot exchange another token",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/calendar-connections/google/callback?state={{oauthState}}&code=fixture-code",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{normalToken}}"
+          },
+          {
+            "key": "Cookie",
+            "value": "{{oauthBrowserCookie}}"
+          }
+        ]
+      },
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 303', () => pm.response.to.have.status(303));",
+              "pm.test('Single-use state rejected', () => pm.expect(pm.response.headers.get('Location')).to.include('calendar=error'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Connected status persisted for originating student",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/calendar-connections/google",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{normalToken}}"
+          }
+        ]
+      },
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Connection persists', () => pm.expect(pm.response.json().data.connected).to.eql(true));",
+              "pm.test('No password or OAuth credentials exposed', () => pm.expect(pm.response.text()).not.to.match(/passwordHash|resetOtpHash|encryptedTokens|refresh_token|access_token|stateHash|browserHash/));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Other student connection remains isolated",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/calendar-connections/google",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{secondNormalToken}}"
+          }
+        ]
+      },
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Other tab remains disconnected', () => pm.expect(pm.response.json().data.connected).to.eql(false));",
+              "pm.test('No password or OAuth credentials exposed', () => pm.expect(pm.response.text()).not.to.match(/passwordHash|resetOtpHash|encryptedTokens|refresh_token|access_token|stateHash|browserHash/));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Initial processed schedule synchronization",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/calendar-connections/google/sync",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{normalToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        }
+      },
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Five weekly series and schedule version returned', () => { const d=pm.response.json().data; pm.expect(d.eventCount).to.eql(5); pm.expect(d.version).to.eql(1); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Repeated sync is idempotent",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/calendar-connections/google/sync",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{normalToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        }
+      },
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Five weekly series and schedule version returned', () => { const d=pm.response.json().data; pm.expect(d.eventCount).to.eql(5); pm.expect(d.version).to.eql(1); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Sync metadata survives later status request",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/calendar-connections/google",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{normalToken}}"
+          }
+        ]
+      },
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Persisted successful version and date', () => { const d=pm.response.json().data; pm.expect(d.syncedVersion).to.eql(1); pm.expect(Date.parse(d.lastSyncedAt)).not.to.be.NaN; });",
+              "pm.test('No password or OAuth credentials exposed', () => pm.expect(pm.response.text()).not.to.match(/passwordHash|resetOtpHash|encryptedTokens|refresh_token|access_token|stateHash|browserHash/));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Student cannot assign advisor",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/students/{{advisingId}}/assign-advisor",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{normalToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"advisorId\":\"{{secondAdvisorId}}\"}"
+        }
+      },
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 403', () => pm.response.to.have.status(403));",
+              "pm.test('Standard actionable error envelope', () => pm.expect(pm.response.json().message).to.be.a('string').and.not.empty);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Coordinator assigns changed advisor",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/students/{{advisingId}}/assign-advisor",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{coordinatorToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"advisorId\":\"{{secondAdvisorId}}\"}"
+        }
+      },
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Correct student updated', () => pm.expect(pm.response.json().data._id).to.eql(pm.environment.get('advisingId')));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Repeat same advisor assignment",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/students/{{advisingId}}/assign-advisor",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{coordinatorToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"advisorId\":\"{{secondAdvisorId}}\"}"
+        }
+      },
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.test('HTTP 200', () => pm.response.to.have.status(200));"]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Private normal inbox persists appropriate hook alert",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/notifications?page=1&limit=20",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{normalToken}}"
+          }
+        ]
+      },
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Paginated private inbox includes SWAP_OPENED', () => { const b=pm.response.json(); pm.expect(b.data).to.be.an('array'); pm.expect(b.meta.total).to.be.a('number'); pm.expect(b.meta.unreadCount).to.be.a('number'); pm.expect(b.data.some(n=>n.type==='SWAP_OPENED')).to.eql(true); });",
+              "pm.test('No password or OAuth credentials exposed', () => pm.expect(pm.response.text()).not.to.match(/passwordHash|resetOtpHash|encryptedTokens|refresh_token|access_token|stateHash|browserHash/));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Private advising inbox persists appropriate hook alert",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/notifications?page=1&limit=20",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{advisingToken}}"
+          }
+        ]
+      },
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Paginated private inbox includes PAYMENT_COMPLETED', () => { const b=pm.response.json(); pm.expect(b.data).to.be.an('array'); pm.expect(b.meta.total).to.be.a('number'); pm.expect(b.meta.unreadCount).to.be.a('number'); pm.expect(b.data.some(n=>n.type==='PAYMENT_COMPLETED')).to.eql(true); });",
+              "pm.test('No password or OAuth credentials exposed', () => pm.expect(pm.response.text()).not.to.match(/passwordHash|resetOtpHash|encryptedTokens|refresh_token|access_token|stateHash|browserHash/));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Private advisor inbox persists appropriate hook alert",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/notifications?page=1&limit=20",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{advisorToken}}"
+          }
+        ]
+      },
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Paginated private inbox includes SLOT_CHANGE_SUBMITTED', () => { const b=pm.response.json(); pm.expect(b.data).to.be.an('array'); pm.expect(b.meta.total).to.be.a('number'); pm.expect(b.meta.unreadCount).to.be.a('number'); pm.expect(b.data.some(n=>n.type==='SLOT_CHANGE_SUBMITTED')).to.eql(true); });",
+              "pm.test('No password or OAuth credentials exposed', () => pm.expect(pm.response.text()).not.to.match(/passwordHash|resetOtpHash|encryptedTokens|refresh_token|access_token|stateHash|browserHash/));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Private coordinator inbox persists appropriate hook alert",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/notifications?page=1&limit=20",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{coordinatorToken}}"
+          }
+        ]
+      },
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Paginated private inbox includes GRADUATION_PLAN_SUBMITTED', () => { const b=pm.response.json(); pm.expect(b.data).to.be.an('array'); pm.expect(b.meta.total).to.be.a('number'); pm.expect(b.meta.unreadCount).to.be.a('number'); pm.expect(b.data.some(n=>n.type==='GRADUATION_PLAN_SUBMITTED')).to.eql(true); });",
+              "pm.test('No password or OAuth credentials exposed', () => pm.expect(pm.response.text()).not.to.match(/passwordHash|resetOtpHash|encryptedTokens|refresh_token|access_token|stateHash|browserHash/));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Private secondAdvisor inbox persists appropriate hook alert",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/notifications?page=1&limit=20",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{secondAdvisorToken}}"
+          }
+        ]
+      },
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Paginated private inbox includes ADVISOR_ASSIGNED', () => { const b=pm.response.json(); pm.expect(b.data).to.be.an('array'); pm.expect(b.meta.total).to.be.a('number'); pm.expect(b.meta.unreadCount).to.be.a('number'); pm.expect(b.data.some(n=>n.type==='ADVISOR_ASSIGNED')).to.eql(true); });",
+              "pm.test('No password or OAuth credentials exposed', () => pm.expect(pm.response.text()).not.to.match(/passwordHash|resetOtpHash|encryptedTokens|refresh_token|access_token|stateHash|browserHash/));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Unrelated student has no generated notifications",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/notifications",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{secondNormalToken}}"
+          }
+        ]
+      },
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Ownership filtering excludes other inboxes', () => pm.expect(pm.response.json().data).to.have.length(0));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "advisor sees persisted deadline reminder",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/notifications",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{advisorToken}}"
+          }
+        ]
+      },
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Deadline summary is visible', () => pm.expect(pm.response.json().data.some(n=>n.type==='ADVISING_DEADLINE')).to.eql(true));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "coordinator sees persisted deadline reminder",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/notifications",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{coordinatorToken}}"
+          }
+        ]
+      },
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Deadline summary is visible', () => pm.expect(pm.response.json().data.some(n=>n.type==='ADVISING_DEADLINE')).to.eql(true));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Cross-student notification read forbidden",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/notifications/{{notificationId}}/read",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{secondNormalToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        }
+      },
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 404', () => pm.response.to.have.status(404));",
+              "pm.test('Standard actionable error envelope', () => pm.expect(pm.response.json().message).to.be.a('string').and.not.empty);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Invalid notification ID rejected",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/notifications/not-an-objectid/read",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{normalToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        }
+      },
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+              "pm.test('Standard actionable error envelope', () => pm.expect(pm.response.json().message).to.be.a('string').and.not.empty);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Invalid notification pagination rejected",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/notifications?page=-1&limit=0",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{normalToken}}"
+          }
+        ]
+      },
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+              "pm.test('Standard actionable error envelope', () => pm.expect(pm.response.json().message).to.be.a('string').and.not.empty);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Invalid notification filter rejected",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/notifications?status=private",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{normalToken}}"
+          }
+        ]
+      },
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+              "pm.test('Standard actionable error envelope', () => pm.expect(pm.response.json().message).to.be.a('string').and.not.empty);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Recipient marks generated notification as read",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/notifications/{{notificationId}}/read",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{normalToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        }
+      },
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Read transition persisted', () => { const d=pm.response.json().data; pm.expect(d.isRead).to.eql(true); pm.expect(d.readAt).to.be.a('string'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Repeated read is idempotent",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/notifications/{{notificationId}}/read",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{normalToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        }
+      },
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Already-read response remains read', () => pm.expect(pm.response.json().data.isRead).to.eql(true));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read notification remains visible after reload",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/notifications?status=all",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{normalToken}}"
+          }
+        ]
+      },
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Subsequent inbox request reflects read state', () => { const n=pm.response.json().data.find(n=>n._id===pm.environment.get('notificationId')); pm.expect(n.isRead).to.eql(true); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read notification disappears from unread filter",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/notifications?status=unread",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{normalToken}}"
+          }
+        ]
+      },
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Unread filter excludes read record', () => pm.expect(pm.response.json().data.some(n=>n._id===pm.environment.get('notificationId'))).to.eql(false));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "No public event publishing endpoint",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/notifications/publish",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{normalToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"type\":\"PAYMENT_COMPLETED\",\"studentId\":\"{{advisingId}}\"}"
+        }
+      },
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 404', () => pm.response.to.have.status(404));",
+              "pm.test('Standard actionable error envelope', () => pm.expect(pm.response.json().message).to.be.a('string').and.not.empty);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Disconnect connected student",
+      "request": {
+        "method": "DELETE",
+        "url": "{{baseUrl}}/calendar-connections/google",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{normalToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        }
+      },
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Disconnect retains existing events per contract', () => pm.expect(pm.response.json().message).to.include('Existing calendar events are kept'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Disconnected state survives reload",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/calendar-connections/google",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{normalToken}}"
+          }
+        ]
+      },
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Connection and sync metadata cleared', () => { const d=pm.response.json().data; pm.expect(d.connected).to.eql(false); pm.expect(d.lastSyncedAt).to.eql(null); pm.expect(d.syncedVersion).to.eql(null); });",
+              "pm.test('No password or OAuth credentials exposed', () => pm.expect(pm.response.text()).not.to.match(/passwordHash|resetOtpHash|encryptedTokens|refresh_token|access_token|stateHash|browserHash/));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Disconnected student cannot sync",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/calendar-connections/google/sync",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{normalToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        }
+      },
+      "protocolProfileBehavior": {
+        "disableCookies": true,
+        "followRedirects": false
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 409', () => pm.response.to.have.status(409));",
+              "pm.test('Standard actionable error envelope', () => pm.expect(pm.response.json().message).to.be.a('string').and.not.empty);"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
