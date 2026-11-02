@@ -20,14 +20,21 @@ import * as controller from '../controllers/slotChangeRequest.controller.js';
 const router = Router();
 router.use(requireAuth);
 
-// REQ-43: keep this literal path above the student /:id route.
-router.get(
-  '/staff',
-  requireRole(ROLES.ADVISOR, ROLES.COORDINATOR),
-  requireAdvisingMember,
-  validate(staffSlotChangeRequestsQuery, 'query'),
-  controller.listStaff,
+const staffRouter = Router();
+staffRouter.use(requireRole(ROLES.ADVISOR, ROLES.COORDINATOR), requireAdvisingMember);
+// REQ-45
+staffRouter.get('/options', validate(slotChangeOptionsQuery, 'query'), controller.staffOptions);
+// REQ-47
+staffRouter.get(
+  '/:id/comparison',
+  validate(slotChangeRequestParams, 'params'),
+  controller.comparison,
 );
+// REQ-46
+staffRouter.get('/:id', validate(slotChangeRequestParams, 'params'), controller.staffDetails);
+// REQ-43, REQ-44, REQ-45
+staffRouter.get('/', validate(staffSlotChangeRequestsQuery, 'query'), controller.listStaff);
+router.use('/staff', staffRouter);
 
 router.use(requireRole(ROLES.STUDENT), requireStudentType(STUDENT_TYPES.ADVISING));
 

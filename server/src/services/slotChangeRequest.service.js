@@ -2,6 +2,11 @@ import { AcademicTerm } from '../models/AcademicTerm.js';
 import { StudentSchedule } from '../models/StudentSchedule.js';
 import { SlotChangeRequest } from '../models/SlotChangeRequest.js';
 import { User } from '../models/User.js';
+import { Course } from '../models/Course.js';
+import { Slot } from '../models/Slot.js';
+import dayjs from 'dayjs';
+import utc from 'dayjs/plugin/utc.js';
+import timezone from 'dayjs/plugin/timezone.js';
 import {
   ADVISING_WORKFLOW_STATUSES,
   REQUEST_STATUSES,
@@ -10,10 +15,14 @@ import {
   STUDENT_TYPES,
 } from '../constants/enums.js';
 import { AppError } from '../utils/AppError.js';
-import { paginate } from '../utils/query.js';
+import { paginate, searchFilter } from '../utils/query.js';
+import { TIMEZONE } from '../constants/rules.js';
 import { slotPopulation } from './scheduleTemplate.service.js';
 import { validateScheduleSlots } from './scheduleValidation.js';
 import { recomputeWorkflowStatus } from './workflow.service.js';
+
+dayjs.extend(utc);
+dayjs.extend(timezone);
 
 function assertAdvisingStudent(viewer) {
   if (
@@ -179,8 +188,8 @@ export async function withdrawSlotChangeRequest(viewer, id) {
   return request;
 }
 
-// REQ-43: current student assignments define visibility, never a client-supplied advisor ID.
-export async function listStaffSlotChangeRequests(viewer, query) {
+// REQ-43–47: every staff query starts with this same role and assignment boundary.
+function staffStudentFilter(viewer, advisor) {
   if (![ROLES.ADVISOR, ROLES.COORDINATOR].includes(viewer?.role))
     throw new AppError(403, 'Only Advisors and Coordinators can view student slot-change requests');
   if (viewer.role === ROLES.ADVISOR && !viewer.advisorProfile?.isInAdvisingSystem)
@@ -188,21 +197,169 @@ export async function listStaffSlotChangeRequests(viewer, query) {
       403,
       'You are not in the advising system. Ask a coordinator to add you back',
     );
-  const students = await User.find({
+  return {
     role: ROLES.STUDENT,
     'studentProfile.studentType': STUDENT_TYPES.ADVISING,
     ...(viewer.role === ROLES.ADVISOR && { 'studentProfile.assignedAdvisor': viewer._id }),
-  }).select('_id');
-  return paginate(
-    SlotChangeRequest,
-    { student: { $in: students.map((student) => student._id) } },
-    {
-      query,
-      select: 'student originalSlot createdAt status',
-      populate: [
-        { path: 'student', select: 'fullName studentProfile.studentId' },
-        ...requestPopulation.filter(({ path }) => path === 'originalSlot'),
-      ],
-    },
+    ...(advisor && { $and: [{ 'studentProfile.assignedAdvisor': advisor }] }),
+  };
+}
+
+const ids = (documents) => documents.map((document) => document._id);
+
+// REQ-45: parse both local midnights separately so DST days need not be 24 hours long.
+export function submissionDateRange(date) {
+  const next = dayjs(date).add(1, 'day').format('YYYY-MM-DD');
+  return {
+    $gte: dayjs.tz(`${date} 00:00`, TIMEZONE).toDate(),
+    $lt: dayjs.tz(`${next} 00:00`, TIMEZONE).toDate(),
+  };
+}
+
+// REQ-43, REQ-44, REQ-45: search is OR across identifiers, AND with all filters and access.
+export async function listStaffSlotChangeRequests(viewer, query) {
+  const scope = staffStudentFilter(viewer, query.advisor);
+  const students = await User.find(scope).select('_id');
+  const filter = { student: { $in: ids(students) } };
+  if (query.status) filter.status = query.status;
+  if (query.submittedOn) filter.createdAt = submissionDateRange(query.submittedOn);
+  if (query.course)
+    filter.originalSlot = { $in: ids(await Slot.find({ course: query.course }).select('_id')) };
+  if (query.search) {
+    const matchingStudents = await User.find({
+      ...scope,
+      ...searchFilter(query.search, ['fullName', 'studentProfile.studentId']),
+    }).select('_id');
+    const courses = await Course.find(searchFilter(query.search, ['code'])).select('_id');
+    const slots = await Slot.find({ course: { $in: ids(courses) } }).select('_id');
+    filter.$or = [
+      { student: { $in: ids(matchingStudents) } },
+      { originalSlot: { $in: ids(slots) } },
+    ];
+  }
+  return paginate(SlotChangeRequest, filter, {
+    query,
+    select: 'student originalSlot createdAt status',
+    populate: [
+      { path: 'student', select: 'fullName studentProfile.studentId' },
+      ...requestPopulation.filter(({ path }) => path === 'originalSlot'),
+    ],
+  });
+}
+
+// REQ-45: dropdown choices come only from students/requests visible to this staff member.
+export async function getStaffFilterOptions(viewer) {
+  const students = await User.find(staffStudentFilter(viewer)).select(
+    '_id studentProfile.assignedAdvisor',
   );
+  const requests = await SlotChangeRequest.find({ student: { $in: ids(students) } }).select(
+    'originalSlot',
+  );
+  const slots = await Slot.find({
+    _id: { $in: requests.map((request) => request.originalSlot) },
+  }).select('course');
+  const courses = await Course.find({ _id: { $in: slots.map((slot) => slot.course) } })
+    .select('code name')
+    .sort({ code: 1 });
+  const advisors = await User.find({
+    role: ROLES.ADVISOR,
+    _id: { $in: students.map((student) => student.studentProfile.assignedAdvisor).filter(Boolean) },
+  })
+    .select('fullName')
+    .sort({ fullName: 1 });
+  return { advisors, courses };
+}
+
+// REQ-46: direct URLs enforce the same scope as the staff list, including reassignment.
+export async function getStaffSlotChangeRequest(viewer, id) {
+  const students = await User.find(staffStudentFilter(viewer)).select('_id');
+  const request = await SlotChangeRequest.findOne({
+    _id: id,
+    student: { $in: ids(students) },
+  }).populate([
+    ...requestPopulation,
+    { path: 'student', select: 'fullName studentProfile.studentId' },
+  ]);
+  if (!request) throw new AppError(404, 'Slot-change request not found');
+  return request;
+}
+
+// REQ-47: reuse the complete timetable validator; removing the current slot avoids self-clashes.
+export function compareSlotAlternative(assignedSlots, currentSlot, alternative, term) {
+  const reasons = [];
+  const remainingCapacity = Math.max(0, alternative.capacity - alternative.assignedCount);
+  if (!remainingCapacity) reasons.push('This slot is full.');
+  let validationMessage = null;
+  try {
+    validateScheduleSlots(
+      [
+        ...assignedSlots.filter((slot) => String(slot._id) !== String(currentSlot._id)),
+        alternative,
+      ],
+      { term, complete: true },
+    );
+  } catch (error) {
+    if (!(error instanceof AppError)) throw error;
+    validationMessage = error.message;
+    reasons.push(error.message);
+  }
+  return {
+    ...publicSlot(alternative),
+    capacity: alternative.capacity,
+    assignedCount: alternative.assignedCount,
+    remainingCapacity,
+    isTimetableValid: !validationMessage,
+    validationMessage,
+    isFeasible: reasons.length === 0,
+    reasons,
+  };
+}
+
+// REQ-47: read only; no status checks here authorize a decision or reserve a seat.
+export async function getSlotChangeComparison(viewer, id) {
+  const request = await getStaffSlotChangeRequest(viewer, id);
+  const term = await AcademicTerm.findOne({ isCurrent: true }).select('_id');
+  const unavailable = (reason) => ({ currentSlot: null, alternatives: [], reason });
+  if (!term || String(request.term?._id) !== String(term._id))
+    return unavailable('This request is not for the current academic term.');
+  if (!request.originalSlot?.course)
+    return unavailable('The original slot or course is no longer available.');
+  const schedule = await StudentSchedule.findOne({
+    student: request.student._id,
+    term: term._id,
+  }).populate({ path: 'items.slots', populate: slotPopulation });
+  if (!schedule || schedule.source !== SCHEDULE_SOURCES.ADVISING)
+    return unavailable('There is no current advising schedule to compare.');
+  const assigned = schedule.items.flatMap((item) => item.slots);
+  if (assigned.some((slot) => !slot?.course || !slot.offering))
+    return unavailable('The current schedule contains unavailable slot information.');
+  const current = assigned.filter(
+    (slot) =>
+      String(slot.course._id) === String(request.originalSlot.course._id) &&
+      slot.type === request.originalSlot.type,
+  );
+  if (current.length !== 1)
+    return unavailable(
+      'The current schedule does not contain one assigned slot for this course component.',
+    );
+  const alternatives = await Slot.find({
+    course: request.originalSlot.course._id,
+    type: request.originalSlot.type,
+    term: term._id,
+    _id: { $ne: current[0]._id },
+  })
+    .populate(slotPopulation)
+    .sort({ groupNumber: 1 });
+  return {
+    currentSlot: {
+      ...publicSlot(current[0]),
+      capacity: current[0].capacity,
+      assignedCount: current[0].assignedCount,
+      remainingCapacity: current[0].remainingCapacity,
+    },
+    alternatives: alternatives.map((slot) =>
+      compareSlotAlternative(assigned, current[0], slot, term._id),
+    ),
+    reason: null,
+  };
 }

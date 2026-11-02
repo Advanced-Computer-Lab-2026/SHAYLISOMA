@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { objectId, paginationQuery } from './common.validators.js';
+import { REQUEST_STATUSES } from '../constants/enums.js';
 
 // REQ-40: ownership, status, responses and replacement slots are never client input.
 export const createSlotChangeRequestBody = z.strictObject({
@@ -24,5 +25,12 @@ export const slotChangeOptionsQuery = z.strictObject({});
 // REQ-42: the server chooses the new status; withdrawal accepts no editable fields.
 export const withdrawSlotChangeRequestBody = z.strictObject({});
 
-// REQ-43: only pagination; client-provided advisor IDs, search and filters are rejected.
-export const staffSlotChangeRequestsQuery = z.strictObject(paginationQuery);
+// REQ-44, REQ-45: filters narrow the authenticated staff scope; they never replace it.
+export const staffSlotChangeRequestsQuery = z.strictObject({
+  ...paginationQuery,
+  search: z.string().trim().max(100).optional(),
+  status: z.enum(Object.values(REQUEST_STATUSES)).optional(),
+  advisor: objectId.optional(),
+  course: objectId.optional(),
+  submittedOn: z.iso.date().optional(),
+});

@@ -30,3 +30,19 @@ export async function withdraw(req, res) {
 export async function listStaff(req, res) {
   res.json(await slotChangeRequestService.listStaffSlotChangeRequests(req.user, req.valid.query));
 }
+
+export async function staffOptions(req, res) {
+  res.json({ data: await slotChangeRequestService.getStaffFilterOptions(req.user) });
+}
+
+export async function staffDetails(req, res) {
+  res.json({
+    data: await slotChangeRequestService.getStaffSlotChangeRequest(req.user, req.valid.params.id),
+  });
+}
+
+export async function comparison(req, res) {
+  res.json({
+    data: await slotChangeRequestService.getSlotChangeComparison(req.user, req.valid.params.id),
+  });
+}

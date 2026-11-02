@@ -97,6 +97,11 @@ export default function AppRoutes() {
                 path="/advising-slot-change-requests"
                 element={<StaffSlotChangeRequestsPage />}
               />
+              {/* P3 — REQ-46, REQ-47 */}
+              <Route
+                path="/advising-slot-change-requests/:id"
+                element={<SlotChangeRequestDetailsPage staff />}
+              />
             </Route>
           </Route>
           {/* REQ-34 */}

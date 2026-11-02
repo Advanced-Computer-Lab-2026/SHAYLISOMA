@@ -1,5 +1,5 @@
 import { Card, CardContent, Stack, Typography } from '@mui/material';
-import { useParams } from 'react-router-dom';
+import { useLocation, useParams } from 'react-router-dom';
 import PageLayout from '../../../components/layout/PageLayout';
 import LoadingState from '../../../components/common/LoadingState';
 import ErrorState from '../../../components/common/ErrorState';
@@ -10,17 +10,23 @@ import { labelFor } from '../../../constants/labels';
 import { formatDateTime } from '../../../utils/format';
 import { slotChangeRequestsApi } from '../api';
 import SlotSummary from '../components/SlotSummary';
+import SlotChangeComparison from '../components/SlotChangeComparison';
 
-// REQ-41: response and replacement information is read-only in this slice.
-export default function SlotChangeRequestDetailsPage() {
+// REQ-41, REQ-46: share read-only presentation; staff data uses a separately authorized endpoint.
+export default function SlotChangeRequestDetailsPage({ staff = false }) {
   const { id } = useParams();
-  const { data, loading, error, reload } = useFetch(() => slotChangeRequestsApi.details(id), [id]);
+  const { search } = useLocation();
+  const listPath = staff ? `/advising-slot-change-requests${search}` : '/slot-change-requests';
+  const { data, loading, error, reload } = useFetch(
+    () => (staff ? slotChangeRequestsApi.staffDetails(id) : slotChangeRequestsApi.details(id)),
+    [id, staff],
+  );
   return (
     <PageLayout
       title="Slot-change request"
       breadcrumbs={[
         { label: 'Home', to: '/' },
-        { label: 'Slot-change requests', to: '/slot-change-requests' },
+        { label: 'Slot-change requests', to: listPath },
         { label: 'Request details' },
       ]}
     >
@@ -33,6 +39,11 @@ export default function SlotChangeRequestDetailsPage() {
           <CardContent>
             <Stack spacing={2}>
               <StatusChip status={data.status} sx={{ alignSelf: 'flex-start' }} />
+              {staff && (
+                <Typography variant="body2">
+                  {data.student.fullName} · {data.student.studentProfile.studentId}
+                </Typography>
+              )}
               <Typography variant="body2">
                 Submitted {formatDateTime(data.createdAt)} (Cairo)
               </Typography>
@@ -72,6 +83,7 @@ export default function SlotChangeRequestDetailsPage() {
           </CardContent>
         </Card>
       )}
+      {staff && data && !loading && !error && <SlotChangeComparison requestId={id} />}
     </PageLayout>
   );
 }
