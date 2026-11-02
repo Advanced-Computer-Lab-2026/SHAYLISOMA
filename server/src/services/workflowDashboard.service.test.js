@@ -64,8 +64,68 @@ test('REQ-122 returns stored workflow fields and groups them by derived work typ
   assert.equal(result.data[0].requestType, 'OPEN_GROUP_SWAP');
   assert.equal(result.data[0].workflowStatus, NORMAL_WORKFLOW_STATUSES.SWAP_REQUEST_OPEN);
   assert.equal(result.data[0].blockingStep, 'Swap response');
+  assert.deepEqual(result.data[0].awaitingActions, [
+    { type: 'Group swap', waitingOn: { role: ROLES.STUDENT, label: 'Matching student' } },
+  ]);
   assert.equal(result.data[1].requestType, 'APPROVAL');
   assert.equal(result.data[1].assignedAdvisor.fullName, 'Advisor One');
+  assert.deepEqual(result.data[1].awaitingActions, [
+    { type: 'Schedule approval', waitingOn: { role: ROLES.COORDINATOR } },
+  ]);
+});
+
+test(
+  'REQ-122 derives advising change request action from the student and assigned Advisor',
+  async (t) => {
+    const student = {
+      _id: 'student-change-request',
+      fullName: 'Mariam Student',
+      studentProfile: {
+        studentId: '64-10003',
+        studentType: STUDENT_TYPES.ADVISING,
+        assignedAdvisor: {
+          _id: 'advisor-1',
+          fullName: 'Advisor One',
+          email: 'advisor@guc.edu.eg',
+        },
+        workflowStatus: ADVISING_WORKFLOW_STATUSES.CHANGE_REQUEST_PENDING,
+        blockingStep: 'Change request',
+        workflowUpdatedAt: new Date('2026-10-03T10:00:00Z'),
+      },
+    };
+    t.mock.method(User, 'find', () => query([student]));
+    t.mock.method(User, 'countDocuments', async () => 1);
+
+    const result = await getWorkflowDashboard({});
+
+    assert.deepEqual(result.data[0].awaitingActions, [
+      {
+        type: 'Advising change request',
+        waitingOn: { role: ROLES.ADVISOR, userId: 'advisor-1', fullName: 'Advisor One' },
+      },
+    ]);
+  },
+);
+
+test('REQ-122 completed normal group swaps have no awaiting action', async (t) => {
+  const student = {
+    _id: 'student-completed-swap',
+    fullName: 'Noor Student',
+    studentProfile: {
+      studentId: '64-10004',
+      studentType: STUDENT_TYPES.NORMAL,
+      assignedAdvisor: null,
+      workflowStatus: NORMAL_WORKFLOW_STATUSES.SWAP_COMPLETED,
+      blockingStep: null,
+      workflowUpdatedAt: new Date('2026-10-04T10:00:00Z'),
+    },
+  };
+  t.mock.method(User, 'find', () => query([student]));
+  t.mock.method(User, 'countDocuments', async () => 1);
+
+  const result = await getWorkflowDashboard({});
+
+  assert.deepEqual(result.data[0].awaitingActions, []);
 });
 
 test('REQ-122 filters by persisted request workflow type and advisor', async (t) => {

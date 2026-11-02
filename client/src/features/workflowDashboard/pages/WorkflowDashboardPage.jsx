@@ -6,6 +6,8 @@ import Card from '@mui/material/Card';
 import Divider from '@mui/material/Divider';
 import Pagination from '@mui/material/Pagination';
 import Stack from '@mui/material/Stack';
+import ToggleButton from '@mui/material/ToggleButton';
+import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 import Typography from '@mui/material/Typography';
 import EmptyState from '../../../components/common/EmptyState';
 import ErrorState from '../../../components/common/ErrorState';
@@ -22,23 +24,71 @@ import { workflowDashboardApi } from '../api';
 
 const PAGE_SIZE = 20;
 const studentTypeOptions = optionsFor(STUDENT_TYPES);
+const GROUP_SWAP_WORK_ITEMS = new Set([
+  'OPEN_GROUP_SWAP',
+  'COMPLETED_GROUP_SWAP',
+  'WITHDRAWN_GROUP_SWAP',
+  'EXPIRED_GROUP_SWAP',
+]);
 
-function groupStudents(students) {
+function requestEntriesFor(student) {
+  if (student.awaitingActions?.length) {
+    return student.awaitingActions.map((action) => ({
+      groupKey: action.type,
+      groupLabel: action.type,
+    }));
+  }
+
+  if (GROUP_SWAP_WORK_ITEMS.has(student.requestType)) {
+    return [
+      {
+        groupKey: student.requestType,
+        groupLabel: student.requestTypeLabel ?? 'Group swap',
+      },
+    ];
+  }
+  return [{ groupKey: 'NO_LINKED_REQUEST', groupLabel: 'No linked request' }];
+}
+
+function groupStudents(students, groupBy) {
   const grouped = new Map();
   for (const student of students ?? []) {
     const typeGroup = grouped.get(student.studentType) ?? new Map();
     grouped.set(student.studentType, typeGroup);
-    const workGroup = typeGroup.get(student.requestTypeLabel) ?? new Map();
-    typeGroup.set(student.requestTypeLabel, workGroup);
-    const advisorKey = student.assignedAdvisor?._id ?? 'unassigned';
-    const advisorGroup = workGroup.get(advisorKey) ?? {
-      advisor: student.assignedAdvisor,
-      students: [],
-    };
-    advisorGroup.students.push(student);
-    workGroup.set(advisorKey, advisorGroup);
+    const entries =
+      groupBy === 'requestType'
+        ? requestEntriesFor(student)
+        : [
+            {
+              groupKey: student.workflowStatus ?? 'UNKNOWN',
+              groupLabel: student.workflowStatus
+                ? labelFor(student.workflowStatus)
+                : 'Unknown workflow step',
+            },
+          ];
+
+    for (const entry of entries) {
+      const workGroup = typeGroup.get(entry.groupKey) ?? {
+        label: entry.groupLabel,
+        advisors: new Map(),
+      };
+      typeGroup.set(entry.groupKey, workGroup);
+      const advisorKey = student.assignedAdvisor?._id ?? 'unassigned';
+      const advisorGroup = workGroup.advisors.get(advisorKey) ?? {
+        advisor: student.assignedAdvisor,
+        students: [],
+      };
+      advisorGroup.students.push(student);
+      workGroup.advisors.set(advisorKey, advisorGroup);
+    }
   }
   return grouped;
+}
+
+function awaitingActionTargetLabel(target) {
+  if (!target) return 'Actor not specified';
+  const role = target.label ?? labelFor(target.role);
+  return target.fullName ? `${role}: ${target.fullName}` : role;
 }
 
 function StudentWorkRow({ student }) {
@@ -66,10 +116,31 @@ function StudentWorkRow({ student }) {
         </Typography>
       </Box>
       <Box>
-        <StatusChip status={student.workflowStatus} size="small" />
+        <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+          <Typography variant="body2">Status:</Typography>
+          <StatusChip status={student.workflowStatus} size="small" />
+        </Stack>
         <Typography variant="body2" sx={{ color: 'text.secondary', mt: 0.5 }}>
-          Blocking: {student.blockingStep ? labelFor(student.blockingStep) : 'No blocking step'}
+          Blocking: {student.blockingStep ? labelFor(student.blockingStep) : 'None'}
         </Typography>
+        <Typography variant="body2" sx={{ color: 'text.secondary', mt: 0.5 }}>
+          Awaiting action:
+        </Typography>
+        {student.awaitingActions?.length ? (
+          student.awaitingActions.map((action, index) => (
+            <Typography
+              key={`${action.type}-${action.waitingOn?.userId ?? index}`}
+              variant="body2"
+              sx={{ color: 'text.secondary', mt: 0.25 }}
+            >
+              {action.type} — {awaitingActionTargetLabel(action.waitingOn)}
+            </Typography>
+          ))
+        ) : (
+          <Typography variant="body2" sx={{ color: 'text.secondary', mt: 0.5 }}>
+            None
+          </Typography>
+        )}
       </Box>
       <Box sx={{ justifySelf: { md: 'end' }, textAlign: { md: 'right' } }}>
         <Typography variant="caption" sx={{ display: 'block', color: 'text.disabled' }}>
@@ -86,6 +157,7 @@ function StudentWorkRow({ student }) {
 // REQ-122
 export default function WorkflowDashboardPage() {
   const [filters, setFilters] = useState({ search: '', studentType: '' });
+  const [groupBy, setGroupBy] = useState('workflowStep');
   const [page, setPage] = useState(1);
   const search = useDebounce(filters.search);
   const { data, meta, loading, error, reload } = useFetch(
@@ -98,7 +170,7 @@ export default function WorkflowDashboardPage() {
       }),
     [search, filters.studentType, page],
   );
-  const groups = useMemo(() => groupStudents(data), [data]);
+  const groups = useMemo(() => groupStudents(data, groupBy), [data, groupBy]);
 
   function updateFilters(next) {
     setFilters(next);
@@ -108,7 +180,7 @@ export default function WorkflowDashboardPage() {
   return (
     <PageLayout
       title="Pending work"
-      subtitle="Students grouped by type, current workflow step, and assigned Advisor."
+      subtitle="Group each student type by workflow step or request type, with Advisors inside."
       breadcrumbs={[{ label: 'Home', to: '/' }, { label: 'Pending work' }]}
     >
       <FilterBar
@@ -126,6 +198,26 @@ export default function WorkflowDashboardPage() {
         resultCount={meta?.total}
         resultLabel="students"
       />
+
+      <Stack
+        direction={{ xs: 'column', sm: 'row' }}
+        spacing={1}
+        sx={{ alignItems: { sm: 'center' }, mb: 2 }}
+      >
+        <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+          Group by
+        </Typography>
+        <ToggleButtonGroup
+          exclusive
+          size="small"
+          value={groupBy}
+          onChange={(_event, next) => next && setGroupBy(next)}
+          aria-label="Group pending work by"
+        >
+          <ToggleButton value="workflowStep">Workflow step</ToggleButton>
+          <ToggleButton value="requestType">Request type</ToggleButton>
+        </ToggleButtonGroup>
+      </Stack>
 
       {loading && !data ? (
         <LoadingState variant="table" columns={4} />
@@ -147,26 +239,29 @@ export default function WorkflowDashboardPage() {
                 {labelFor(studentType)}
               </Typography>
               <Stack spacing={2}>
-                {[...workGroups.entries()].map(([workType, advisorGroups]) => {
-                  const count = [...advisorGroups.values()].reduce(
+                {[...workGroups.entries()].map(([workType, workGroup]) => {
+                  const count = [...workGroup.advisors.values()].reduce(
                     (sum, group) => sum + group.students.length,
                     0,
                   );
                   return (
                     <Box key={workType}>
                       <Typography variant="overline" sx={{ color: 'text.secondary' }}>
-                        {workType} · {count}
+                        {workGroup.label} · {count}
                       </Typography>
                       <Divider sx={{ mt: 0.5, mb: 1 }} />
                       <Stack spacing={1.5}>
-                        {[...advisorGroups.values()].map(({ advisor, students }) => (
+                        {[...workGroup.advisors.values()].map(({ advisor, students }) => (
                           <Box key={advisor?._id ?? 'unassigned'}>
                             <Typography variant="body2" sx={{ fontWeight: 600, mb: 0.25 }}>
                               Advisor: {advisor?.fullName ?? 'Unassigned'}
                               {advisor?.email ? ` · ${advisor.email}` : ''}
                             </Typography>
-                            {students.map((student) => (
-                              <StudentWorkRow key={student._id} student={student} />
+                            {students.map((student, index) => (
+                              <StudentWorkRow
+                                key={`${student._id}-${index}`}
+                                student={student}
+                              />
                             ))}
                           </Box>
                         ))}

@@ -99,10 +99,8 @@ function findConflicts(copySlots, targetSlots, offeringById, courseCodes) {
 
 async function duplicateOnce({ sourceTermId, targetTermId }) {
   return CourseOffering.db.transaction(async (session) => {
-    const [sourceTerm, targetTerm] = await Promise.all([
-      AcademicTerm.findById(sourceTermId).session(session),
-      AcademicTerm.findById(targetTermId).session(session),
-    ]);
+    const sourceTerm = await AcademicTerm.findById(sourceTermId).session(session);
+    const targetTerm = await AcademicTerm.findById(targetTermId).session(session);
     if (!sourceTerm) throw new AppError(404, 'Source academic term not found');
     if (!targetTerm) throw new AppError(404, 'Target academic term not found');
     if (String(sourceTerm._id) === String(targetTerm._id)) {
