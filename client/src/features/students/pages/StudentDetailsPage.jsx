@@ -19,6 +19,7 @@ import AssignAdvisorAction from '../../advisors/components/AssignAdvisorAction';
 import AssignScheduleAction from '../../schedules/components/AssignScheduleAction';
 import { schedulesApi } from '../../schedules/api';
 import ScheduleActivityHistory from '../../scheduleHistory/components/ScheduleActivityHistory';
+import AdvisingSummaryCard from '../../schedules/components/advising/AdvisingSummaryCard';
 
 // REQ-30: the student's schedule for the current term, e.g. "CS 5 · Group 2"
 function scheduleGroupLabel({ data, loading, error }) {
@@ -132,6 +133,10 @@ export default function StudentDetailsPage() {
               { label: 'Last workflow update', value: formatDateTime(profile?.workflowUpdatedAt) },
             ]}
           />
+          {/* REQ-59: Coordinators and Administrators see the advising summary too */}
+          {profile?.studentType === STUDENT_TYPES.ADVISING && (
+            <AdvisingSummaryCard studentId={id} />
+          )}
           {/* REQ-123 */}
           {profile?.studentType === STUDENT_TYPES.ADVISING && (
             <ScheduleActivityHistory studentId={id} />

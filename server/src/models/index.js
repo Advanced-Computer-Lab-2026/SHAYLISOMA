@@ -12,3 +12,5 @@ export { CourseResult } from './CourseResult.js';
 export { SchedulingPreference } from './SchedulingPreference.js';
 export { WalletTransaction } from './WalletTransaction.js';
 export { ScheduleActivity } from './ScheduleActivity.js';
+export { CalendarConnection } from './CalendarConnection.js';
+export { NotificationDelivery } from './NotificationDelivery.js';
