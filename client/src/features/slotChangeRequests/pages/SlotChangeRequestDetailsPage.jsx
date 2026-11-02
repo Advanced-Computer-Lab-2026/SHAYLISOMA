@@ -83,7 +83,9 @@ export default function SlotChangeRequestDetailsPage({ staff = false }) {
           </CardContent>
         </Card>
       )}
-      {staff && data && !loading && !error && <SlotChangeComparison requestId={id} />}
+      {staff && data && !loading && !error && (
+        <SlotChangeComparison requestId={id} status={data.status} onChanged={reload} />
+      )}
     </PageLayout>
   );
 }

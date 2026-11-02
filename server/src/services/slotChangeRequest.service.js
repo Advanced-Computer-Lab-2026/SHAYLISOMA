@@ -17,7 +17,7 @@ import {
 import { AppError } from '../utils/AppError.js';
 import { paginate, searchFilter } from '../utils/query.js';
 import { TIMEZONE } from '../constants/rules.js';
-import { slotPopulation } from './scheduleTemplate.service.js';
+import { lockSlotSources, slotPopulation } from './scheduleTemplate.service.js';
 import { validateScheduleSlots } from './scheduleValidation.js';
 import { recomputeWorkflowStatus } from './workflow.service.js';
 
@@ -278,7 +278,7 @@ export async function getStaffSlotChangeRequest(viewer, id) {
     student: { $in: ids(students) },
   }).populate([
     ...requestPopulation,
-    { path: 'student', select: 'fullName studentProfile.studentId' },
+    { path: 'student', select: 'fullName studentProfile.studentId studentProfile.workflowStatus' },
   ]);
   if (!request) throw new AppError(404, 'Slot-change request not found');
   return request;
@@ -357,9 +357,138 @@ export async function getSlotChangeComparison(viewer, id) {
       assignedCount: current[0].assignedCount,
       remainingCapacity: current[0].remainingCapacity,
     },
+    canApprove:
+      request.status === REQUEST_STATUSES.PENDING &&
+      !schedule.processedAt &&
+      String(schedule._id) === String(request.schedule) &&
+      String(current[0]._id) === String(request.originalSlot._id) &&
+      request.student.studentProfile.workflowStatus ===
+        ADVISING_WORKFLOW_STATUSES.READY_FOR_STUDENT_REVIEW,
     alternatives: alternatives.map((slot) =>
       compareSlotAlternative(assigned, current[0], slot, term._id),
     ),
     reason: null,
   };
+}
+
+// REQ-48: reread the assignment inside the transaction; comparison results are never trusted.
+async function applySlotReplacement(request, student, replacementId, session) {
+  const term = await AcademicTerm.findOne({ _id: request.term, isCurrent: true }).session(session);
+  const schedule = await StudentSchedule.findOne({
+    _id: request.schedule,
+    student: student._id,
+    term: request.term,
+  })
+    .session(session)
+    .populate({ path: 'items.slots', populate: slotPopulation });
+  if (
+    !term ||
+    !schedule ||
+    schedule.source !== SCHEDULE_SOURCES.ADVISING ||
+    schedule.processedAt ||
+    student.studentProfile.workflowStatus !== ADVISING_WORKFLOW_STATUSES.READY_FOR_STUDENT_REVIEW
+  )
+    throw new AppError(
+      409,
+      'The current schedule must be unprocessed and Ready for Student Review.',
+    );
+  const assigned = schedule.items.flatMap((item) => item.slots);
+  if (
+    schedule.items.some((item) =>
+      item.slots.some(
+        (slot) =>
+          !slot?.course || !slot.offering || String(item.course) !== String(slot.course._id),
+      ),
+    )
+  )
+    throw new AppError(
+      409,
+      'The schedule contains unavailable or inconsistent slot information. Reload it.',
+    );
+  const original = assigned.find((slot) => String(slot._id) === String(request.originalSlot));
+  if (!original)
+    throw new AppError(409, 'The original slot is no longer assigned. Reload the request.');
+  const replacement = await Slot.findOne({
+    _id: replacementId,
+    course: original.course._id,
+    type: original.type,
+    term: term._id,
+  })
+    .session(session)
+    .populate(slotPopulation);
+  if (!replacement || String(replacement._id) === String(original._id))
+    throw new AppError(
+      409,
+      'Select a different slot for the same course and component in this term.',
+    );
+  const comparison = compareSlotAlternative(assigned, original, replacement, term._id);
+  if (!comparison.isFeasible) throw new AppError(409, comparison.reasons.join(' '));
+  // Reuse the team's source locks so concurrent meeting/offering edits cannot invalidate clashes.
+  await lockSlotSources([...assigned, replacement], session);
+
+  // REQ-48: conditional seat updates and the version check must commit or roll back together.
+  const reserved = await Slot.updateOne(
+    { _id: replacement._id, $expr: { $lt: ['$assignedCount', '$capacity'] } },
+    { $inc: { assignedCount: 1 } },
+    { session },
+  );
+  if (!reserved.modifiedCount) throw new AppError(409, 'This slot is full. Reload alternatives.');
+  const released = await Slot.updateOne(
+    { _id: original._id, assignedCount: { $gt: 0 } },
+    { $inc: { assignedCount: -1 } },
+    { session },
+  );
+  if (!released.modifiedCount)
+    throw new AppError(409, 'The original seat information has changed. Contact your Coordinator.');
+  const updated = await StudentSchedule.updateOne(
+    { _id: schedule._id, version: schedule.version, processedAt: null },
+    {
+      $set: {
+        items: schedule.items.map((item) => ({
+          course: item.course,
+          slots: item.slots.map((slot) =>
+            String(slot._id) === String(original._id) ? replacement._id : slot._id,
+          ),
+        })),
+      },
+      $inc: { version: 1 },
+    },
+    { session, runValidators: true },
+  );
+  if (!updated.modifiedCount)
+    throw new AppError(409, 'The schedule changed while reviewing this request. Reload it.');
+}
+
+// REQ-48: only one Pending decision/withdrawal can win; failures roll back all seat/schedule writes.
+export async function decideSlotChangeRequest(viewer, id, input, approve) {
+  const scope = staffStudentFilter(viewer);
+  return SlotChangeRequest.db.transaction(async (session) => {
+    const request = await SlotChangeRequest.findOne({ _id: id }).session(session);
+    const student = request
+      ? await User.findOne({ ...scope, _id: request.student }).session(session)
+      : null;
+    if (!student) throw new AppError(404, 'Slot-change request not found');
+    if (request.status !== REQUEST_STATUSES.PENDING)
+      throw new AppError(409, 'Only a Pending request can be approved or rejected. Reload it.');
+    if (approve) await applySlotReplacement(request, student, input.replacementSlot, session);
+    const decided = await SlotChangeRequest.findOneAndUpdate(
+      { _id: request._id, student: student._id, status: REQUEST_STATUSES.PENDING },
+      {
+        $set: {
+          status: approve ? REQUEST_STATUSES.APPROVED : REQUEST_STATUSES.REJECTED,
+          responseNote: input.responseNote ?? '',
+          respondedBy: viewer._id,
+          replacementSlot: approve ? input.replacementSlot : null,
+        },
+      },
+      { session, returnDocument: 'after', runValidators: true },
+    ).populate([
+      ...requestPopulation,
+      { path: 'student', select: 'fullName studentProfile.studentId' },
+    ]);
+    if (!decided) throw new AppError(409, 'This request has already changed. Reload it.');
+    // The shared derivation currently leaves advising review status unchanged (REQ-48).
+    await recomputeWorkflowStatus(student._id, session);
+    return decided;
+  });
 }

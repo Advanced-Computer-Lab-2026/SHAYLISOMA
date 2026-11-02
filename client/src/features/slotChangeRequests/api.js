@@ -10,4 +10,6 @@ export const slotChangeRequestsApi = {
   staffOptions: () => http.get('/slot-change-requests/staff/options'),
   staffDetails: (id) => http.get(`/slot-change-requests/staff/${id}`),
   comparison: (id) => http.get(`/slot-change-requests/staff/${id}/comparison`),
+  approve: (id, body) => http.post(`/slot-change-requests/staff/${id}/approve`, body),
+  reject: (id, body) => http.post(`/slot-change-requests/staff/${id}/reject`, body),
 };

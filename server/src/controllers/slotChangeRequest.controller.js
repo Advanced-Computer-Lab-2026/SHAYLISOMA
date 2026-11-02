@@ -46,3 +46,29 @@ export async function comparison(req, res) {
     data: await slotChangeRequestService.getSlotChangeComparison(req.user, req.valid.params.id),
   });
 }
+
+// REQ-48
+export async function approve(req, res) {
+  res.json({
+    data: await slotChangeRequestService.decideSlotChangeRequest(
+      req.user,
+      req.valid.params.id,
+      req.body,
+      true,
+    ),
+    message: 'Slot-change request approved',
+  });
+}
+
+// REQ-48
+export async function reject(req, res) {
+  res.json({
+    data: await slotChangeRequestService.decideSlotChangeRequest(
+      req.user,
+      req.valid.params.id,
+      req.body,
+      false,
+    ),
+    message: 'Slot-change request rejected',
+  });
+}

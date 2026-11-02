@@ -25,6 +25,14 @@ export const slotChangeOptionsQuery = z.strictObject({});
 // REQ-42: the server chooses the new status; withdrawal accepts no editable fields.
 export const withdrawSlotChangeRequestBody = z.strictObject({});
 
+// REQ-48: the endpoint chooses the status; staff may supply only a replacement and optional note.
+const responseNote = z.string().trim().max(2000).optional().default('');
+export const approveSlotChangeRequestBody = z.strictObject({
+  replacementSlot: objectId,
+  responseNote,
+});
+export const rejectSlotChangeRequestBody = z.strictObject({ responseNote });
+
 // REQ-44, REQ-45: filters narrow the authenticated staff scope; they never replace it.
 export const staffSlotChangeRequestsQuery = z.strictObject({
   ...paginationQuery,

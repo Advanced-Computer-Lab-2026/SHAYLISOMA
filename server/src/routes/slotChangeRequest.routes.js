@@ -14,6 +14,8 @@ import {
   slotChangeOptionsQuery,
   withdrawSlotChangeRequestBody,
   staffSlotChangeRequestsQuery,
+  approveSlotChangeRequestBody,
+  rejectSlotChangeRequestBody,
 } from '../validators/slotChangeRequest.validators.js';
 import * as controller from '../controllers/slotChangeRequest.controller.js';
 
@@ -22,6 +24,20 @@ router.use(requireAuth);
 
 const staffRouter = Router();
 staffRouter.use(requireRole(ROLES.ADVISOR, ROLES.COORDINATOR), requireAdvisingMember);
+// REQ-48
+staffRouter.post(
+  '/:id/approve',
+  validate(slotChangeRequestParams, 'params'),
+  validate(approveSlotChangeRequestBody),
+  controller.approve,
+);
+// REQ-48
+staffRouter.post(
+  '/:id/reject',
+  validate(slotChangeRequestParams, 'params'),
+  validate(rejectSlotChangeRequestBody),
+  controller.reject,
+);
 // REQ-45
 staffRouter.get('/options', validate(slotChangeOptionsQuery, 'query'), controller.staffOptions);
 // REQ-47

@@ -5,6 +5,8 @@ import LoadingState from '../../../components/common/LoadingState';
 import { useFetch } from '../../../hooks/useFetch';
 import { slotChangeRequestsApi } from '../api';
 import SlotSummary from './SlotSummary';
+import SlotChangeDecisionForm from './SlotChangeDecisionForm';
+import { REQUEST_STATUSES } from '../../../constants/enums';
 
 const columns = [
   {
@@ -27,8 +29,8 @@ const columns = [
   },
 ];
 
-// REQ-47: comparison is informational; this component has no selection or decision action.
-export default function SlotChangeComparison({ requestId }) {
+// REQ-47: comparison is informational; REQ-48 decisions use a separate confirmed form.
+export default function SlotChangeComparison({ requestId, status, onChanged }) {
   const { data, loading, error, reload } = useFetch(
     () => slotChangeRequestsApi.comparison(requestId),
     [requestId],
@@ -66,6 +68,15 @@ export default function SlotChangeComparison({ requestId }) {
             emptyDescription="No other groups exist for this course component in the current term."
           />
         </>
+      )}
+      {/* REQ-48: only an explicit confirmed POST applies a decision. */}
+      {status === REQUEST_STATUSES.PENDING && (
+        <SlotChangeDecisionForm
+          requestId={requestId}
+          alternatives={data.alternatives}
+          canApprove={Boolean(data.canApprove)}
+          onChanged={onChanged}
+        />
       )}
     </Stack>
   );
