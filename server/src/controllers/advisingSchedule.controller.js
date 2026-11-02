@@ -1,9 +1,14 @@
 // REQ-58
 import {
+  createAdvisingDraft,
   getAdvisingSchedule,
   getAdvisingScheduleOptions,
   saveAdvisingSchedule,
 } from '../services/advisingSchedule.service.js';
+import {
+  getAdvisingSummary,
+  getEligibleCourses,
+} from '../services/advisingEligibility.service.js';
 
 export async function get(req, res) {
   res.json({
@@ -34,4 +39,22 @@ export async function options(req, res) {
       req.user,
     ),
   });
+}
+
+// REQ-62
+export async function create(req, res) {
+  res.status(201).json({
+    data: await createAdvisingDraft(req.valid.params.id, req.user),
+    message: 'Draft schedule created',
+  });
+}
+
+// REQ-70
+export async function eligibleCourses(req, res) {
+  res.json({ data: await getEligibleCourses(req.valid.params.id, req.user) });
+}
+
+// REQ-59
+export async function summary(req, res) {
+  res.json({ data: await getAdvisingSummary(req.valid.params.id, req.user) });
 }
