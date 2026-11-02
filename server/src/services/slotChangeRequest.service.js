@@ -1,6 +1,7 @@
 import { AcademicTerm } from '../models/AcademicTerm.js';
 import { StudentSchedule } from '../models/StudentSchedule.js';
 import { SlotChangeRequest } from '../models/SlotChangeRequest.js';
+import { User } from '../models/User.js';
 import {
   ADVISING_WORKFLOW_STATUSES,
   REQUEST_STATUSES,
@@ -156,4 +157,52 @@ export async function getSlotChangeRequest(viewer, id) {
   );
   if (!request) throw new AppError(404, 'Slot-change request not found');
   return request;
+}
+
+// REQ-42: ownership and Pending are part of the same atomic update, so only one caller wins.
+export async function withdrawSlotChangeRequest(viewer, id) {
+  assertAdvisingStudent(viewer);
+  const request = await SlotChangeRequest.findOneAndUpdate(
+    { _id: id, student: viewer._id, status: REQUEST_STATUSES.PENDING },
+    { $set: { status: REQUEST_STATUSES.WITHDRAWN } },
+    { returnDocument: 'after' },
+  ).populate(requestPopulation);
+  if (!request) {
+    const owned = await SlotChangeRequest.findOne({ _id: id, student: viewer._id }).select('_id');
+    if (!owned) throw new AppError(404, 'Slot-change request not found');
+    throw new AppError(
+      409,
+      'Only a Pending request can be withdrawn. Refresh your request history.',
+    );
+  }
+  await recomputeWorkflowStatus(viewer._id);
+  return request;
+}
+
+// REQ-43: current student assignments define visibility, never a client-supplied advisor ID.
+export async function listStaffSlotChangeRequests(viewer, query) {
+  if (![ROLES.ADVISOR, ROLES.COORDINATOR].includes(viewer?.role))
+    throw new AppError(403, 'Only Advisors and Coordinators can view student slot-change requests');
+  if (viewer.role === ROLES.ADVISOR && !viewer.advisorProfile?.isInAdvisingSystem)
+    throw new AppError(
+      403,
+      'You are not in the advising system. Ask a coordinator to add you back',
+    );
+  const students = await User.find({
+    role: ROLES.STUDENT,
+    'studentProfile.studentType': STUDENT_TYPES.ADVISING,
+    ...(viewer.role === ROLES.ADVISOR && { 'studentProfile.assignedAdvisor': viewer._id }),
+  }).select('_id');
+  return paginate(
+    SlotChangeRequest,
+    { student: { $in: students.map((student) => student._id) } },
+    {
+      query,
+      select: 'student originalSlot createdAt status',
+      populate: [
+        { path: 'student', select: 'fullName studentProfile.studentId' },
+        ...requestPopulation.filter(({ path }) => path === 'originalSlot'),
+      ],
+    },
+  );
 }

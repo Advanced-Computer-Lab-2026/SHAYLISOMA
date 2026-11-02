@@ -20,3 +20,9 @@ export const listSlotChangeRequestsQuery = z.strictObject({
 
 export const slotChangeRequestParams = z.strictObject({ id: objectId });
 export const slotChangeOptionsQuery = z.strictObject({});
+
+// REQ-42: the server chooses the new status; withdrawal accepts no editable fields.
+export const withdrawSlotChangeRequestBody = z.strictObject({});
+
+// REQ-43: only pagination; client-provided advisor IDs, search and filters are rejected.
+export const staffSlotChangeRequestsQuery = z.strictObject(paginationQuery);

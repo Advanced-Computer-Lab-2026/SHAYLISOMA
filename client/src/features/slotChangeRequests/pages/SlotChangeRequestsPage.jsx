@@ -12,16 +12,21 @@ import { labelFor } from '../../../constants/labels';
 import { formatDateTime } from '../../../utils/format';
 import { slotChangeRequestsApi } from '../api';
 import SlotChangeRequestForm from '../components/SlotChangeRequestForm';
+import WithdrawRequestButton from '../components/WithdrawRequestButton';
 
-function DetailsButton({ request }) {
+// REQ-41, REQ-42
+function RequestActions({ request, onChanged }) {
   return (
-    <Button component={RouterLink} to={`/slot-change-requests/${request._id}`}>
-      View details
-    </Button>
+    <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap' }}>
+      <Button component={RouterLink} to={`/slot-change-requests/${request._id}`}>
+        View details
+      </Button>
+      <WithdrawRequestButton request={request} onChanged={onChanged} />
+    </Stack>
   );
 }
 
-const columns = [
+const columns = (onChanged) => [
   {
     field: 'course',
     headerName: 'Course',
@@ -37,10 +42,14 @@ const columns = [
   },
   { field: 'status', headerName: 'Status', render: (row) => <StatusChip status={row.status} /> },
   { field: 'createdAt', headerName: 'Submitted', render: (row) => formatDateTime(row.createdAt) },
-  { field: 'details', headerName: 'Request', render: (row) => <DetailsButton request={row} /> },
+  {
+    field: 'details',
+    headerName: 'Request',
+    render: (row) => <RequestActions request={row} onChanged={onChanged} />,
+  },
 ];
 
-// REQ-40, REQ-41
+// REQ-40, REQ-41, REQ-42
 export default function SlotChangeRequestsPage() {
   const [page, setPage] = useState(1);
   const phone = useMediaQuery((theme) => theme.breakpoints.down('sm'));
@@ -85,7 +94,7 @@ export default function SlotChangeRequestsPage() {
                   </Typography>
                   <StatusChip status={request.status} sx={{ alignSelf: 'flex-start' }} />
                   <Typography variant="body2">{formatDateTime(request.createdAt)}</Typography>
-                  <DetailsButton request={request} />
+                  <RequestActions request={request} onChanged={requests.reload} />
                 </Stack>
               )}
             />
@@ -100,7 +109,7 @@ export default function SlotChangeRequestsPage() {
           </>
         ) : (
           <DataTable
-            columns={columns}
+            columns={columns(requests.reload)}
             rows={requests.data}
             loading={requests.loading}
             error={requests.error}

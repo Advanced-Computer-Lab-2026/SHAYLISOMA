@@ -44,6 +44,7 @@ import StudentTranscriptPage from '../features/transcript/pages/StudentTranscrip
 import SchedulingPreferencesPage from '../features/preferences/pages/SchedulingPreferencesPage.jsx';
 import SlotChangeRequestsPage from '../features/slotChangeRequests/pages/SlotChangeRequestsPage';
 import SlotChangeRequestDetailsPage from '../features/slotChangeRequests/pages/SlotChangeRequestDetailsPage';
+import StaffSlotChangeRequestsPage from '../features/slotChangeRequests/pages/StaffSlotChangeRequestsPage';
 
 const DesignSystemPage = lazy(() => import('../features/system/pages/DesignSystemPage'));
 
@@ -88,6 +89,15 @@ export default function AppRoutes() {
           >
             <Route path="/slot-change-requests" element={<SlotChangeRequestsPage />} />
             <Route path="/slot-change-requests/:id" element={<SlotChangeRequestDetailsPage />} />
+          </Route>
+          {/* P3 — REQ-43 */}
+          <Route element={<ProtectedRoute roles={[ROLES.ADVISOR, ROLES.COORDINATOR]} />}>
+            <Route element={<AdvisingMemberRoute />}>
+              <Route
+                path="/advising-slot-change-requests"
+                element={<StaffSlotChangeRequestsPage />}
+              />
+            </Route>
           </Route>
           {/* REQ-34 */}
           <Route

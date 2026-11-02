@@ -18,3 +18,15 @@ export async function details(req, res) {
     data: await slotChangeRequestService.getSlotChangeRequest(req.user, req.valid.params.id),
   });
 }
+
+export async function withdraw(req, res) {
+  const data = await slotChangeRequestService.withdrawSlotChangeRequest(
+    req.user,
+    req.valid.params.id,
+  );
+  res.json({ data, message: 'Slot-change request withdrawn' });
+}
+
+export async function listStaff(req, res) {
+  res.json(await slotChangeRequestService.listStaffSlotChangeRequests(req.user, req.valid.query));
+}

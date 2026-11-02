@@ -37,6 +37,11 @@ export const NAVIGATION = {
     { label: 'Advisors', path: '/advisors', icon: SupervisorAccountRounded }, // Person 4 — REQ-11
     { label: 'Schedule groups', path: '/schedule-templates', icon: CalendarViewWeekRounded }, // Person 7 — REQ-28–30
     { label: 'Student schedules', path: '/student-schedules', icon: CalendarViewWeekRounded }, // REQ-31
+    {
+      label: 'Slot-change requests',
+      path: '/advising-slot-change-requests',
+      icon: CalendarViewWeekRounded,
+    }, // P3 — REQ-43
   ],
   [ROLES.ADVISOR]: [
     { label: 'Home', path: '/', icon: HomeRounded },
@@ -53,6 +58,12 @@ export const NAVIGATION = {
       icon: SchoolRounded,
       advisingMember: true,
     }, // Person 9 — REQ-50–53
+    {
+      label: 'Slot-change requests',
+      path: '/advising-slot-change-requests',
+      icon: CalendarViewWeekRounded,
+      advisingMember: true,
+    }, // P3 — REQ-43
   ],
   [ROLES.STUDENT]: [
     { label: 'Home', path: '/', icon: HomeRounded },
