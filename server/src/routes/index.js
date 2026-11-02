@@ -23,6 +23,7 @@ import advisingScheduleRoutes from './advisingSchedule.routes.js';
 import courseOfferingDuplicationRoutes from './courseOfferingDuplication.routes.js';
 import workflowDashboardRoutes from './workflowDashboard.routes.js';
 import scheduleActivityRoutes from './scheduleActivity.routes.js';
+import swapRoutes from './swap.routes.js';
 
 const router = Router();
 
@@ -46,6 +47,7 @@ router.use('/course-offerings', courseOfferingRoutes); // Person 6
 router.use('/course-offering-duplications', courseOfferingDuplicationRoutes); // REQ-24
 router.use('/workflow-dashboard', workflowDashboardRoutes); // REQ-122
 router.use('/schedule-activities', scheduleActivityRoutes); // REQ-123–125
+router.use('/swaps', swapRoutes); // Person 2 — REQ-35–39
 router.use('/schedule-templates', scheduleTemplateRoutes); // Person 7 — REQ-28–30
 router.use('/schedules', scheduleRoutes); // Persons 7, 8 — REQ-30, REQ-31
 router.use('/preferences', schedulingPreferenceRoutes); // Person 10 REQ-57, REQ-58

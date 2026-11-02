@@ -73,6 +73,12 @@ export const NAVIGATION = {
       studentTypes: [STUDENT_TYPES.NORMAL],
     }, // REQ-34
     {
+      label: 'Schedule swaps',
+      path: '/swaps',
+      icon: CalendarViewWeekRounded,
+      studentTypes: [STUDENT_TYPES.NORMAL],
+    }, // REQ-35–39
+    {
       label: 'Registered courses',
       path: '/registered-courses',
       icon: MenuBookRounded,

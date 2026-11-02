@@ -45,6 +45,7 @@ import SchedulingPreferencesPage from '../features/preferences/pages/SchedulingP
 import OfferingDuplicationPage from '../features/offeringDuplication/pages/OfferingDuplicationPage.jsx';
 import WorkflowDashboardPage from '../features/workflowDashboard/pages/WorkflowDashboardPage.jsx';
 import ScheduleHistoryPage from '../features/scheduleHistory/pages/ScheduleHistoryPage.jsx';
+import SwapRequestPage from '../features/swaps/pages/SwapRequestPage.jsx';
 
 const DesignSystemPage = lazy(() => import('../features/system/pages/DesignSystemPage'));
 
@@ -88,6 +89,8 @@ export default function AppRoutes() {
             }
           >
             <Route path="/eligible-swap-groups" element={<EligibleSwapGroupsPage />} />
+            {/* REQ-35–39 */}
+            <Route path="/swaps" element={<SwapRequestPage />} />
           </Route>
           {/* Person 8 — REQ-32 */}
           <Route
