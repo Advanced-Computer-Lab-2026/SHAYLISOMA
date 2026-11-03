@@ -12,6 +12,7 @@ const cookieParser = (await import('cookie-parser')).default;
 const mandatoryRemovalRoutes = (await import('./mandatoryRemoval.routes.js')).default;
 const { errorHandler } = await import('../middleware/errorHandler.js');
 const { User } = await import('../models/User.js');
+const { Course } = await import('../models/Course.js');
 const { CourseResult } = await import('../models/CourseResult.js');
 const { MandatoryRemovalRequest } = await import('../models/MandatoryRemovalRequest.js');
 const { signToken } = await import('../utils/token.js');
@@ -284,4 +285,269 @@ test('REQ-65 Coordinator can list removal requests with safe relationship fields
     assert.equal(empty.body.meta.total, 0);
     assert.equal((await getList(coordinator, true, '?page=0')).status, 400);
   });
+});
+
+test('REQ-66 Coordinator searches removal requests across all supported fields', async (t) => {
+  const coordinator = {
+    _id: '000000000000000000000030',
+    role: 'COORDINATOR',
+    isActive: true,
+    sessionVersion: 0,
+  };
+  const advisor = {
+    _id: '000000000000000000000021',
+    role: 'ADVISOR',
+    fullName: 'Mona Hassan',
+    email: 'mona.hassan@guc.edu.eg',
+  };
+  const otherAdvisor = {
+    _id: '000000000000000000000022',
+    role: 'ADVISOR',
+    fullName: 'Omar Nabil',
+    email: 'omar.nabil@guc.edu.eg',
+  };
+  const students = [
+    {
+      _id: '000000000000000000000011',
+      role: 'STUDENT',
+      fullName: 'Farida Samir',
+      studentProfile: { studentType: 'ADVISING', studentId: '55-2001' },
+    },
+    {
+      _id: '000000000000000000000012',
+      role: 'STUDENT',
+      fullName: 'Salma Nabil',
+      studentProfile: { studentType: 'ADVISING', studentId: '55-2002' },
+    },
+    {
+      _id: '000000000000000000000013',
+      role: 'STUDENT',
+      fullName: 'Kareem Adel',
+      studentProfile: { studentType: 'ADVISING', studentId: '22-3333' },
+    },
+  ];
+  const users = [...students, advisor, otherAdvisor, coordinator].map((user) => ({
+    ...user,
+    isActive: true,
+    sessionVersion: 0,
+  }));
+  const courses = [
+    { _id: '000000000000000000000041', code: 'CSEN 601', name: 'Computer Architecture' },
+    { _id: '000000000000000000000042', code: 'CSEN 602', name: 'Operating Systems' },
+    { _id: '000000000000000000000043', code: 'MATH 201', name: 'Calculus II' },
+  ];
+  const requests = [
+    {
+      _id: '000000000000000000000051',
+      student: {
+        _id: students[0]._id,
+        fullName: students[0].fullName,
+        studentProfile: { studentId: students[0].studentProfile.studentId },
+      },
+      course: courses[0],
+      advisor,
+      submittedAt: new Date('2026-11-03T10:00:00.000Z'),
+      status: 'PENDING',
+    },
+    {
+      _id: '000000000000000000000052',
+      student: {
+        _id: students[1]._id,
+        fullName: students[1].fullName,
+        studentProfile: { studentId: students[1].studentProfile.studentId },
+      },
+      course: courses[1],
+      advisor,
+      submittedAt: new Date('2026-11-02T10:00:00.000Z'),
+      status: 'PENDING',
+    },
+    {
+      _id: '000000000000000000000053',
+      student: {
+        _id: students[2]._id,
+        fullName: students[2].fullName,
+        studentProfile: { studentId: students[2].studentProfile.studentId },
+      },
+      course: courses[2],
+      advisor: otherAdvisor,
+      submittedAt: new Date('2026-11-01T10:00:00.000Z'),
+      status: 'REJECTED',
+    },
+  ];
+  let requestFindCalls = 0;
+
+  function regexMatches(value, expression) {
+    expression.lastIndex = 0;
+    return expression.test(value ?? '');
+  }
+
+  function matchingUsers(filter) {
+    return users.filter((user) =>
+      filter.$or.some((clause) => {
+        if (clause.role && user.role !== clause.role) return false;
+        if (clause['studentProfile.studentId']) {
+          return regexMatches(user.studentProfile?.studentId, clause['studentProfile.studentId']);
+        }
+        if (clause.fullName) return regexMatches(user.fullName, clause.fullName);
+        if (clause.email) return regexMatches(user.email, clause.email);
+        return false;
+      }),
+    );
+  }
+
+  function matchingRequests(filter) {
+    if (!filter.$or) return requests;
+    return requests.filter((request) =>
+      filter.$or.some((clause) => {
+        const [field, condition] = Object.entries(clause)[0];
+        return condition.$in.some((id) => String(id) === String(request[field]._id));
+      }),
+    );
+  }
+
+  t.mock.method(User, 'findById', async (id) => users.find((user) => user._id === String(id)));
+  t.mock.method(User, 'find', (filter) => ({
+    select() {
+      return this;
+    },
+    lean: async () => matchingUsers(filter).map(({ _id, role }) => ({ _id, role })),
+  }));
+  t.mock.method(Course, 'find', (filter) => ({
+    select() {
+      return this;
+    },
+    lean: async () =>
+      courses
+        .filter((course) => regexMatches(course.code, filter.code))
+        .map(({ _id }) => ({ _id })),
+  }));
+  t.mock.method(MandatoryRemovalRequest, 'find', (filter) => {
+    requestFindCalls += 1;
+    let sort = {};
+    let skip = 0;
+    let limit = Infinity;
+    const cursor = {
+      sort(value) {
+        sort = value;
+        return cursor;
+      },
+      skip(value) {
+        skip = value;
+        return cursor;
+      },
+      limit(value) {
+        limit = value;
+        return cursor;
+      },
+      populate() {
+        return cursor;
+      },
+      select() {
+        return cursor;
+      },
+      then(resolve, reject) {
+        const rows = matchingRequests(filter).sort((a, b) => {
+          const direction = sort.submittedAt ?? -1;
+          return (a.submittedAt - b.submittedAt) * direction;
+        });
+        return Promise.resolve(rows.slice(skip, skip + limit)).then(resolve, reject);
+      },
+    };
+    return cursor;
+  });
+  t.mock.method(
+    MandatoryRemovalRequest,
+    'countDocuments',
+    async (filter) => matchingRequests(filter).length,
+  );
+
+  const app = express();
+  app.use(express.json());
+  app.use(cookieParser());
+  app.use('/api/mandatory-course-removal-requests', mandatoryRemovalRoutes);
+  app.use(errorHandler);
+  const server = app.listen(0, '127.0.0.1');
+  t.after(() => new Promise((resolve) => server.close(resolve)));
+  await once(server, 'listening');
+
+  async function search(search, actor = coordinator, params = {}) {
+    const query = new URLSearchParams({ ...params, ...(search !== undefined && { search }) });
+    const response = await fetch(
+      `http://127.0.0.1:${server.address().port}/api/mandatory-course-removal-requests?${query}`,
+      { headers: actor ? { cookie: `token=${signToken(actor)}` } : {} },
+    );
+    return { status: response.status, body: await response.json() };
+  }
+
+  await t.test('matches exact and partial Student IDs and course codes', async () => {
+    assert.deepEqual(
+      (await search('55-2001')).body.data.map(({ _id }) => _id),
+      [requests[0]._id],
+    );
+    assert.deepEqual(
+      (await search('55-200')).body.data.map(({ _id }) => _id),
+      [requests[0]._id, requests[1]._id],
+    );
+    assert.deepEqual(
+      (await search('CSEN 601')).body.data.map(({ _id }) => _id),
+      [requests[0]._id],
+    );
+    assert.deepEqual(
+      (await search('CSEN')).body.data.map(({ _id }) => _id),
+      [requests[0]._id, requests[1]._id],
+    );
+  });
+
+  await t.test('matches Advisor name and email case-insensitively after trimming', async () => {
+    for (const term of ['Mona Hassan', 'mona.hassan@guc.edu.eg', '  MONA HASSAN  ']) {
+      const response = await search(term);
+      assert.equal(response.status, 200);
+      assert.deepEqual(
+        response.body.data.map(({ _id }) => _id),
+        [requests[0]._id, requests[1]._id],
+      );
+    }
+  });
+
+  await t.test('search combines with pagination and no matches return empty metadata', async () => {
+    const page = await search('55-200', coordinator, { page: '2', limit: '1' });
+    assert.equal(page.status, 200);
+    assert.equal(page.body.meta.total, 2);
+    assert.equal(page.body.meta.page, 2);
+    assert.deepEqual(
+      page.body.data.map(({ _id }) => _id),
+      [requests[1]._id],
+    );
+
+    const beforeNoMatch = requestFindCalls;
+    const none = await search('does-not-exist');
+    assert.equal(none.status, 200);
+    assert.deepEqual(none.body.data, []);
+    assert.equal(none.body.meta.total, 0);
+    assert.equal(requestFindCalls, beforeNoMatch);
+
+    const escaped = await search('.*');
+    assert.equal(escaped.status, 200);
+    assert.deepEqual(escaped.body.data, []);
+    assert.equal(requestFindCalls, beforeNoMatch);
+  });
+
+  await t.test(
+    'empty search preserves the REQ-65 list and search remains Coordinator-only',
+    async () => {
+      const all = await search(undefined);
+      assert.equal(all.status, 200);
+      assert.deepEqual(
+        all.body.data.map(({ _id }) => _id),
+        requests.map(({ _id }) => _id),
+      );
+      const whitespace = await search('   ');
+      assert.deepEqual(
+        whitespace.body.data.map(({ _id }) => _id),
+        requests.map(({ _id }) => _id),
+      );
+      assert.equal((await search('x'.repeat(101))).status, 400);
+      assert.equal((await search('Mona', advisor)).status, 403);
+    },
+  );
 });

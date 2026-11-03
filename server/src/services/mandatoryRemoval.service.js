@@ -3,7 +3,8 @@ import { REQUEST_STATUSES, ROLES, STUDENT_TYPES } from '../constants/enums.js';
 import { AppError } from '../utils/AppError.js';
 import { mandatoryCourseResults } from './advisingSchedule.service.js';
 import { User } from '../models/User.js';
-import { paginate } from '../utils/query.js';
+import { Course } from '../models/Course.js';
+import { escapeRegex, paginate, parsePagination } from '../utils/query.js';
 
 export function mandatoryCandidateForRequest(candidates, courseId) {
   const candidate = candidates.find((result) => String(result.course?._id) === String(courseId));
@@ -15,20 +16,51 @@ export function mandatoryCandidateForRequest(candidates, courseId) {
 
 // REQ-65: expose only the fields a Coordinator needs to review the request list.
 export async function listMandatoryRemovalRequests(query) {
-  return paginate(
-    MandatoryRemovalRequest,
-    {},
-    {
-      query: { ...query, sort: '-submittedAt' },
-      sortable: ['submittedAt', 'status'],
-      select: '_id student course advisor submittedAt status',
-      populate: [
-        { path: 'student', select: 'fullName studentProfile.studentId' },
-        { path: 'course', select: 'code name' },
-        { path: 'advisor', select: 'fullName email' },
+  let filter = {};
+  const search = query.search?.trim();
+
+  if (search) {
+    const expression = new RegExp(escapeRegex(search), 'i');
+    const [users, courses] = await Promise.all([
+      User.find({
+        $or: [
+          { role: ROLES.STUDENT, 'studentProfile.studentId': expression },
+          { role: ROLES.ADVISOR, fullName: expression },
+          { role: ROLES.ADVISOR, email: expression },
+        ],
+      })
+        .select('_id role')
+        .lean(),
+      Course.find({ code: expression }).select('_id').lean(),
+    ]);
+    const studentIds = users.filter((user) => user.role === ROLES.STUDENT).map(({ _id }) => _id);
+    const advisorIds = users.filter((user) => user.role === ROLES.ADVISOR).map(({ _id }) => _id);
+    const courseIds = courses.map(({ _id }) => _id);
+
+    if (!studentIds.length && !advisorIds.length && !courseIds.length) {
+      const { page, limit } = parsePagination(query);
+      return { data: [], meta: { page, limit, total: 0 } };
+    }
+
+    filter = {
+      $or: [
+        ...(studentIds.length ? [{ student: { $in: studentIds } }] : []),
+        ...(courseIds.length ? [{ course: { $in: courseIds } }] : []),
+        ...(advisorIds.length ? [{ advisor: { $in: advisorIds } }] : []),
       ],
-    },
-  );
+    };
+  }
+
+  return paginate(MandatoryRemovalRequest, filter, {
+    query: { ...query, sort: '-submittedAt' },
+    sortable: ['submittedAt', 'status'],
+    select: '_id student course advisor submittedAt status',
+    populate: [
+      { path: 'student', select: 'fullName studentProfile.studentId' },
+      { path: 'course', select: 'code name' },
+      { path: 'advisor', select: 'fullName email' },
+    ],
+  });
 }
 
 // REQ-64: REQ-53 allows an active advising-system Advisor to open any advising student.
