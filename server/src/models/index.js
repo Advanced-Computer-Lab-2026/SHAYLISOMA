@@ -14,3 +14,5 @@ export { WalletTransaction } from './WalletTransaction.js';
 export { ScheduleActivity } from './ScheduleActivity.js';
 export { CalendarConnection } from './CalendarConnection.js';
 export { NotificationDelivery } from './NotificationDelivery.js';
+export { GraduationPlan } from './GraduationPlan.js';
+export { ExitExamRequest } from './ExitExamRequest.js';
