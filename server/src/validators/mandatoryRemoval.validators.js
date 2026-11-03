@@ -1,0 +1,9 @@
+import { z } from 'zod';
+import { objectId } from './common.validators.js';
+
+// REQ-64: course eligibility is resolved from persisted transcript data in the service.
+export const createMandatoryRemovalRequestSchema = z.strictObject({
+  studentId: objectId,
+  courseId: objectId,
+  reason: z.string().trim().min(1, 'Provide a reason for the request').max(2000),
+});

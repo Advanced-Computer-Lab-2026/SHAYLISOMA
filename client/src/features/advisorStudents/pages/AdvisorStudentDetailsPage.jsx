@@ -3,6 +3,7 @@ import RadioButtonUncheckedRounded from '@mui/icons-material/RadioButtonUnchecke
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Typography from '@mui/material/Typography';
+import { useState } from 'react';
 import { Link as RouterLink, useLocation, useParams } from 'react-router-dom';
 import EmptyState from '../../../components/common/EmptyState';
 import ErrorState from '../../../components/common/ErrorState';
@@ -20,6 +21,7 @@ import { advisorStudentsApi } from '../api';
 import { getStudentSchedulingPreferences } from '../../preferences/api.js';
 import { preferenceValueLabel } from '../../preferences/preferenceLabels.js';
 import { schedulesApi } from '../../schedules/api';
+import MandatoryRemovalRequestDialog from '../../mandatoryRemoval/components/MandatoryRemovalRequestDialog.jsx';
 
 const rowRule = '1px solid rgba(17,17,17,.06)';
 const inkRule = '1px solid rgba(255,255,255,.1)';
@@ -122,6 +124,7 @@ function InkLine({ label, children, mono = false }) {
 // Left: who the student is (black card) and the one action, building the schedule (red card).
 // Right: where the schedule is, the must-take courses, the preferences and the bachelor project.
 export default function AdvisorStudentDetailsPage() {
+  const [requestDialogOpen, setRequestDialogOpen] = useState(false);
   const { id } = useParams();
   const { state } = useLocation();
   const { user } = useAuth();
@@ -190,6 +193,11 @@ export default function AdvisorStudentDetailsPage() {
             <Button variant="outlined" component={RouterLink} to="/graduation-plans">
               Graduation plans
             </Button>
+            {profile?.studentType === 'ADVISING' && (
+              <Button variant="outlined" onClick={() => setRequestDialogOpen(true)}>
+                Request mandatory-course removal
+              </Button>
+            )}
             {allowance?.canReceiveExtraHours && (
               <Button
                 variant="outlined"
@@ -203,6 +211,13 @@ export default function AdvisorStudentDetailsPage() {
         )
       }
     >
+      {student && (
+        <MandatoryRemovalRequestDialog
+          open={requestDialogOpen}
+          student={student}
+          onClose={() => setRequestDialogOpen(false)}
+        />
+      )}
       {loading ? (
         <LoadingState variant="details" rows={6} />
       ) : notFound ? (
