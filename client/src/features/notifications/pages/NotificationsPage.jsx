@@ -23,7 +23,7 @@ import NotificationItem from '../components/NotificationItem';
 
 const PAGE_SIZE = 10;
 
-// REQ-5
+// REQ-5, REQ-117, REQ-119, REQ-120, REQ-121
 export default function NotificationsPage() {
   const toast = useToast();
   const [searchParams, setSearchParams] = useSearchParams();

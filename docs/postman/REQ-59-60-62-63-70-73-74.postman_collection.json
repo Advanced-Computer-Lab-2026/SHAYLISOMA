@@ -1,0 +1,1187 @@
+{
+  "info": {
+    "name": "REQ-59, 60, 62, 63, 70, 73, 74 Advising draft schedules (Person 7)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Run in order right after `npm run seed` against your own development database (it creates drafts for Reem Sami 55-2011, Farida Samir 55-2001 and Adam Elebiary 55-2012, who start as Not Started). Set seedPassword to your SEED_PASSWORD. Each login stores the per-tab bearer token, so every request runs as the last role that logged in. Error responses use { message, errors? }, not the success envelope."
+  },
+  "item": [
+    {
+      "name": "Log in as ADVISOR",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!pm.collectionVariables.get(\"seedPassword\")) throw new Error(\"Set seedPassword to your local SEED_PASSWORD first\");"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Expected HTTP status\", () => pm.response.to.have.status(200));",
+              "const result = pm.response.json().data;",
+              "pm.test(\"Expected role\", () => pm.expect(result.user.role).to.eql(\"ADVISOR\"));",
+              "pm.collectionVariables.set(\"token\", result.tabToken || \"\");"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\": \"{{advisorEmail}}\", \"password\": \"{{seedPassword}}\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "Find Reem Sami (55-2011)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Expected HTTP status 200\", () => pm.response.to.have.status(200));",
+              "const row = pm.response.json().data[0];",
+              "pm.test(\"Found 55-2011\", () => pm.expect(row.studentProfile.studentId).to.eql(\"55-2011\"));",
+              "pm.collectionVariables.set(\"reemId\", row._id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [],
+        "url": "{{baseUrl}}/advisor/students?search=55-2011"
+      }
+    },
+    {
+      "name": "Find Farida Samir (55-2001)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Expected HTTP status 200\", () => pm.response.to.have.status(200));",
+              "const row = pm.response.json().data[0];",
+              "pm.test(\"Found 55-2001\", () => pm.expect(row.studentProfile.studentId).to.eql(\"55-2001\"));",
+              "pm.collectionVariables.set(\"faridaId\", row._id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [],
+        "url": "{{baseUrl}}/advisor/students?search=55-2001"
+      }
+    },
+    {
+      "name": "Find Adam Elebiary (55-2012)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Expected HTTP status 200\", () => pm.response.to.have.status(200));",
+              "const row = pm.response.json().data[0];",
+              "pm.test(\"Found 55-2012\", () => pm.expect(row.studentProfile.studentId).to.eql(\"55-2012\"));",
+              "pm.collectionVariables.set(\"adamId\", row._id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [],
+        "url": "{{baseUrl}}/advisor/students?search=55-2012"
+      }
+    },
+    {
+      "name": "REQ-59 Advising summary: eligible probation student (Farida)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Expected HTTP status 200\", () => pm.response.to.have.status(200));",
+              "const data = pm.response.json().data;",
+              "pm.test(\"Advising reason\", () => pm.expect(data.advisingReason).to.eql(\"PROBATION\"));",
+              "pm.test(\"Semester 7 allowance 28, probation 25% fewer rounded up = 21, no increase\", () => {",
+              "  pm.expect(data.creditHourAllowance.standard).to.eql(28);",
+              "  pm.expect(data.creditHourAllowance.allowed).to.eql(21);",
+              "  pm.expect(data.creditHourAllowance.canReceiveExtraHours).to.eql(false);",
+              "});",
+              "pm.test(\"Derived schedule status is returned\", () => pm.expect(data.scheduleStatus).to.have.property(\"workflowStatus\"));",
+              "pm.test(\"Bachelor eligible: one failed semester 1-6 course, English complete\", () => {",
+              "  pm.expect(data.bachelorProject.isEligible).to.eql(true);",
+              "  pm.expect(data.bachelorProject.failedCourses.length).to.be.at.most(2);",
+              "  pm.expect(data.bachelorProject.english.every((c) => c.isComplete)).to.eql(true);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [],
+        "url": "{{baseUrl}}/advising-schedules/{{faridaId}}/summary"
+      }
+    },
+    {
+      "name": "REQ-59 Advising summary: not eligible with three failed courses (Adam)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Expected HTTP status 200\", () => pm.response.to.have.status(200));",
+              "const bachelor = pm.response.json().data.bachelorProject;",
+              "pm.test(\"Not eligible\", () => pm.expect(bachelor.isEligible).to.eql(false));",
+              "pm.test(\"Explains the three failed courses\", () => pm.expect(bachelor.explanation).to.match(/3 failed semester 1–6 courses/));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [],
+        "url": "{{baseUrl}}/advising-schedules/{{adamId}}/summary"
+      }
+    },
+    {
+      "name": "REQ-62 Create an open draft (Reem)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Expected HTTP status 201\", () => pm.response.to.have.status(201));",
+              "const data = pm.response.json().data;",
+              "pm.test(\"Empty advising draft, version 1\", () => {",
+              "  pm.expect(data.schedule.source).to.eql(\"ADVISING\");",
+              "  pm.expect(data.schedule.items).to.eql([]);",
+              "  pm.expect(data.schedule.version).to.eql(1);",
+              "});",
+              "pm.test(\"Status moved Not Started -> Draft (derived)\", () => pm.expect(data.student.studentProfile.workflowStatus).to.eql(\"DRAFT\"));",
+              "pm.test(\"Preferences are optional (none for Reem)\", () => pm.expect(data.preference).to.eql(null));",
+              "pm.collectionVariables.set(\"reemVersion\", data.schedule.version);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/advising-schedules/{{reemId}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "REQ-62 A second draft is refused",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Expected HTTP status 409\", () => pm.response.to.have.status(409));",
+              "pm.test(\"Says what to do\", () => pm.expect(pm.response.json().message).to.match(/already has a schedule/));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/advising-schedules/{{reemId}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "REQ-63 Draft options list Reem's mandatory courses",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Expected HTTP status 200\", () => pm.response.to.have.status(200));",
+              "const data = pm.response.json().data;",
+              "const codes = data.mandatoryCourses.map((m) => m.course.code);",
+              "pm.test(\"COMM 401 and CPS 402 are mandatory\", () => pm.expect(codes).to.include.members([\"COMM 401\", \"CPS 402\"]));",
+              "const mandatory = data.mandatoryCourses.filter((m) => m.offered).map((m) => m.course._id);",
+              "pm.collectionVariables.set(\"reemMandatoryIds\", JSON.stringify(mandatory));",
+              "const lecture = data.slots.find((s) => s.course.code === \"COMM 401\" && s.type === \"LECTURE\");",
+              "pm.test(\"COMM 401 has a lecture group\", () => pm.expect(lecture).to.be.an(\"object\"));",
+              "pm.collectionVariables.set(\"commLectureId\", lecture._id);",
+              "pm.collectionVariables.set(\"reemSlots\", JSON.stringify(data.slots));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [],
+        "url": "{{baseUrl}}/advising-schedules/{{reemId}}/options"
+      }
+    },
+    {
+      "name": "REQ-70 Other eligible courses this term (Reem)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Expected HTTP status 200\", () => pm.response.to.have.status(200));",
+              "const data = pm.response.json().data;",
+              "const eligible = data.eligible.map((c) => c.code);",
+              "pm.test(\"Semester 5 courses are eligible\", () => pm.expect(eligible).to.include(\"CSEN 501\"));",
+              "pm.test(\"Mandatory courses are not repeated here\", () => pm.expect(eligible).to.not.include.members([\"COMM 401\", \"CPS 402\"]));",
+              "const reasons = data.excluded.map((c) => c.reason);",
+              "pm.test(\"Completed and later-semester courses are excluded with a reason\", () => {",
+              "  pm.expect(reasons).to.include(\"COMPLETED\");",
+              "  pm.expect(reasons).to.include(\"LATER_SEMESTER\");",
+              "});",
+              "// a lecture of an eligible course that does not clash with COMM 401's lecture (used below)",
+              "const slots = JSON.parse(pm.collectionVariables.get(\"reemSlots\"));",
+              "const comm = slots.find((s) => s._id === pm.collectionVariables.get(\"commLectureId\"));",
+              "const overlaps = (a, b) => a.meetings.some((m) => b.meetings.some((n) => m.day === n.day && m.startTime < n.endTime && n.startTime < m.endTime));",
+              "const other = slots.find((s) => eligible.includes(s.course.code) && s.type === \"LECTURE\" && s.assignedCount < s.capacity && !overlaps(s, comm));",
+              "pm.test(\"Found a free, non-clashing lecture of an eligible course\", () => pm.expect(other).to.be.an(\"object\"));",
+              "pm.collectionVariables.set(\"otherSlotId\", other._id);",
+              "pm.collectionVariables.set(\"otherCourseHours\", other.course.creditHours);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [],
+        "url": "{{baseUrl}}/advising-schedules/{{reemId}}/eligible-courses"
+      }
+    },
+    {
+      "name": "REQ-63 Other courses wait until the mandatory courses are selected",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Expected HTTP status 409\", () => pm.response.to.have.status(409));",
+              "pm.test(\"Says what to do\", () => pm.expect(pm.response.json().message).to.match(/Select the mandatory courses first/));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/advising-schedules/{{reemId}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"slotIds\":[\"{{otherSlotId}}\"],\"courseIds\":[],\"version\":{{reemVersion}}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "REQ-63/74 Select the mandatory courses and save an unfinished draft",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Expected HTTP status 200\", () => pm.response.to.have.status(200));",
+              "const data = pm.response.json().data;",
+              "const items = data.schedule.items;",
+              "pm.test(\"Both mandatory courses are in the draft\", () => pm.expect(items.length).to.eql(2));",
+              "pm.test(\"REQ-74: CPS 402 is kept without any group (incomplete is allowed)\", () => pm.expect(items.some((i) => i.slots.length === 0)).to.eql(true));",
+              "pm.test(\"REQ-63: mandatory hours count (COMM 401 6 + CPS 402 2)\", () => pm.expect(data.creditHours.selected).to.eql(8));",
+              "pm.collectionVariables.set(\"reemVersion\", data.schedule.version);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/advising-schedules/{{reemId}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"slotIds\":[\"{{commLectureId}}\"],\"courseIds\":{{reemMandatoryIds}},\"version\":{{reemVersion}}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "REQ-74/73 Reopen the saved draft later: picks and credit hours persisted",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Expected HTTP status 200\", () => pm.response.to.have.status(200));",
+              "const data = pm.response.json().data;",
+              "pm.test(\"Same draft version\", () => pm.expect(data.schedule.version).to.eql(Number(pm.collectionVariables.get(\"reemVersion\"))));",
+              "pm.test(\"COMM 401 lecture still picked\", () => pm.expect(data.schedule.items.flatMap((i) => i.slots.map((s) => s._id))).to.include(pm.collectionVariables.get(\"commLectureId\")));",
+              "pm.test(\"REQ-73: selected 8, allowed 30, extra 0, remaining 22\", () => pm.expect(data.creditHours).to.include({ selected: 8, allowed: 30, extra: 0, remaining: 22 }));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [],
+        "url": "{{baseUrl}}/advising-schedules/{{reemId}}"
+      }
+    },
+    {
+      "name": "REQ-74 An outdated save is refused (version check)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Expected HTTP status 409\", () => pm.response.to.have.status(409));",
+              "pm.test(\"Says what to do\", () => pm.expect(pm.response.json().message).to.match(/updated by someone else/));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/advising-schedules/{{reemId}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"slotIds\":[],\"courseIds\":{{reemMandatoryIds}},\"version\":1}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "REQ-73 Adding a course updates selected and remaining hours",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Expected HTTP status 200\", () => pm.response.to.have.status(200));",
+              "const hours = pm.response.json().data.creditHours;",
+              "const added = Number(pm.collectionVariables.get(\"otherCourseHours\"));",
+              "pm.test(\"Selected = 8 + the added course\", () => pm.expect(hours.selected).to.eql(8 + added));",
+              "pm.test(\"Remaining = 30 - selected\", () => pm.expect(hours.remaining).to.eql(30 - 8 - added));",
+              "pm.collectionVariables.set(\"reemVersion\", pm.response.json().data.schedule.version);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/advising-schedules/{{reemId}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"slotIds\":[\"{{commLectureId}}\",\"{{otherSlotId}}\"],\"courseIds\":{{reemMandatoryIds}},\"version\":{{reemVersion}}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "REQ-60 Create Farida's draft",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Expected HTTP status 201\", () => pm.response.to.have.status(201));",
+              "pm.collectionVariables.set(\"faridaVersion\", pm.response.json().data.schedule.version);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/advising-schedules/{{faridaId}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "REQ-60 Farida's mandatory course",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Expected HTTP status 200\", () => pm.response.to.have.status(200));",
+              "const mandatory = pm.response.json().data.mandatoryCourses.filter((m) => m.offered).map((m) => m.course._id);",
+              "pm.collectionVariables.set(\"faridaMandatoryIds\", JSON.stringify(mandatory));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [],
+        "url": "{{baseUrl}}/advising-schedules/{{faridaId}}/options"
+      }
+    },
+    {
+      "name": "REQ-60 Only Winter or Spring",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Expected HTTP status 400\", () => pm.response.to.have.status(400));",
+              "pm.test(\"Field error on the season\", () => pm.expect(pm.response.json().errors.map((e) => e.field)).to.include(\"bachelorProject.season\"));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/advising-schedules/{{faridaId}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"slotIds\":[],\"courseIds\":{{faridaMandatoryIds}},\"bachelorProject\":{\"season\":\"SUMMER\"},\"version\":{{faridaVersion}}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "REQ-60 Add the bachelor project in Spring (eligible student)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Expected HTTP status 200\", () => pm.response.to.have.status(200));",
+              "const project = pm.response.json().data.schedule.bachelorProject;",
+              "pm.test(\"Stored with the chosen season\", () => pm.expect(project.season).to.eql(\"SPRING\"));",
+              "pm.test(\"Who and when are recorded\", () => { pm.expect(project).to.have.property(\"addedBy\"); pm.expect(project).to.have.property(\"addedAt\"); });",
+              "pm.collectionVariables.set(\"faridaVersion\", pm.response.json().data.schedule.version);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/advising-schedules/{{faridaId}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"slotIds\":[],\"courseIds\":{{faridaMandatoryIds}},\"bachelorProject\":{\"season\":\"SPRING\"},\"version\":{{faridaVersion}}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "REQ-60 Create Adam's draft",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Expected HTTP status 201\", () => pm.response.to.have.status(201));",
+              "pm.collectionVariables.set(\"adamVersion\", pm.response.json().data.schedule.version);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/advising-schedules/{{adamId}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "REQ-60 The project is refused for a student who is not eligible",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Expected HTTP status 409\", () => pm.response.to.have.status(409));",
+              "pm.test(\"Says what to do\", () => pm.expect(pm.response.json().message).to.match(/not eligible for the bachelor project/));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/advising-schedules/{{adamId}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"slotIds\":[],\"courseIds\":[],\"bachelorProject\":{\"season\":\"WINTER\"},\"version\":{{adamVersion}}}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "Log in as ADMIN",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!pm.collectionVariables.get(\"seedPassword\")) throw new Error(\"Set seedPassword to your local SEED_PASSWORD first\");"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Expected HTTP status\", () => pm.response.to.have.status(200));",
+              "const result = pm.response.json().data;",
+              "pm.test(\"Expected role\", () => pm.expect(result.user.role).to.eql(\"ADMIN\"));",
+              "pm.collectionVariables.set(\"token\", result.tabToken || \"\");"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\": \"{{adminEmail}}\", \"password\": \"{{seedPassword}}\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "REQ-59 The Administrator can view the advising summary",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Expected HTTP status 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Allowance is system-calculated\", () => pm.expect(pm.response.json().data.creditHourAllowance.allowed).to.eql(21));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [],
+        "url": "{{baseUrl}}/advising-schedules/{{faridaId}}/summary"
+      }
+    },
+    {
+      "name": "REQ-62 The Administrator cannot open or edit drafts",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Expected HTTP status 403\", () => pm.response.to.have.status(403));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [],
+        "url": "{{baseUrl}}/advising-schedules/{{faridaId}}"
+      }
+    },
+    {
+      "name": "Log in as STUDENT",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!pm.collectionVariables.get(\"seedPassword\")) throw new Error(\"Set seedPassword to your local SEED_PASSWORD first\");"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Expected HTTP status\", () => pm.response.to.have.status(200));",
+              "const result = pm.response.json().data;",
+              "pm.test(\"Expected role\", () => pm.expect(result.user.role).to.eql(\"STUDENT\"));",
+              "pm.collectionVariables.set(\"token\", result.tabToken || \"\");"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\": \"{{studentEmail}}\", \"password\": \"{{seedPassword}}\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "REQ-59 A student cannot view the staff advising summary",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Expected HTTP status 403\", () => pm.response.to.have.status(403));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [],
+        "url": "{{baseUrl}}/advising-schedules/{{reemId}}/summary"
+      }
+    },
+    {
+      "name": "REQ-70 A student cannot view the eligible-courses list",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Expected HTTP status 403\", () => pm.response.to.have.status(403));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [],
+        "url": "{{baseUrl}}/advising-schedules/{{reemId}}/eligible-courses"
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5000/api"
+    },
+    {
+      "key": "seedPassword",
+      "value": ""
+    },
+    {
+      "key": "token",
+      "value": ""
+    },
+    {
+      "key": "advisorEmail",
+      "value": "advisor1.demo@guc.edu.eg"
+    },
+    {
+      "key": "adminEmail",
+      "value": "admin.demo@guc.edu.eg"
+    },
+    {
+      "key": "studentEmail",
+      "value": "reem.sami.demo@student.guc.edu.eg"
+    },
+    {
+      "key": "reemId",
+      "value": ""
+    },
+    {
+      "key": "faridaId",
+      "value": ""
+    },
+    {
+      "key": "adamId",
+      "value": ""
+    },
+    {
+      "key": "reemVersion",
+      "value": ""
+    },
+    {
+      "key": "faridaVersion",
+      "value": ""
+    },
+    {
+      "key": "adamVersion",
+      "value": ""
+    },
+    {
+      "key": "reemMandatoryIds",
+      "value": "[]"
+    },
+    {
+      "key": "faridaMandatoryIds",
+      "value": "[]"
+    },
+    {
+      "key": "commLectureId",
+      "value": ""
+    },
+    {
+      "key": "otherSlotId",
+      "value": ""
+    },
+    {
+      "key": "otherCourseHours",
+      "value": ""
+    },
+    {
+      "key": "reemSlots",
+      "value": "[]"
+    }
+  ]
+}

@@ -8,9 +8,11 @@ process.env.MONGO_URI = 'mongodb://127.0.0.1/req14-tests-unused';
 process.env.JWT_SECRET = 'req14-test-only-secret-with-at-least-32-characters';
 const { createApp } = await import('../app.js');
 const { User } = await import('../models/User.js');
+const { NotificationDelivery } = await import('../models/NotificationDelivery.js');
 const { signToken } = await import('../utils/token.js');
 
 test('REQ-14/15 assignment and own-profile HTTP flow without a live database', async (t) => {
+  t.mock.method(NotificationDelivery, 'updateOne', async () => ({ upsertedCount: 1 }));
   t.mock.method(User.db, 'transaction', async (callback) => callback({}));
   t.mock.method(User, 'updateOne', async () => ({ matchedCount: 1 }));
 

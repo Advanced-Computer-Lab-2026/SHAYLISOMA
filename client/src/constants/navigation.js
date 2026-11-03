@@ -15,6 +15,8 @@ import CalendarViewWeekRounded from '@mui/icons-material/CalendarViewWeekRounded
 import SchoolRounded from '@mui/icons-material/SchoolRounded';
 import { ROLES, STUDENT_TYPES } from './enums';
 import HistoryEduRounded from '@mui/icons-material/HistoryEduRounded';
+import ContentCopyRounded from '@mui/icons-material/ContentCopyRounded';
+import PendingActionsRounded from '@mui/icons-material/PendingActionsRounded';
 
 /**
  * { label, path, icon, studentTypes? }
@@ -29,7 +31,13 @@ export const NAVIGATION = {
     { label: 'Academic terms', path: '/academic-terms', icon: EventRounded }, // Person 5 — REQ-16
     { label: 'Course catalogue', path: '/courses', icon: MenuBookRounded }, // Person 5 — REQ-19
     { label: 'Course offerings', path: '/course-offerings', icon: ViewModuleRounded }, // Person 6
+    {
+      label: 'Duplicate offerings',
+      path: '/course-offering-duplication',
+      icon: ContentCopyRounded,
+    }, // REQ-24
     { label: 'Student schedules', path: '/student-schedules', icon: CalendarViewWeekRounded }, // REQ-31
+    { label: 'Schedule history', path: '/schedule-history', icon: HistoryEduRounded }, // REQ-123–126
   ],
   [ROLES.COORDINATOR]: [
     { label: 'Home', path: '/', icon: HomeRounded },
@@ -37,6 +45,8 @@ export const NAVIGATION = {
     { label: 'Advisors', path: '/advisors', icon: SupervisorAccountRounded }, // Person 4 — REQ-11
     { label: 'Schedule groups', path: '/schedule-templates', icon: CalendarViewWeekRounded }, // Person 7 — REQ-28–30
     { label: 'Student schedules', path: '/student-schedules', icon: CalendarViewWeekRounded }, // REQ-31
+    { label: 'Pending work', path: '/pending-work', icon: PendingActionsRounded }, // REQ-122
+    { label: 'Schedule history', path: '/schedule-history', icon: HistoryEduRounded }, // REQ-123–126
   ],
   [ROLES.ADVISOR]: [
     { label: 'Home', path: '/', icon: HomeRounded },
@@ -62,6 +72,12 @@ export const NAVIGATION = {
       icon: CalendarViewWeekRounded,
       studentTypes: [STUDENT_TYPES.NORMAL],
     }, // REQ-34
+    {
+      label: 'Schedule swaps',
+      path: '/swaps',
+      icon: CalendarViewWeekRounded,
+      studentTypes: [STUDENT_TYPES.NORMAL],
+    }, // REQ-35–39
     {
       label: 'Registered courses',
       path: '/registered-courses',

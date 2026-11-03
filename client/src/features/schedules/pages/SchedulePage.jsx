@@ -2,6 +2,7 @@ import PrintRounded from '@mui/icons-material/PrintRounded';
 import SearchOffRounded from '@mui/icons-material/SearchOffRounded';
 import { tutorialLabel } from '../../../utils/scheduleGroup';
 import Button from '@mui/material/Button';
+import Box from '@mui/material/Box';
 import Stack from '@mui/material/Stack';
 import { Link as RouterLink, useParams } from 'react-router-dom';
 import PageLayout from '../../../components/layout/PageLayout';
@@ -16,6 +17,7 @@ import ScheduleNotReady from '../components/ScheduleNotReady';
 import SummaryStrip from '../components/SummaryStrip';
 import { daysWithoutMeetings, weeklyMeetings } from '../scheduleCalendar';
 import { isScheduleNotReady } from '../scheduleErrors';
+import CalendarConnectionCard from '../../calendar/components/CalendarConnectionCard';
 
 const OBJECT_ID = /^[a-f\d]{24}$/i;
 
@@ -59,6 +61,15 @@ export default function SchedulePage() {
         { label: id ? 'Student schedule' : 'My schedule' },
       ]}
     >
+      {!id && (
+        <Box sx={{ mb: 2 }}>
+          <CalendarConnectionCard
+            processed={Boolean(schedule?.processedAt)}
+            version={schedule?.version}
+            scheduleId={schedule?._id}
+          />
+        </Box>
+      )}
       {loading ? (
         <LoadingState variant="details" rows={6} />
       ) : notFound ? (

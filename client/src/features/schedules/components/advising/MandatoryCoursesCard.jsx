@@ -1,117 +1,104 @@
+import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
-import Stack from '@mui/material/Stack';
+import Card from '@mui/material/Card';
+import CardContent from '@mui/material/CardContent';
+import Checkbox from '@mui/material/Checkbox';
+import FormControlLabel from '@mui/material/FormControlLabel';
 import Typography from '@mui/material/Typography';
 import StatusChip from '../../../../components/common/StatusChip';
 import { labelFor } from '../../../../constants/labels';
-import { monoFamily } from '../../../../theme/tokens';
 
 /**
- * REQ-61 on the advising draft (REQ-58): the failed and unattended courses the schedule must
- * include, as a gold card. It leads with what is still missing (with why it is mandatory, or
- * that no group of it is published this term); the ones already in the draft follow, short.
+ * REQ-61 + REQ-63 on the advising draft: the failed and unattended courses, and which of them the
+ * advisor includes. Mandatory courses are selected before other courses and use the credit-hour
+ * allowance first; a course with no published group this term can't be included.
  */
 export default function MandatoryCoursesCard({
   courses = [],
-  selectedCourseIds,
+  includedIds,
+  onToggle,
+  mandatoryHours = 0,
+  allowance = null,
   readOnly = false,
 }) {
-  const missing = courses.filter((entry) => !selectedCourseIds.has(String(entry.course?._id)));
-  const included = courses.filter((entry) => selectedCourseIds.has(String(entry.course?._id)));
-  const done = missing.length === 0;
   return (
-    <Box
-      component="section"
-      aria-label="Mandatory courses"
-      sx={{
-        borderRadius: '24px',
-        px: 2.5,
-        py: 2.25,
-        bgcolor: done ? 'rgba(52,199,89,.12)' : 'ember.50',
-        border: '1px solid',
-        borderColor: done ? 'rgba(52,199,89,.35)' : 'rgba(255,194,14,.4)',
-      }}
-    >
-      <Typography variant="h6" component="h2" sx={{ color: done ? 'success.main' : 'ember.700' }}>
-        {courses.length === 0
-          ? 'Nothing mandatory'
-          : done
-            ? 'All mandatory courses in'
-            : 'Still missing'}
-      </Typography>
-      {courses.length === 0 ? (
-        <Typography sx={{ fontSize: '0.8125rem', color: 'text.secondary', mt: 0.5 }}>
-          No failed or unattended courses to include.
+    <Card>
+      <CardContent>
+        <Typography variant="h6">Mandatory courses</Typography>
+        <Typography variant="body2" sx={{ color: 'text.secondary', mt: 0.5, mb: 2 }}>
+          Failed and unattended courses not passed since.
+          {readOnly
+            ? ''
+            : ' Select them before any other course; they use the credit-hour allowance first.'}
         </Typography>
-      ) : (
-        <Box component="ul" sx={{ listStyle: 'none', m: 0, mt: 0.75, p: 0 }}>
-          {missing.map((entry) => (
-            <Box component="li" key={String(entry.course?._id)} sx={{ py: 0.75 }}>
-              <Stack direction="row" sx={{ alignItems: 'center', gap: 1 }}>
-                <Typography
-                  title={entry.course?.name}
-                  sx={{
-                    fontSize: '0.875rem',
-                    fontWeight: 600,
-                    minWidth: 0,
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                    whiteSpace: 'nowrap',
-                  }}
-                >
-                  {entry.course?.name}
-                </Typography>
-                <Box
-                  component="span"
-                  sx={{
-                    fontFamily: monoFamily,
-                    fontSize: '0.75rem',
-                    color: 'ember.700',
-                    whiteSpace: 'nowrap',
-                    flexShrink: 0,
-                  }}
-                >
-                  {entry.course?.code}
-                </Box>
-                {!entry.offered && (
-                  // Nothing to pick: no group of the course is published this term
-                  <StatusChip
-                    status="NOT_STARTED"
-                    label="Not offered"
-                    size="small"
-                    sx={{ ml: 'auto' }}
-                  />
-                )}
-              </Stack>
-              <Typography sx={{ fontSize: '0.8125rem', color: 'ember.700' }}>
-                {labelFor(entry.status)} {labelFor(entry.period)} {entry.academicYear} ·{' '}
-                {entry.course?.creditHours ?? '—'} CH · {readOnly ? 'not included' : 'not in draft'}
-              </Typography>
-            </Box>
-          ))}
-          {included.length > 0 && (
-            <Box
-              component="li"
-              sx={{
-                pt: 0.75,
-                mt: missing.length ? 0.5 : 0,
-                borderTop: missing.length ? '1px solid rgba(122,83,0,.15)' : 0,
-                fontSize: '0.8125rem',
-                color: 'text.secondary',
-              }}
-            >
-              Included:{' '}
-              {included.map((entry, index) => (
-                <Box component="span" key={String(entry.course?._id)}>
-                  {index > 0 && ', '}
-                  <Box component="span" sx={{ fontFamily: monoFamily }}>
-                    {entry.course?.code}
+        {courses.length === 0 ? (
+          <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+            No failed or unattended courses to include. Other courses can be added right away.
+          </Typography>
+        ) : (
+          <>
+            <Box sx={{ display: 'grid', gap: 1.25 }}>
+              {courses.map((entry) => {
+                const courseId = String(entry.course?._id);
+                const included = includedIds.has(courseId);
+                return (
+                  <Box
+                    key={courseId}
+                    sx={{
+                      display: 'flex',
+                      flexWrap: 'wrap',
+                      alignItems: 'center',
+                      columnGap: 1.5,
+                      rowGap: 0.75,
+                    }}
+                  >
+                    <Box sx={{ flex: '1 1 220px', minWidth: 0 }}>
+                      <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                        {entry.course?.code} · {entry.course?.name}
+                      </Typography>
+                      <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+                        {labelFor(entry.status)} in {labelFor(entry.period)} {entry.academicYear} ·{' '}
+                        {entry.course?.creditHours ?? '—'} credit hours
+                      </Typography>
+                    </Box>
+                    {!entry.offered && !included ? (
+                      <Alert severity="warning" sx={{ py: 0 }}>
+                        No published group this term
+                      </Alert>
+                    ) : readOnly ? (
+                      <StatusChip
+                        status={included ? 'APPROVED' : 'PENDING'}
+                        label={included ? 'Included' : 'Not in the schedule'}
+                        size="small"
+                      />
+                    ) : (
+                      <FormControlLabel
+                        label="Include"
+                        sx={{ mr: 0 }}
+                        control={
+                          <Checkbox
+                            checked={included}
+                            onChange={(event) => onToggle(courseId, event.target.checked)}
+                            slotProps={{
+                              input: { 'aria-label': `Include ${entry.course?.code}` },
+                            }}
+                          />
+                        }
+                      />
+                    )}
                   </Box>
-                </Box>
-              ))}
+                );
+              })}
             </Box>
-          )}
-        </Box>
-      )}
-    </Box>
+            {allowance !== null && (
+              <Typography variant="body2" sx={{ color: 'text.secondary', mt: 2 }}>
+                Included mandatory courses use <strong>{mandatoryHours}</strong> of the {allowance}{' '}
+                allowed credit hours.
+              </Typography>
+            )}
+          </>
+        )}
+      </CardContent>
+    </Card>
   );
 }

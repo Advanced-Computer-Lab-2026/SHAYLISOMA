@@ -10,6 +10,7 @@ const router = Router();
 // REQ-5: every role has notifications, so login is the only requirement
 router.use(requireAuth);
 
+// REQ-117, REQ-119, REQ-120, REQ-121: generated alerts use this existing private inbox.
 router.get(
   '/',
   validate(listNotificationsQuery, 'query'),
