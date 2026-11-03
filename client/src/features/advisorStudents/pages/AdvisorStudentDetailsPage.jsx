@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import Button from '@mui/material/Button';
 import Stack from '@mui/material/Stack';
 import { Link as RouterLink, useLocation, useParams } from 'react-router-dom';
@@ -14,9 +15,11 @@ import { advisorStudentsApi } from '../api';
 import { getStudentSchedulingPreferences } from '../../preferences/api.js';
 import { preferenceLabel } from '../../preferences/preferenceLabels.js';
 import AdvisingSummaryCard from '../../schedules/components/advising/AdvisingSummaryCard.jsx';
+import MandatoryRemovalRequestDialog from '../../mandatoryRemoval/components/MandatoryRemovalRequestDialog.jsx';
 
-// REQ-53: the advising details of a student opened from the list. Read only.
+// REQ-53 / REQ-64: advising student details and the mandatory-course removal request entry point.
 export default function AdvisorStudentDetailsPage() {
+  const [requestDialogOpen, setRequestDialogOpen] = useState(false);
   const { id } = useParams();
   const { state } = useLocation();
   // The list passes its search/filters along, so "Back" returns to the same results.
@@ -29,10 +32,10 @@ export default function AdvisorStudentDetailsPage() {
     reload,
   } = useFetch(() => advisorStudentsApi.getById(id), [id]);
   const {
-  data: preferenceResult,
-  loading: preferencesLoading,
-  error: preferencesError,
-} = useFetch(() => getStudentSchedulingPreferences(id), [id]);
+    data: preferenceResult,
+    loading: preferencesLoading,
+    error: preferencesError,
+  } = useFetch(() => getStudentSchedulingPreferences(id), [id]);
   const schedulingPreference = preferenceResult?.preference;
   const profile = student?.studentProfile;
   const advisor = profile?.assignedAdvisor;
@@ -40,42 +43,36 @@ export default function AdvisorStudentDetailsPage() {
 
   return (
     <PageLayout
-  title="Student details"
-  subtitle="Advising information for this student."
-  breadcrumbs={[
-    { label: 'Home', to: '/' },
-    { label: 'Advising students', to: listPath },
-    { label: 'Student details' },
-  ]}
-  actions={
-  // wraps on phones instead of making the page scroll sideways; none for an unknown student
-  student && <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap' }}>
-    <Button
-      variant="contained"
-      component={RouterLink}
-      to={`/advising-schedules/${id}`}
-    >
-      Create / Edit Advising Schedule
-    </Button>
+      title="Student details"
+      subtitle="Advising information for this student."
+      breadcrumbs={[
+        { label: 'Home', to: '/' },
+        { label: 'Advising students', to: listPath },
+        { label: 'Student details' },
+      ]}
+      actions={
+        // wraps on phones instead of making the page scroll sideways; none for an unknown student
+        student && (
+          <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap' }}>
+            <Button variant="contained" component={RouterLink} to={`/advising-schedules/${id}`}>
+              Create / Edit Advising Schedule
+            </Button>
 
-    <Button
-      variant="outlined"
-      component={RouterLink}
-      to={`/student-transcript/${id}`}
-    >
-      View Transcript
-    </Button>
+            <Button variant="outlined" component={RouterLink} to={`/student-transcript/${id}`}>
+              View Transcript
+            </Button>
 
-    <Button
-      variant="outlined"
-      component={RouterLink}
-      to={listPath}
+            <Button variant="outlined" onClick={() => setRequestDialogOpen(true)}>
+              Request mandatory-course removal
+            </Button>
+
+            <Button variant="outlined" component={RouterLink} to={listPath}>
+              Back to list
+            </Button>
+          </Stack>
+        )
+      }
     >
-      Back to list
-    </Button>
-  </Stack>
-}
->
       {loading ? (
         <LoadingState variant="details" rows={6} />
       ) : notFound ? (
@@ -92,6 +89,11 @@ export default function AdvisorStudentDetailsPage() {
         <ErrorState error={error} onRetry={reload} />
       ) : (
         <Stack spacing={2}>
+          <MandatoryRemovalRequestDialog
+            open={requestDialogOpen}
+            student={student}
+            onClose={() => setRequestDialogOpen(false)}
+          />
           <DetailsCard
             title="Student information"
             columns={2}
