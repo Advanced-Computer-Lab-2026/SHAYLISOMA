@@ -48,9 +48,9 @@ test('REQ-24 duplication endpoint checks Admin role and validates term ids', asy
       body: JSON.stringify(body),
     });
 
-  for (const [role, account] of accounts) {
+  for (const account of accounts.values()) {
     const response = await request(account, { sourceTermId: 'bad', targetTermId: 'bad' });
-    assert.equal(response.status, role === 'ADMIN' ? 400 : 403);
+    assert.equal(response.status, account.role === 'ADMIN' ? 400 : 403, account.role);
   }
   assert.equal(
     (await request(null, { sourceTermId: 'bad', targetTermId: 'bad' })).status,
