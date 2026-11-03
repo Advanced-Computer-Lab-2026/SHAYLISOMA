@@ -4,6 +4,7 @@ import Box from '@mui/material/Box';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import DataTable from '../../../components/common/DataTable';
+import FilterBar from '../../../components/common/FilterBar';
 import StatusChip from '../../../components/common/StatusChip';
 import PageLayout from '../../../components/layout/PageLayout';
 import { useFetch } from '../../../hooks/useFetch';
@@ -75,10 +76,16 @@ const columns = [
 // REQ-65
 export default function MandatoryRemovalRequestsPage() {
   const [page, setPage] = useState(1);
+  const [filters, setFilters] = useState({ search: '' });
   const { data, meta, loading, error, reload } = useFetch(
-    () => mandatoryRemovalApi.list(page),
-    [page],
+    () => mandatoryRemovalApi.list(page, filters.search),
+    [page, filters.search],
   );
+
+  function updateFilters(next) {
+    setFilters(next);
+    setPage(1);
+  }
 
   return (
     <PageLayout
@@ -86,6 +93,14 @@ export default function MandatoryRemovalRequestsPage() {
       subtitle="Requests submitted by Advisors for Coordinator review."
       breadcrumbs={[{ label: 'Home', to: '/' }, { label: 'Removal requests' }]}
     >
+      {/* REQ-66 */}
+      <FilterBar
+        values={filters}
+        onChange={updateFilters}
+        searchPlaceholder="Search by Student ID, course code, Advisor name or GUC email"
+        resultCount={meta?.total}
+        resultLabel="requests"
+      />
       <Box sx={{ '& .MuiTable-root': { minWidth: { xs: 760, lg: 920 } } }}>
         <DataTable
           columns={columns}
@@ -98,8 +113,12 @@ export default function MandatoryRemovalRequestsPage() {
           onPageChange={setPage}
           pageSize={PAGE_SIZE}
           emptyIcon={AssignmentLateRounded}
-          emptyTitle="No removal requests"
-          emptyDescription="Advisor submissions will appear here when they request a mandatory-course removal."
+          emptyTitle={filters.search ? 'No matching requests' : 'No removal requests'}
+          emptyDescription={
+            filters.search
+              ? `No requests match “${filters.search}”. Try another search.`
+              : 'Advisor submissions will appear here when they request a mandatory-course removal.'
+          }
         />
       </Box>
     </PageLayout>
