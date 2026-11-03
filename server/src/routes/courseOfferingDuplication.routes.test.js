@@ -18,9 +18,7 @@ test('REQ-24 duplication endpoint checks Admin role and validates term ids', asy
         _id: `00000000000000000000000${index + 1}`,
         fullName: `${role} Demo`,
         email:
-          role === 'STUDENT'
-            ? 'student@student.guc.edu.eg'
-            : `${role.toLowerCase()}@guc.edu.eg`,
+          role === 'STUDENT' ? 'student@student.guc.edu.eg' : `${role.toLowerCase()}@guc.edu.eg`,
         role,
         isActive: true,
         sessionVersion: 0,
@@ -48,12 +46,9 @@ test('REQ-24 duplication endpoint checks Admin role and validates term ids', asy
       body: JSON.stringify(body),
     });
 
-  for (const [role, account] of accounts) {
+  for (const account of accounts.values()) {
     const response = await request(account, { sourceTermId: 'bad', targetTermId: 'bad' });
-    assert.equal(response.status, role === 'ADMIN' ? 400 : 403);
+    assert.equal(response.status, account.role === 'ADMIN' ? 400 : 403, account.role);
   }
-  assert.equal(
-    (await request(null, { sourceTermId: 'bad', targetTermId: 'bad' })).status,
-    401,
-  );
+  assert.equal((await request(null, { sourceTermId: 'bad', targetTermId: 'bad' })).status, 401);
 });

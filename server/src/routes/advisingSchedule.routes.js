@@ -9,6 +9,15 @@ import {
   createAdvisingDraftBody,
   advisingScheduleStudentParams,
 } from '../validators/advisingSchedule.validators.js';
+import {
+  addCourseBody,
+  assignSlotBody,
+  draftCourseParams,
+  draftSlotParams,
+  reopenBody,
+  versionBody,
+  versionQuery,
+} from '../validators/advisingScheduleActions.validators.js';
 const router = Router();
 
 // REQ-59: read-only advising summary. Registered BEFORE the router-wide check below, because the
@@ -63,5 +72,60 @@ router.put(
   validate(advisingScheduleStudentParams, 'params'),
   validate(advisingScheduleBody),
   controller.save,
+);
+
+// --- Person 8: one action per request (REQ-71, 72, 75–82) ---
+// REQ-71: add an eligible non-mandatory course
+router.post(
+  '/:id/courses',
+  validate(advisingScheduleStudentParams, 'params'),
+  validate(addCourseBody),
+  controller.addCourse,
+);
+// REQ-72: remove a non-mandatory course (its seats are released)
+router.delete(
+  '/:id/courses/:courseId',
+  validate(draftCourseParams, 'params'),
+  validate(versionQuery, 'query'),
+  controller.removeCourse,
+);
+// REQ-75: a chosen course's lecture, tutorial and lab groups with remaining seats
+router.get('/:id/courses/:courseId/slots', validate(draftCourseParams, 'params'), controller.courseSlots);
+// REQ-76/77: assign or change one component's group (atomic seats, no overlaps)
+router.put(
+  '/:id/courses/:courseId/slots/:type',
+  validate(draftSlotParams, 'params'),
+  validate(assignSlotBody),
+  controller.assignSlot,
+);
+// REQ-78: remove one component's group
+router.delete(
+  '/:id/courses/:courseId/slots/:type',
+  validate(draftSlotParams, 'params'),
+  validate(versionQuery, 'query'),
+  controller.removeSlot,
+);
+// REQ-79: every validation issue in the draft
+router.get('/:id/validation', validate(advisingScheduleStudentParams, 'params'), controller.validation);
+// REQ-80: Ready for Student Review
+router.post(
+  '/:id/ready',
+  validate(advisingScheduleStudentParams, 'params'),
+  validate(versionBody),
+  controller.markReady,
+);
+// REQ-81: process the schedule
+router.post(
+  '/:id/process',
+  validate(advisingScheduleStudentParams, 'params'),
+  validate(versionBody),
+  controller.processSchedule,
+);
+// REQ-82: reopen a processed schedule with a reason
+router.post(
+  '/:id/reopen',
+  validate(advisingScheduleStudentParams, 'params'),
+  validate(reopenBody),
+  controller.reopen,
 );
 export default router;
