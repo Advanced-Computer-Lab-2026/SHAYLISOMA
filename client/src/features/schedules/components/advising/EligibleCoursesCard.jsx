@@ -1,6 +1,7 @@
 import ExpandMoreRounded from '@mui/icons-material/ExpandMoreRounded';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
+import CircularProgress from '@mui/material/CircularProgress';
 import Collapse from '@mui/material/Collapse';
 import Typography from '@mui/material/Typography';
 import { useState } from 'react';
@@ -49,10 +50,12 @@ const prerequisitesText = (codes) => (codes?.length ? codes.join(', ') : 'None')
 
 /**
  * REQ-70: the other courses (not the mandatory ones) the advising student may take in the
- * draft's term, plus the courses left out and why. Read only: adding a course is REQ-71.
+ * draft's term, plus the courses left out and why. With `onAdd` (REQ-71, Person 8) each course not
+ * in the draft gets an Add button.
  */
-export default function EligibleCoursesCard({ studentId, draftCourseIds = new Set() }) {
+export default function EligibleCoursesCard({ studentId, draftCourseIds = new Set(), onAdd }) {
   const [showExcluded, setShowExcluded] = useState(false);
+  const [adding, setAdding] = useState(null);
   const { data, loading, error, reload } = useFetch(
     () => schedulesApi.eligibleCourses(studentId),
     [studentId],
@@ -75,6 +78,23 @@ export default function EligibleCoursesCard({ studentId, draftCourseIds = new Se
       render: (row) =>
         draftCourseIds.has(String(row._id)) ? (
           <StatusChip status="APPROVED" label="In draft" size="small" />
+        ) : onAdd ? (
+          <Button
+            size="small"
+            variant="outlined"
+            disabled={Boolean(adding)}
+            startIcon={adding === row._id ? <CircularProgress size={14} color="inherit" /> : null}
+            onClick={async () => {
+              setAdding(row._id);
+              try {
+                await onAdd(row);
+              } finally {
+                setAdding(null);
+              }
+            }}
+          >
+            Add
+          </Button>
         ) : (
           '—'
         ),

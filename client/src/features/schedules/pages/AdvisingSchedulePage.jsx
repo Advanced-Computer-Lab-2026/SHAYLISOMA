@@ -8,12 +8,6 @@ import {
   CardContent,
   Chip,
   CircularProgress,
-  Divider,
-  FormControl,
-  InputLabel,
-  MenuItem,
-  Paper,
-  Select,
   Stack,
   Typography,
 } from '@mui/material';
@@ -26,21 +20,17 @@ import WeeklySchedule from '../components/WeeklySchedule.jsx';
 import MandatoryCoursesCard from '../components/advising/MandatoryCoursesCard.jsx';
 import EligibleCoursesCard from '../components/advising/EligibleCoursesCard.jsx';
 import CreditHoursSummary from '../components/advising/CreditHoursSummary.jsx';
+import DraftCoursesCard from '../components/advising/DraftCoursesCard';
+import ScheduleReviewCard from '../components/advising/ScheduleReviewCard';
 import BachelorProjectCard from '../components/advising/BachelorProjectCard.jsx';
-import { BACHELOR_LIMITS, companionCounts } from '../components/advising/bachelorLimits.js';
-import {
-  componentOrder,
-  isFull,
-  slotOptionLabel,
-  slotShortLabel,
-} from '../components/advising/slotOptions.js';
+import { companionCounts } from '../components/advising/bachelorLimits.js';
 import DetailsCard from '../../../components/common/DetailsCard.jsx';
 import EmptyState from '../../../components/common/EmptyState.jsx';
 import ErrorState from '../../../components/common/ErrorState.jsx';
 import LoadingState from '../../../components/common/LoadingState.jsx';
 import StatusChip from '../../../components/common/StatusChip.jsx';
 import PageLayout from '../../../components/layout/PageLayout.jsx';
-import { COURSE_TYPES, ROLES } from '../../../constants/enums.js';
+import { ROLES } from '../../../constants/enums.js';
 import { labelFor } from '../../../constants/labels.js';
 import { useAuth } from '../../../hooks/useAuth.js';
 import { useToast } from '../../../hooks/useToast.js';
@@ -78,6 +68,8 @@ export default function AdvisingSchedulePage() {
   const [bachelorSeason, setBachelorSeason] = useState('');
   const [bachelorEligibility, setBachelorEligibility] = useState(null);
   const [version, setVersion] = useState(undefined);
+  // REQ-79 (Person 8): the draft's validation issues, refreshed after every change
+  const [validation, setValidation] = useState(null);
 
   // Each load gets a ticket; answers for an older load (another student, or a reload that was
   // overtaken) are ignored so one student's data can never show on another's page
@@ -94,7 +86,12 @@ export default function AdvisingSchedulePage() {
         schedulesApi.advisingSummary(id),
       ]);
       if (ticket !== latestLoad.current) return;
+      const validationResponse = scheduleResponse.data?.schedule
+        ? await schedulesApi.advisingValidation(id)
+        : null;
+      if (ticket !== latestLoad.current) return;
 
+      setValidation(validationResponse?.data ?? null);
       setData(scheduleResponse.data);
       setOptions(optionsResponse.data?.slots ?? []);
       setMandatoryCourses(optionsResponse.data?.mandatoryCourses ?? []);
@@ -243,33 +240,11 @@ export default function AdvisingSchedulePage() {
       .map(([, course]) => course),
   );
 
-  // REQ-63: other courses wait until every mandatory course offered this term is ticked, and
-  // until the mandatory courses leave some of the allowance (more needs approved extra hours)
-  const missingMandatory = mandatoryCourses.filter(
-    (entry) => entry.offered && !includedMandatory.has(String(entry.course?._id)),
-  );
   // REQ-73: the limit is the allowance plus any active extra hours
   const extraHours = data?.creditHours?.extra ?? 0;
   const hourLimit = allowance === null ? null : allowance + extraHours;
-  const remainingHours = hourLimit === null ? null : hourLimit - totalCreditHours;
-
-  const otherCoursesLock =
-    missingMandatory.length > 0
-      ? `Select the mandatory courses first (${missingMandatory
-          .map((entry) => entry.course?.code)
-          .join(', ')}). Other courses can be added after them.`
-      : hourLimit !== null && mandatoryHours >= hourLimit
-        ? `Mandatory courses use all ${hourLimit} allowed credit hours. Other courses need approved extra hours.`
-        : null;
-
   // REQ-60: with the project, at most 4 courses (2 core, 2 humanities)
   const bachelorCounts = companionCounts([...selectedCourses.values()]);
-  const bachelorFull = (course) =>
-    Boolean(bachelorSeason) &&
-    (bachelorCounts.total >= BACHELOR_LIMITS.total ||
-      (course?.type === COURSE_TYPES.HUMA
-        ? bachelorCounts.humanities >= BACHELOR_LIMITS.humanities
-        : bachelorCounts.core >= BACHELOR_LIMITS.core));
 
   function handleMandatoryToggle(courseId, include) {
     setIncludedMandatoryIds((current) =>
@@ -283,50 +258,6 @@ export default function AdvisingSchedulePage() {
           return String(slot?.course?._id) !== courseId;
         }),
       );
-  }
-
-  // One card per course, mandatory (REQ-61) courses first, then by code. A processed schedule
-  // only shows the courses it holds.
-  const groupedOptions = useMemo(() => {
-    const groups = new Map();
-    (readOnly ? selectedSlots : slotPool).forEach((slot) => {
-      const courseId = String(slot.course?._id ?? slot.course?.code);
-      if (!groups.has(courseId)) groups.set(courseId, { course: slot.course, slots: [] });
-      groups.get(courseId).slots.push(slot);
-    });
-    return [...groups.values()].sort(
-      (a, b) =>
-        Number(mandatoryIds.has(String(b.course?._id))) -
-          Number(mandatoryIds.has(String(a.course?._id))) ||
-        String(a.course?.code).localeCompare(String(b.course?.code)),
-    );
-  }, [readOnly, selectedSlots, slotPool, mandatoryIds]);
-
-  function getSlotsForComponent(slots, type) {
-    return slots
-      .filter((slot) => slot.type === type)
-      .sort((a, b) => Number(a.groupNumber ?? 0) - Number(b.groupNumber ?? 0));
-  }
-
-  function getComponentTypes(slots) {
-    return [...new Set(slots.map((slot) => slot.type).filter(Boolean))].sort(
-      (a, b) => componentOrder(a) - componentOrder(b),
-    );
-  }
-
-  function handleComponentSlotChange(courseId, componentType, slotId) {
-    // REQ-63: picking a group of a mandatory course includes that course
-    if (slotId && mandatoryIds.has(String(courseId))) handleMandatoryToggle(String(courseId), true);
-    setSelectedSlotIds((current) => {
-      const withoutComponent = current.filter((selectedId) => {
-        const selectedSlot = slotPool.find((slot) => String(slot._id) === String(selectedId));
-        return !(
-          String(selectedSlot?.course?._id) === String(courseId) &&
-          selectedSlot?.type === componentType
-        );
-      });
-      return slotId ? [...withoutComponent, String(slotId)] : withoutComponent;
-    });
   }
 
   async function handleSave() {
@@ -353,6 +284,21 @@ export default function AdvisingSchedulePage() {
   }
 
   // REQ-62
+  // REQ-71 (Person 8): add an eligible course to the draft; its groups are chosen next
+  async function handleAddCourse(course) {
+    try {
+      const response = await schedulesApi.addAdvisingCourse(
+        id,
+        course._id,
+        data?.schedule?.version,
+      );
+      toast.success(response.message ?? `${course.code} added`);
+    } catch (requestError) {
+      toast.error(requestError?.message ?? 'Failed to add the course');
+    }
+    await loadPage();
+  }
+
   async function handleCreateDraft() {
     setCreating(true);
     try {
@@ -472,7 +418,11 @@ export default function AdvisingSchedulePage() {
         />
 
         {/* REQ-70: what else this student may take; "In draft" follows the picks live */}
-        <EligibleCoursesCard studentId={id} draftCourseIds={selectedCourses} />
+        <EligibleCoursesCard
+          studentId={id}
+          draftCourseIds={selectedCourses}
+          onAdd={hasDraft && !readOnly ? handleAddCourse : undefined}
+        />
 
         {hasDraft && (
           // REQ-60
@@ -564,158 +514,23 @@ export default function AdvisingSchedulePage() {
             />
           </Card>
         ) : (
-          <Card>
-            <CardContent>
-              <Stack spacing={2.5}>
-                <Box>
-                  <Typography variant="h6">
-                    {processedAt ? 'Processed schedule' : 'Draft schedule'}
-                  </Typography>
-                  <Typography variant="body2" sx={{ color: 'text.secondary', mt: 0.5 }}>
-                    {readOnly
-                      ? `The groups in the ${processedAt ? 'processed schedule' : 'draft'}.`
-                      : 'Pick the lecture, tutorial and lab group for each course. Full groups can’t be picked. You can save an unfinished draft and continue later.'}
-                  </Typography>
-                </Box>
-
-                {/* REQ-73: repeated next to the group pickers, which can be far down the page */}
-                <Alert
-                  severity={remainingHours !== null && remainingHours < 0 ? 'warning' : 'info'}
-                >
-                  Selected credit hours: <strong>{totalCreditHours}</strong>
-                  {hourLimit !== null && (
-                    <>
-                      {' '}
-                      of {hourLimit} ·{' '}
-                      {remainingHours < 0 ? (
-                        <>
-                          over by <strong>{-remainingHours}</strong>
-                        </>
-                      ) : (
-                        <>
-                          <strong>{remainingHours}</strong> remaining
-                        </>
-                      )}
-                    </>
-                  )}
-                </Alert>
-
-                {!readOnly && otherCoursesLock && <Alert severity="info">{otherCoursesLock}</Alert>}
-
-                {groupedOptions.length === 0 ? (
-                  <Alert severity="warning">
-                    No published course groups are currently available for this student.
-                  </Alert>
-                ) : (
-                  groupedOptions.map(({ course, slots }) => (
-                    <Paper key={String(course?._id)} variant="outlined" sx={{ p: 2 }}>
-                      <Stack spacing={2}>
-                        <Box
-                          sx={{
-                            display: 'flex',
-                            flexWrap: 'wrap',
-                            alignItems: 'center',
-                            gap: 1,
-                          }}
-                        >
-                          <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
-                            {course?.code} · {course?.name}
-                          </Typography>
-                          <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-                            {course?.creditHours ?? '—'} credit hours
-                          </Typography>
-                          {mandatoryIds.has(String(course?._id)) && (
-                            <StatusChip status="PENDING" label="Mandatory" size="small" />
-                          )}
-                        </Box>
-
-                        {getComponentTypes(slots).map((componentType) => {
-                          const componentSlots = getSlotsForComponent(slots, componentType);
-                          // REQ-63: a course already in the draft stays editable (or removable)
-                          const inDraft = selectedCourses.has(String(course?._id));
-                          const locked =
-                            (Boolean(otherCoursesLock) &&
-                              !mandatoryIds.has(String(course?._id)) &&
-                              !inDraft) ||
-                            // REQ-60: no new course past the project's limits
-                            (!inDraft && bachelorFull(course));
-                          const selectedSlot = selectedSlots.find(
-                            (slot) =>
-                              String(slot.course?._id) === String(course?._id) &&
-                              slot.type === componentType,
-                          );
-                          const labelId = `group-${course?._id}-${componentType}`;
-
-                          return (
-                            <FormControl key={labelId} fullWidth disabled={readOnly || locked}>
-                              <InputLabel id={labelId}>{labelFor(componentType)}</InputLabel>
-                              <Select
-                                labelId={labelId}
-                                label={labelFor(componentType)}
-                                value={selectedSlot ? String(selectedSlot._id) : ''}
-                                onChange={(event) =>
-                                  handleComponentSlotChange(
-                                    course?._id,
-                                    componentType,
-                                    event.target.value,
-                                  )
-                                }
-                              >
-                                <MenuItem value="">
-                                  <em>Do not include</em>
-                                </MenuItem>
-                                {componentSlots.map((slot) => (
-                                  <MenuItem
-                                    key={String(slot._id)}
-                                    value={String(slot._id)}
-                                    // a full group can't be added, but one already chosen stays shown
-                                    disabled={isFull(slot) && slot._id !== selectedSlot?._id}
-                                    sx={{ whiteSpace: 'normal' }}
-                                  >
-                                    {slotOptionLabel(slot)}
-                                  </MenuItem>
-                                ))}
-                              </Select>
-                            </FormControl>
-                          );
-                        })}
-                      </Stack>
-                    </Paper>
-                  ))
-                )}
-
-                <Divider />
-
-                <Box>
-                  <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
-                    Selected groups
-                  </Typography>
-
-                  {selectedSlots.length === 0 ? (
-                    <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-                      No groups selected.
-                    </Typography>
-                  ) : (
-                    <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap', mt: 1 }}>
-                      {selectedSlots.map((slot) => (
-                        <Chip
-                          key={String(slot._id)}
-                          label={slotShortLabel(slot)}
-                          variant="outlined"
-                        />
-                      ))}
-                    </Stack>
-                  )}
-                </Box>
-
-                {saveButton && (
-                  <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-                    {saveButton}
-                  </Stack>
-                )}
-              </Stack>
-            </CardContent>
-          </Card>
+          <>
+            {/* REQ-72, REQ-75–78 (Person 8): courses and groups, each change saved at once */}
+            <DraftCoursesCard
+              studentId={id}
+              schedule={data.schedule}
+              mandatoryIds={mandatoryIds}
+              readOnly={readOnly}
+              onChanged={loadPage}
+            />
+            {/* REQ-79–82 (Person 8): validation, review, processing and reopening */}
+            <ScheduleReviewCard
+              studentId={id}
+              data={data}
+              validation={validation}
+              onChanged={loadPage}
+            />
+          </>
         )}
 
         {selectedSlots.length > 0 && (
