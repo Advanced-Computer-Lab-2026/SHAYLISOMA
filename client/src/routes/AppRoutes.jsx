@@ -46,6 +46,7 @@ import OfferingDuplicationPage from '../features/offeringDuplication/pages/Offer
 import WorkflowDashboardPage from '../features/workflowDashboard/pages/WorkflowDashboardPage.jsx';
 import ScheduleHistoryPage from '../features/scheduleHistory/pages/ScheduleHistoryPage.jsx';
 import SwapRequestPage from '../features/swaps/pages/SwapRequestPage.jsx';
+import MandatoryRemovalRequestsPage from '../features/mandatoryRemoval/pages/MandatoryRemovalRequestsPage.jsx';
 
 const DesignSystemPage = lazy(() => import('../features/system/pages/DesignSystemPage'));
 
@@ -177,6 +178,10 @@ export default function AppRoutes() {
             <Route path="/advisors" element={<AdvisorsPage />} />
             <Route path="/schedule-templates" element={<ScheduleTemplatesPage />} />
             <Route path="/pending-work" element={<WorkflowDashboardPage />} />
+            <Route
+              path="/mandatory-course-removal-requests"
+              element={<MandatoryRemovalRequestsPage />}
+            />
           </Route>
           {/* Person 4 — REQ-13 */}
           <Route element={<ProtectedRoute roles={[ROLES.ADVISOR]} />}>

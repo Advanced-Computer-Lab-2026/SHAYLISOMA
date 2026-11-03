@@ -3,6 +3,7 @@ import { REQUEST_STATUSES, ROLES, STUDENT_TYPES } from '../constants/enums.js';
 import { AppError } from '../utils/AppError.js';
 import { mandatoryCourseResults } from './advisingSchedule.service.js';
 import { User } from '../models/User.js';
+import { paginate } from '../utils/query.js';
 
 export function mandatoryCandidateForRequest(candidates, courseId) {
   const candidate = candidates.find((result) => String(result.course?._id) === String(courseId));
@@ -10,6 +11,24 @@ export function mandatoryCandidateForRequest(candidates, courseId) {
     throw new AppError(409, 'Choose a course that is currently mandatory for this student');
   }
   return candidate;
+}
+
+// REQ-65: expose only the fields a Coordinator needs to review the request list.
+export async function listMandatoryRemovalRequests(query) {
+  return paginate(
+    MandatoryRemovalRequest,
+    {},
+    {
+      query: { ...query, sort: '-submittedAt' },
+      sortable: ['submittedAt', 'status'],
+      select: '_id student course advisor submittedAt status',
+      populate: [
+        { path: 'student', select: 'fullName studentProfile.studentId' },
+        { path: 'course', select: 'code name' },
+        { path: 'advisor', select: 'fullName email' },
+      ],
+    },
+  );
 }
 
 // REQ-64: REQ-53 allows an active advising-system Advisor to open any advising student.
