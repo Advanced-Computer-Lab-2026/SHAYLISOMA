@@ -177,7 +177,7 @@ async function mandatoryCourseIds(studentId) {
 
 // REQ-61: the failed/unattended courses the draft must include, with the course details the
 // advisor needs to find them (the latest attempt of each course not passed since).
-async function mandatoryCourseResults(studentId) {
+export async function mandatoryCourseResults(studentId) {
   const results = await CourseResult.find({ student: studentId })
     .populate('course', 'code name type creditHours prerequisites')
     .select('course status academicYear period grade')
@@ -335,7 +335,7 @@ export function creditHourSummary(student, courses, extra = 0) {
 
 // REQ-59/63/73: mandatory courses use the limit (allowance + active extra hours) first, so the
 // message says which rule was hit. Returns the credit-hour summary of the saved draft.
-function validateCreditHours(student, courses, mandatoryIds = new Set(), extra = 0) {
+export function validateCreditHours(student, courses, mandatoryIds = new Set(), extra = 0) {
   const summary = creditHourSummary(student, courses, extra);
   const totalCreditHours = summary.selected;
   const allowance = summary.allowed === null ? null : summary.allowed + extra;
@@ -381,7 +381,7 @@ export const BACHELOR_COMPANION_LIMITS = Object.freeze({ total: 4, core: 2, huma
  * Humanities) and at most two others. Electives are not humanities, so they count with the core
  * courses. These courses are extra hours (REQ-83–92), which that flow approves and charges.
  */
-function validateBachelorCompanions(courses) {
+export function validateBachelorCompanions(courses) {
   const { total, core, humanities } = BACHELOR_COMPANION_LIMITS;
   const humanitiesCourses = courses.filter((course) => course.type === COURSE_TYPES.HUMA);
   const coreCourses = courses.filter((course) => course.type !== COURSE_TYPES.HUMA);
