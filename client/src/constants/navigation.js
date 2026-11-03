@@ -17,6 +17,7 @@ import { ROLES, STUDENT_TYPES } from './enums';
 import HistoryEduRounded from '@mui/icons-material/HistoryEduRounded';
 import ContentCopyRounded from '@mui/icons-material/ContentCopyRounded';
 import PendingActionsRounded from '@mui/icons-material/PendingActionsRounded';
+import AssignmentLateRounded from '@mui/icons-material/AssignmentLateRounded';
 
 /**
  * { label, path, icon, studentTypes? }
@@ -60,6 +61,11 @@ export const NAVIGATION = {
     { label: 'Schedule groups', path: '/schedule-templates', icon: CalendarViewWeekRounded }, // Person 7 — REQ-28–30
     { label: 'Student schedules', path: '/student-schedules', icon: CalendarViewWeekRounded }, // REQ-31
     { label: 'Pending work', path: '/pending-work', icon: PendingActionsRounded }, // REQ-122
+    {
+      label: 'Removal requests',
+      path: '/mandatory-course-removal-requests',
+      icon: AssignmentLateRounded,
+    }, // REQ-65
     { label: 'Schedule history', path: '/schedule-history', icon: HistoryEduRounded }, // REQ-123–126
     {
       label: 'Slot-change requests',

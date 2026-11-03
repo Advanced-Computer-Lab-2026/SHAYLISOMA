@@ -1,5 +1,7 @@
 import { z } from 'zod';
-import { objectId } from './common.validators.js';
+import { objectId, paginationQuery } from './common.validators.js';
+
+export const listMandatoryRemovalRequestsQuery = z.strictObject(paginationQuery);
 
 // REQ-64: course eligibility is resolved from persisted transcript data in the service.
 export const createMandatoryRemovalRequestSchema = z.strictObject({
