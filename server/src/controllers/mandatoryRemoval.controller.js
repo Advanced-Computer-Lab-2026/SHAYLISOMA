@@ -1,5 +1,6 @@
 import {
   getMandatoryRemovalRequest,
+  decideMandatoryRemovalRequest,
   listMandatoryRemovalRequestAdvisors,
   listMandatoryRemovalRequests,
   submitMandatoryRemovalRequest,
@@ -18,6 +19,12 @@ export async function list(req, res) {
 // REQ-68
 export async function getById(req, res) {
   res.json({ data: await getMandatoryRemovalRequest(req.valid.params.id) });
+}
+
+// REQ-69 Commit 1
+export async function decide(req, res) {
+  const data = await decideMandatoryRemovalRequest(req.valid.params.id, req.user, req.valid.body);
+  res.json({ data, message: 'Mandatory-course removal request rejected' });
 }
 
 // REQ-64

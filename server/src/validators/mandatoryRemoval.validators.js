@@ -38,6 +38,11 @@ export const listMandatoryRemovalRequestsQuery = z
 
 export const mandatoryRemovalRequestParams = idParamsSchema;
 
+export const mandatoryRemovalDecisionBody = z.strictObject({
+  decision: z.enum([REQUEST_STATUSES.APPROVED, REQUEST_STATUSES.REJECTED]),
+  responseNote: z.string().trim().min(1, 'Provide a response note').max(2000),
+});
+
 // REQ-64: course eligibility is resolved from persisted transcript data in the service.
 export const createMandatoryRemovalRequestSchema = z.strictObject({
   studentId: objectId,

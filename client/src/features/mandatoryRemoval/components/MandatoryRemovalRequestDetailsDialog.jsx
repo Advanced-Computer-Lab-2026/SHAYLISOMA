@@ -1,11 +1,14 @@
 import SearchOffRounded from '@mui/icons-material/SearchOffRounded';
+import Alert from '@mui/material/Alert';
 import Button from '@mui/material/Button';
 import Dialog from '@mui/material/Dialog';
 import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
 import DialogTitle from '@mui/material/DialogTitle';
 import Stack from '@mui/material/Stack';
+import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
+import { useState } from 'react';
 import DetailsCard from '../../../components/common/DetailsCard';
 import EmptyState from '../../../components/common/EmptyState';
 import ErrorState from '../../../components/common/ErrorState';
@@ -17,7 +20,7 @@ import { mandatoryRemovalApi } from '../api';
 
 const unavailable = 'Unavailable';
 
-export default function MandatoryRemovalRequestDetailsDialog({ requestId, onClose }) {
+export default function MandatoryRemovalRequestDetailsDialog({ requestId, onClose, onDecided }) {
   const {
     data: request,
     loading,
@@ -26,9 +29,44 @@ export default function MandatoryRemovalRequestDetailsDialog({ requestId, onClos
   } = useFetch(() => mandatoryRemovalApi.getById(requestId), [requestId]);
   const notFound = error?.status === 400 || error?.status === 404;
   const decided = request?.decidedAt || request?.decidedBy || request?.responseNote;
+  const [responseNote, setResponseNote] = useState('');
+  const [noteRequired, setNoteRequired] = useState(false);
+  const [savingDecision, setSavingDecision] = useState(false);
+  const [decisionError, setDecisionError] = useState('');
+  const [decisionSuccess, setDecisionSuccess] = useState('');
+
+  async function handleDecision(decision) {
+    const trimmedNote = responseNote.trim();
+    setNoteRequired(!trimmedNote);
+    if (!trimmedNote) return;
+
+    setSavingDecision(true);
+    setDecisionError('');
+    setDecisionSuccess('');
+    try {
+      const result = await mandatoryRemovalApi.decide(requestId, {
+        decision,
+        responseNote: trimmedNote,
+      });
+      setDecisionSuccess(result.message ?? 'Request rejected.');
+      setResponseNote('');
+      setNoteRequired(false);
+      reload();
+      onDecided?.();
+    } catch (decisionRequestError) {
+      setDecisionError(decisionRequestError.message);
+    } finally {
+      setSavingDecision(false);
+    }
+  }
 
   return (
-    <Dialog open={Boolean(requestId)} onClose={onClose} maxWidth="md" fullWidth>
+    <Dialog
+      open={Boolean(requestId)}
+      onClose={savingDecision ? undefined : onClose}
+      maxWidth="md"
+      fullWidth
+    >
       <DialogTitle>Mandatory-course removal request</DialogTitle>
       <DialogContent dividers>
         {loading ? (
@@ -108,11 +146,52 @@ export default function MandatoryRemovalRequestDetailsDialog({ requestId, onClos
             <Typography variant="caption" color="text.secondary">
               Request ID: {request._id}
             </Typography>
+            {request.status === 'PENDING' && (
+              <Stack spacing={1.5}>
+                <TextField
+                  label="Response note"
+                  value={responseNote}
+                  onChange={(event) => {
+                    setResponseNote(event.target.value);
+                    if (event.target.value.trim()) setNoteRequired(false);
+                  }}
+                  required
+                  multiline
+                  minRows={2}
+                  maxRows={6}
+                  inputProps={{ maxLength: 2000 }}
+                  error={noteRequired}
+                  helperText={
+                    noteRequired ? 'Provide a response note to decide this request.' : ' '
+                  }
+                  disabled={savingDecision}
+                />
+                {decisionError && <Alert severity="error">{decisionError}</Alert>}
+                {decisionSuccess && <Alert severity="success">{decisionSuccess}</Alert>}
+                <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1}>
+                  <Button
+                    variant="contained"
+                    onClick={() => handleDecision('APPROVED')}
+                    disabled={savingDecision}
+                  >
+                    Approve request
+                  </Button>
+                  <Button
+                    variant="outlined"
+                    color="error"
+                    onClick={() => handleDecision('REJECTED')}
+                    disabled={savingDecision}
+                  >
+                    Reject request
+                  </Button>
+                </Stack>
+              </Stack>
+            )}
           </Stack>
         ) : null}
       </DialogContent>
       <DialogActions>
-        <Button onClick={onClose} color="inherit" autoFocus>
+        <Button onClick={onClose} color="inherit" autoFocus disabled={savingDecision}>
           Close
         </Button>
       </DialogActions>
