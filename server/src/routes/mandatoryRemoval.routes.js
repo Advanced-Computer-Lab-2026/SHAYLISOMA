@@ -4,6 +4,7 @@ import { requireAdvisingMember, requireAuth, requireRole } from '../middleware/a
 import { validate } from '../middleware/validate.js';
 import {
   createMandatoryRemovalRequestSchema,
+  mandatoryRemovalRequestParams,
   listMandatoryRemovalRequestsQuery,
 } from '../validators/mandatoryRemoval.validators.js';
 import * as controller from '../controllers/mandatoryRemoval.controller.js';
@@ -18,7 +19,16 @@ router.get(
   controller.listRequestAdvisors,
 );
 
-// REQ-65–67
+// REQ-68
+router.get(
+  '/:id',
+  requireAuth,
+  requireRole(ROLES.COORDINATOR),
+  validate(mandatoryRemovalRequestParams, 'params'),
+  controller.getById,
+);
+
+// REQ-65–68
 router.get(
   '/',
   requireAuth,

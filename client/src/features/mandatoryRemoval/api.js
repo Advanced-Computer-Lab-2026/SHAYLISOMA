@@ -2,6 +2,7 @@ import http from '../../api/http';
 
 export const mandatoryRemovalApi = {
   advisors: () => http.get('/mandatory-course-removal-requests/advisors'),
+  getById: (id) => http.get(`/mandatory-course-removal-requests/${id}`),
   list: (params) =>
     http.get('/mandatory-course-removal-requests', {
       params: Object.fromEntries(

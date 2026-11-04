@@ -4,7 +4,7 @@ import utc from 'dayjs/plugin/utc.js';
 import { MandatoryRemovalRequest } from '../models/MandatoryRemovalRequest.js';
 import { REQUEST_STATUSES, ROLES, STUDENT_TYPES } from '../constants/enums.js';
 import { TIMEZONE } from '../constants/rules.js';
-import { AppError } from '../utils/AppError.js';
+import { AppError, notFound } from '../utils/AppError.js';
 import { mandatoryCourseResults } from './advisingSchedule.service.js';
 import { User } from '../models/User.js';
 import { Course } from '../models/Course.js';
@@ -97,6 +97,21 @@ export async function listMandatoryRemovalRequests(query) {
       { path: 'advisor', select: 'fullName email' },
     ],
   });
+}
+
+// REQ-68: expose only information relevant to Coordinator review.
+export async function getMandatoryRemovalRequest(id) {
+  const request = await MandatoryRemovalRequest.findById(id)
+    .select('_id student course advisor reason submittedAt status responseNote decidedBy decidedAt')
+    .populate([
+      { path: 'student', select: 'fullName studentProfile.studentId' },
+      { path: 'course', select: 'code name' },
+      { path: 'advisor', select: 'fullName email' },
+      { path: 'decidedBy', select: 'fullName email' },
+    ])
+    .lean();
+  if (!request) throw notFound('Mandatory-course removal request');
+  return request;
 }
 
 // REQ-64: REQ-53 allows an active advising-system Advisor to open any advising student.

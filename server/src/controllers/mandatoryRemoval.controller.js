@@ -1,4 +1,5 @@
 import {
+  getMandatoryRemovalRequest,
   listMandatoryRemovalRequestAdvisors,
   listMandatoryRemovalRequests,
   submitMandatoryRemovalRequest,
@@ -12,6 +13,11 @@ export async function listRequestAdvisors(_req, res) {
 // REQ-65
 export async function list(req, res) {
   res.json(await listMandatoryRemovalRequests(req.valid.query));
+}
+
+// REQ-68
+export async function getById(req, res) {
+  res.json({ data: await getMandatoryRemovalRequest(req.valid.params.id) });
 }
 
 // REQ-64
