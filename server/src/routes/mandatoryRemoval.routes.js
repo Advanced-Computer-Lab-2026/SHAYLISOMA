@@ -4,6 +4,7 @@ import { requireAdvisingMember, requireAuth, requireRole } from '../middleware/a
 import { validate } from '../middleware/validate.js';
 import {
   createMandatoryRemovalRequestSchema,
+  mandatoryRemovalDecisionBody,
   mandatoryRemovalRequestParams,
   listMandatoryRemovalRequestsQuery,
 } from '../validators/mandatoryRemoval.validators.js';
@@ -26,6 +27,16 @@ router.get(
   requireRole(ROLES.COORDINATOR),
   validate(mandatoryRemovalRequestParams, 'params'),
   controller.getById,
+);
+
+// REQ-69 Commit 1: approval remains unavailable until its effects can be applied atomically.
+router.patch(
+  '/:id/decision',
+  requireAuth,
+  requireRole(ROLES.COORDINATOR),
+  validate(mandatoryRemovalRequestParams, 'params'),
+  validate(mandatoryRemovalDecisionBody),
+  controller.decide,
 );
 
 // REQ-65–68

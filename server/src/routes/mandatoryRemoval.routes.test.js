@@ -864,3 +864,210 @@ test('REQ-68 Coordinator can retrieve a mandatory removal request with safe deta
     assert.equal((await getDetails()).status, 500);
   });
 });
+
+test('REQ-69 Commit 1 Coordinator decisions persist rejection and defer approval effects', async (t) => {
+  const coordinator = {
+    _id: '000000000000000000000071',
+    role: 'COORDINATOR',
+    isActive: true,
+    sessionVersion: 0,
+  };
+  const advisor = {
+    _id: '000000000000000000000072',
+    role: 'ADVISOR',
+    isActive: true,
+    sessionVersion: 0,
+  };
+  const requestId = '000000000000000000000073';
+  const accounts = new Map([coordinator, advisor].map((account) => [account._id, account]));
+  let current = {
+    _id: requestId,
+    status: 'PENDING',
+    version: 1,
+    responseNote: null,
+    decidedBy: null,
+    decidedAt: null,
+  };
+  let updateCalls = 0;
+  let lastUpdateFilter;
+  let barrierEnabled = false;
+  let barrierReads = 0;
+  let releaseBarrier;
+  let barrier = new Promise((resolve) => {
+    releaseBarrier = resolve;
+  });
+
+  t.mock.method(User, 'findById', async (id) => accounts.get(String(id)) ?? null);
+  t.mock.method(MandatoryRemovalRequest, 'findById', (id) => {
+    assert.equal(String(id), requestId);
+    const cursor = {
+      select() {
+        return cursor;
+      },
+      lean: async () => {
+        if (barrierEnabled) {
+          barrierReads += 1;
+          if (barrierReads === 2) releaseBarrier();
+          await barrier;
+        }
+        return current ? { ...current } : null;
+      },
+    };
+    return cursor;
+  });
+  t.mock.method(MandatoryRemovalRequest, 'findOneAndUpdate', (filter, update) => {
+    updateCalls += 1;
+    lastUpdateFilter = filter;
+    let updated = null;
+    if (
+      current &&
+      current._id === filter._id &&
+      current.status === filter.status &&
+      current.version === filter.version
+    ) {
+      current = {
+        ...current,
+        ...update.$set,
+        version: current.version + update.$inc.version,
+      };
+      updated = { ...current };
+    }
+    const cursor = {
+      select() {
+        return cursor;
+      },
+      lean: async () => updated,
+    };
+    return cursor;
+  });
+
+  const app = express();
+  app.use(express.json());
+  app.use(cookieParser());
+  app.use('/api/mandatory-course-removal-requests', mandatoryRemovalRoutes);
+  app.use(errorHandler);
+  const server = app.listen(0, '127.0.0.1');
+  t.after(() => new Promise((resolve) => server.close(resolve)));
+  await once(server, 'listening');
+
+  async function decide(
+    actor = coordinator,
+    body = { decision: 'REJECTED', responseNote: 'Reviewed.' },
+    id = requestId,
+    withAuth = true,
+  ) {
+    const response = await fetch(
+      `http://127.0.0.1:${server.address().port}/api/mandatory-course-removal-requests/${id}/decision`,
+      {
+        method: 'PATCH',
+        headers: {
+          ...(withAuth && actor ? { cookie: `token=${signToken(actor)}` } : {}),
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify(body),
+      },
+    );
+    return { status: response.status, body: await response.json() };
+  }
+
+  await t.test('requires authentication and the Coordinator role', async () => {
+    assert.equal((await decide(null, undefined, requestId, false)).status, 401);
+    assert.equal((await decide(advisor)).status, 403);
+    assert.equal(updateCalls, 0);
+  });
+
+  await t.test('validates request ID, decision, and required trimmed note', async () => {
+    assert.equal((await decide(coordinator, undefined, 'bad-id')).status, 400);
+    assert.equal(
+      (await decide(coordinator, { decision: 'WITHDRAWN', responseNote: 'Note' })).status,
+      400,
+    );
+    assert.equal((await decide(coordinator, { decision: 'REJECTED' })).status, 400);
+    assert.equal(
+      (await decide(coordinator, { decision: 'REJECTED', responseNote: '   \t  ' })).status,
+      400,
+    );
+    assert.equal(updateCalls, 0);
+  });
+
+  await t.test('returns not found for a missing request', async () => {
+    current = null;
+    assert.equal((await decide()).status, 404);
+    assert.equal(updateCalls, 0);
+    current = {
+      _id: requestId,
+      status: 'PENDING',
+      version: 1,
+      responseNote: null,
+      decidedBy: null,
+      decidedAt: null,
+    };
+  });
+
+  await t.test('does not persist approval before Commit 2 effects are available', async () => {
+    const response = await decide(coordinator, {
+      decision: 'APPROVED',
+      responseNote: 'Approved after review.',
+    });
+    assert.equal(response.status, 409);
+    assert.match(response.body.message, /approval will be enabled/i);
+    assert.equal(current.status, 'PENDING');
+    assert.equal(updateCalls, 0);
+  });
+
+  await t.test(
+    'rejects a pending request and records the trimmed note, actor and time',
+    async () => {
+      const response = await decide(coordinator, {
+        decision: 'REJECTED',
+        responseNote: '  Reviewed with the Advisor.  ',
+      });
+      assert.equal(response.status, 200);
+      assert.equal(response.body.data.status, 'REJECTED');
+      assert.equal(response.body.data.responseNote, 'Reviewed with the Advisor.');
+      assert.equal(response.body.data.decidedBy, coordinator._id);
+      assert.ok(Number.isFinite(Date.parse(response.body.data.decidedAt)));
+      assert.equal(response.body.data.version, 2);
+      assert.equal(lastUpdateFilter.status, 'PENDING');
+      assert.equal(lastUpdateFilter.version, 1);
+      assert.equal(current.status, 'REJECTED');
+    },
+  );
+
+  await t.test('a decided request cannot be decided again', async () => {
+    const callsBefore = updateCalls;
+    const response = await decide(coordinator, {
+      decision: 'REJECTED',
+      responseNote: 'Second attempt.',
+    });
+    assert.equal(response.status, 409);
+    assert.equal(updateCalls, callsBefore);
+  });
+
+  await t.test(
+    'concurrent decisions use the pending status and version as a compare-and-set',
+    async () => {
+      current = {
+        _id: requestId,
+        status: 'PENDING',
+        version: 4,
+        responseNote: null,
+        decidedBy: null,
+        decidedAt: null,
+      };
+      barrierEnabled = true;
+      barrierReads = 0;
+      barrier = new Promise((resolve) => {
+        releaseBarrier = resolve;
+      });
+      const responses = await Promise.all([
+        decide(coordinator, { decision: 'REJECTED', responseNote: 'First decision.' }),
+        decide(coordinator, { decision: 'REJECTED', responseNote: 'Concurrent decision.' }),
+      ]);
+      assert.deepEqual(responses.map(({ status }) => status).sort(), [200, 409]);
+      assert.equal(updateCalls, 3);
+      assert.equal(current.version, 5);
+      assert.equal(current.status, 'REJECTED');
+    },
+  );
+});

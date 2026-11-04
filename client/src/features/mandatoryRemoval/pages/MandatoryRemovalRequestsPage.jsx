@@ -215,6 +215,7 @@ export default function MandatoryRemovalRequestsPage() {
         <MandatoryRemovalRequestDetailsDialog
           requestId={selectedRequestId}
           onClose={() => setSelectedRequestId(null)}
+          onDecided={reload}
         />
       )}
     </PageLayout>

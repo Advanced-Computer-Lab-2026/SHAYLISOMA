@@ -114,6 +114,45 @@ export async function getMandatoryRemovalRequest(id) {
   return request;
 }
 
+// REQ-69 Commit 1: persist rejection; approval stays unavailable until its required effects exist.
+export async function decideMandatoryRemovalRequest(id, coordinator, { decision, responseNote }) {
+  const current = await MandatoryRemovalRequest.findById(id).select('_id status version').lean();
+  if (!current) throw notFound('Mandatory-course removal request');
+  if (current.status !== REQUEST_STATUSES.PENDING) {
+    throw new AppError(409, 'This request has already been decided');
+  }
+  if (decision === REQUEST_STATUSES.APPROVED) {
+    throw new AppError(
+      409,
+      'Approval will be enabled when the mandatory-course and draft-schedule effects are available',
+    );
+  }
+
+  const updated = await MandatoryRemovalRequest.findOneAndUpdate(
+    { _id: current._id, status: REQUEST_STATUSES.PENDING, version: current.version },
+    {
+      $set: {
+        status: REQUEST_STATUSES.REJECTED,
+        responseNote: responseNote.trim(),
+        decidedBy: coordinator._id,
+        decidedAt: new Date(),
+      },
+      $inc: { version: 1 },
+    },
+    { returnDocument: 'after', runValidators: true },
+  )
+    .select('_id status responseNote decidedBy decidedAt version')
+    .lean();
+
+  if (!updated) {
+    throw new AppError(
+      409,
+      'This request was decided by someone else. Reload it before continuing',
+    );
+  }
+  return updated;
+}
+
 // REQ-64: REQ-53 allows an active advising-system Advisor to open any advising student.
 export async function submitMandatoryRemovalRequest(advisor, { studentId, courseId, reason }) {
   if (advisor?.role !== ROLES.ADVISOR || !advisor.advisorProfile?.isInAdvisingSystem) {
