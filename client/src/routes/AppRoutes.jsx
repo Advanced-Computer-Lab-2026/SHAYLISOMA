@@ -23,6 +23,9 @@ import WalletPage from '../features/wallet/pages/WalletPage';
 import UsersPage from '../features/users/pages/UsersPage';
 import UserDetailsPage from '../features/users/pages/UserDetailsPage';
 import AdvisorsPage from '../features/advisors/pages/AdvisorsPage';
+import GraduationPlansPage from '../features/graduationPlans/pages/GraduationPlansPage';
+import GraduationPlanPage from '../features/graduationPlans/pages/GraduationPlanPage';
+import ExitExamsPage from '../features/graduationPlans/pages/ExitExamsPage';
 import AdvisorInboxPage from '../features/advisorEmails/pages/AdvisorInboxPage';
 import AdvisorEmailDetailsPage from '../features/advisorEmails/pages/AdvisorEmailDetailsPage';
 import { ROLES, STUDENT_TYPES } from '../constants/enums';
@@ -53,6 +56,9 @@ import ExtraHoursReviewPage from '../features/extraHoursReview/pages/ExtraHoursR
 import ExtraHoursDecisionPage from '../features/extraHoursReview/pages/ExtraHoursDecisionPage.jsx';
 import ApprovedExtraHoursPage from '../features/extraHoursReview/pages/ApprovedExtraHoursPage.jsx';
 import ApprovedExtraHoursDetailsPage from '../features/extraHoursReview/pages/ApprovedExtraHoursDetailsPage.jsx';
+import SlotChangeRequestsPage from '../features/slotChangeRequests/pages/SlotChangeRequestsPage';
+import SlotChangeRequestDetailsPage from '../features/slotChangeRequests/pages/SlotChangeRequestDetailsPage';
+import StaffSlotChangeRequestsPage from '../features/slotChangeRequests/pages/StaffSlotChangeRequestsPage';
 
 const DesignSystemPage = lazy(() => import('../features/system/pages/DesignSystemPage'));
 
@@ -107,6 +113,29 @@ export default function AppRoutes() {
           <Route element={<ProtectedRoute roles={[ROLES.COORDINATOR]} />}>
             <Route path="/extra-hours-requests" element={<ExtraHoursRequestsPage />} />
             <Route path="/extra-hours-requests/:id" element={<ExtraHoursRequestDetailsPage />} />
+          </Route>
+          {/* P3 — REQ-40, REQ-41 */}
+          <Route
+            element={
+              <ProtectedRoute roles={[ROLES.STUDENT]} studentTypes={[STUDENT_TYPES.ADVISING]} />
+            }
+          >
+            <Route path="/slot-change-requests" element={<SlotChangeRequestsPage />} />
+            <Route path="/slot-change-requests/:id" element={<SlotChangeRequestDetailsPage />} />
+          </Route>
+          {/* P3 — REQ-43 */}
+          <Route element={<ProtectedRoute roles={[ROLES.ADVISOR, ROLES.COORDINATOR]} />}>
+            <Route element={<AdvisingMemberRoute />}>
+              <Route
+                path="/advising-slot-change-requests"
+                element={<StaffSlotChangeRequestsPage />}
+              />
+              {/* P3 — REQ-46, REQ-47 */}
+              <Route
+                path="/advising-slot-change-requests/:id"
+                element={<SlotChangeRequestDetailsPage staff />}
+              />
+            </Route>
           </Route>
           {/* REQ-34 */}
           <Route
@@ -203,6 +232,7 @@ export default function AppRoutes() {
             <Route path="/advisors" element={<AdvisorsPage />} />
             <Route path="/schedule-templates" element={<ScheduleTemplatesPage />} />
             <Route path="/pending-work" element={<WorkflowDashboardPage />} />
+            <Route path="/exit-exams" element={<ExitExamsPage />} />
           </Route>
           {/* Person 4 — REQ-13 */}
           <Route element={<ProtectedRoute roles={[ROLES.ADVISOR]} />}>
@@ -213,6 +243,8 @@ export default function AppRoutes() {
           <Route element={<ProtectedRoute roles={[ROLES.ADVISOR]} />}>
             <Route element={<AdvisingMemberRoute />}>
               <Route path="/advising-students" element={<AdvisorStudentsPage />} />
+              <Route path="/graduation-plans" element={<GraduationPlansPage />} />
+              <Route path="/graduation-plans/:id" element={<GraduationPlanPage />} />
               <Route path="/advising-students/:id" element={<AdvisorStudentDetailsPage />} />
             </Route>
           </Route>

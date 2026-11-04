@@ -40,6 +40,7 @@ export const NAVIGATION = {
     { label: 'Schedule history', path: '/schedule-history', icon: HistoryEduRounded }, // REQ-123–126
   ],
   [ROLES.COORDINATOR]: [
+    { label: 'Exit-exam decisions', path: '/exit-exams', icon: SchoolRounded }, // REQ-109
     { label: 'Home', path: '/', icon: HomeRounded },
     { label: 'Extra-hours requests', path: '/extra-hours-requests', icon: PendingActionsRounded }, // P6 — REQ-84–85
     { label: 'Students', path: '/students', icon: GroupsRounded }, // REQ-6, REQ-14
@@ -48,8 +49,14 @@ export const NAVIGATION = {
     { label: 'Student schedules', path: '/student-schedules', icon: CalendarViewWeekRounded }, // REQ-31
     { label: 'Pending work', path: '/pending-work', icon: PendingActionsRounded }, // REQ-122
     { label: 'Schedule history', path: '/schedule-history', icon: HistoryEduRounded }, // REQ-123–126
+    {
+      label: 'Slot-change requests',
+      path: '/advising-slot-change-requests',
+      icon: CalendarViewWeekRounded,
+    }, // P3 — REQ-43
   ],
   [ROLES.ADVISOR]: [
+    { label: 'Graduation plans', path: '/graduation-plans', icon: SchoolRounded, advisingMember: true }, // REQ-103–108
     { label: 'Home', path: '/', icon: HomeRounded },
     { label: 'Request extra hours', path: '/extra-hours-requests/new', icon: PendingActionsRounded, advisingMember: true }, // P6 — REQ-83
     { label: 'Inbox', path: '/inbox', icon: MailOutlineRounded }, // REQ-13
@@ -65,6 +72,12 @@ export const NAVIGATION = {
       icon: SchoolRounded,
       advisingMember: true,
     }, // Person 9 — REQ-50–53
+    {
+      label: 'Slot-change requests',
+      path: '/advising-slot-change-requests',
+      icon: CalendarViewWeekRounded,
+      advisingMember: true,
+    }, // P3 — REQ-43
   ],
   [ROLES.STUDENT]: [
     { label: 'Home', path: '/', icon: HomeRounded },
@@ -88,6 +101,12 @@ export const NAVIGATION = {
       studentTypes: [STUDENT_TYPES.NORMAL, STUDENT_TYPES.ADVISING],
     }, // REQ-32
     { label: 'My schedule', path: '/my-schedule', icon: CalendarViewWeekRounded }, // Person 7 — REQ-31
+    {
+      label: 'Slot-change requests',
+      path: '/slot-change-requests',
+      icon: CalendarViewWeekRounded,
+      studentTypes: [STUDENT_TYPES.ADVISING],
+    }, // P3 — REQ-40, REQ-41
      { label: 'Transcript', path: '/transcript', icon: HistoryEduRounded, studentTypes: [STUDENT_TYPES.ADVISING] }, // Person 10
      { label: 'Scheduling Preferences', path: '/preferences', icon: CalendarViewWeekRounded, studentTypes: [STUDENT_TYPES.ADVISING] }, // Person 10 — REQ-57
     {
