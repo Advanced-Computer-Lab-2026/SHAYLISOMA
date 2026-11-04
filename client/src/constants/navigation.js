@@ -41,6 +41,7 @@ export const NAVIGATION = {
   ],
   [ROLES.COORDINATOR]: [
     { label: 'Home', path: '/', icon: HomeRounded },
+    { label: 'Extra-hours requests', path: '/extra-hours-requests', icon: PendingActionsRounded }, // P6 — REQ-84–85
     { label: 'Students', path: '/students', icon: GroupsRounded }, // REQ-6, REQ-14
     { label: 'Advisors', path: '/advisors', icon: SupervisorAccountRounded }, // Person 4 — REQ-11
     { label: 'Schedule groups', path: '/schedule-templates', icon: CalendarViewWeekRounded }, // Person 7 — REQ-28–30
@@ -50,6 +51,7 @@ export const NAVIGATION = {
   ],
   [ROLES.ADVISOR]: [
     { label: 'Home', path: '/', icon: HomeRounded },
+    { label: 'Request extra hours', path: '/extra-hours-requests/new', icon: PendingActionsRounded, advisingMember: true }, // P6 — REQ-83
     { label: 'Inbox', path: '/inbox', icon: MailOutlineRounded }, // REQ-13
     {
       label: 'Student schedules',

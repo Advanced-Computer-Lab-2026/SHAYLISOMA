@@ -25,6 +25,7 @@ import workflowDashboardRoutes from './workflowDashboard.routes.js';
 import scheduleActivityRoutes from './scheduleActivity.routes.js';
 import swapRoutes from './swap.routes.js';
 import calendarConnectionRoutes from './calendarConnection.routes.js';
+import extraHoursRoutes from './extraHours.routes.js';
 
 const router = Router();
 
@@ -57,5 +58,6 @@ router.use('/advisor/students', advisorStudentsRoutes); // Person 9 — REQ-50�
 router.use('/transcripts', transcriptRoutes);
 router.use('/advising-schedules', advisingScheduleRoutes);
 router.use('/calendar-connections', calendarConnectionRoutes); // REQ-116
+router.use('/extra-hours-requests', extraHoursRoutes); // P6 — REQ-83–85
 
 export default router;

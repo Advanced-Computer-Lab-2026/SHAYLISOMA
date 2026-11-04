@@ -46,6 +46,9 @@ import OfferingDuplicationPage from '../features/offeringDuplication/pages/Offer
 import WorkflowDashboardPage from '../features/workflowDashboard/pages/WorkflowDashboardPage.jsx';
 import ScheduleHistoryPage from '../features/scheduleHistory/pages/ScheduleHistoryPage.jsx';
 import SwapRequestPage from '../features/swaps/pages/SwapRequestPage.jsx';
+import CreateExtraHoursRequestPage from '../features/extraHours/pages/CreateExtraHoursRequestPage.jsx';
+import ExtraHoursRequestsPage from '../features/extraHours/pages/ExtraHoursRequestsPage.jsx';
+import ExtraHoursRequestDetailsPage from '../features/extraHours/pages/ExtraHoursRequestDetailsPage.jsx';
 
 const DesignSystemPage = lazy(() => import('../features/system/pages/DesignSystemPage'));
 
@@ -82,6 +85,16 @@ export default function AppRoutes() {
           }
         >
           <Route index element={<HomePage />} />
+          {/* P6 — REQ-83–85 */}
+          <Route element={<ProtectedRoute roles={[ROLES.ADVISOR]} />}>
+            <Route element={<AdvisingMemberRoute />}>
+              <Route path="/extra-hours-requests/new" element={<CreateExtraHoursRequestPage />} />
+            </Route>
+          </Route>
+          <Route element={<ProtectedRoute roles={[ROLES.COORDINATOR]} />}>
+            <Route path="/extra-hours-requests" element={<ExtraHoursRequestsPage />} />
+            <Route path="/extra-hours-requests/:id" element={<ExtraHoursRequestDetailsPage />} />
+          </Route>
           {/* REQ-34 */}
           <Route
             element={
