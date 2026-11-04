@@ -48,7 +48,11 @@ export default function MandatoryRemovalRequestDetailsDialog({ requestId, onClos
         decision,
         responseNote: trimmedNote,
       });
-      setDecisionSuccess(result.message ?? 'Request rejected.');
+      const successMessage =
+        decision === 'APPROVED'
+          ? 'Mandatory-course removal request approved successfully.'
+          : 'Mandatory-course removal request rejected successfully.';
+      setDecisionSuccess(result.message ?? successMessage);
       setResponseNote('');
       setNoteRequired(false);
       reload();

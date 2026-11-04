@@ -22,6 +22,7 @@ import { markAdvisingDraftSaved } from './workflow.service.js';
 import { CourseOffering } from '../models/CourseOffering.js';
 import { Payment } from '../models/Payment.js';
 import { DeferredCharge } from '../models/DeferredCharge.js';
+import { excludeApprovedMandatoryRemovalCandidates } from './mandatoryCourseRemovalExceptions.service.js';
 // Used inside functions only, so the two services may import each other
 import { getBachelorEligibility } from './advisingEligibility.service.js';
 
@@ -153,8 +154,11 @@ async function mandatoryCourseIds(studentId) {
   const results = await CourseResult.find({ student: studentId })
     .select('course status academicYear period')
     .lean();
-  const candidates = mandatoryCandidates(
-    results.map((result) => ({ ...result, course: { _id: result.course } })),
+  const candidates = await excludeApprovedMandatoryRemovalCandidates(
+    studentId,
+    mandatoryCandidates(
+      results.map((result) => ({ ...result, course: { _id: result.course } })),
+    ),
   );
   return new Set(candidates.map((result) => String(result.course._id)));
 }
@@ -166,7 +170,7 @@ export async function mandatoryCourseResults(studentId) {
     .populate('course', 'code name type creditHours prerequisites')
     .select('course status academicYear period grade')
     .lean();
-  return mandatoryCandidates(results);
+  return excludeApprovedMandatoryRemovalCandidates(studentId, mandatoryCandidates(results));
 }
 
 // An advising schedule holds the student's semester courses plus failed/unattended courses
@@ -190,11 +194,14 @@ function validateAdvisingEligibility(student, slots, retakeIds) {
 async function validateMandatoryCourses(studentId, selectedCourses, termId) {
   // REQ-61: same rule as the transcript (not once passed later, one entry per course).
   // A course with no published offering this term can't be included, so it can't be demanded.
-  const candidates = mandatoryCandidates(
-    await CourseResult.find({ student: studentId })
-      .populate('course', 'code')
-      .select('course status academicYear period')
-      .lean(),
+  const candidates = await excludeApprovedMandatoryRemovalCandidates(
+    studentId,
+    mandatoryCandidates(
+      await CourseResult.find({ student: studentId })
+        .populate('course', 'code')
+        .select('course status academicYear period')
+        .lean(),
+    ),
   );
   const offered = new Set(
     (

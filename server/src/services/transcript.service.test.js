@@ -3,6 +3,7 @@ import test from 'node:test';
 
 import { Course } from '../models/Course.js';
 import { CourseResult } from '../models/CourseResult.js';
+import { MandatoryRemovalRequest } from '../models/MandatoryRemovalRequest.js';
 import { User } from '../models/User.js';
 import { getTranscript, mandatoryCandidates } from './transcript.service.js';
 
@@ -333,6 +334,9 @@ test(
     t.mock.method(Course, 'find', () =>
       chain([failedCourse, unattendedCourse, passedCourse]),
     );
+    t.mock.method(MandatoryRemovalRequest, 'find', () =>
+      chain([{ course: failedCourse._id }]),
+    );
 
     const advisor = {
       _id: '000000000000000000000099',
@@ -342,18 +346,18 @@ test(
     const result = await getTranscript(studentId, advisor);
 
     assert.equal(result.unsuccessfulCourses.length, 2);
-    assert.equal(result.mandatoryCourseCandidates.length, 2);
+    assert.equal(result.mandatoryCourseCandidates.length, 1);
 
     assert.deepEqual(
       result.mandatoryCourseCandidates.map((course) => course.status),
-      ['FAILED', 'UNATTENDED'],
+      ['UNATTENDED'],
     );
 
     assert.deepEqual(
       result.mandatoryCourseCandidates.map(
         (course) => course.course.code,
       ),
-      ['CSEN 402', 'CSEN 403'],
+      ['CSEN 403'],
     );
   },
 );

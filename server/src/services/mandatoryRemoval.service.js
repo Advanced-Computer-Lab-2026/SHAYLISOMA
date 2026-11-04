@@ -2,12 +2,19 @@ import dayjs from 'dayjs';
 import timezone from 'dayjs/plugin/timezone.js';
 import utc from 'dayjs/plugin/utc.js';
 import { MandatoryRemovalRequest } from '../models/MandatoryRemovalRequest.js';
-import { REQUEST_STATUSES, ROLES, STUDENT_TYPES } from '../constants/enums.js';
+import {
+  REQUEST_STATUSES,
+  ROLES,
+  SCHEDULE_SOURCES,
+  STUDENT_TYPES,
+} from '../constants/enums.js';
 import { TIMEZONE } from '../constants/rules.js';
 import { AppError, notFound } from '../utils/AppError.js';
 import { mandatoryCourseResults } from './advisingSchedule.service.js';
 import { User } from '../models/User.js';
 import { Course } from '../models/Course.js';
+import { StudentSchedule } from '../models/StudentSchedule.js';
+import { removeApprovedMandatoryCourseFromDraft } from './advisingScheduleActions.service.js';
 import { escapeRegex, paginate, parsePagination } from '../utils/query.js';
 
 dayjs.extend(utc);
@@ -114,7 +121,7 @@ export async function getMandatoryRemovalRequest(id) {
   return request;
 }
 
-// REQ-69 Commit 1: persist rejection; approval stays unavailable until its required effects exist.
+// REQ-69: persist a decision and apply approval effects in the same transaction.
 export async function decideMandatoryRemovalRequest(id, coordinator, { decision, responseNote }) {
   const current = await MandatoryRemovalRequest.findById(id).select('_id status version').lean();
   if (!current) throw notFound('Mandatory-course removal request');
@@ -122,10 +129,58 @@ export async function decideMandatoryRemovalRequest(id, coordinator, { decision,
     throw new AppError(409, 'This request has already been decided');
   }
   if (decision === REQUEST_STATUSES.APPROVED) {
-    throw new AppError(
-      409,
-      'Approval will be enabled when the mandatory-course and draft-schedule effects are available',
-    );
+    return StudentSchedule.db.transaction(async (session) => {
+      const pending = await MandatoryRemovalRequest.findById(id)
+        .select('_id student course status version')
+        .session(session)
+        .lean();
+      if (!pending) throw notFound('Mandatory-course removal request');
+      if (pending.status !== REQUEST_STATUSES.PENDING) {
+        throw new AppError(409, 'This request has already been decided');
+      }
+
+      const decidedAt = new Date();
+      const updated = await MandatoryRemovalRequest.findOneAndUpdate(
+        { _id: pending._id, status: REQUEST_STATUSES.PENDING, version: pending.version },
+        {
+          $set: {
+            status: REQUEST_STATUSES.APPROVED,
+            responseNote: responseNote.trim(),
+            decidedBy: coordinator._id,
+            decidedAt,
+          },
+          $inc: { version: 1 },
+        },
+        { session, returnDocument: 'after', runValidators: true },
+      )
+        .select('_id status responseNote decidedBy decidedAt version')
+        .lean();
+      if (!updated) {
+        throw new AppError(
+          409,
+          'This request was decided by someone else. Reload it before continuing',
+        );
+      }
+
+      const drafts = await StudentSchedule.find({
+        student: pending.student,
+        source: SCHEDULE_SOURCES.ADVISING,
+        processedAt: null,
+        'items.course': pending.course,
+      })
+        .select('_id student source items version processedAt')
+        .session(session)
+        .lean();
+      for (const draft of drafts) {
+        await removeApprovedMandatoryCourseFromDraft(
+          draft,
+          pending.student,
+          pending.course,
+          session,
+        );
+      }
+      return updated;
+    });
   }
 
   const updated = await MandatoryRemovalRequest.findOneAndUpdate(

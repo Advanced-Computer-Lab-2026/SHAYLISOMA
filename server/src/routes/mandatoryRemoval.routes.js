@@ -29,7 +29,7 @@ router.get(
   controller.getById,
 );
 
-// REQ-69 Commit 1: approval remains unavailable until its effects can be applied atomically.
+// REQ-69: Coordinators decide requests; approval effects commit with schedule updates.
 router.patch(
   '/:id/decision',
   requireAuth,
