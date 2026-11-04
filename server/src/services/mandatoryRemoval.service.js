@@ -1,10 +1,32 @@
+import dayjs from 'dayjs';
+import timezone from 'dayjs/plugin/timezone.js';
+import utc from 'dayjs/plugin/utc.js';
 import { MandatoryRemovalRequest } from '../models/MandatoryRemovalRequest.js';
 import { REQUEST_STATUSES, ROLES, STUDENT_TYPES } from '../constants/enums.js';
+import { TIMEZONE } from '../constants/rules.js';
 import { AppError } from '../utils/AppError.js';
 import { mandatoryCourseResults } from './advisingSchedule.service.js';
 import { User } from '../models/User.js';
 import { Course } from '../models/Course.js';
 import { escapeRegex, paginate, parsePagination } from '../utils/query.js';
+
+dayjs.extend(utc);
+dayjs.extend(timezone);
+
+function startOfCairoDay(date) {
+  return dayjs.tz(`${date} 00:00`, TIMEZONE).toDate();
+}
+
+// REQ-67: retain filter choices for any Advisor who submitted a request, including past members.
+export async function listMandatoryRemovalRequestAdvisors() {
+  const advisorIds = await MandatoryRemovalRequest.distinct('advisor');
+  if (!advisorIds.length) return [];
+
+  return User.find({ _id: { $in: advisorIds }, role: ROLES.ADVISOR })
+    .select('_id fullName email')
+    .sort({ fullName: 1, _id: 1 })
+    .lean();
+}
 
 export function mandatoryCandidateForRequest(candidates, courseId) {
   const candidate = candidates.find((result) => String(result.course?._id) === String(courseId));
@@ -49,6 +71,20 @@ export async function listMandatoryRemovalRequests(query) {
         ...(advisorIds.length ? [{ advisor: { $in: advisorIds } }] : []),
       ],
     };
+  }
+
+  if (query.advisor) filter.advisor = query.advisor;
+  if (query.status) filter.status = query.status;
+  if (query.fromDate || query.toDate) {
+    filter.submittedAt = {};
+    if (query.fromDate) filter.submittedAt.$gte = startOfCairoDay(query.fromDate);
+    if (query.toDate) {
+      const nextDate = dayjs
+        .utc(`${query.toDate}T00:00:00.000Z`)
+        .add(1, 'day')
+        .format('YYYY-MM-DD');
+      filter.submittedAt.$lt = startOfCairoDay(nextDate);
+    }
   }
 
   return paginate(MandatoryRemovalRequest, filter, {

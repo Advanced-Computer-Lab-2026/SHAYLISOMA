@@ -305,6 +305,7 @@ test('REQ-66 Coordinator searches removal requests across all supported fields',
     role: 'ADVISOR',
     fullName: 'Omar Nabil',
     email: 'omar.nabil@guc.edu.eg',
+    advisorProfile: { isInAdvisingSystem: false },
   };
   const students = [
     {
@@ -335,6 +336,7 @@ test('REQ-66 Coordinator searches removal requests across all supported fields',
     { _id: '000000000000000000000041', code: 'CSEN 601', name: 'Computer Architecture' },
     { _id: '000000000000000000000042', code: 'CSEN 602', name: 'Operating Systems' },
     { _id: '000000000000000000000043', code: 'MATH 201', name: 'Calculus II' },
+    { _id: '000000000000000000000044', code: 'MATH 202', name: 'Linear Algebra' },
   ];
   const requests = [
     {
@@ -346,7 +348,7 @@ test('REQ-66 Coordinator searches removal requests across all supported fields',
       },
       course: courses[0],
       advisor,
-      submittedAt: new Date('2026-11-03T10:00:00.000Z'),
+      submittedAt: new Date('2026-11-02T22:00:00.000Z'),
       status: 'PENDING',
     },
     {
@@ -358,7 +360,7 @@ test('REQ-66 Coordinator searches removal requests across all supported fields',
       },
       course: courses[1],
       advisor,
-      submittedAt: new Date('2026-11-02T10:00:00.000Z'),
+      submittedAt: new Date('2026-11-03T21:59:59.999Z'),
       status: 'PENDING',
     },
     {
@@ -370,8 +372,20 @@ test('REQ-66 Coordinator searches removal requests across all supported fields',
       },
       course: courses[2],
       advisor: otherAdvisor,
-      submittedAt: new Date('2026-11-01T10:00:00.000Z'),
+      submittedAt: new Date('2026-11-02T10:00:00.000Z'),
       status: 'REJECTED',
+    },
+    {
+      _id: '000000000000000000000054',
+      student: {
+        _id: students[2]._id,
+        fullName: students[2].fullName,
+        studentProfile: { studentId: students[2].studentProfile.studentId },
+      },
+      course: courses[3],
+      advisor,
+      submittedAt: new Date('2026-11-03T22:00:00.000Z'),
+      status: 'APPROVED',
     },
   ];
   let requestFindCalls = 0;
@@ -382,6 +396,12 @@ test('REQ-66 Coordinator searches removal requests across all supported fields',
   }
 
   function matchingUsers(filter) {
+    if (filter._id?.$in) {
+      return users.filter(
+        (user) =>
+          user.role === filter.role && filter._id.$in.some((id) => String(id) === String(user._id)),
+      );
+    }
     return users.filter((user) =>
       filter.$or.some((clause) => {
         if (clause.role && user.role !== clause.role) return false;
@@ -396,22 +416,44 @@ test('REQ-66 Coordinator searches removal requests across all supported fields',
   }
 
   function matchingRequests(filter) {
-    if (!filter.$or) return requests;
-    return requests.filter((request) =>
-      filter.$or.some((clause) => {
-        const [field, condition] = Object.entries(clause)[0];
-        return condition.$in.some((id) => String(id) === String(request[field]._id));
-      }),
-    );
+    return requests.filter((request) => {
+      if (
+        filter.$or &&
+        !filter.$or.some((clause) => {
+          const [field, condition] = Object.entries(clause)[0];
+          return condition.$in.some((id) => String(id) === String(request[field]._id));
+        })
+      ) {
+        return false;
+      }
+      if (filter.advisor && String(request.advisor._id) !== String(filter.advisor)) return false;
+      if (filter.status && request.status !== filter.status) return false;
+      if (filter.submittedAt?.$gte && request.submittedAt < filter.submittedAt.$gte) return false;
+      if (filter.submittedAt?.$lt && request.submittedAt >= filter.submittedAt.$lt) return false;
+      return true;
+    });
   }
 
   t.mock.method(User, 'findById', async (id) => users.find((user) => user._id === String(id)));
-  t.mock.method(User, 'find', (filter) => ({
-    select() {
-      return this;
-    },
-    lean: async () => matchingUsers(filter).map(({ _id, role }) => ({ _id, role })),
-  }));
+  t.mock.method(User, 'find', (filter) => {
+    let projection = '';
+    const cursor = {
+      select(fields) {
+        projection = fields;
+        return cursor;
+      },
+      sort() {
+        return cursor;
+      },
+      lean: async () =>
+        matchingUsers(filter).map((user) =>
+          projection.includes('fullName')
+            ? { _id: user._id, fullName: user.fullName, email: user.email }
+            : { _id: user._id, role: user.role },
+        ),
+    };
+    return cursor;
+  });
   t.mock.method(Course, 'find', (filter) => ({
     select() {
       return this;
@@ -455,6 +497,9 @@ test('REQ-66 Coordinator searches removal requests across all supported fields',
     };
     return cursor;
   });
+  t.mock.method(MandatoryRemovalRequest, 'distinct', async (field) => [
+    ...new Set(requests.map((request) => request[field]._id)),
+  ]);
   t.mock.method(
     MandatoryRemovalRequest,
     'countDocuments',
@@ -479,6 +524,14 @@ test('REQ-66 Coordinator searches removal requests across all supported fields',
     return { status: response.status, body: await response.json() };
   }
 
+  async function getAdvisorOptions(actor = coordinator) {
+    const response = await fetch(
+      `http://127.0.0.1:${server.address().port}/api/mandatory-course-removal-requests/advisors`,
+      { headers: actor ? { cookie: `token=${signToken(actor)}` } : {} },
+    );
+    return { status: response.status, body: await response.json() };
+  }
+
   await t.test('matches exact and partial Student IDs and course codes', async () => {
     assert.deepEqual(
       (await search('55-2001')).body.data.map(({ _id }) => _id),
@@ -486,7 +539,7 @@ test('REQ-66 Coordinator searches removal requests across all supported fields',
     );
     assert.deepEqual(
       (await search('55-200')).body.data.map(({ _id }) => _id),
-      [requests[0]._id, requests[1]._id],
+      [requests[1]._id, requests[0]._id],
     );
     assert.deepEqual(
       (await search('CSEN 601')).body.data.map(({ _id }) => _id),
@@ -494,7 +547,7 @@ test('REQ-66 Coordinator searches removal requests across all supported fields',
     );
     assert.deepEqual(
       (await search('CSEN')).body.data.map(({ _id }) => _id),
-      [requests[0]._id, requests[1]._id],
+      [requests[1]._id, requests[0]._id],
     );
   });
 
@@ -504,7 +557,7 @@ test('REQ-66 Coordinator searches removal requests across all supported fields',
       assert.equal(response.status, 200);
       assert.deepEqual(
         response.body.data.map(({ _id }) => _id),
-        [requests[0]._id, requests[1]._id],
+        [requests[3]._id, requests[1]._id, requests[0]._id],
       );
     }
   });
@@ -516,7 +569,7 @@ test('REQ-66 Coordinator searches removal requests across all supported fields',
     assert.equal(page.body.meta.page, 2);
     assert.deepEqual(
       page.body.data.map(({ _id }) => _id),
-      [requests[1]._id],
+      [requests[0]._id],
     );
 
     const beforeNoMatch = requestFindCalls;
@@ -539,15 +592,123 @@ test('REQ-66 Coordinator searches removal requests across all supported fields',
       assert.equal(all.status, 200);
       assert.deepEqual(
         all.body.data.map(({ _id }) => _id),
-        requests.map(({ _id }) => _id),
+        [requests[3]._id, requests[1]._id, requests[0]._id, requests[2]._id],
       );
       const whitespace = await search('   ');
       assert.deepEqual(
         whitespace.body.data.map(({ _id }) => _id),
-        requests.map(({ _id }) => _id),
+        [requests[3]._id, requests[1]._id, requests[0]._id, requests[2]._id],
       );
       assert.equal((await search('x'.repeat(101))).status, 400);
       assert.equal((await search('Mona', advisor)).status, 403);
+    },
+  );
+
+  await t.test(
+    'Advisor and status filters use the actual request relationships and model values',
+    async () => {
+      const options = await getAdvisorOptions();
+      assert.equal(options.status, 200);
+      assert.deepEqual(
+        options.body.data.map(({ _id, fullName, email }) => ({ _id, fullName, email })),
+        [advisor, otherAdvisor].map(({ _id, fullName, email }) => ({ _id, fullName, email })),
+      );
+      assert.equal((await getAdvisorOptions(otherAdvisor)).status, 403);
+
+      const byAdvisor = await search(undefined, coordinator, { advisor: advisor._id });
+      assert.deepEqual(
+        byAdvisor.body.data.map(({ _id }) => _id),
+        [requests[3]._id, requests[1]._id, requests[0]._id],
+      );
+      const advisorAndStatus = await search(undefined, coordinator, {
+        advisor: advisor._id,
+        status: 'APPROVED',
+      });
+      assert.deepEqual(
+        advisorAndStatus.body.data.map(({ _id }) => _id),
+        [requests[3]._id],
+      );
+      for (const [status, expected] of [
+        ['PENDING', [requests[1]._id, requests[0]._id]],
+        ['APPROVED', [requests[3]._id]],
+        ['REJECTED', [requests[2]._id]],
+      ]) {
+        const result = await search(undefined, coordinator, { status });
+        assert.deepEqual(
+          result.body.data.map(({ _id }) => _id),
+          expected,
+        );
+      }
+    },
+  );
+
+  await t.test('submission dates use inclusive Cairo calendar-day boundaries', async () => {
+    const forDay = await search(undefined, coordinator, {
+      fromDate: '2026-11-03',
+      toDate: '2026-11-03',
+    });
+    assert.deepEqual(
+      forDay.body.data.map(({ _id }) => _id),
+      [requests[1]._id, requests[0]._id],
+    );
+    const fromBoundary = await search(undefined, coordinator, { fromDate: '2026-11-03' });
+    assert.deepEqual(
+      fromBoundary.body.data.map(({ _id }) => _id),
+      [requests[3]._id, requests[1]._id, requests[0]._id],
+    );
+    const toBoundary = await search(undefined, coordinator, { toDate: '2026-11-03' });
+    assert.deepEqual(
+      toBoundary.body.data.map(({ _id }) => _id),
+      [requests[1]._id, requests[0]._id, requests[2]._id],
+    );
+  });
+
+  await t.test('all filters and search combine with AND before pagination', async () => {
+    const allFilters = await search('55-2001', coordinator, {
+      advisor: advisor._id,
+      status: 'PENDING',
+      fromDate: '2026-11-03',
+      toDate: '2026-11-03',
+    });
+    assert.deepEqual(
+      allFilters.body.data.map(({ _id }) => _id),
+      [requests[0]._id],
+    );
+
+    const page = await search(undefined, coordinator, {
+      advisor: advisor._id,
+      page: '2',
+      limit: '1',
+    });
+    assert.equal(page.body.meta.total, 3);
+    assert.equal(page.body.meta.page, 2);
+    assert.deepEqual(
+      page.body.data.map(({ _id }) => _id),
+      [requests[1]._id],
+    );
+
+    const noMatches = await search(undefined, coordinator, {
+      advisor: '000000000000000000000099',
+    });
+    assert.deepEqual(noMatches.body.data, []);
+    assert.equal(noMatches.body.meta.total, 0);
+  });
+
+  await t.test(
+    'invalid Advisor, status, date values and reversed ranges are rejected',
+    async () => {
+      assert.equal((await search(undefined, coordinator, { advisor: 'bad-id' })).status, 400);
+      assert.equal((await search(undefined, coordinator, { status: 'WITHDRAWN' })).status, 400);
+      assert.equal((await search(undefined, coordinator, { fromDate: '2026-02-30' })).status, 400);
+      assert.equal(
+        (
+          await search(undefined, coordinator, {
+            fromDate: '2026-11-04',
+            toDate: '2026-11-03',
+          })
+        ).status,
+        400,
+      );
     },
   );
 });

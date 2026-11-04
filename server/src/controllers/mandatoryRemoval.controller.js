@@ -1,7 +1,13 @@
 import {
+  listMandatoryRemovalRequestAdvisors,
   listMandatoryRemovalRequests,
   submitMandatoryRemovalRequest,
 } from '../services/mandatoryRemoval.service.js';
+
+// REQ-67: choices correspond to persisted request submitters.
+export async function listRequestAdvisors(_req, res) {
+  res.json({ data: await listMandatoryRemovalRequestAdvisors() });
+}
 
 // REQ-65
 export async function list(req, res) {
