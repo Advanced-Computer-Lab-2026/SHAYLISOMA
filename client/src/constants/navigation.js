@@ -42,6 +42,7 @@ export const NAVIGATION = {
   [ROLES.COORDINATOR]: [
     { label: 'Exit-exam decisions', path: '/exit-exams', icon: SchoolRounded }, // REQ-109
     { label: 'Home', path: '/', icon: HomeRounded },
+    { label: 'Extra-hours requests', path: '/extra-hours-requests', icon: PendingActionsRounded }, // P6 — REQ-84–85
     { label: 'Students', path: '/students', icon: GroupsRounded }, // REQ-6, REQ-14
     { label: 'Advisors', path: '/advisors', icon: SupervisorAccountRounded }, // Person 4 — REQ-11
     { label: 'Schedule groups', path: '/schedule-templates', icon: CalendarViewWeekRounded }, // Person 7 — REQ-28–30
@@ -57,6 +58,7 @@ export const NAVIGATION = {
   [ROLES.ADVISOR]: [
     { label: 'Graduation plans', path: '/graduation-plans', icon: SchoolRounded, advisingMember: true }, // REQ-103–108
     { label: 'Home', path: '/', icon: HomeRounded },
+    { label: 'Request extra hours', path: '/extra-hours-requests/new', icon: PendingActionsRounded, advisingMember: true }, // P6 — REQ-83
     { label: 'Inbox', path: '/inbox', icon: MailOutlineRounded }, // REQ-13
     {
       label: 'Student schedules',
@@ -79,6 +81,7 @@ export const NAVIGATION = {
   ],
   [ROLES.STUDENT]: [
     { label: 'Home', path: '/', icon: HomeRounded },
+    { label: 'Approved extra hours', path: '/approved-extra-hours', icon: PendingActionsRounded, studentTypes: [STUDENT_TYPES.ADVISING] }, // REQ-88
     {
       label: 'Eligible schedule groups',
       path: '/eligible-swap-groups',
