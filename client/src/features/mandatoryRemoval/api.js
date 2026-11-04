@@ -1,9 +1,14 @@
 import http from '../../api/http';
 
 export const mandatoryRemovalApi = {
-  list: (page, search) =>
+  advisors: () => http.get('/mandatory-course-removal-requests/advisors'),
+  list: (params) =>
     http.get('/mandatory-course-removal-requests', {
-      params: { page, limit: 20, ...(search && { search }) },
+      params: Object.fromEntries(
+        Object.entries({ limit: 20, ...params }).filter(
+          ([, value]) => value !== '' && value !== null && value !== undefined,
+        ),
+      ),
     }),
   submit: (input) => http.post('/mandatory-course-removal-requests', input),
 };

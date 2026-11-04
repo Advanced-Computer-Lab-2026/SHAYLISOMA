@@ -10,7 +10,15 @@ import * as controller from '../controllers/mandatoryRemoval.controller.js';
 
 const router = Router();
 
-// REQ-65
+// REQ-67: current and historical request submitters for the Advisor filter.
+router.get(
+  '/advisors',
+  requireAuth,
+  requireRole(ROLES.COORDINATOR),
+  controller.listRequestAdvisors,
+);
+
+// REQ-65–67
 router.get(
   '/',
   requireAuth,
