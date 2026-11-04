@@ -49,6 +49,9 @@ import OfferingDuplicationPage from '../features/offeringDuplication/pages/Offer
 import WorkflowDashboardPage from '../features/workflowDashboard/pages/WorkflowDashboardPage.jsx';
 import ScheduleHistoryPage from '../features/scheduleHistory/pages/ScheduleHistoryPage.jsx';
 import SwapRequestPage from '../features/swaps/pages/SwapRequestPage.jsx';
+import SlotChangeRequestsPage from '../features/slotChangeRequests/pages/SlotChangeRequestsPage';
+import SlotChangeRequestDetailsPage from '../features/slotChangeRequests/pages/SlotChangeRequestDetailsPage';
+import StaffSlotChangeRequestsPage from '../features/slotChangeRequests/pages/StaffSlotChangeRequestsPage';
 
 const DesignSystemPage = lazy(() => import('../features/system/pages/DesignSystemPage'));
 
@@ -85,6 +88,29 @@ export default function AppRoutes() {
           }
         >
           <Route index element={<HomePage />} />
+          {/* P3 — REQ-40, REQ-41 */}
+          <Route
+            element={
+              <ProtectedRoute roles={[ROLES.STUDENT]} studentTypes={[STUDENT_TYPES.ADVISING]} />
+            }
+          >
+            <Route path="/slot-change-requests" element={<SlotChangeRequestsPage />} />
+            <Route path="/slot-change-requests/:id" element={<SlotChangeRequestDetailsPage />} />
+          </Route>
+          {/* P3 — REQ-43 */}
+          <Route element={<ProtectedRoute roles={[ROLES.ADVISOR, ROLES.COORDINATOR]} />}>
+            <Route element={<AdvisingMemberRoute />}>
+              <Route
+                path="/advising-slot-change-requests"
+                element={<StaffSlotChangeRequestsPage />}
+              />
+              {/* P3 — REQ-46, REQ-47 */}
+              <Route
+                path="/advising-slot-change-requests/:id"
+                element={<SlotChangeRequestDetailsPage staff />}
+              />
+            </Route>
+          </Route>
           {/* REQ-34 */}
           <Route
             element={
