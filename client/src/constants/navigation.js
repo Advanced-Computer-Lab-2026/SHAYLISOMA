@@ -40,6 +40,7 @@ export const NAVIGATION = {
     { label: 'Schedule history', path: '/schedule-history', icon: HistoryEduRounded }, // REQ-123–126
   ],
   [ROLES.COORDINATOR]: [
+    { label: 'Exit-exam decisions', path: '/exit-exams', icon: SchoolRounded }, // REQ-109
     { label: 'Home', path: '/', icon: HomeRounded },
     { label: 'Students', path: '/students', icon: GroupsRounded }, // REQ-6, REQ-14
     { label: 'Advisors', path: '/advisors', icon: SupervisorAccountRounded }, // Person 4 — REQ-11
@@ -49,6 +50,7 @@ export const NAVIGATION = {
     { label: 'Schedule history', path: '/schedule-history', icon: HistoryEduRounded }, // REQ-123–126
   ],
   [ROLES.ADVISOR]: [
+    { label: 'Graduation plans', path: '/graduation-plans', icon: SchoolRounded, advisingMember: true }, // REQ-103–108
     { label: 'Home', path: '/', icon: HomeRounded },
     { label: 'Inbox', path: '/inbox', icon: MailOutlineRounded }, // REQ-13
     {

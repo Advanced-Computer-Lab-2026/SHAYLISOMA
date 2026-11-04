@@ -23,6 +23,9 @@ import WalletPage from '../features/wallet/pages/WalletPage';
 import UsersPage from '../features/users/pages/UsersPage';
 import UserDetailsPage from '../features/users/pages/UserDetailsPage';
 import AdvisorsPage from '../features/advisors/pages/AdvisorsPage';
+import GraduationPlansPage from '../features/graduationPlans/pages/GraduationPlansPage';
+import GraduationPlanPage from '../features/graduationPlans/pages/GraduationPlanPage';
+import ExitExamsPage from '../features/graduationPlans/pages/ExitExamsPage';
 import AdvisorInboxPage from '../features/advisorEmails/pages/AdvisorInboxPage';
 import AdvisorEmailDetailsPage from '../features/advisorEmails/pages/AdvisorEmailDetailsPage';
 import { ROLES, STUDENT_TYPES } from '../constants/enums';
@@ -177,6 +180,7 @@ export default function AppRoutes() {
             <Route path="/advisors" element={<AdvisorsPage />} />
             <Route path="/schedule-templates" element={<ScheduleTemplatesPage />} />
             <Route path="/pending-work" element={<WorkflowDashboardPage />} />
+            <Route path="/exit-exams" element={<ExitExamsPage />} />
           </Route>
           {/* Person 4 — REQ-13 */}
           <Route element={<ProtectedRoute roles={[ROLES.ADVISOR]} />}>
@@ -187,6 +191,8 @@ export default function AppRoutes() {
           <Route element={<ProtectedRoute roles={[ROLES.ADVISOR]} />}>
             <Route element={<AdvisingMemberRoute />}>
               <Route path="/advising-students" element={<AdvisorStudentsPage />} />
+              <Route path="/graduation-plans" element={<GraduationPlansPage />} />
+              <Route path="/graduation-plans/:id" element={<GraduationPlanPage />} />
               <Route path="/advising-students/:id" element={<AdvisorStudentDetailsPage />} />
             </Route>
           </Route>
