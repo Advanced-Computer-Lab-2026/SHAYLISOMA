@@ -8,6 +8,7 @@ import {
   STUDENT_TYPES,
 } from '../constants/enums.js';
 import { AppError } from '../utils/AppError.js';
+import { excludeApprovedMandatoryRemovalCandidates } from './mandatoryCourseRemovalExceptions.service.js';
 
 const PERIOD_ORDER = Object.values(RESULT_PERIODS);
 
@@ -175,7 +176,7 @@ export function mandatoryCandidates(allResults) {
   return [...latestByCourse.values()];
 }
 
-function buildTranscriptData(
+async function buildTranscriptData(
   student,
   results,
   curriculumCourses,
@@ -189,7 +190,10 @@ function buildTranscriptData(
   );
 
   // REQ-61: from the whole history, even when one academic year is selected
-  const mandatoryCourseCandidates = mandatoryCandidates(allResults);
+  const mandatoryCourseCandidates = await excludeApprovedMandatoryRemovalCandidates(
+    student._id,
+    mandatoryCandidates(allResults),
+  );
 
   // REQ-54: the history sections cover every year; only the transcript (REQ-55) is per year
   const completedCourses = allResults.filter(

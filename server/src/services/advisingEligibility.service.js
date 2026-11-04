@@ -14,6 +14,7 @@ import {
 import { CREDIT_HOUR_ALLOWANCE, creditHourAllowance } from '../constants/rules.js';
 import { AppError } from '../utils/AppError.js';
 import { mandatoryCandidates } from './transcript.service.js';
+import { excludeApprovedMandatoryRemovalCandidates } from './mandatoryCourseRemovalExceptions.service.js';
 import {
   assertStaffViewer,
   getAdvisingStudent,
@@ -71,9 +72,11 @@ export async function getEligibleCourses(studentId, viewer) {
     );
   const passedCodes = codesWith(RESULT_STATUSES.PASSED);
   const inProgressCodes = codesWith(RESULT_STATUSES.IN_PROGRESS);
-  const mandatoryIds = new Set(
-    mandatoryCandidates(results).map((result) => String(result.course._id)),
+  const activeMandatory = await excludeApprovedMandatoryRemovalCandidates(
+    student._id,
+    mandatoryCandidates(results),
   );
+  const mandatoryIds = new Set(activeMandatory.map((result) => String(result.course._id)));
 
   // REQ-27: only published offerings of this term, open to the student's major
   const offerings = await CourseOffering.find({

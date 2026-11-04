@@ -136,14 +136,55 @@ async function releaseSeats(slotIds, session) {
 }
 
 // Saves the new items only if nobody changed the draft since it was read
-async function commitItems(schedule, items, session) {
+async function commitItems(schedule, items, session, extraFilter = {}) {
   const updated = await StudentSchedule.findOneAndUpdate(
-    { _id: schedule._id, version: schedule.version, processedAt: null },
+    { _id: schedule._id, version: schedule.version, processedAt: null, ...extraFilter },
     { $set: { items: storedItems(items) }, $inc: { version: 1 } },
     { session, returnDocument: 'after', runValidators: true },
   );
   if (!updated) throw new AppError(409, STALE);
   return updated;
+}
+
+/** Remove a course as part of an approved REQ-69 decision. The caller owns the transaction. */
+export async function removeApprovedMandatoryCourseFromDraft(
+  schedule,
+  studentId,
+  courseId,
+  session,
+) {
+  if (
+    String(schedule.student) !== String(studentId) ||
+    schedule.source !== SCHEDULE_SOURCES.ADVISING ||
+    schedule.processedAt
+  ) {
+    throw new AppError(409, 'The advising draft changed before the request could be approved');
+  }
+
+  const item = (schedule.items ?? []).find(
+    (candidate) => String(candidate.course?._id ?? candidate.course) === String(courseId),
+  );
+  if (!item) return false;
+
+  const slotIds = [...new Set((item.slots ?? []).map((slot) => String(slot?._id ?? slot)))];
+  if (slotIds.length) {
+    const released = await Slot.updateMany(
+      { _id: { $in: slotIds }, assignedCount: { $gt: 0 } },
+      { $inc: { assignedCount: -1 } },
+      { session },
+    );
+    if (released.matchedCount !== slotIds.length) {
+      throw new AppError(409, 'A draft course slot changed before the request could be approved');
+    }
+  }
+
+  await commitItems(
+    schedule,
+    schedule.items.filter((candidate) => candidate !== item),
+    session,
+    { student: studentId, source: SCHEDULE_SOURCES.ADVISING },
+  );
+  return true;
 }
 
 async function offeredMandatory(student, termId) {

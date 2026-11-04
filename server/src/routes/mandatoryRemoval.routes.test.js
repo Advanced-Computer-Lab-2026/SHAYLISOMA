@@ -15,6 +15,7 @@ const { User } = await import('../models/User.js');
 const { Course } = await import('../models/Course.js');
 const { CourseResult } = await import('../models/CourseResult.js');
 const { MandatoryRemovalRequest } = await import('../models/MandatoryRemovalRequest.js');
+const { StudentSchedule } = await import('../models/StudentSchedule.js');
 const { signToken } = await import('../utils/token.js');
 
 test('REQ-64 HTTP request authorization, validation and pending persistence', async (t) => {
@@ -92,6 +93,12 @@ test('REQ-64 HTTP request authorization, validation and pending persistence', as
       return this;
     },
     lean: async () => candidateResults,
+  }));
+  t.mock.method(MandatoryRemovalRequest, 'find', () => ({
+    select() {
+      return this;
+    },
+    lean: async () => [],
   }));
   t.mock.method(MandatoryRemovalRequest, 'create', async (input) => {
     if (requests.some((item) => item.student === input.student && item.course === input.course)) {
@@ -865,7 +872,7 @@ test('REQ-68 Coordinator can retrieve a mandatory removal request with safe deta
   });
 });
 
-test('REQ-69 Commit 1 Coordinator decisions persist rejection and defer approval effects', async (t) => {
+test('REQ-69 Coordinator decisions persist rejection and apply approval effects', async (t) => {
   const coordinator = {
     _id: '000000000000000000000071',
     role: 'COORDINATOR',
@@ -904,6 +911,9 @@ test('REQ-69 Commit 1 Coordinator decisions persist rejection and defer approval
       select() {
         return cursor;
       },
+      session() {
+        return cursor;
+      },
       lean: async () => {
         if (barrierEnabled) {
           barrierReads += 1;
@@ -940,6 +950,16 @@ test('REQ-69 Commit 1 Coordinator decisions persist rejection and defer approval
     };
     return cursor;
   });
+  t.mock.method(StudentSchedule.db, 'transaction', async (callback) => callback({}));
+  t.mock.method(StudentSchedule, 'find', () => ({
+    select() {
+      return this;
+    },
+    session() {
+      return this;
+    },
+    lean: async () => [],
+  }));
 
   const app = express();
   app.use(express.json());
@@ -1004,16 +1024,33 @@ test('REQ-69 Commit 1 Coordinator decisions persist rejection and defer approval
     };
   });
 
-  await t.test('does not persist approval before Commit 2 effects are available', async () => {
-    const response = await decide(coordinator, {
-      decision: 'APPROVED',
-      responseNote: 'Approved after review.',
-    });
-    assert.equal(response.status, 409);
-    assert.match(response.body.message, /approval will be enabled/i);
-    assert.equal(current.status, 'PENDING');
-    assert.equal(updateCalls, 0);
-  });
+  await t.test(
+    'approves an eligible request when no unprocessed draft contains the course',
+    async () => {
+      const response = await decide(coordinator, {
+        decision: 'APPROVED',
+        responseNote: 'Approved after review.',
+      });
+      assert.equal(response.status, 200);
+      assert.equal(response.body.data.status, 'APPROVED');
+      assert.equal(response.body.data.responseNote, 'Approved after review.');
+      assert.equal(
+        response.body.message,
+        'Mandatory-course removal request approved successfully.',
+      );
+      assert.equal(current.status, 'APPROVED');
+      assert.equal(updateCalls, 1);
+      current = {
+        _id: requestId,
+        status: 'PENDING',
+        version: 1,
+        responseNote: null,
+        decidedBy: null,
+        decidedAt: null,
+      };
+      updateCalls = 0;
+    },
+  );
 
   await t.test(
     'rejects a pending request and records the trimmed note, actor and time',
@@ -1025,6 +1062,10 @@ test('REQ-69 Commit 1 Coordinator decisions persist rejection and defer approval
       assert.equal(response.status, 200);
       assert.equal(response.body.data.status, 'REJECTED');
       assert.equal(response.body.data.responseNote, 'Reviewed with the Advisor.');
+      assert.equal(
+        response.body.message,
+        'Mandatory-course removal request rejected successfully.',
+      );
       assert.equal(response.body.data.decidedBy, coordinator._id);
       assert.ok(Number.isFinite(Date.parse(response.body.data.decidedAt)));
       assert.equal(response.body.data.version, 2);

@@ -4,6 +4,7 @@ import test from 'node:test';
 import { User } from '../models/User.js';
 import { AcademicTerm } from '../models/AcademicTerm.js';
 import { CourseResult } from '../models/CourseResult.js';
+import { MandatoryRemovalRequest } from '../models/MandatoryRemovalRequest.js';
 import { CourseOffering } from '../models/CourseOffering.js';
 import { Slot } from '../models/Slot.js';
 import { StudentSchedule } from '../models/StudentSchedule.js';
@@ -99,6 +100,7 @@ function setup(
       mine,
     );
   });
+  t.mock.method(MandatoryRemovalRequest, 'find', () => query([]));
   t.mock.method(CourseOffering, 'find', (filter) =>
     query(
       available.filter(
