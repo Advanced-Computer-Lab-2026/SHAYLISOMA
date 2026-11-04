@@ -26,6 +26,7 @@ import scheduleActivityRoutes from './scheduleActivity.routes.js';
 import swapRoutes from './swap.routes.js';
 import calendarConnectionRoutes from './calendarConnection.routes.js';
 import extraHoursRoutes from './extraHours.routes.js';
+import extraHoursReviewRoutes from './extraHoursReview.routes.js';
 
 const router = Router();
 
@@ -59,5 +60,6 @@ router.use('/transcripts', transcriptRoutes);
 router.use('/advising-schedules', advisingScheduleRoutes);
 router.use('/calendar-connections', calendarConnectionRoutes); // REQ-116
 router.use('/extra-hours-requests', extraHoursRoutes); // P6 — REQ-83–85
+router.use('/extra-hours-review', extraHoursReviewRoutes); // P6 — REQ-86–88
 
 export default router;

@@ -49,6 +49,10 @@ import SwapRequestPage from '../features/swaps/pages/SwapRequestPage.jsx';
 import CreateExtraHoursRequestPage from '../features/extraHours/pages/CreateExtraHoursRequestPage.jsx';
 import ExtraHoursRequestsPage from '../features/extraHours/pages/ExtraHoursRequestsPage.jsx';
 import ExtraHoursRequestDetailsPage from '../features/extraHours/pages/ExtraHoursRequestDetailsPage.jsx';
+import ExtraHoursReviewPage from '../features/extraHoursReview/pages/ExtraHoursReviewPage.jsx';
+import ExtraHoursDecisionPage from '../features/extraHoursReview/pages/ExtraHoursDecisionPage.jsx';
+import ApprovedExtraHoursPage from '../features/extraHoursReview/pages/ApprovedExtraHoursPage.jsx';
+import ApprovedExtraHoursDetailsPage from '../features/extraHoursReview/pages/ApprovedExtraHoursDetailsPage.jsx';
 
 const DesignSystemPage = lazy(() => import('../features/system/pages/DesignSystemPage'));
 
@@ -85,6 +89,15 @@ export default function AppRoutes() {
           }
         >
           <Route index element={<HomePage />} />
+          {/* P6 — REQ-86–88 */}
+          <Route element={<ProtectedRoute roles={[ROLES.COORDINATOR]} />}>
+            <Route path="/extra-hours-review" element={<ExtraHoursReviewPage />} />
+            <Route path="/extra-hours-review/:id" element={<ExtraHoursDecisionPage />} />
+          </Route>
+          <Route element={<ProtectedRoute roles={[ROLES.STUDENT]} studentTypes={[STUDENT_TYPES.ADVISING]} />}>
+            <Route path="/approved-extra-hours" element={<ApprovedExtraHoursPage />} />
+            <Route path="/approved-extra-hours/:id" element={<ApprovedExtraHoursDetailsPage />} />
+          </Route>
           {/* P6 — REQ-83–85 */}
           <Route element={<ProtectedRoute roles={[ROLES.ADVISOR]} />}>
             <Route element={<AdvisingMemberRoute />}>

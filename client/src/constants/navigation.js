@@ -68,6 +68,7 @@ export const NAVIGATION = {
   ],
   [ROLES.STUDENT]: [
     { label: 'Home', path: '/', icon: HomeRounded },
+    { label: 'Approved extra hours', path: '/approved-extra-hours', icon: PendingActionsRounded, studentTypes: [STUDENT_TYPES.ADVISING] }, // REQ-88
     {
       label: 'Eligible schedule groups',
       path: '/eligible-swap-groups',

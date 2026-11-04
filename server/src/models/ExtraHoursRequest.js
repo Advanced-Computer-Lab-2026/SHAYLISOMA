@@ -45,6 +45,11 @@ const schema = new Schema(
     // REQ-84 displays these fields only. No decision or settlement actions in P6's current scope.
     decision: { type: String, enum: values(REQUEST_STATUSES), default: REQUEST_STATUSES.PENDING },
     settlementStatus: { type: String, default: 'NOT_APPLICABLE' },
+    // REQ-86–88: additive decision metadata; settlement actions belong to P10.
+    settlementOption: { type: String, enum: ['PAY_NOW', 'NEXT_INSTALLMENT', null], default: null },
+    responseNote: { type: String, trim: true, default: '' },
+    coordinator: { type: Schema.Types.ObjectId, ref: 'User', default: null },
+    decidedAt: { type: Date, default: null },
   },
   schemaOptions(),
 );

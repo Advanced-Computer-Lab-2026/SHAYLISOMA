@@ -12,8 +12,9 @@ import { labelFor } from '../../../constants/labels';
 import { useFetch } from '../../../hooks/useFetch';
 import { formatDateTime, formatMoney } from '../../../utils/format';
 import { extraHoursApi } from '../api';
+import ExtraHoursDecisionAction from '../../extraHoursReview/components/ExtraHoursDecisionAction';
 
-// REQ-84: saved request details only, without decision actions or history functionality.
+// REQ-84, REQ-87: preserve saved details and expose the existing Coordinator decision action.
 export default function ExtraHoursRequestDetailsPage() {
   const { id } = useParams();
   const { data, loading, error, reload } = useFetch(() => extraHoursApi.get(id), [id]);
@@ -26,9 +27,16 @@ export default function ExtraHoursRequestDetailsPage() {
         { label: 'Request details' },
       ]}
       actions={
-        <Button component={RouterLink} to="/extra-hours-requests" variant="outlined">
-          Back to requests
-        </Button>
+        <Stack direction="row" spacing={1}>
+          <Button component={RouterLink} to="/extra-hours-requests" variant="outlined">
+            Back to requests
+          </Button>
+          <ExtraHoursDecisionAction
+            key={id}
+            request={!loading && !error ? data : null}
+            onDecided={reload}
+          />
+        </Stack>
       }
     >
       {loading ? (
@@ -62,6 +70,12 @@ export default function ExtraHoursRequestDetailsPage() {
                   label: 'Settlement status',
                   value: <StatusChip status={data.settlementStatus} />,
                 },
+                ...(data.decidedAt
+                  ? [
+                      { label: 'Decision date', value: formatDateTime(data.decidedAt) },
+                      { label: 'Response note', value: data.responseNote, fullWidth: true },
+                    ]
+                  : []),
               ]}
             />
             <DetailsCard
