@@ -712,3 +712,155 @@ test('REQ-66 Coordinator searches removal requests across all supported fields',
     },
   );
 });
+
+test('REQ-68 Coordinator can retrieve a mandatory removal request with safe details', async (t) => {
+  const coordinator = {
+    _id: '000000000000000000000061',
+    role: 'COORDINATOR',
+    isActive: true,
+    sessionVersion: 0,
+  };
+  const advisor = {
+    _id: '000000000000000000000062',
+    role: 'ADVISOR',
+    isActive: true,
+    sessionVersion: 0,
+  };
+  const student = {
+    _id: '000000000000000000000063',
+    role: 'STUDENT',
+    isActive: true,
+    sessionVersion: 0,
+  };
+  const requestId = '000000000000000000000064';
+  const requestRecord = {
+    _id: requestId,
+    student: {
+      _id: student._id,
+      fullName: 'Farida Samir',
+      studentProfile: { studentId: '55-2001' },
+    },
+    course: { _id: '000000000000000000000065', code: 'CSEN 601', name: 'Computer Architecture' },
+    advisor: { _id: advisor._id, fullName: 'Mona Hassan', email: 'mona.hassan@guc.edu.eg' },
+    reason: 'The failed attempt is a makeup attempt and should be reviewed.',
+    submittedAt: new Date('2026-11-03T10:00:00.000Z'),
+    status: 'PENDING',
+    responseNote: null,
+    decidedBy: null,
+    decidedAt: null,
+  };
+  const accounts = new Map(
+    [coordinator, advisor, student].map((account) => [String(account._id), account]),
+  );
+  let currentRequest = requestRecord;
+  let databaseError = null;
+  let selectedFields = '';
+  let populatePaths = [];
+  let detailQueries = 0;
+
+  t.mock.method(User, 'findById', async (id) => accounts.get(String(id)) ?? null);
+  t.mock.method(MandatoryRemovalRequest, 'findById', (id) => {
+    detailQueries += 1;
+    assert.equal(String(id), requestId);
+    const cursor = {
+      select(fields) {
+        selectedFields = fields;
+        return cursor;
+      },
+      populate(paths) {
+        populatePaths = paths;
+        return cursor;
+      },
+      lean: async () => {
+        if (databaseError) throw databaseError;
+        return currentRequest;
+      },
+    };
+    return cursor;
+  });
+
+  const app = express();
+  app.use(express.json());
+  app.use(cookieParser());
+  app.use('/api/mandatory-course-removal-requests', mandatoryRemovalRoutes);
+  app.use(errorHandler);
+  const server = app.listen(0, '127.0.0.1');
+  t.after(() => new Promise((resolve) => server.close(resolve)));
+  await once(server, 'listening');
+
+  async function getDetails(id = requestId, actor = coordinator, withAuth = true) {
+    const response = await fetch(
+      `http://127.0.0.1:${server.address().port}/api/mandatory-course-removal-requests/${id}`,
+      { headers: withAuth && actor ? { cookie: `token=${signToken(actor)}` } : {} },
+    );
+    return { status: response.status, body: await response.json() };
+  }
+
+  await t.test('requires authentication and the Coordinator role', async () => {
+    assert.equal((await getDetails(requestId, null, false)).status, 401);
+    assert.equal((await getDetails(requestId, advisor)).status, 403);
+    assert.equal((await getDetails(requestId, student)).status, 403);
+    assert.equal(detailQueries, 0);
+  });
+
+  await t.test(
+    'returns request fields and limited student, course, and Advisor details',
+    async () => {
+      const response = await getDetails();
+      assert.equal(response.status, 200);
+      assert.equal(response.body.data._id, requestId);
+      assert.equal(response.body.data.student.fullName, 'Farida Samir');
+      assert.equal(response.body.data.student.studentProfile.studentId, '55-2001');
+      assert.equal(response.body.data.course.code, 'CSEN 601');
+      assert.equal(response.body.data.course.name, 'Computer Architecture');
+      assert.equal(response.body.data.advisor.fullName, 'Mona Hassan');
+      assert.equal(response.body.data.advisor.email, 'mona.hassan@guc.edu.eg');
+      assert.equal(response.body.data.reason, requestRecord.reason);
+      assert.equal(response.body.data.submittedAt, '2026-11-03T10:00:00.000Z');
+      assert.equal(response.body.data.status, 'PENDING');
+      assert.equal(response.body.data.responseNote, null);
+      assert.deepEqual(
+        populatePaths.map(({ path }) => path),
+        ['student', 'course', 'advisor', 'decidedBy'],
+      );
+      assert.equal(
+        selectedFields,
+        '_id student course advisor reason submittedAt status responseNote decidedBy decidedAt',
+      );
+      assert.equal('passwordHash' in response.body.data.advisor, false);
+
+      currentRequest = {
+        ...requestRecord,
+        status: 'APPROVED',
+        responseNote: 'Approved after review.',
+        decidedBy: {
+          _id: coordinator._id,
+          fullName: 'Coordinator User',
+          email: 'coord@guc.edu.eg',
+        },
+        decidedAt: new Date('2026-11-04T10:00:00.000Z'),
+      };
+      const decided = await getDetails();
+      assert.equal(decided.body.data.status, 'APPROVED');
+      assert.equal(decided.body.data.responseNote, 'Approved after review.');
+      assert.equal(decided.body.data.decidedBy.fullName, 'Coordinator User');
+      assert.equal(decided.body.data.decidedAt, '2026-11-04T10:00:00.000Z');
+    },
+  );
+
+  await t.test('returns not found for an unknown request and rejects malformed IDs', async () => {
+    currentRequest = null;
+    const missing = await getDetails();
+    assert.equal(missing.status, 404);
+    assert.match(missing.body.message, /Mandatory-course removal request not found/);
+    const queriesBeforeMalformed = detailQueries;
+    assert.equal((await getDetails('bad-id')).status, 400);
+    assert.equal(detailQueries, queriesBeforeMalformed);
+  });
+
+  await t.test('database errors follow the standard error handler', async () => {
+    currentRequest = requestRecord;
+    databaseError = new Error('database unavailable');
+    assert.equal((await getDetails()).status, 500);
+  });
+});

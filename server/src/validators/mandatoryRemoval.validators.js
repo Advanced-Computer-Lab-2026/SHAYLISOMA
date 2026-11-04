@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { REQUEST_STATUSES } from '../constants/enums.js';
-import { objectId, paginationQuery } from './common.validators.js';
+import { idParamsSchema, objectId, paginationQuery } from './common.validators.js';
 
 const blankAsUnset = (schema) =>
   z.preprocess((value) => (value === '' ? undefined : value), schema);
@@ -35,6 +35,8 @@ export const listMandatoryRemovalRequestsQuery = z
       });
     }
   });
+
+export const mandatoryRemovalRequestParams = idParamsSchema;
 
 // REQ-64: course eligibility is resolved from persisted transcript data in the service.
 export const createMandatoryRemovalRequestSchema = z.strictObject({

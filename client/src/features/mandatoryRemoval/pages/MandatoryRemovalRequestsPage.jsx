@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import AssignmentLateRounded from '@mui/icons-material/AssignmentLateRounded';
+import VisibilityRounded from '@mui/icons-material/VisibilityRounded';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
@@ -15,6 +16,7 @@ import { optionsFor } from '../../../constants/labels';
 import { useFetch } from '../../../hooks/useFetch';
 import { formatDateTime } from '../../../utils/format';
 import { mandatoryRemovalApi } from '../api';
+import MandatoryRemovalRequestDetailsDialog from '../components/MandatoryRemovalRequestDetailsDialog';
 
 const PAGE_SIZE = 20;
 const MANDATORY_REMOVAL_STATUSES = {
@@ -82,11 +84,25 @@ const columns = [
     headerName: 'Status',
     render: (request) => <StatusChip status={request.status} />,
   },
+  {
+    field: 'details',
+    headerName: 'Details',
+    render: (request) => (
+      <Button
+        size="small"
+        startIcon={<VisibilityRounded />}
+        onClick={() => request.onViewDetails(request._id)}
+      >
+        View details
+      </Button>
+    ),
+  },
 ];
 
 // REQ-65
 export default function MandatoryRemovalRequestsPage() {
   const [page, setPage] = useState(1);
+  const [selectedRequestId, setSelectedRequestId] = useState(null);
   const [filters, setFilters] = useState({
     search: '',
     advisor: '',
@@ -175,7 +191,10 @@ export default function MandatoryRemovalRequestsPage() {
       <Box sx={{ '& .MuiTable-root': { minWidth: { xs: 760, lg: 920 } } }}>
         <DataTable
           columns={columns}
-          rows={data}
+          rows={(data ?? []).map((request) => ({
+            ...request,
+            onViewDetails: setSelectedRequestId,
+          }))}
           loading={loading}
           error={error}
           onRetry={reload}
@@ -192,6 +211,12 @@ export default function MandatoryRemovalRequestsPage() {
           }
         />
       </Box>
+      {selectedRequestId && (
+        <MandatoryRemovalRequestDetailsDialog
+          requestId={selectedRequestId}
+          onClose={() => setSelectedRequestId(null)}
+        />
+      )}
     </PageLayout>
   );
 }
