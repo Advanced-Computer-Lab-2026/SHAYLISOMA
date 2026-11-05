@@ -1,3 +1,4 @@
+import SettlementActions from '../../extraHoursSettlement/components/SettlementActions';
 import { Link as RouterLink, useParams } from 'react-router-dom';
 import Button from '@mui/material/Button';
 import PageLayout from '../../../components/layout/PageLayout';
@@ -30,7 +31,12 @@ export default function ApprovedExtraHoursDetailsPage() {
       ) : error ? (
         <ErrorState error={error} onRetry={reload} />
       ) : (
-        data && <RequestCostDetails request={data} />
+        data && (
+          <>
+            <RequestCostDetails request={data} />
+            <SettlementActions id={id} onSettled={reload} />
+          </>
+        )
       )}
     </PageLayout>
   );

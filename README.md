@@ -547,3 +547,12 @@ Routes: `POST /api/extra-hours-requests`, `GET /api/extra-hours-requests/options
 `GET /api/extra-hours-requests?search=...`, and `GET /api/extra-hours-requests/:id`.
 See [rules, examples and test results](docs/testing/REQ-83-85.md) and the
 [Postman collection](docs/postman/REQ-83-85.postman_collection.json).
+
+### Extra-hours settlement (REQ-90/91/92)
+
+Approved-request details now offers wallet payment, hosted Stripe test checkout, and next-installment
+confirmation. Installment confirmation records an outstanding charge and activates approved courses
+without a wallet or gateway charge. The server
+verifies settlement before enabling hours and courses. Set STRIPE_SECRET_KEY in server/.env
+for gateway tests. See [setup, model PR scope and validation](docs/testing/REQ-90-92.md)
+and [Postman requests](docs/postman/REQ-90-91.postman_collection.json).

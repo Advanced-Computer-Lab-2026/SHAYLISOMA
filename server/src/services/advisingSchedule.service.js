@@ -1,3 +1,4 @@
+import { ExtraHoursRequest } from '../models/ExtraHoursRequest.js';
 // REQ-58
 import { AcademicTerm } from '../models/AcademicTerm.js';
 import { User } from '../models/User.js';
@@ -310,11 +311,17 @@ async function resolveMandatorySelection(student, termId, slotCourses, courseIds
 /**
  * REQ-73: extra credit hours that are active for this student this term. Extra hours count only
  * once a Coordinator-approved request is paid or deferred to the next installment (REQ-87, 91,
- * 92); that flow (ExtraHoursRequest, Persons 6 and 10) plugs in here. Until it exists no student
- * has any, so every limit below is the standard allowance.
+ * 92). Pending and rejected requests do not increase the standard allowance.
  */
-export async function activeExtraHours(_studentId, _termId) {
-  return 0;
+// REQ-91/92: approvals alone never increase the allowance.
+export async function activeExtraHours(studentId, termId) {
+  const requests = await ExtraHoursRequest.find({
+    student: studentId,
+    term: termId,
+    decision: 'APPROVED',
+    settlementStatus: { $in: ['PAID', 'DEFERRED_TO_NEXT_INSTALLMENT'] },
+  }).select('requestedHours');
+  return requests.reduce((sum, request) => sum + request.requestedHours, 0);
 }
 
 /** REQ-59/73: the selected, allowed, extra and remaining credit hours of a draft. */

@@ -1,3 +1,4 @@
+import { ExtraHoursRequest } from '../models/ExtraHoursRequest.js';
 // REQ-61 retakes in advising drafts (Lena's cases from main, run against the current service).
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -87,6 +88,7 @@ function setup(
     passed = ['CSEN 102', 'CSEN 202'],
   } = {},
 ) {
+  t.mock.method(ExtraHoursRequest, 'find', () => query([]));
   t.mock.method(User, 'findOne', () => query(student));
   t.mock.method(User, 'updateOne', async () => ({}));
   t.mock.method(AcademicTerm, 'findOne', () => query(term));

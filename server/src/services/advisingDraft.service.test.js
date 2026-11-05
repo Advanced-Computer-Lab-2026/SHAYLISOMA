@@ -1,3 +1,4 @@
+import { ExtraHoursRequest } from '../models/ExtraHoursRequest.js';
 // REQ-62 (and later Person 7 draft requirements): building an advising student's draft schedule.
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -35,6 +36,7 @@ function setup(t, { student = {}, existing = false, termOverrides = {} } = {}) {
     ...student,
     studentProfile: { ...profile, ...student.studentProfile },
   };
+  t.mock.method(ExtraHoursRequest, 'find', () => chain([]));
   t.mock.method(User, 'findOne', () => chain(doc));
   const statusUpdate = t.mock.method(User, 'updateOne', async () => ({}));
   t.mock.method(AcademicTerm, 'findOne', () => chain({ ...term, ...termOverrides }));

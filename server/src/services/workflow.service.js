@@ -1,3 +1,4 @@
+import { ExtraHoursRequest } from '../models/ExtraHoursRequest.js';
 import { AcademicTerm } from '../models/AcademicTerm.js';
 import { StudentSchedule } from '../models/StudentSchedule.js';
 import { User } from '../models/User.js';
@@ -12,6 +13,62 @@ import {
 // swap/advising modules must extend this derivation when their models are introduced.
 export async function recomputeWorkflowStatus(studentId, session = null) {
   const student = await User.findById(studentId).session(session);
+  // REQ-90, REQ-91, REQ-92: derive financial blocking state from server-owned requests.
+  if (
+    student?.role === ROLES.STUDENT &&
+    student.studentProfile.studentType === STUDENT_TYPES.ADVISING
+  ) {
+    const term = await AcademicTerm.findOne({ isCurrent: true }).session(session);
+    if (!term) return;
+    const schedule = await StudentSchedule.findOne({ student: studentId, term: term._id }).session(
+      session,
+    );
+    if (schedule?.processedAt) return;
+    const requests = await ExtraHoursRequest.find({
+      student: studentId,
+      term: term._id,
+      decision: { $in: ['PENDING', 'APPROVED'] },
+    }).session(session);
+    if (!requests.length) return;
+    const pending = requests.some((request) => request.decision === 'PENDING');
+    const unpaid = requests.some(
+      (request) =>
+        request.decision === 'APPROVED' && request.settlementStatus === 'AWAITING_PAYMENT_CHOICE',
+    );
+    const active = requests.some((request) =>
+      ['PAID', 'DEFERRED_TO_NEXT_INSTALLMENT'].includes(request.settlementStatus),
+    );
+    if (!pending && !unpaid && !active) return;
+    const incomplete = schedule?.items.some((item) => !item.slots.length);
+    const status = pending
+      ? 'PENDING_APPROVAL'
+      : unpaid
+        ? 'AWAITING_PAYMENT_CHOICE'
+        : incomplete
+          ? 'DRAFT'
+          : requests.some((request) => request.settlementStatus === 'DEFERRED_TO_NEXT_INSTALLMENT')
+            ? 'DEFERRED_TO_NEXT_INSTALLMENT'
+            : 'READY_TO_PROCESS';
+    await User.updateOne(
+      { _id: studentId },
+      {
+        $set: {
+          'studentProfile.workflowStatus': status,
+          'studentProfile.blockingStep': pending
+            ? 'Coordinator approval'
+            : unpaid
+              ? 'Extra-hours payment'
+              : incomplete
+                ? 'Advisor: select course groups'
+                : null,
+          'studentProfile.workflowUpdatedAt': new Date(),
+        },
+      },
+      { session },
+    );
+    return;
+  }
+
   if (
     student?.role !== ROLES.STUDENT ||
     student.studentProfile.studentType !== STUDENT_TYPES.NORMAL

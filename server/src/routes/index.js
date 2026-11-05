@@ -1,3 +1,4 @@
+import extraHoursSettlementRoutes from './extraHoursSettlement.routes.js';
 // Route registry — mounted at /api by app.js.
 // Owned by the Scrum Master: add ONE line for your router, don't reorder other lines.
 import { Router } from 'express';
@@ -65,5 +66,7 @@ router.use('/extra-hours-requests', extraHoursRoutes); // P6 — REQ-83–85
 router.use('/extra-hours-review', extraHoursReviewRoutes); // P6 — REQ-86–88
 router.use('/graduation-plans', graduationPlanRoutes); // REQ-103–109
 router.use('/slot-change-requests', slotChangeRequestRoutes); // P3 — REQ-40, REQ-41
+
+router.use('/extra-hours-settlements', extraHoursSettlementRoutes); // REQ-90, REQ-91, REQ-92
 
 export default router;
