@@ -1,4 +1,7 @@
 import mongoose from 'mongoose';
+import dayjs from 'dayjs';
+import utc from 'dayjs/plugin/utc.js';
+import timezone from 'dayjs/plugin/timezone.js';
 import { GraduationPlan } from '../models/GraduationPlan.js';
 import { ExitExamRequest } from '../models/ExitExamRequest.js';
 import { AcademicTerm } from '../models/AcademicTerm.js';
@@ -8,7 +11,8 @@ import { CourseOffering } from '../models/CourseOffering.js';
 import { User } from '../models/User.js';
 import { Notification } from '../models/Notification.js';
 import { AppError } from '../utils/AppError.js';
-import { paginate } from '../utils/query.js';
+import { paginate, searchFilter } from '../utils/query.js';
+import { TIMEZONE } from '../constants/rules.js';
 import {
   academicIssues,
   curriculumCodes,
@@ -16,13 +20,34 @@ import {
   passedCourses,
 } from './graduationAcademic.service.js';
 
+dayjs.extend(utc);
+dayjs.extend(timezone);
+
+const submittedStatuses = ['SUBMITTED', 'ACCEPTED'];
+
+function assertCoordinator(viewer) {
+  if (viewer?.role !== 'COORDINATOR' || !viewer.isActive)
+    throw new AppError(403, 'Coordinator access required');
+}
+
+// REQ-110: this predicate is also used for direct reads; DRAFT never reaches Coordinators.
+export function planVisibility(viewer) {
+  if (viewer?.role === 'COORDINATOR') {
+    assertCoordinator(viewer);
+    return { status: { $in: submittedStatuses } };
+  }
+  assertAdvisor(viewer);
+  return { advisor: viewer._id };
+}
+
 export function assertAdvisor(viewer) {
   if (viewer?.role !== 'ADVISOR' || !viewer.isActive || !viewer.advisorProfile?.isInAdvisingSystem)
     throw new AppError(403, 'An active advising-system Advisor is required');
 }
 
 async function context(studentId, viewer, session = null) {
-  assertAdvisor(viewer);
+  if (viewer?.role === 'COORDINATOR') assertCoordinator(viewer);
+  else assertAdvisor(viewer);
   const student = await User.findOne({
     _id: studentId,
     role: 'STUDENT',
@@ -154,13 +179,14 @@ async function notifyCoordinators(title, message, session) {
       type: 'GRADUATION_ACTION_REQUIRED',
       title,
       message,
-      link: title === 'Graduation plan submitted' ? '/pending-work' : '/exit-exams',
+      link: title === 'Graduation plan submitted' ? '/graduation-plans' : '/exit-exams',
     })),
     { session, ordered: true },
   );
 }
 
 export async function options(studentId, viewer) {
+  assertAdvisor(viewer);
   const ctx = await context(studentId, viewer);
   return {
     ...ctx,
@@ -172,18 +198,85 @@ export async function options(studentId, viewer) {
   };
 }
 
-// REQ-106: both the collection and individual reads enforce private ownership.
+// REQ-110/111/112: all predicates apply before both pagination and counting.
 export async function listPlans(viewer, query) {
-  assertAdvisor(viewer);
-  return paginate(
-    GraduationPlan,
-    { advisor: viewer._id },
-    {
-      query: { ...query, sort: '-updatedAt' },
-      sortable: ['updatedAt'],
-      populate: { path: 'student', select: 'fullName studentProfile.studentId' },
-    },
-  );
+  const filter = planVisibility(viewer);
+  if (viewer.role === 'COORDINATOR') {
+    // Keep the visibility predicate even if a caller bypasses HTTP query validation.
+    if (query.status) filter.$and = [{ status: query.status }];
+    if (query.advisor) filter.advisor = query.advisor;
+    if (query.submittedFrom || query.submittedTo) {
+      filter.submittedAt = {};
+      if (query.submittedFrom)
+        filter.submittedAt.$gte = dayjs.tz(query.submittedFrom, TIMEZONE).startOf('day').toDate();
+      if (query.submittedTo)
+        filter.submittedAt.$lte = dayjs.tz(query.submittedTo, TIMEZONE).endOf('day').toDate();
+    }
+    if (query.search) {
+      const students = await User.find({
+        role: 'STUDENT',
+        ...searchFilter(query.search, ['studentProfile.studentId']),
+      })
+        .select('_id')
+        .lean();
+      const advisors = await User.find({
+        role: 'ADVISOR',
+        ...searchFilter(query.search, ['fullName', 'email']),
+      })
+        .select('_id')
+        .lean();
+      filter.$or = [
+        { student: { $in: students.map((u) => u._id) } },
+        { advisor: { $in: advisors.map((u) => u._id) } },
+      ];
+    }
+  }
+  return paginate(GraduationPlan, filter, {
+    query: { ...query, sort: viewer.role === 'COORDINATOR' ? '-submittedAt' : '-updatedAt' },
+    sortable: ['updatedAt', 'submittedAt'],
+    populate: [
+      { path: 'student', select: 'fullName studentProfile.studentId' },
+      { path: 'advisor', select: 'fullName email' },
+    ],
+    // Counts and lists need no private content or review snapshots.
+    select: 'student advisor status version submittedAt updatedAt',
+  });
+}
+
+// REQ-111: do not expose Advisors whose only plans are private drafts.
+export async function listPlanAdvisors(viewer) {
+  assertCoordinator(viewer);
+  const ids = await GraduationPlan.distinct('advisor', planVisibility(viewer));
+  return User.find({ _id: { $in: ids }, role: 'ADVISOR' })
+    .select('fullName email')
+    .sort({ fullName: 1, _id: 1 })
+    .lean();
+}
+
+// REQ-110: response-only display data leaves Batch 1's raw IDs and mutation helper intact.
+export async function getPlanDetails(id, viewer) {
+  const plan = await GraduationPlan.findOne({ _id: id, ...planVisibility(viewer) }).lean();
+  if (!plan) throw new AppError(404, 'Graduation plan not found');
+  const studentDetails = await User.findById(plan.student)
+    .select('fullName email studentProfile.studentId')
+    .lean();
+  const advisorDetails = await User.findById(plan.advisor).select('fullName email').lean();
+  const snapshots = [plan, ...plan.reviews];
+  const courseDetails = await Course.find({
+    _id: { $in: snapshots.flatMap((p) => p.items.map((i) => i.course)) },
+  })
+    .select('code name creditHours')
+    .lean();
+  const termDetails = await AcademicTerm.find({ _id: { $in: snapshots.flatMap((p) => p.terms) } })
+    .select('season academicYear startDate endDate')
+    .lean();
+  const exitExamDetails = await ExitExamRequest.find({
+    _id: { $in: snapshots.map((p) => p.exitExamRequest).filter(Boolean) },
+  })
+    .select('course status responseNote decidedAt')
+    .populate('course', 'code name')
+    .lean();
+  return { ...plan, studentDetails, advisorDetails, courseDetails, termDetails, exitExamDetails };
 }
 export async function getPlan(id, viewer, session = null) {
   assertAdvisor(viewer);
@@ -236,32 +329,39 @@ export async function deletePlan(id, version, viewer) {
   return { _id: id };
 }
 
+// REQ-107/113: submission and acceptance use the same academic rules.
+async function validateSubmission(plan, viewer, session) {
+  const ctx = await context(plan.student, viewer, session);
+  assertTerms(ctx, plan.terms);
+  const chronological = [...ctx.terms].sort(
+    (a, b) => new Date(a.startDate) - new Date(b.startDate),
+  );
+  const anniversary = new Date(chronological[0].startDate);
+  anniversary.setUTCFullYear(anniversary.getUTCFullYear() + 1);
+  if (
+    ctx.terms.some(
+      (term) => plan.terms.map(key).includes(key(term)) && new Date(term.endDate) > anniversary,
+    )
+  )
+    throw new AppError(409, 'The selected planning terms do not finish within one academic year');
+  const covered = await exitCourse(ctx, plan, session);
+  const issues = academicIssues(ctx, plan, covered);
+  if (issues.length)
+    throw new AppError(
+      409,
+      'Graduation plan is incomplete or academically invalid',
+      issues.map((message) => ({ field: 'items', message })),
+    );
+  return ctx;
+}
+
 // REQ-107: immutable submission snapshot and notifications commit together.
 export async function submitPlan(id, version, viewer) {
+  assertAdvisor(viewer);
   return mongoose.connection.transaction(async (session) => {
     const plan = await getPlan(id, viewer, session);
     assertDraft(plan, version);
-    const ctx = await context(plan.student, viewer, session);
-    assertTerms(ctx, plan.terms);
-    const chronological = [...ctx.terms].sort(
-      (a, b) => new Date(a.startDate) - new Date(b.startDate),
-    );
-    const anniversary = new Date(chronological[0].startDate);
-    anniversary.setUTCFullYear(anniversary.getUTCFullYear() + 1);
-    if (
-      ctx.terms.some(
-        (term) => plan.terms.map(key).includes(key(term)) && new Date(term.endDate) > anniversary,
-      )
-    )
-      throw new AppError(409, 'The selected planning terms do not finish within one academic year');
-    const covered = await exitCourse(ctx, plan, session);
-    const issues = academicIssues(ctx, plan, covered);
-    if (issues.length)
-      throw new AppError(
-        409,
-        'Graduation plan is incomplete or academically invalid',
-        issues.map((message) => ({ field: 'items', message })),
-      );
+    const ctx = await validateSubmission(plan, viewer, session);
     const submittedAt = new Date();
     const updated = await GraduationPlan.findOneAndUpdate(
       { _id: id, advisor: viewer._id, status: 'DRAFT', version },
@@ -287,6 +387,81 @@ export async function submitPlan(id, version, viewer) {
       session,
     );
     return updated;
+  });
+}
+
+// REQ-113: decisions attach only to the current immutable submission, never an older review.
+export function assertPendingReview(plan, version) {
+  if (plan.status !== 'SUBMITTED' || plan.version !== version)
+    throw new AppError(409, 'This plan changed or was already decided; reload before reviewing');
+  const index = plan.reviews.length - 1;
+  const review = plan.reviews[index];
+  const content = (p) =>
+    JSON.stringify({
+      terms: p.terms.map(key),
+      items: p.items.map((i) => ({ course: key(i.course), term: key(i.term) })),
+      exitExamRequest: p.exitExamRequest ? key(p.exitExamRequest) : null,
+    });
+  if (
+    !review ||
+    review.decision ||
+    review.submissionVersion !== version ||
+    new Date(review.submittedAt).getTime() !== new Date(plan.submittedAt).getTime() ||
+    content(review) !== content(plan)
+  )
+    throw new AppError(409, 'The current submission snapshot is missing or inconsistent');
+  return index;
+}
+
+// REQ-113: state, review metadata and creator notification are one versioned transaction.
+export async function decidePlan(id, input, viewer) {
+  assertCoordinator(viewer);
+  return mongoose.connection.transaction(async (session) => {
+    const plan = await GraduationPlan.findOne({ _id: id, ...planVisibility(viewer) })
+      .session(session)
+      .lean();
+    if (!plan) throw new AppError(404, 'Graduation plan not found');
+    const index = assertPendingReview(plan, input.version);
+    // Invalid academic plans must still be returnable for correction.
+    if (input.decision === 'APPROVED') await validateSubmission(plan, viewer, session);
+    const updated = await GraduationPlan.findOneAndUpdate(
+      { _id: id, status: 'SUBMITTED', version: input.version, [`reviews.${index}.decision`]: null },
+      {
+        $set: {
+          status: input.decision === 'APPROVED' ? 'ACCEPTED' : 'DRAFT',
+          submittedAt: input.decision === 'APPROVED' ? plan.submittedAt : null,
+          [`reviews.${index}.decision`]: input.decision,
+          [`reviews.${index}.responseNote`]: input.responseNote,
+          [`reviews.${index}.decidedBy`]: viewer._id,
+          [`reviews.${index}.decidedAt`]: new Date(),
+        },
+        $inc: { version: 1 },
+      },
+      { session, returnDocument: 'after', runValidators: true },
+    );
+    if (!updated) throw new AppError(409, 'This plan changed; reload before reviewing');
+    await Notification.create(
+      [
+        {
+          user: plan.advisor,
+          type: 'GRADUATION_PLAN_DECISION',
+          title:
+            input.decision === 'APPROVED'
+              ? 'Graduation plan accepted'
+              : 'Graduation plan returned for correction',
+          message: input.responseNote,
+          link: `/graduation-plans/${plan._id}`,
+        },
+      ],
+      { session },
+    );
+    // Rejection must not return the now-private draft to its Coordinator caller.
+    return {
+      _id: updated._id,
+      status: updated.status,
+      version: updated.version,
+      review: updated.reviews[index],
+    };
   });
 }
 

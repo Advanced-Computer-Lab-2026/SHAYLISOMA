@@ -19,6 +19,8 @@ import { useToast } from '../../../hooks/useToast';
 import { labelFor } from '../../../constants/labels';
 import { graduationApi } from '../api';
 import { useShake } from '../../../motion';
+import { useAuth } from '../../../hooks/useAuth';
+import PlanReview, { PlanHistory } from '../components/PlanReview';
 
 // REQ-103
 // REQ-104
@@ -26,7 +28,10 @@ import { useShake } from '../../../motion';
 // REQ-106
 // REQ-107
 // REQ-108
+// REQ-110
+// REQ-113
 export default function GraduationPlanPage() {
+  const { user } = useAuth();
   const { id } = useParams();
   const state = useFetch(() => graduationApi.get(id), [id]);
   return (
@@ -38,8 +43,18 @@ export default function GraduationPlanPage() {
         <LoadingState variant="details" />
       ) : state.error ? (
         <ErrorState error={state.error} onRetry={state.reload} />
+      ) : user.role === 'COORDINATOR' || state.data.status !== 'DRAFT' ? (
+        <PlanReview
+          key={`${id}-${state.data.version}`}
+          plan={state.data}
+          isCoordinator={user.role === 'COORDINATOR'}
+          reload={state.reload}
+        />
       ) : (
-        <Editor key={`${id}-${state.data.version}`} plan={state.data} reload={state.reload} />
+        <Stack spacing={2}>
+          <PlanHistory plan={state.data} />
+          <Editor key={`${id}-${state.data.version}`} plan={state.data} reload={state.reload} />
+        </Stack>
       )}
     </PageLayout>
   );

@@ -4,7 +4,13 @@ export async function list(req, res) {
   res.json(await service.listPlans(req.user, req.valid.query));
 }
 export async function get(req, res) {
-  res.json({ data: await service.getPlan(req.valid.params.id, req.user) });
+  res.json({ data: await service.getPlanDetails(req.valid.params.id, req.user) });
+}
+export async function advisors(req, res) {
+  res.json({ data: await service.listPlanAdvisors(req.user) });
+}
+export async function decidePlan(req, res) {
+  res.json({ data: await service.decidePlan(req.valid.params.id, req.body, req.user) });
 }
 export async function options(req, res) {
   res.json({ data: await service.options(req.valid.params.id, req.user) });

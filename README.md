@@ -534,3 +534,27 @@ Automated checks: `node --test server/src/routes/advisorAssignment.routes.test.j
 restrictions, input validation, assignment eligibility, reassignment, preservation of other
 stored user fields, and the student's own-profile response without a live database or SMTP.
 Postman requests are in `docs/postman/REQ-14-15.postman_collection.json`.
+
+## Graduation-plan review (REQ-110–113)
+
+Advisors use `/graduation-plans` and `/graduation-plans/:id` for their own plans and private
+drafts. Coordinators use the same pages to review submitted and accepted plans, filter by
+status, creating Advisor and Cairo submission dates, and search by student ID or Advisor name/email.
+Rejection records the response against the submitted snapshot and returns the plan to its
+creating Advisor as a private editable draft. Resubmission appends another snapshot.
+Acceptance rechecks the academic plan and confirms completion within one year.
+
+- `GET /api/graduation-plans`: `page`, `limit`; Coordinator filters `status=SUBMITTED|ACCEPTED`,
+  `advisor=<Mongo ID>`, `submittedFrom=YYYY-MM-DD`, `submittedTo=YYYY-MM-DD`, `search=<text>`.
+- `GET /api/graduation-plans/advisors`: Coordinator filter options from visible plans only.
+- `GET /api/graduation-plans/:id`: creator or Coordinator; Coordinators cannot read drafts.
+- `POST /api/graduation-plans/:id/decide`: Coordinator only; body
+  `{ "version": 2, "decision": "APPROVED", "responseNote": "Confirmed within one year" }`.
+  Use `REJECTED` to return a private draft. Both decisions require a nonblank response note.
+  `APPROVED` in review history produces plan status `ACCEPTED`.
+
+Run isolated regression tests with `node server/src/integration-tests/run-graduation-tests.js`
+when `mongod` is on PATH, or set `GRADUATION_TEST_MONGOD` to its executable path first.
+This runner creates a disposable local replica set on a random port and stops its own child
+process afterward. It does not use the application database or modify manual test records.
+It runs model, academic, review and authenticated HTTP tests for Batch 1 and Batch 2.

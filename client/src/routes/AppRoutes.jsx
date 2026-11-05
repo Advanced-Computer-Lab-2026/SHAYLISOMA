@@ -191,9 +191,15 @@ export default function AppRoutes() {
           <Route element={<ProtectedRoute roles={[ROLES.ADVISOR]} />}>
             <Route element={<AdvisingMemberRoute />}>
               <Route path="/advising-students" element={<AdvisorStudentsPage />} />
+              <Route path="/advising-students/:id" element={<AdvisorStudentDetailsPage />} />
+            </Route>
+          </Route>
+
+          {/* Person 5 — REQ-110–113: one shared route branch preserves access for both roles. */}
+          <Route element={<ProtectedRoute roles={[ROLES.ADVISOR, ROLES.COORDINATOR]} />}>
+            <Route element={<AdvisingMemberRoute />}>
               <Route path="/graduation-plans" element={<GraduationPlansPage />} />
               <Route path="/graduation-plans/:id" element={<GraduationPlanPage />} />
-              <Route path="/advising-students/:id" element={<AdvisorStudentDetailsPage />} />
             </Route>
           </Route>
 
