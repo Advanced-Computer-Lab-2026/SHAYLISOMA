@@ -49,6 +49,16 @@ import OfferingDuplicationPage from '../features/offeringDuplication/pages/Offer
 import WorkflowDashboardPage from '../features/workflowDashboard/pages/WorkflowDashboardPage.jsx';
 import ScheduleHistoryPage from '../features/scheduleHistory/pages/ScheduleHistoryPage.jsx';
 import SwapRequestPage from '../features/swaps/pages/SwapRequestPage.jsx';
+import CreateExtraHoursRequestPage from '../features/extraHours/pages/CreateExtraHoursRequestPage.jsx';
+import ExtraHoursRequestsPage from '../features/extraHours/pages/ExtraHoursRequestsPage.jsx';
+import ExtraHoursRequestDetailsPage from '../features/extraHours/pages/ExtraHoursRequestDetailsPage.jsx';
+import ExtraHoursReviewPage from '../features/extraHoursReview/pages/ExtraHoursReviewPage.jsx';
+import ExtraHoursDecisionPage from '../features/extraHoursReview/pages/ExtraHoursDecisionPage.jsx';
+import ApprovedExtraHoursPage from '../features/extraHoursReview/pages/ApprovedExtraHoursPage.jsx';
+import ApprovedExtraHoursDetailsPage from '../features/extraHoursReview/pages/ApprovedExtraHoursDetailsPage.jsx';
+import SlotChangeRequestsPage from '../features/slotChangeRequests/pages/SlotChangeRequestsPage';
+import SlotChangeRequestDetailsPage from '../features/slotChangeRequests/pages/SlotChangeRequestDetailsPage';
+import StaffSlotChangeRequestsPage from '../features/slotChangeRequests/pages/StaffSlotChangeRequestsPage';
 
 const DesignSystemPage = lazy(() => import('../features/system/pages/DesignSystemPage'));
 
@@ -85,6 +95,48 @@ export default function AppRoutes() {
           }
         >
           <Route index element={<HomePage />} />
+          {/* P6 — REQ-86–88 */}
+          <Route element={<ProtectedRoute roles={[ROLES.COORDINATOR]} />}>
+            <Route path="/extra-hours-review" element={<ExtraHoursReviewPage />} />
+            <Route path="/extra-hours-review/:id" element={<ExtraHoursDecisionPage />} />
+          </Route>
+          <Route element={<ProtectedRoute roles={[ROLES.STUDENT]} studentTypes={[STUDENT_TYPES.ADVISING]} />}>
+            <Route path="/approved-extra-hours" element={<ApprovedExtraHoursPage />} />
+            <Route path="/approved-extra-hours/:id" element={<ApprovedExtraHoursDetailsPage />} />
+          </Route>
+          {/* P6 — REQ-83–85 */}
+          <Route element={<ProtectedRoute roles={[ROLES.ADVISOR]} />}>
+            <Route element={<AdvisingMemberRoute />}>
+              <Route path="/extra-hours-requests/new" element={<CreateExtraHoursRequestPage />} />
+            </Route>
+          </Route>
+          <Route element={<ProtectedRoute roles={[ROLES.COORDINATOR]} />}>
+            <Route path="/extra-hours-requests" element={<ExtraHoursRequestsPage />} />
+            <Route path="/extra-hours-requests/:id" element={<ExtraHoursRequestDetailsPage />} />
+          </Route>
+          {/* P3 — REQ-40, REQ-41 */}
+          <Route
+            element={
+              <ProtectedRoute roles={[ROLES.STUDENT]} studentTypes={[STUDENT_TYPES.ADVISING]} />
+            }
+          >
+            <Route path="/slot-change-requests" element={<SlotChangeRequestsPage />} />
+            <Route path="/slot-change-requests/:id" element={<SlotChangeRequestDetailsPage />} />
+          </Route>
+          {/* P3 — REQ-43 */}
+          <Route element={<ProtectedRoute roles={[ROLES.ADVISOR, ROLES.COORDINATOR]} />}>
+            <Route element={<AdvisingMemberRoute />}>
+              <Route
+                path="/advising-slot-change-requests"
+                element={<StaffSlotChangeRequestsPage />}
+              />
+              {/* P3 — REQ-46, REQ-47 */}
+              <Route
+                path="/advising-slot-change-requests/:id"
+                element={<SlotChangeRequestDetailsPage staff />}
+              />
+            </Route>
+          </Route>
           {/* REQ-34 */}
           <Route
             element={

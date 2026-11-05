@@ -558,3 +558,15 @@ when `mongod` is on PATH, or set `GRADUATION_TEST_MONGOD` to its executable path
 This runner creates a disposable local replica set on a random port and stops its own child
 process afterward. It does not use the application database or modify manual test records.
 It runs model, academic, review and authenticated HTTP tests for Batch 1 and Batch 2.
+### P6: extra-hours submission and Coordinator review (REQ-83–85)
+
+Advisors can open **Request extra hours** to submit eligible courses and requested hours with a
+Yes/No graduation-within-one-year declaration. The server enforces probation, allowance and
+34-hour limits and calculates repeated/new course prices. Coordinators can open **Extra-hours
+requests**, search by student ID, and inspect eligibility and itemized costs. Existing schedules,
+seats, wallets and workflow remain unchanged; approval and settlement actions are outside this slice.
+
+Routes: `POST /api/extra-hours-requests`, `GET /api/extra-hours-requests/options?studentId=...`,
+`GET /api/extra-hours-requests?search=...`, and `GET /api/extra-hours-requests/:id`.
+See [rules, examples and test results](docs/testing/REQ-83-85.md) and the
+[Postman collection](docs/postman/REQ-83-85.postman_collection.json).
