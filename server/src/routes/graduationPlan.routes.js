@@ -29,15 +29,35 @@ router.post(
   validate(schema.decisionBody),
   controller.decideExit,
 );
+// REQ-110/111/112
+router.get(
+  '/',
+  requireRole('ADVISOR', 'COORDINATOR'),
+  validate(schema.planListQuery, 'query'),
+  controller.list,
+);
+// REQ-111: only Advisors with visible submitted plans appear in filter options.
+router.get('/advisors', requireRole('COORDINATOR'), controller.advisors);
+// REQ-110: read access does not grant any draft mutation permissions.
+router.get(
+  '/:id',
+  requireRole('ADVISOR', 'COORDINATOR'),
+  validate(idParamsSchema, 'params'),
+  controller.get,
+);
+// REQ-113
+router.post(
+  '/:id/decide',
+  requireRole('COORDINATOR'),
+  validate(idParamsSchema, 'params'),
+  validate(schema.planDecisionBody),
+  controller.decidePlan,
+);
 router.use(requireRole('ADVISOR'));
 // REQ-103
 router.get('/options/:id', validate(idParamsSchema, 'params'), controller.options);
-// REQ-106
-router.get('/', validate(schema.listQuery, 'query'), controller.list);
 // REQ-103/106
 router.post('/', validate(schema.createPlanBody), controller.create);
-// REQ-106
-router.get('/:id', validate(idParamsSchema, 'params'), controller.get);
 // REQ-104/106
 router.patch(
   '/:id',

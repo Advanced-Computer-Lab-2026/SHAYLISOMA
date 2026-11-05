@@ -21,3 +21,21 @@ export const decisionBody = z.strictObject({
   responseNote: z.string().trim().min(1).max(3000),
 });
 export const listQuery = z.strictObject({ ...paginationQuery });
+
+// REQ-110/111/112: drafts are never a Coordinator filter option.
+export const planListQuery = z
+  .strictObject({
+    ...paginationQuery,
+    status: z.enum(['SUBMITTED', 'ACCEPTED']).optional(),
+    advisor: objectId.optional(),
+    search: z.string().trim().max(200).optional(),
+    submittedFrom: z.iso.date().optional(),
+    submittedTo: z.iso.date().optional(),
+  })
+  .refine((q) => !q.submittedFrom || !q.submittedTo || q.submittedFrom <= q.submittedTo, {
+    path: ['submittedTo'],
+    message: 'Submission end date must be on or after the start date',
+  });
+
+// REQ-113: APPROVED is review history; ACCEPTED is the resulting plan status.
+export const planDecisionBody = decisionBody;

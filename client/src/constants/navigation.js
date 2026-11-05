@@ -41,6 +41,7 @@ export const NAVIGATION = {
   ],
   [ROLES.COORDINATOR]: [
     { label: 'Exit-exam decisions', path: '/exit-exams', icon: SchoolRounded }, // REQ-109
+    { label: 'Graduation plans', path: '/graduation-plans', icon: SchoolRounded }, // REQ-110–113
     { label: 'Home', path: '/', icon: HomeRounded },
     { label: 'Extra-hours requests', path: '/extra-hours-requests', icon: PendingActionsRounded }, // P6 — REQ-84–85
     { label: 'Students', path: '/students', icon: GroupsRounded }, // REQ-6, REQ-14

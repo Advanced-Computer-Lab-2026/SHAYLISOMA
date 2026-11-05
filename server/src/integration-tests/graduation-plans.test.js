@@ -147,7 +147,7 @@ test(
     assert.equal((await GraduationPlan.findById(draft._id)).status, 'DRAFT');
     expectStatus(await request(`${base}/${draft._id}`, secondAdvisor), 404);
     assert.equal(expectStatus(await request(base, secondAdvisor), 200).length, 0);
-    expectStatus(await request(`${base}/${draft._id}`, coordinator), 403);
+    expectStatus(await request(`${base}/${draft._id}`, coordinator), 404);
     const saved = expectStatus(
       await request(`${base}/${draft._id}`, advisor, 'PATCH', { terms, items: [], version: 1 }),
       200,
