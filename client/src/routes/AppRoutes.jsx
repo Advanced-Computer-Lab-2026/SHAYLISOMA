@@ -1,7 +1,7 @@
 // Page registry. Owned by the Scrum Master: add your routes in your slice's block, don't reorder.
 import { lazy, Suspense } from 'react';
 import { Route, Routes } from 'react-router-dom';
-import { useAuth } from '../hooks/useAuth';
+import ExtraHoursHistoryRoute from '../features/extraHoursHistory/ExtraHoursHistoryRoute';
 import FullPageLoader from '../components/common/FullPageLoader';
 import AppShell from '../components/layout/AppShell';
 import ForgotPasswordPage from '../features/auth/pages/ForgotPasswordPage';
@@ -68,7 +68,6 @@ const ExtraHoursHistoryPage = lazy(() => import('../features/extraHoursHistory/p
 const ExtraHoursHistoryDetailsPage = lazy(() => import('../features/extraHoursHistory/pages/ExtraHoursHistoryDetailsPage'));
 
 export default function AppRoutes() {
-  const { user } = useAuth();
   return (
     <Suspense fallback={<FullPageLoader />}>
       <Routes>
@@ -102,14 +101,7 @@ export default function AppRoutes() {
         >
           <Route index element={<HomePage />} />
           {/* REQ-95/96: ownership and student type are also enforced by the API. */}
-          <Route
-            element={
-              <ProtectedRoute
-                roles={[ROLES.STUDENT, ROLES.ADVISOR, ROLES.COORDINATOR]}
-                studentTypes={user?.role === ROLES.STUDENT ? [STUDENT_TYPES.ADVISING] : undefined}
-              />
-            }
-          >
+          <Route element={<ExtraHoursHistoryRoute />}>
             <Route path="/extra-hours-history" element={<ExtraHoursHistoryPage />} />
             <Route path="/extra-hours-history/:id" element={<ExtraHoursHistoryDetailsPage />} />
           </Route>
