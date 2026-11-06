@@ -12,6 +12,7 @@ export const graduationApi = {
   remove: (id, version) => http.delete(`${base}/${id}`, { data: { version } }),
   submit: (id, version) => http.post(`${base}/${id}/submit`, { version }),
   exits: (page) => http.get(`${base}/exit-exams`, { params: { page } }),
+  getExit: (id) => http.get(`${base}/exit-exams/${id}`),
   requestExit: (body) => http.post(`${base}/exit-exams`, body),
   decide: (id, body) => http.post(`${base}/exit-exams/${id}/decide`, body),
 };

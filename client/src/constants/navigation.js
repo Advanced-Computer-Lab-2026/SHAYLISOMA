@@ -81,6 +81,8 @@ export const NAVIGATION = {
     }, // P3 — REQ-43
   ],
   [ROLES.STUDENT]: [
+    { label: 'My graduation plans', path: '/my-graduation-plans', icon: SchoolRounded, studentTypes: [STUDENT_TYPES.ADVISING] }, // REQ-114
+    { label: 'My exit-exam requests', path: '/my-exit-exams', icon: SchoolRounded, studentTypes: [STUDENT_TYPES.ADVISING] }, // REQ-115
     { label: 'Home', path: '/', icon: HomeRounded },
     { label: 'Approved extra hours', path: '/approved-extra-hours', icon: PendingActionsRounded, studentTypes: [STUDENT_TYPES.ADVISING] }, // REQ-88
     {

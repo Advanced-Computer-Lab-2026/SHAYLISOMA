@@ -30,6 +30,9 @@ export async function submit(req, res) {
 export async function exits(req, res) {
   res.json(await service.listExitRequests(req.user, req.valid.query));
 }
+export async function exit(req, res) {
+  res.json({ data: await service.getExitRequest(req.valid.params.id, req.user) });
+}
 export async function requestExit(req, res) {
   res.status(201).json({ data: await service.createExitRequest(req.body, req.user) });
 }

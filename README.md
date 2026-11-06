@@ -557,7 +557,30 @@ Run isolated regression tests with `node server/src/integration-tests/run-gradua
 when `mongod` is on PATH, or set `GRADUATION_TEST_MONGOD` to its executable path first.
 This runner creates a disposable local replica set on a random port and stops its own child
 process afterward. It does not use the application database or modify manual test records.
-It runs model, academic, review and authenticated HTTP tests for Batch 1 and Batch 2.
+It runs model, academic, review and authenticated HTTP tests for Batches 1–3, plus student
+route-guard, navigation and read-only rendering checks.
+
+### Advising Student graduation and exit-exam views (REQ-114–115)
+
+**REQ-114:** Advising Students open **My graduation plans** at `/my-graduation-plans`, then
+`/my-graduation-plans/:id`, to view their own accepted plans, planned courses/terms and acceptance
+response. `GET /api/graduation-plans` and `GET /api/graduation-plans/:id` enforce ownership and
+`ACCEPTED` status on the server. Drafts, pending submissions and other students' plans are hidden
+from reads and counts. Earlier rejected submission snapshots remain staff-only; their stored
+history is preserved.
+
+**REQ-115:** Advising Students open **My exit-exam requests** at `/my-exit-exams`, then
+`/my-exit-exams/:id`, to view their own `PENDING`, `APPROVED` and `REJECTED` requests. The APIs are
+`GET /api/graduation-plans/exit-exams?page=1&limit=20` and
+`GET /api/graduation-plans/exit-exams/:id`. Details include course, planning terms, status and
+Coordinator response/date when available. Pending requests show that a response is awaited.
+
+Both features are read-only. Normal Students cannot access them. Hidden or other-student IDs
+return 404; student attempts to create, edit, delete, submit or decide return 403.
+Separate HTTP tests are in `graduation-student-plans.test.js` and
+`graduation-student-exits.test.js` under `server/src/integration-tests/`. The isolated test runner
+above includes both. No seed or existing manual-test records need to be reset.
+
 ### P6: extra-hours submission and Coordinator review (REQ-83–85)
 
 Advisors can open **Request extra hours** to submit eligible courses and requested hours with a

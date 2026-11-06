@@ -25,6 +25,8 @@ import UserDetailsPage from '../features/users/pages/UserDetailsPage';
 import AdvisorsPage from '../features/advisors/pages/AdvisorsPage';
 import GraduationPlansPage from '../features/graduationPlans/pages/GraduationPlansPage';
 import GraduationPlanPage from '../features/graduationPlans/pages/GraduationPlanPage';
+import MyGraduationPlansPage from '../features/graduationPlans/pages/MyGraduationPlansPage';
+import MyExitExamsPage from '../features/graduationPlans/pages/MyExitExamsPage';
 import ExitExamsPage from '../features/graduationPlans/pages/ExitExamsPage';
 import AdvisorInboxPage from '../features/advisorEmails/pages/AdvisorInboxPage';
 import AdvisorEmailDetailsPage from '../features/advisorEmails/pages/AdvisorEmailDetailsPage';
@@ -171,6 +173,18 @@ export default function AppRoutes() {
               <Route path="/student-schedules" element={<StudentSchedulesPage />} />
               <Route path="/student-schedules/:id" element={<SchedulePage />} />
             </Route>
+          </Route>
+
+          {/* Person 5 — REQ-114/115 */}
+          <Route
+            element={
+              <ProtectedRoute roles={[ROLES.STUDENT]} studentTypes={[STUDENT_TYPES.ADVISING]} />
+            }
+          >
+            <Route path="/my-graduation-plans" element={<MyGraduationPlansPage />} />
+            <Route path="/my-graduation-plans/:id" element={<GraduationPlanPage studentView />} />
+            <Route path="/my-exit-exams" element={<MyExitExamsPage />} />
+            <Route path="/my-exit-exams/:id" element={<MyExitExamsPage />} />
           </Route>
 
           {/* Person 10 — REQ-54–56, 61 */}
