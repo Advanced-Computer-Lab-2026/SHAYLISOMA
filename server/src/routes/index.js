@@ -29,6 +29,7 @@ import extraHoursRoutes from './extraHours.routes.js';
 import extraHoursReviewRoutes from './extraHoursReview.routes.js';
 import graduationPlanRoutes from './graduationPlan.routes.js';
 import slotChangeRequestRoutes from './slotChangeRequest.routes.js';
+import extraHoursHistoryRoutes from './extraHoursHistory.routes.js';
 
 const router = Router();
 
@@ -65,5 +66,6 @@ router.use('/extra-hours-requests', extraHoursRoutes); // P6 — REQ-83–85
 router.use('/extra-hours-review', extraHoursReviewRoutes); // P6 — REQ-86–88
 router.use('/graduation-plans', graduationPlanRoutes); // REQ-103–109
 router.use('/slot-change-requests', slotChangeRequestRoutes); // P3 — REQ-40, REQ-41
+router.use('/extra-hours-history', extraHoursHistoryRoutes); // REQ-95/96
 
 export default router;

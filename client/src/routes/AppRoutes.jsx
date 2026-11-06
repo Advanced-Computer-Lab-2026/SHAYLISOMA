@@ -1,6 +1,7 @@
 // Page registry. Owned by the Scrum Master: add your routes in your slice's block, don't reorder.
 import { lazy, Suspense } from 'react';
 import { Route, Routes } from 'react-router-dom';
+import { useAuth } from '../hooks/useAuth';
 import FullPageLoader from '../components/common/FullPageLoader';
 import AppShell from '../components/layout/AppShell';
 import ForgotPasswordPage from '../features/auth/pages/ForgotPasswordPage';
@@ -63,8 +64,11 @@ import SlotChangeRequestDetailsPage from '../features/slotChangeRequests/pages/S
 import StaffSlotChangeRequestsPage from '../features/slotChangeRequests/pages/StaffSlotChangeRequestsPage';
 
 const DesignSystemPage = lazy(() => import('../features/system/pages/DesignSystemPage'));
+const ExtraHoursHistoryPage = lazy(() => import('../features/extraHoursHistory/pages/ExtraHoursHistoryPage'));
+const ExtraHoursHistoryDetailsPage = lazy(() => import('../features/extraHoursHistory/pages/ExtraHoursHistoryDetailsPage'));
 
 export default function AppRoutes() {
+  const { user } = useAuth();
   return (
     <Suspense fallback={<FullPageLoader />}>
       <Routes>
@@ -97,6 +101,18 @@ export default function AppRoutes() {
           }
         >
           <Route index element={<HomePage />} />
+          {/* REQ-95/96: ownership and student type are also enforced by the API. */}
+          <Route
+            element={
+              <ProtectedRoute
+                roles={[ROLES.STUDENT, ROLES.ADVISOR, ROLES.COORDINATOR]}
+                studentTypes={user?.role === ROLES.STUDENT ? [STUDENT_TYPES.ADVISING] : undefined}
+              />
+            }
+          >
+            <Route path="/extra-hours-history" element={<ExtraHoursHistoryPage />} />
+            <Route path="/extra-hours-history/:id" element={<ExtraHoursHistoryDetailsPage />} />
+          </Route>
           {/* P6 — REQ-86–88 */}
           <Route element={<ProtectedRoute roles={[ROLES.COORDINATOR]} />}>
             <Route path="/extra-hours-review" element={<ExtraHoursReviewPage />} />
