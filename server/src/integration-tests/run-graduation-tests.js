@@ -1,4 +1,4 @@
-// REQ-103–113: a disposable local replica set, never the application's MongoDB URI.
+// REQ-103–115: a disposable local replica set, never the application's MongoDB URI.
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { mkdtemp } from 'node:fs/promises';
@@ -55,11 +55,9 @@ try {
     }
   }
   if (!connection) throw new Error('Disposable MongoDB did not start');
-  await connection.db
-    .admin()
-    .command({
-      replSetInitiate: { _id: 'p5graduation', members: [{ _id: 0, host: `127.0.0.1:${port}` }] },
-    });
+  await connection.db.admin().command({
+    replSetInitiate: { _id: 'p5graduation', members: [{ _id: 0, host: `127.0.0.1:${port}` }] },
+  });
   let isPrimary = false;
   for (let attempt = 0; attempt < 80; attempt++) {
     if ((await connection.db.admin().command({ hello: 1 })).isWritablePrimary) {
@@ -81,6 +79,9 @@ try {
       'server/src/services/graduationReview.service.test.js',
       'server/src/integration-tests/graduation-plans.test.js',
       'server/src/integration-tests/graduation-review.test.js',
+      'server/src/integration-tests/graduation-student-plans.test.js',
+      'server/src/integration-tests/graduation-student-exits.test.js',
+      'server/src/integration-tests/graduation-student-ui.test.js',
     ],
     {
       cwd: repo,

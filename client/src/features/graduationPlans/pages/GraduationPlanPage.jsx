@@ -30,20 +30,27 @@ import PlanReview, { PlanHistory } from '../components/PlanReview';
 // REQ-108
 // REQ-110
 // REQ-113
-export default function GraduationPlanPage() {
+// REQ-114
+export default function GraduationPlanPage({ studentView = false }) {
   const { user } = useAuth();
   const { id } = useParams();
   const state = useFetch(() => graduationApi.get(id), [id]);
   return (
     <PageLayout
-      title="Graduation plan"
-      breadcrumbs={[{ label: 'Graduation plans', to: '/graduation-plans' }, { label: 'Plan' }]}
+      title={studentView ? 'My graduation plan' : 'Graduation plan'}
+      breadcrumbs={[
+        {
+          label: studentView ? 'My graduation plans' : 'Graduation plans',
+          to: studentView ? '/my-graduation-plans' : '/graduation-plans',
+        },
+        { label: 'Plan' },
+      ]}
     >
       {state.loading ? (
         <LoadingState variant="details" />
       ) : state.error ? (
         <ErrorState error={state.error} onRetry={state.reload} />
-      ) : user.role === 'COORDINATOR' || state.data.status !== 'DRAFT' ? (
+      ) : studentView || user.role === 'COORDINATOR' || state.data.status !== 'DRAFT' ? (
         <PlanReview
           key={`${id}-${state.data.version}`}
           plan={state.data}

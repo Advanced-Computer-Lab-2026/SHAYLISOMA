@@ -30,8 +30,23 @@ function assertCoordinator(viewer) {
     throw new AppError(403, 'Coordinator access required');
 }
 
+// REQ-114/115: student read access is restricted to active Advising Students.
+export function assertAdvisingStudent(viewer) {
+  if (
+    viewer?.role !== 'STUDENT' ||
+    !viewer.isActive ||
+    viewer.studentProfile?.studentType !== 'ADVISING'
+  )
+    throw new AppError(403, 'An active Advising Student is required');
+}
+
 // REQ-110: this predicate is also used for direct reads; DRAFT never reaches Coordinators.
 export function planVisibility(viewer) {
+  // REQ-114: ownership and acceptance constrain every list, count and direct read.
+  if (viewer?.role === 'STUDENT') {
+    assertAdvisingStudent(viewer);
+    return { student: viewer._id, status: 'ACCEPTED' };
+  }
   if (viewer?.role === 'COORDINATOR') {
     assertCoordinator(viewer);
     return { status: { $in: submittedStatuses } };
@@ -201,7 +216,7 @@ export async function options(studentId, viewer) {
 // REQ-110/111/112: all predicates apply before both pagination and counting.
 export async function listPlans(viewer, query) {
   const filter = planVisibility(viewer);
-  if (viewer.role === 'COORDINATOR') {
+  if (viewer.role === 'COORDINATOR' || viewer.role === 'STUDENT') {
     // Keep the visibility predicate even if a caller bypasses HTTP query validation.
     if (query.status) filter.$and = [{ status: query.status }];
     if (query.advisor) filter.advisor = query.advisor;
@@ -257,6 +272,9 @@ export async function listPlanAdvisors(viewer) {
 export async function getPlanDetails(id, viewer) {
   const plan = await GraduationPlan.findOne({ _id: id, ...planVisibility(viewer) }).lean();
   if (!plan) throw new AppError(404, 'Graduation plan not found');
+  // REQ-114: earlier rejected submissions remain staff-only, even after later acceptance.
+  if (viewer.role === 'STUDENT')
+    plan.reviews = plan.reviews.slice(-1).filter((review) => review.decision === 'APPROVED');
   const studentDetails = await User.findById(plan.student)
     .select('fullName email studentProfile.studentId')
     .lean();
@@ -272,6 +290,7 @@ export async function getPlanDetails(id, viewer) {
     .lean();
   const exitExamDetails = await ExitExamRequest.find({
     _id: { $in: snapshots.map((p) => p.exitExamRequest).filter(Boolean) },
+    ...(viewer.role === 'STUDENT' ? { student: viewer._id } : {}),
   })
     .select('course status responseNote decidedAt')
     .populate('course', 'code name')
@@ -490,9 +509,7 @@ export async function createExitRequest(input, viewer) {
   });
 }
 export async function listExitRequests(viewer, query) {
-  if (viewer.role === 'ADVISOR') assertAdvisor(viewer);
-  else if (viewer.role !== 'COORDINATOR') throw new AppError(403, 'Staff access required');
-  return paginate(ExitExamRequest, viewer.role === 'ADVISOR' ? { advisor: viewer._id } : {}, {
+  return paginate(ExitExamRequest, exitRequestVisibility(viewer), {
     query: { ...query, sort: '-createdAt' },
     sortable: ['createdAt'],
     populate: [
@@ -501,6 +518,33 @@ export async function listExitRequests(viewer, query) {
       { path: 'advisor', select: 'fullName email' },
     ],
   });
+}
+
+// REQ-115: the same ownership predicate protects collection counts and direct URLs.
+export function exitRequestVisibility(viewer) {
+  if (viewer?.role === 'STUDENT') {
+    assertAdvisingStudent(viewer);
+    return { student: viewer._id };
+  }
+  if (viewer?.role === 'ADVISOR') {
+    assertAdvisor(viewer);
+    return { advisor: viewer._id };
+  }
+  assertCoordinator(viewer);
+  return {};
+}
+
+// REQ-115: only populated display fields are returned, never User secrets.
+export async function getExitRequest(id, viewer) {
+  const request = await ExitExamRequest.findOne({ _id: id, ...exitRequestVisibility(viewer) })
+    .populate('course', 'code name')
+    .populate('student', 'fullName studentProfile.studentId')
+    .populate('advisor', 'fullName email')
+    .populate('terms', 'season academicYear startDate endDate')
+    .populate('decidedBy', 'fullName email')
+    .lean();
+  if (!request) throw new AppError(404, 'Exit-exam request not found');
+  return request;
 }
 
 // REQ-109: decision and Advisor notification are atomic; approval never changes CourseResult.

@@ -103,10 +103,13 @@ test(
       advisor: advisor._id,
     });
     expectStatus(await request(base, null), 401);
-    for (const actor of [normal, advising, admin]) {
+    for (const actor of [normal, admin]) {
       expectStatus(await request(base, actor), 403);
       expectStatus(await request(`${base}/${a._id}`, actor), 403);
     }
+    // REQ-114: Advising Students can list accepted own plans, never pending submissions.
+    expectStatus(await request(base, advising), 200);
+    expectStatus(await request(`${base}/${a._id}`, advising), 404);
     const all = await request(base, coordinator);
     expectStatus(all, 200);
     assert.equal(all.meta.total, 2);
@@ -237,6 +240,8 @@ test(
     const { request, plan, advisor, secondAdvisor, coordinator, advising, admin, normal, content } =
       env;
     const path = `${base}/${plan._id}`;
+    // REQ-114: a real submitted plan stays hidden until the Coordinator accepts it.
+    expectStatus(await request(path, advising), 404);
     const input = {
       version: plan.version,
       decision: 'REJECTED',
@@ -310,6 +315,9 @@ test(
     );
     assert.equal(accepted.status, 'ACCEPTED');
     const stored = expectStatus(await request(path, coordinator), 200);
+    const studentPlan = expectStatus(await request(path, advising), 200);
+    assert.equal(studentPlan.reviews.length, 1);
+    assert.equal(studentPlan.reviews[0].decision, 'APPROVED');
     assert.equal(stored.reviews[1].decision, 'APPROVED');
     assert.equal(stored.reviews[1].decidedBy, String(coordinator._id));
     assert.ok(stored.reviews[1].decidedAt);
