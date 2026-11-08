@@ -11,5 +11,8 @@ export const extraHoursReviewApi = {
   get: (id) => http.get(`/extra-hours-review/${id}`),
   decide: (id, body) => http.post(`/extra-hours-review/${id}/decide`, body),
   mine: (query) => http.get('/extra-hours-review/mine', { params: params(query) }),
+  // REQ-90
+  selectSettlementOption: (id, settlementOption) =>
+    http.post(`/extra-hours-review/mine/${id}/select-settlement-option`, { settlementOption }),
   mineById: (id) => http.get(`/extra-hours-review/mine/${id}`),
 };

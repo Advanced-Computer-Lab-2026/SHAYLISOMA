@@ -30,5 +30,12 @@ export const extraHoursDecisionBody = z
     responseNote: z.string().trim().min(1, 'Provide a response note').max(2000),
   })
   .strict();
+// REQ-90: selection only; callers cannot supply status, price, or student identity.
+export const settlementOptionBody = z
+  .object({
+    settlementOption: z.enum(['PAY_NOW', 'NEXT_INSTALLMENT']),
+  })
+  .strict();
+
 // REQ-88
 export const approvedExtraHoursQuery = z.object(paginationQuery).strict();

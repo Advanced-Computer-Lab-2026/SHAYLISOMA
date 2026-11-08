@@ -199,3 +199,34 @@ export async function getApprovedExtraHours(viewer, id) {
   if (!request) throw new AppError(404, 'Approved extra-hours request not found');
   return request;
 }
+
+// REQ-90: selection is not settlement. REQ-91/92 must check option and awaiting status
+// in their own atomic settlement transaction before charging or activating anything.
+export async function selectSettlementOption(viewer, id, { settlementOption }) {
+  assertAdvisingStudent(viewer);
+  const request = await ExtraHoursRequest.findOne({
+    _id: id,
+    student: viewer._id,
+    decision: 'APPROVED',
+  });
+  if (!request) throw new AppError(404, 'Approved extra-hours request not found');
+  if (request.settlementStatus !== 'AWAITING_PAYMENT_CHOICE')
+    throw new AppError(409, 'Only requests awaiting payment choice can change their option');
+  // Repeating an already saved selection has no write or financial side effect.
+  if (request.settlementOption === settlementOption) return getApprovedExtraHours(viewer, id);
+  const updated = await ExtraHoursRequest.findOneAndUpdate(
+    {
+      _id: id,
+      student: viewer._id,
+      decision: 'APPROVED',
+      settlementStatus: 'AWAITING_PAYMENT_CHOICE',
+      settlementOption: request.settlementOption ?? null,
+      __v: request.__v,
+      updatedAt: request.updatedAt,
+    },
+    { $set: { settlementOption }, $inc: { __v: 1 } },
+    { returnDocument: 'after', runValidators: true },
+  );
+  if (!updated) throw new AppError(409, 'This request changed. Reload before choosing again');
+  return getApprovedExtraHours(viewer, id);
+}

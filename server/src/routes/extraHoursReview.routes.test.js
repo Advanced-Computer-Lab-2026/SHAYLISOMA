@@ -20,8 +20,12 @@ const {
 } = await import('../models/index.js');
 const { ExtraHoursRequest } = await import('../models/ExtraHoursRequest.js');
 const { signToken } = await import('../utils/token.js');
-const { filterExtraHoursRequests, decideExtraHoursRequest, getApprovedExtraHours } =
-  await import('../services/extraHoursReview.service.js');
+const {
+  filterExtraHoursRequests,
+  decideExtraHoursRequest,
+  getApprovedExtraHours,
+  selectSettlementOption,
+} = await import('../services/extraHoursReview.service.js');
 
 const id = (number) => number.toString(16).padStart(24, '0');
 const equal = (a, b) => {
@@ -915,4 +919,109 @@ test('REQ-86–88 isolated HTTP integration and additive-model contract', async 
       await assert.rejects(document.validate(), /settlementOption/);
     },
   );
+  const selectOption = (
+    option = 'PAY_NOW',
+    actor = state.student,
+    requestId = state.pending._id,
+    extra = {},
+  ) =>
+    request(`/mine/${requestId}/select-settlement-option`, actor, 'POST', {
+      settlementOption: option,
+      ...extra,
+    });
+  await run('REQ-90 owner saves either option without settlement or financial writes', async () => {
+    await decision();
+    for (const option of ['PAY_NOW', 'NEXT_INSTALLMENT']) {
+      const response = await selectOption(option);
+      assert.equal(response.status, 200);
+      assert.equal(response.body.data.settlementOption, option);
+      assert.equal(response.body.data.settlementStatus, 'AWAITING_PAYMENT_CHOICE');
+      assert.equal(
+        (await request(`/mine/${state.pending._id}`, state.student)).body.data.settlementOption,
+        option,
+      );
+      const write = state.updates.at(-1);
+      assert.deepEqual(write.update.$set, { settlementOption: option });
+      assert.equal(write.filter.student, state.student._id);
+      assert.equal(write.filter.decision, 'APPROVED');
+      assert.equal(write.filter.settlementStatus, 'AWAITING_PAYMENT_CHOICE');
+      assert.equal(write.options.runValidators, true);
+      assert.equal(write.options.returnDocument, 'after');
+    }
+    const count = state.updates.length;
+    assert.equal((await selectOption('NEXT_INSTALLMENT')).status, 200);
+    assert.equal(state.updates.length, count);
+  });
+  await run('REQ-90 rejects other owners, missing and unapproved requests', async () => {
+    assert.equal((await selectOption()).status, 404);
+    await decision();
+    assert.equal((await selectOption('PAY_NOW', state.studentB)).status, 404);
+    assert.equal((await selectOption('PAY_NOW', state.student, id(999))).status, 404);
+  });
+  await run('REQ-90 strict input and ID validation reject forged financial fields', async () => {
+    await decision();
+    const count = state.updates.length;
+    for (const option of ['NONE', '', null, 1])
+      assert.equal((await selectOption(option)).status, 400);
+    for (const extra of [
+      { settlementStatus: 'PAID' },
+      { student: state.studentB._id },
+      { totalCost: 0 },
+    ])
+      assert.equal(
+        (await selectOption('PAY_NOW', state.student, state.pending._id, extra)).status,
+        400,
+      );
+    assert.equal((await selectOption('PAY_NOW', state.student, 'bad')).status, 400);
+    const missing = await request(
+      `/mine/${state.pending._id}/select-settlement-option`,
+      state.student,
+      'POST',
+      {},
+    );
+    assert.equal(missing.status, 400);
+    assert.equal(state.updates.length, count);
+  });
+  await run('REQ-90 denies staff, normal students, inactive and missing sessions', async () => {
+    for (const actor of [state.advisor, state.coordinator, state.admin, state.normal])
+      assert.equal((await selectOption('PAY_NOW', actor)).status, 403);
+    assert.equal((await selectOption('PAY_NOW', null)).status, 401);
+    assert.equal((await selectOption('PAY_NOW', state.inactive)).status, 401);
+    assert.equal(state.updates.length, 0);
+  });
+  await run('REQ-90 refuses terminal states and stale atomic updates', async () => {
+    await decision();
+    const record = state.requests.find((entry) => entry._id === state.pending._id);
+    for (const status of [
+      'PAID',
+      'DEFERRED_TO_NEXT_INSTALLMENT',
+      'FAILED',
+      'CANCELLED',
+      'REFUNDED',
+    ]) {
+      record.settlementStatus = status;
+      assert.equal((await selectOption()).status, 409);
+    }
+    record.settlementStatus = 'AWAITING_PAYMENT_CHOICE';
+    state.forceConflict = true;
+    assert.equal((await selectOption()).status, 409);
+    assert.equal(record.settlementOption ?? null, null);
+  });
+  await run('REQ-90 concurrent different choices cannot overwrite the same version', async () => {
+    await decision();
+    const results = await Promise.allSettled([
+      selectSettlementOption(state.student, state.pending._id, { settlementOption: 'PAY_NOW' }),
+      selectSettlementOption(state.student, state.pending._id, {
+        settlementOption: 'NEXT_INSTALLMENT',
+      }),
+    ]);
+    assert.equal(results.filter((result) => result.status === 'fulfilled').length, 1);
+    const rejected = results.find((result) => result.status === 'rejected');
+    assert.equal(rejected.reason.status, 409);
+    for (const write of state.updates.slice(1)) {
+      assert.ok(Object.hasOwn(write.filter, '__v'));
+      assert.ok(Object.hasOwn(write.filter, 'updatedAt'));
+      assert.ok(Object.hasOwn(write.filter, 'settlementOption'));
+    }
+  });
 });

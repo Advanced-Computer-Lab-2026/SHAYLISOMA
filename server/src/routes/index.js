@@ -30,6 +30,11 @@ import extraHoursReviewRoutes from './extraHoursReview.routes.js';
 import graduationPlanRoutes from './graduationPlan.routes.js';
 import slotChangeRequestRoutes from './slotChangeRequest.routes.js';
 
+import paymentRoutes from './payment.routes.js';
+import deferredChargeRoutes from './deferredCharge.routes.js';
+import settlementDocumentRoutes from './settlementDocument.routes.js';
+import financialRecordRoutes from './financialRecord.routes.js';
+
 const router = Router();
 
 router.get('/health', (_req, res) => {
@@ -65,5 +70,13 @@ router.use('/extra-hours-requests', extraHoursRoutes); // P6 — REQ-83–85
 router.use('/extra-hours-review', extraHoursReviewRoutes); // P6 — REQ-86–88
 router.use('/graduation-plans', graduationPlanRoutes); // REQ-103–109
 router.use('/slot-change-requests', slotChangeRequestRoutes); // P3 — REQ-40, REQ-41
+
+router.use('/extra-hours-payments', paymentRoutes); // REQ-91
+
+router.use('/deferred-charges', deferredChargeRoutes); // REQ-92
+
+router.use('/settlement-documents', settlementDocumentRoutes); // REQ-94
+
+router.use('/extra-hours-financial-records', financialRecordRoutes); // REQ-97, REQ-98
 
 export default router;

@@ -77,7 +77,10 @@ async function loadContext(viewer, studentId) {
 }
 
 // REQ-83: pure rule calculation used by submission; never trusts client prices or eligibility.
-export function calculateExtraHours({ student, schedule, courses, results }, input) {
+export function calculateExtraHours(
+  { student, schedule, courses, results, activeHours = 0 },
+  input,
+) {
   const profile = student.studentProfile;
   const isOnProbation =
     profile.academicStanding === ACADEMIC_STANDING.PROBATION ||
@@ -91,7 +94,7 @@ export function calculateExtraHours({ student, schedule, courses, results }, inp
     ? MAX_TOTAL_CREDIT_HOURS
     : Math.min(MAX_TOTAL_CREDIT_HOURS, standardAllowance + 3);
   const requestedHours = input.courses.reduce((total, line) => total + line.requestedHours, 0);
-  if (standardAllowance + requestedHours > maximumTotalHours)
+  if (standardAllowance + activeHours + requestedHours > maximumTotalHours)
     throw new AppError(
       409,
       `This student may request at most ${maximumTotalHours - standardAllowance} extra hours`,
@@ -152,7 +155,7 @@ export function calculateExtraHours({ student, schedule, courses, results }, inp
     (sum, course) => sum + course.creditHours,
     0,
   );
-  if (proposedHours > Math.min(maximumTotalHours, standardAllowance + requestedHours))
+  if (proposedHours > Math.min(maximumTotalHours, standardAllowance + activeHours + requestedHours))
     throw new AppError(
       409,
       'The proposed courses exceed the allowance plus requested hours or the total-hour limit',

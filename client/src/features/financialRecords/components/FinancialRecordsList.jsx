@@ -1,0 +1,147 @@
+import { useState } from 'react';
+import { Link as RouterLink } from 'react-router-dom';
+import Button from '@mui/material/Button';
+import Stack from '@mui/material/Stack';
+import Typography from '@mui/material/Typography';
+import PageLayout from '../../../components/layout/PageLayout';
+import DataTable from '../../../components/common/DataTable';
+import StatusChip from '../../../components/common/StatusChip';
+import { labelFor } from '../../../constants/labels';
+import { useFetch } from '../../../hooks/useFetch';
+import { formatDateTime, formatMoney } from '../../../utils/format';
+import { financialRecordsApi } from '../api';
+
+const columns = [
+  {
+    field: 'student',
+    headerName: 'Student',
+    wrap: true,
+    render: (row) => (
+      <Stack spacing={0.5}>
+        <Typography variant="body2">{row.student.fullName ?? 'Unavailable student'}</Typography>
+        <Typography variant="mono">{row.student.studentId ?? String(row.student._id)}</Typography>
+      </Stack>
+    ),
+  },
+  {
+    field: 'kind',
+    headerName: 'Record type',
+    wrap: true,
+    render: (row) => (
+      <Stack spacing={0.5}>
+        <Typography variant="body2">{labelFor(row.kind)}</Typography>
+        {row.method && (
+          <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+            {row.method === 'STRIPE' ? 'Stripe Test Mode' : labelFor(row.method)}
+          </Typography>
+        )}
+      </Stack>
+    ),
+  },
+  {
+    field: 'request',
+    headerName: 'Extra-hours request',
+    wrap: true,
+    render: (row) => (
+      <Typography variant="mono" sx={{ overflowWrap: 'anywhere' }}>
+        {String(row.request)}
+      </Typography>
+    ),
+  },
+  {
+    field: 'amount',
+    headerName: 'Amount',
+    render: (row) => (
+      <Typography variant="mono">
+        {row.currency === 'EGP'
+          ? formatMoney(row.amount)
+          : String(row.amount) + ' ' + (row.currency ?? '(currency unavailable)')}
+      </Typography>
+    ),
+  },
+  {
+    field: 'settlementOption',
+    headerName: 'Settlement option',
+    wrap: true,
+    render: (row) => labelFor(row.settlementOption),
+  },
+  {
+    field: 'reference',
+    headerName: 'Transaction / charge reference',
+    wrap: true,
+    render: (row) => (
+      <Stack spacing={0.5}>
+        <Typography variant="mono" sx={{ overflowWrap: 'anywhere' }}>
+          {row.reference}
+        </Typography>
+        {row.recordReference !== row.reference && (
+          <Typography variant="caption" sx={{ color: 'text.secondary', overflowWrap: 'anywhere' }}>
+            {row.recordReference}
+          </Typography>
+        )}
+      </Stack>
+    ),
+  },
+  {
+    field: 'relevantAt',
+    headerName: 'Date (Cairo)',
+    wrap: true,
+    render: (row) => (
+      <Stack spacing={0.5}>
+        <Typography variant="body2">{formatDateTime(row.relevantAt)}</Typography>
+        <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+          {labelFor(row.dateKind)}
+        </Typography>
+      </Stack>
+    ),
+  },
+  {
+    field: 'status',
+    headerName: 'Current status',
+    render: (row) => <StatusChip status={row.status} />,
+  },
+];
+
+// REQ-97, REQ-98: each stored attempt is one row; no detail navigation or settlement actions.
+export default function FinancialRecordsList({ staff = false }) {
+  const [page, setPage] = useState(1);
+  const { data, meta, loading, error, reload } = useFetch(
+    () => (staff ? financialRecordsApi.list(page) : financialRecordsApi.mine(page)),
+    [staff, page],
+  );
+  const title = staff ? 'Extra-hours financial records' : 'My extra-hours financial history';
+  return (
+    <PageLayout
+      title={title}
+      breadcrumbs={[{ label: 'Home', to: '/' }, { label: title }]}
+      actions={
+        <Stack direction="row" spacing={1}>
+          <Button variant="outlined" onClick={reload} disabled={loading}>
+            Refresh
+          </Button>
+          <Button component={RouterLink} to="/" variant="outlined">
+            Back to Home
+          </Button>
+        </Stack>
+      }
+    >
+      <Typography variant="body2" sx={{ color: 'text.secondary', mb: 2 }}>
+        Each payment attempt is shown separately. Outstanding deferred charges remain due with the
+        university installment.
+      </Typography>
+      <DataTable
+        columns={columns}
+        rows={data}
+        getRowId={(row) => row.kind + ':' + row._id}
+        loading={loading}
+        error={error}
+        onRetry={reload}
+        total={meta?.total}
+        page={page}
+        onPageChange={setPage}
+        emptyTitle={staff ? 'No extra-hours financial records' : 'No extra-hours financial history'}
+        emptyDescription="Records appear after a payment attempt or a confirmed installment deferral."
+      />
+    </PageLayout>
+  );
+}

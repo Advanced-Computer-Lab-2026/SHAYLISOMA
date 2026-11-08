@@ -593,3 +593,93 @@ Routes: `POST /api/extra-hours-requests`, `GET /api/extra-hours-requests/options
 `GET /api/extra-hours-requests?search=...`, and `GET /api/extra-hours-requests/:id`.
 See [rules, examples and test results](docs/testing/REQ-83-85.md) and the
 [Postman collection](docs/postman/REQ-83-85.postman_collection.json).
+
+### REQ-90: select an extra-hours settlement option
+
+An Advising Student opens **Approved extra hours**, selects their approved request,
+and chooses **Pay Now** or **Next Installment**. The saved option survives reload.
+Selection remains AWAITING_PAYMENT_CHOICE and does not charge, defer, or activate hours.
+The option can be changed while the request is approved and awaiting payment choice.
+
+API: POST /api/extra-hours-review/mine/:id/select-settlement-option
+with JSON { "settlementOption": "PAY_NOW" } or { "settlementOption": "NEXT_INSTALLMENT" }.
+Use the owning student's authenticated session. See docs/postman/REQ-90.postman_collection.json.
+
+Manual checks: save each option and reload; repeat the same selection; try another student's
+request (404); try a staff/Normal Student session (403); send an invalid option or extra
+status/amount fields (400); try an already settled request (409).
+These actions write the choice: run manual checks only on an authorized development database.
+
+REQ-91/92 integration: reuse ExtraHoursRequest.settlementOption; verify APPROVED,
+AWAITING_PAYMENT_CHOICE, ownership, and the selected option within the atomic financial
+transaction. Increment __v when changing settlement and revalidate schedule state.
+PAY_NOW selects REQ-91; NEXT_INSTALLMENT selects REQ-92. Selection is not confirmation.
+No new schema fields, statuses, models, or dependencies are introduced by REQ-90.
+
+### REQ-91: pay approved extra hours
+
+Owning Advising Students select Pay Now through REQ-90, then pay using their wallet or
+Stripe-hosted Test Mode Checkout. Server-side academic and price checks run before payment
+and before activation. Wallet debit, ledger, request settlement and activation commit together.
+Verified Stripe success is retained before transactional activation; unresolved activation
+blocks another payment. Failed/cancelled attempts grant no hours and leave the request
+Awaiting Payment Choice. Only missing approved courses are inserted, without slots.
+
+API base: /api/extra-hours-payments; POST /requests/:requestId starts payment, GET
+/requests/:requestId/latest inspects the current attempt, POST /:id/reconcile checks an
+existing payment, POST /:id/cancel expires an unpaid checkout, and POST /stripe-webhook
+accepts signed Stripe test events. No real payment credentials are collected by Advisa.
+
+Configuration and complete UI/Postman testing instructions: [REQ-91 testing guide](docs/testing/REQ-91.md).
+Postman: docs/postman/REQ-91.postman_collection.json. No seed or development-data changes
+were executed. Payment model and the raw-webhook parser are shared changes to isolate
+for team review; no new npm dependency was added.
+
+### REQ-92: confirm installment deferral
+
+After selecting Next Installment in REQ-90, the owning Advising Student sees the
+authoritative next eligible installment reference, Cairo due timestamp and approved amount.
+Confirmation creates one outstanding DeferredCharge and activates approved hours/courses
+in the same transaction, preserving existing slots and refusing payment reservations.
+No wallet debit or Stripe payment is made. Missing or ambiguous supplied installments
+produce a clear conflict; this feature never creates university billing records.
+
+GET /api/deferred-charges/requests/:requestId/preview;
+POST /api/deferred-charges/requests/:requestId/confirm with installmentId and previewVersion.
+Authoritative UniversityInstallment records come only from the approved administrative/test-data
+process; none were provisioned. Shared models and extracted settlement helpers need team review.
+
+Full later UI/Postman tests: [REQ-92 testing guide](docs/testing/REQ-92.md).
+Collection: docs/postman/REQ-92.postman_collection.json.
+
+### REQ-93 and REQ-94: gateway retries and settlement documents
+
+Owners may retry definitively failed/cancelled Stripe TEST attempts through POST
+/api/extra-hours-payments/:id/retry with {}. The old outcome/history remains and a single-use
+audit marker plus existing transaction/reservation guards prevent duplicate replacements.
+The existing academic and successful-payment activation checks are reused.
+
+Owned completed documents are available under /api/settlement-documents: GET
+/requests/:requestId discovers one completed document; GET /payments/:id and
+/payments/:id/pdf show/download a paid receipt; GET /deferred-charges/:id and
+/deferred-charges/:id/pdf show/download an outstanding deferred confirmation.
+Failed/pending/activation-pending payments cannot produce a paid receipt.
+
+Later manual UI/Postman cases: [REQ-93](docs/testing/REQ-93.md) and
+[REQ-94](docs/testing/REQ-94.md). Collections live in docs/postman/REQ-93.postman_collection.json
+and docs/postman/REQ-94.postman_collection.json. No development data or Git state was changed.
+
+### REQ-97/98: extra-hours financial history and staff records
+
+Advising Students open Financial history at /my-financial-history to view all their own
+payment attempts and deferred charges. Coordinators/Administrators open Financial records
+at /extra-hours-financial-records for the global read-only list. Advisors are not authorized.
+Both source types are merged, globally sorted and paginated without creating another ledger.
+
+GET /api/extra-hours-financial-records/mine (own Advising Student history);
+GET /api/extra-hours-financial-records (Coordinator/Admin). Only page and limit are accepted.
+Rows show student, request, amount/currency, option, reference, relevant date and current status.
+No searching, advanced filtering, detail navigation, reversals or exports are added.
+
+Later UI/Postman tests: [REQ-97](docs/testing/REQ-97.md) and [REQ-98](docs/testing/REQ-98.md).
+Collections: docs/postman/REQ-97.postman_collection.json and REQ-98.postman_collection.json.
