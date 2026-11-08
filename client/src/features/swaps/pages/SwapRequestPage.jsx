@@ -54,19 +54,27 @@ function GroupSchedule({ title, group, selected, onToggle }) {
   );
 }
 
-// REQ-35, REQ-38, REQ-39
+// REQ-35, REQ-36, REQ-37, REQ-38, REQ-39
 export default function SwapRequestPage() {
   const toast = useToast();
   const [selectedIds, setSelectedIds] = useState([]);
   const [saving, setSaving] = useState(false);
   const [withdrawing, setWithdrawing] = useState(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [completing, setCompleting] = useState(null);
+  const [completionError, setCompletionError] = useState('');
   const {
     data: mine,
     loading: mineLoading,
     error: mineError,
     reload: reloadMine,
   } = useFetch(() => swapApi.mine());
+  const {
+    data: eligibleRequests,
+    loading: eligibleRequestsLoading,
+    error: eligibleRequestsError,
+    reload: reloadEligibleRequests,
+  } = useFetch(() => swapApi.eligible());
   const {
     data: eligible,
     loading: eligibleLoading,
@@ -77,6 +85,7 @@ export default function SwapRequestPage() {
   const refresh = () => {
     reloadMine();
     reloadEligible();
+    reloadEligibleRequests();
   };
 
   async function submit() {
@@ -108,6 +117,21 @@ export default function SwapRequestPage() {
     }
   }
 
+  async function complete(requestId) {
+    setCompleting(requestId);
+    setCompletionError('');
+    try {
+      await swapApi.complete(requestId);
+      toast.success('Schedule swap completed');
+      refresh();
+    } catch (error) {
+      setCompletionError(error?.message ?? 'Unable to complete this schedule swap');
+      toast.error(error);
+    } finally {
+      setCompleting(null);
+    }
+  }
+
   const openRequest = mine?.requests?.some((request) => request.status === SWAP_STATUSES.OPEN);
   return (
     <PageLayout
@@ -130,6 +154,66 @@ export default function SwapRequestPage() {
                 title="A processed schedule is required"
                 description="Your current schedule will appear here after the Coordinator assigns and processes it."
               />
+            )}
+          </Stack>
+
+          <Stack spacing={1.5}>
+            <Typography variant="h6">Open requests you can swap with</Typography>
+            {eligibleRequestsLoading ? (
+              <LoadingState variant="details" rows={4} />
+            ) : eligibleRequestsError ? (
+              <ErrorState error={eligibleRequestsError} onRetry={reloadEligibleRequests} />
+            ) : !eligibleRequests?.requests?.length ? (
+              <EmptyState title="No eligible open requests" />
+            ) : (
+              eligibleRequests.requests.map((request) => (
+                <Accordion key={request._id}>
+                  <AccordionSummary expandIcon={<ExpandMoreRounded />}>
+                    <Typography>
+                      {labelFor(eligibleRequests.term?.season)}{' '}
+                      {eligibleRequests.term?.academicYear}: Group{' '}
+                      {request.requesterSchedule.groupNumber} to your group
+                    </Typography>
+                  </AccordionSummary>
+                  <AccordionDetails>
+                    <Stack spacing={2}>
+                      <Typography variant="body2">
+                        Requester current group: {request.requesterSchedule.groupNumber}; desired
+                        groups: {request.desiredGroups.map((group) => group.groupNumber).join(', ')}
+                      </Typography>
+                      <GroupSchedule
+                        title="Requester current schedule"
+                        group={request.requesterSchedule}
+                      />
+                      {request.desiredGroups.map((group, index) => (
+                        <GroupSchedule
+                          key={`${group.groupNumber}-${index}`}
+                          title="Desired"
+                          group={group}
+                        />
+                      ))}
+                      <Button
+                        variant="contained"
+                        disabled={Boolean(completing)}
+                        onClick={() => complete(request._id)}
+                        startIcon={
+                          completing === request._id ? (
+                            <CircularProgress size={16} color="inherit" />
+                          ) : null
+                        }
+                        sx={{ alignSelf: 'flex-start' }}
+                      >
+                        Complete swap
+                      </Button>
+                      {completionError && completing === null && (
+                        <Typography role="alert" variant="body2" sx={{ color: 'error.main' }}>
+                          {completionError}
+                        </Typography>
+                      )}
+                    </Stack>
+                  </AccordionDetails>
+                </Accordion>
+              ))
             )}
           </Stack>
 
