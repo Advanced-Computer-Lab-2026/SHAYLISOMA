@@ -3,9 +3,10 @@ import { StudentSchedule } from '../models/StudentSchedule.js';
 import { SwapRequest } from '../models/SwapRequest.js';
 import { SWAP_STATUSES, ROLES, STUDENT_TYPES, SCHEDULE_SOURCES } from '../constants/enums.js';
 import { AppError } from '../utils/AppError.js';
-import { getEligibleSwapGroups } from './eligibleSwapGroups.service.js';
+import { getEligibleSwapGroups, sameCourseCodeSet } from './eligibleSwapGroups.service.js';
 import { slotPopulation } from './scheduleTemplate.service.js';
 import { validateScheduleSlots } from './scheduleValidation.js';
+import { normalizeCourseCode } from '../models/Course.js';
 
 function ensureNormalStudent(viewer) {
   if (
@@ -145,6 +146,145 @@ function snapshotForResponse(group) {
       })),
     })),
   };
+}
+
+// REQ-36: expose only timetable fields; never serialize stored snapshots or populated documents.
+export function eligibleSwapGroupForResponse(group) {
+  return {
+    groupNumber: group.groupNumber,
+    major: group.major,
+    semester: group.semester,
+    items: group.items.map((item) => ({
+      course: {
+        _id: item.course._id ?? item.course,
+        code: item.course.code,
+        name: item.course.name,
+      },
+      slots: item.slots.map((slot) => ({
+        _id: slot._id ?? slot.slot,
+        type: slot.type,
+        groupNumber: slot.groupNumber,
+        meetings: slot.meetings.map((meeting) => ({
+          day: meeting.day,
+          startTime: meeting.startTime,
+          endTime: meeting.endTime,
+          room: meeting.room,
+        })),
+      })),
+    })),
+  };
+}
+
+function scheduleCodes(schedule) {
+  return schedule.items.map(({ course }) => normalizeCourseCode(course?.code));
+}
+
+function isCompleteProcessedSchedule(schedule, termId) {
+  if (
+    !schedule?.processedAt ||
+    schedule.source !== SCHEDULE_SOURCES.TEMPLATE ||
+    !schedule.template ||
+    !schedule.items?.length ||
+    String(schedule.term) !== String(termId) ||
+    schedule.items.some(
+      (item) => !item.course?.code || !item.slots?.length || item.slots.some((slot) => !slot),
+    )
+  )
+    return false;
+  try {
+    validateScheduleSlots(
+      schedule.items.flatMap((item) => item.slots),
+      {
+        term: termId,
+        complete: true,
+      },
+    );
+    return true;
+  } catch (error) {
+    if (error instanceof AppError) return false;
+    throw error;
+  }
+}
+
+async function populatedSchedule(studentId, termId) {
+  return StudentSchedule.findOne({ student: studentId, term: termId })
+    .populate('template', 'groupNumber major semester')
+    .populate('items.course', 'code name')
+    .populate({
+      path: 'items.slots',
+      options: { retainNullValues: true },
+      populate: slotPopulation,
+    });
+}
+
+// REQ-36: eligibility is derived from live processed schedules and the authenticated viewer.
+export async function listEligibleSwapRequests(viewer) {
+  ensureNormalStudent(viewer);
+  const now = new Date();
+  await expirePastDeadlineRequests({ bestEffort: true, now });
+  const term = await AcademicTerm.findOne({ isCurrent: true });
+  if (!term) return { term: null, requests: [] };
+  if (!term.swapDeadline || now.getTime() >= new Date(term.swapDeadline).getTime()) {
+    return { term: { season: term.season, academicYear: term.academicYear }, requests: [] };
+  }
+
+  const viewerSchedule = await populatedSchedule(viewer._id, term._id);
+  if (!isCompleteProcessedSchedule(viewerSchedule, term._id)) {
+    return { term: { season: term.season, academicYear: term.academicYear }, requests: [] };
+  }
+
+  const requests = await SwapRequest.find({
+    term: term._id,
+    status: SWAP_STATUSES.OPEN,
+    requester: { $ne: viewer._id },
+  }).sort({ createdAt: -1 });
+  const requesterIds = requests.map((request) => request.requester);
+  const schedules = requesterIds.length
+    ? await StudentSchedule.find({ student: { $in: requesterIds }, term: term._id })
+        .populate('template', 'groupNumber major semester')
+        .populate('items.course', 'code name')
+        .populate({
+          path: 'items.slots',
+          options: { retainNullValues: true },
+          populate: slotPopulation,
+        })
+    : [];
+  const byStudent = new Map(schedules.map((schedule) => [String(schedule.student), schedule]));
+  const eligible = [];
+  for (const request of requests) {
+    const schedule = byStudent.get(String(request.requester));
+    if (!isCompleteProcessedSchedule(schedule, term._id)) continue;
+    if (!sameCourseCodeSet(scheduleCodes(viewerSchedule), scheduleCodes(schedule))) continue;
+    const viewerGroupId = String(viewerSchedule.template._id ?? viewerSchedule.template);
+    if (!request.desiredGroups.some((group) => String(group.template) === viewerGroupId)) continue;
+
+    eligible.push({
+      _id: String(request._id),
+      status: SWAP_STATUSES.OPEN,
+      requesterSchedule: eligibleSwapGroupForResponse({
+        groupNumber: schedule.template.groupNumber,
+        major: schedule.template.major,
+        semester: schedule.template.semester,
+        items: schedule.items.map((item) => ({
+          course: item.course,
+          slots: item.slots,
+        })),
+      }),
+      desiredGroups: request.desiredGroups.map((group) =>
+        eligibleSwapGroupForResponse({
+          groupNumber: group.groupNumber,
+          major: group.major,
+          semester: group.semester,
+          items: group.items.map((item) => ({
+            course: { _id: item.course, code: item.code, name: item.name },
+            slots: item.slots,
+          })),
+        }),
+      ),
+    });
+  }
+
+  return { term: { season: term.season, academicYear: term.academicYear }, requests: eligible };
 }
 
 async function liveScheduleForRead(viewer) {

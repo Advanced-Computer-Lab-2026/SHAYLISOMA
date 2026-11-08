@@ -20,6 +20,13 @@ router.post(
 );
 // REQ-38
 router.get('/mine', requireAuth, requireStudentType(STUDENT_TYPES.NORMAL), swapController.mine);
+// REQ-36
+router.get(
+  '/eligible',
+  requireAuth,
+  requireStudentType(STUDENT_TYPES.NORMAL),
+  swapController.eligible,
+);
 // REQ-39
 router.post(
   '/:id/withdraw',

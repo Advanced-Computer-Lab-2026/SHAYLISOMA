@@ -54,7 +54,7 @@ function GroupSchedule({ title, group, selected, onToggle }) {
   );
 }
 
-// REQ-35, REQ-38, REQ-39
+// REQ-35, REQ-36, REQ-38, REQ-39
 export default function SwapRequestPage() {
   const toast = useToast();
   const [selectedIds, setSelectedIds] = useState([]);
@@ -68,6 +68,12 @@ export default function SwapRequestPage() {
     reload: reloadMine,
   } = useFetch(() => swapApi.mine());
   const {
+    data: eligibleRequests,
+    loading: eligibleRequestsLoading,
+    error: eligibleRequestsError,
+    reload: reloadEligibleRequests,
+  } = useFetch(() => swapApi.eligible());
+  const {
     data: eligible,
     loading: eligibleLoading,
     error: eligibleError,
@@ -77,6 +83,7 @@ export default function SwapRequestPage() {
   const refresh = () => {
     reloadMine();
     reloadEligible();
+    reloadEligibleRequests();
   };
 
   async function submit() {
@@ -130,6 +137,48 @@ export default function SwapRequestPage() {
                 title="A processed schedule is required"
                 description="Your current schedule will appear here after the Coordinator assigns and processes it."
               />
+            )}
+          </Stack>
+
+          <Stack spacing={1.5}>
+            <Typography variant="h6">Open requests you can swap with</Typography>
+            {eligibleRequestsLoading ? (
+              <LoadingState variant="details" rows={4} />
+            ) : eligibleRequestsError ? (
+              <ErrorState error={eligibleRequestsError} onRetry={reloadEligibleRequests} />
+            ) : !eligibleRequests?.requests?.length ? (
+              <EmptyState title="No eligible open requests" />
+            ) : (
+              eligibleRequests.requests.map((request) => (
+                <Accordion key={request._id}>
+                  <AccordionSummary expandIcon={<ExpandMoreRounded />}>
+                    <Typography>
+                      {labelFor(eligibleRequests.term?.season)}{' '}
+                      {eligibleRequests.term?.academicYear}: Group{' '}
+                      {request.requesterSchedule.groupNumber} to your group
+                    </Typography>
+                  </AccordionSummary>
+                  <AccordionDetails>
+                    <Stack spacing={2}>
+                      <Typography variant="body2">
+                        Requester current group: {request.requesterSchedule.groupNumber}; desired
+                        groups: {request.desiredGroups.map((group) => group.groupNumber).join(', ')}
+                      </Typography>
+                      <GroupSchedule
+                        title="Requester current schedule"
+                        group={request.requesterSchedule}
+                      />
+                      {request.desiredGroups.map((group, index) => (
+                        <GroupSchedule
+                          key={`${group.groupNumber}-${index}`}
+                          title="Desired"
+                          group={group}
+                        />
+                      ))}
+                    </Stack>
+                  </AccordionDetails>
+                </Accordion>
+              ))
             )}
           </Stack>
 

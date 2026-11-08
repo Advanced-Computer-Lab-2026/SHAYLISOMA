@@ -72,4 +72,7 @@ test('REQ-35 and REQ-39 endpoints enforce normal-student auth and strict input',
   );
   assert.equal((await request('/not-an-id/withdraw', { actor: normal })).status, 400);
   assert.equal((await request('/not-an-id/withdraw', { actor: admin })).status, 403);
+  assert.equal((await request('/eligible', { method: 'GET' })).status, 401);
+  assert.equal((await request('/eligible', { actor: advising, method: 'GET' })).status, 403);
+  assert.equal((await request('/eligible', { actor: admin, method: 'GET' })).status, 403);
 });
