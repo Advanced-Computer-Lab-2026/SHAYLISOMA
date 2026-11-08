@@ -7,6 +7,7 @@ import {
   extraHoursReviewQuery,
   extraHoursDecisionBody,
   approvedExtraHoursQuery,
+  settlementOptionBody,
 } from '../validators/extraHoursReview.validators.js';
 import * as controller from '../controllers/extraHoursReview.controller.js';
 
@@ -27,6 +28,15 @@ router.get(
   requireStudentType(STUDENT_TYPES.ADVISING),
   validate(idParamsSchema, 'params'),
   controller.mineById,
+);
+// REQ-90
+router.post(
+  '/mine/:id/select-settlement-option',
+  requireRole(ROLES.STUDENT),
+  requireStudentType(STUDENT_TYPES.ADVISING),
+  validate(idParamsSchema, 'params'),
+  validate(settlementOptionBody),
+  controller.selectSettlementOption,
 );
 // REQ-86
 router.get('/advisors', requireRole(ROLES.COORDINATOR), controller.advisors);

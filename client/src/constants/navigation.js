@@ -26,6 +26,11 @@ import PendingActionsRounded from '@mui/icons-material/PendingActionsRounded';
 export const NAVIGATION = {
   [ROLES.ADMIN]: [
     { label: 'Home', path: '/', icon: HomeRounded },
+    {
+      label: 'Financial records',
+      path: '/extra-hours-financial-records',
+      icon: AccountBalanceWalletRounded,
+    }, // REQ-98
     { label: 'Users', path: '/users', icon: ManageAccountsRounded }, // Person 4 — REQ-10
     { label: 'Students', path: '/students', icon: GroupsRounded }, // REQ-6, REQ-14
     { label: 'Academic terms', path: '/academic-terms', icon: EventRounded }, // Person 5 — REQ-16
@@ -44,6 +49,11 @@ export const NAVIGATION = {
     { label: 'Exit-exam decisions', path: '/exit-exams', icon: SchoolRounded }, // REQ-109
     { label: 'Graduation plans', path: '/graduation-plans', icon: SchoolRounded }, // REQ-110–113
     { label: 'Home', path: '/', icon: HomeRounded },
+    {
+      label: 'Financial records',
+      path: '/extra-hours-financial-records',
+      icon: AccountBalanceWalletRounded,
+    }, // REQ-98
     { label: 'Extra-hours requests', path: '/extra-hours-requests', icon: PendingActionsRounded }, // P6 — REQ-84–85
     { label: 'Students', path: '/students', icon: GroupsRounded }, // REQ-6, REQ-14
     { label: 'Advisors', path: '/advisors', icon: SupervisorAccountRounded }, // Person 4 — REQ-11
@@ -87,6 +97,12 @@ export const NAVIGATION = {
     { label: 'My graduation plans', path: '/my-graduation-plans', icon: SchoolRounded, studentTypes: [STUDENT_TYPES.ADVISING] }, // REQ-114
     { label: 'My exit-exam requests', path: '/my-exit-exams', icon: SchoolRounded, studentTypes: [STUDENT_TYPES.ADVISING] }, // REQ-115
     { label: 'Home', path: '/', icon: HomeRounded },
+    {
+      label: 'Financial history',
+      path: '/my-financial-history',
+      icon: AccountBalanceWalletRounded,
+      studentTypes: [STUDENT_TYPES.ADVISING],
+    }, // REQ-97
     { label: 'Approved extra hours', path: '/approved-extra-hours', icon: PendingActionsRounded, studentTypes: [STUDENT_TYPES.ADVISING] }, // REQ-88
     {
       label: 'Eligible schedule groups',

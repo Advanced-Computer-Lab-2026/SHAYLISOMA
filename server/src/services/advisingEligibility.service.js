@@ -53,7 +53,11 @@ const serializeCourse = (course) => ({
  */
 export async function getEligibleCourses(studentId, viewer) {
   assertStaffViewer(viewer);
+  return loadEligibleCourses(studentId);
+}
 
+// REQ-91: internal settlement evaluation; HTTP callers still use the guarded entry above.
+export async function loadEligibleCourses(studentId) {
   const student = await getAdvisingStudent(studentId);
   const term = await getCurrentTerm();
   const { major, currentSemester } = student.studentProfile;

@@ -1,0 +1,599 @@
+{
+  "info": {
+    "name": "REQ-92 Next-installment deferral",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Manual scenarios for later authorized testing. Run individually, never as one blind collection run. This collection does NOT provision installment records. References and due dates must come from the authorized administrative/test-data source. Confirmation writes one charge and activates courses."
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5000/api"
+    },
+    {
+      "key": "requestId",
+      "value": ""
+    },
+    {
+      "key": "installmentId",
+      "value": ""
+    },
+    {
+      "key": "previewVersion",
+      "value": ""
+    },
+    {
+      "key": "deferredChargeId",
+      "value": ""
+    },
+    {
+      "key": "studentEmail",
+      "value": ""
+    },
+    {
+      "key": "studentPassword",
+      "value": ""
+    },
+    {
+      "key": "token",
+      "value": ""
+    },
+    {
+      "key": "expectedAmount",
+      "value": ""
+    },
+    {
+      "key": "expectedInstallmentReference",
+      "value": ""
+    },
+    {
+      "key": "expectedDueAt",
+      "value": ""
+    },
+    {
+      "key": "walletBalanceBefore",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "01 Log in as scenario actor",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{studentEmail}}\",\n  \"password\": \"{{studentPassword}}\"\n}"
+        },
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.response.to.have.status(200);",
+              "pm.collectionVariables.set('token', pm.response.json().data.tabToken);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 Inspect owned approved request",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/extra-hours-review/mine/{{requestId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.response.to.have.status(200);",
+              "pm.test('Approved request', () => pm.expect(pm.response.json().data.decision).to.eql('APPROVED'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 Select NEXT_INSTALLMENT (REQ-90)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/extra-hours-review/mine/{{requestId}}/select-settlement-option",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"settlementOption\": \"NEXT_INSTALLMENT\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.response.to.have.status(200);",
+              "pm.expect(pm.response.json().data.settlementStatus).to.eql('AWAITING_PAYMENT_CHOICE');"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 Capture wallet balance before confirmation",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/wallet"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.response.to.have.status(200);",
+              "pm.collectionVariables.set('walletBalanceBefore', String(pm.response.json().data.balance));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "05 Preview authoritative next installment",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/deferred-charges/requests/{{requestId}}/preview"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Preview returned', () => pm.response.to.have.status(200));",
+              "if (pm.response.code === 200) {",
+              "  const d = pm.response.json().data;",
+              "  pm.collectionVariables.set('installmentId', d.installment._id);",
+              "  pm.collectionVariables.set('previewVersion', d.previewVersion);",
+              "  pm.collectionVariables.set('expectedAmount', String(d.amount));",
+              "  pm.collectionVariables.set('expectedInstallmentReference', d.installment.reference);",
+              "  pm.collectionVariables.set('expectedDueAt', d.installment.dueAt);",
+              "  pm.test('Authoritative preview fields', () => { pm.expect(d.installment.reference).to.be.a('string').and.not.empty; pm.expect(d.installment.dueAt).to.be.a('string'); pm.expect(d.amount).to.be.above(0); pm.expect(d.currency).to.eql('EGP'); });",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "06 Confirm displayed installment once",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/deferred-charges/requests/{{requestId}}/confirm",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"installmentId\": \"{{installmentId}}\",\n  \"previewVersion\": \"{{previewVersion}}\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Created once', () => pm.response.to.have.status(201));",
+              "if (pm.response.code === 201) {",
+              "  const c = pm.response.json().data;",
+              "  pm.collectionVariables.set('deferredChargeId', c._id);",
+              "  pm.test('Outstanding deferred charge, not paid', () => { pm.expect(c.status).to.eql('OUTSTANDING'); pm.expect(c.settlementOption).to.eql('NEXT_INSTALLMENT'); pm.expect(c.amount).to.eql(Number(pm.collectionVariables.get('expectedAmount'))); pm.expect(c.installmentReference).to.eql(pm.collectionVariables.get('expectedInstallmentReference')); pm.expect(c.installmentDueAt).to.eql(pm.collectionVariables.get('expectedDueAt')); pm.expect(c.confirmedAt).to.be.a('string'); pm.expect(c.activatedAt).to.be.a('string'); });",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "07 Verify request settlement",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/extra-hours-review/mine/{{requestId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.response.to.have.status(200);",
+              "pm.expect(pm.response.json().data.settlementStatus).to.eql('DEFERRED_TO_NEXT_INSTALLMENT');"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "08 Verify wallet unchanged",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/wallet"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.response.to.have.status(200);",
+              "pm.expect(pm.response.json().data.balance).to.eql(Number(pm.collectionVariables.get('walletBalanceBefore')));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "09 Duplicate same confirmation (after success)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/deferred-charges/requests/{{requestId}}/confirm",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"installmentId\": \"{{installmentId}}\",\n  \"previewVersion\": \"{{previewVersion}}\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.test('Expected rejection', () => pm.response.to.have.status(409));"]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject forged amount",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/deferred-charges/requests/{{requestId}}/confirm",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"installmentId\": \"{{installmentId}}\",\n  \"previewVersion\": \"{{previewVersion}}\",\n  \"amount\": 1\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.test('Expected rejection', () => pm.response.to.have.status(400));"]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject forged owner",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/deferred-charges/requests/{{requestId}}/confirm",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"installmentId\": \"{{installmentId}}\",\n  \"previewVersion\": \"{{previewVersion}}\",\n  \"student\": \"{{requestId}}\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.test('Expected rejection', () => pm.response.to.have.status(400));"]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject forged paid status",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/deferred-charges/requests/{{requestId}}/confirm",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"installmentId\": \"{{installmentId}}\",\n  \"previewVersion\": \"{{previewVersion}}\",\n  \"status\": \"PAID\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.test('Expected rejection', () => pm.response.to.have.status(400));"]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject missing preview fields",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/deferred-charges/requests/{{requestId}}/confirm",
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.test('Expected rejection', () => pm.response.to.have.status(400));"]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject malformed installment ID",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/deferred-charges/requests/{{requestId}}/confirm",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"installmentId\": \"bad\",\n  \"previewVersion\": \"{{previewVersion}}\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.test('Expected rejection', () => pm.response.to.have.status(400));"]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject malformed preview version",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/deferred-charges/requests/{{requestId}}/confirm",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"installmentId\": \"{{installmentId}}\",\n  \"previewVersion\": \"bad\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.test('Expected rejection', () => pm.response.to.have.status(400));"]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject stale preview (use prepared stale scenario)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/deferred-charges/requests/{{requestId}}/confirm",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"installmentId\": \"{{installmentId}}\",\n  \"previewVersion\": \"{{previewVersion}}\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.test('Expected rejection', () => pm.response.to.have.status(409));"]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject absent or ambiguous installment (prepared scenario)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/deferred-charges/requests/{{requestId}}/preview"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.test('Expected rejection', () => pm.response.to.have.status(409));"]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject wrong ownership (log in as another student)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/deferred-charges/requests/{{requestId}}/preview"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.test('Expected rejection', () => pm.response.to.have.status(404));"]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject academic or payment conflict (prepared scenario)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/deferred-charges/requests/{{requestId}}/confirm",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"installmentId\": \"{{installmentId}}\",\n  \"previewVersion\": \"{{previewVersion}}\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.test('Expected rejection', () => pm.response.to.have.status(409));"]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject student override in preview query",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/deferred-charges/requests/{{requestId}}/preview?student={{requestId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.test('Expected rejection', () => pm.response.to.have.status(400));"]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject payment after completed deferral",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/extra-hours-payments/requests/{{requestId}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"method\": \"WALLET\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.test('Expected rejection', () => pm.response.to.have.status(409));"]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Inspect latest payment (no new payment should be created)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/extra-hours-payments/requests/{{requestId}}/latest"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.response.to.have.status(200);"]
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -20,6 +20,8 @@ import { scheduleItems, validateScheduleSlots } from './scheduleValidation.js';
 import { mandatoryCandidates } from './transcript.service.js';
 import { markAdvisingDraftSaved } from './workflow.service.js';
 import { CourseOffering } from '../models/CourseOffering.js';
+import { Payment } from '../models/Payment.js';
+import { DeferredCharge } from '../models/DeferredCharge.js';
 // Used inside functions only, so the two services may import each other
 import { getBachelorEligibility } from './advisingEligibility.service.js';
 
@@ -46,7 +48,7 @@ export function editLock(student, term, schedule) {
 const READABLE_STATUS = {
   [S.READY_FOR_STUDENT_REVIEW]: 'with the student for review',
   [S.PENDING_APPROVAL]: 'waiting for coordinator approval',
-  [S.AWAITING_PAYMENT_CHOICE]: 'waiting for the student\'s payment choice',
+  [S.AWAITING_PAYMENT_CHOICE]: "waiting for the student's payment choice",
   [S.DEFERRED_TO_NEXT_INSTALLMENT]: 'deferred to the next installment',
   [S.READY_TO_PROCESS]: 'approved and ready to process',
   [S.PROCESSED]: 'processed',
@@ -54,10 +56,7 @@ const READABLE_STATUS = {
 
 export function assertStaffViewer(viewer) {
   if (![ROLES.ADVISOR, ROLES.COORDINATOR].includes(viewer.role)) {
-    throw new AppError(
-      403,
-      'Only Advisors and Coordinators can manage advising schedules',
-    );
+    throw new AppError(403, 'Only Advisors and Coordinators can manage advising schedules');
   }
 }
 
@@ -100,28 +99,20 @@ async function getSelectedSlots(slotIds, termId) {
   const uniqueSlotIds = [...new Set(slotIds.map(String))];
 
   const slots = await Slot.find({
-  _id: { $in: uniqueSlotIds },
-  term: termId,
-})
+    _id: { $in: uniqueSlotIds },
+    term: termId,
+  })
     .populate(
       'course',
       'code name type creditHours lectureHours tutorialHours labHours prerequisites',
     )
-    .populate(
-      'offering',
-      'course term eligibleGroups isPublished',
-    );
+    .populate('offering', 'course term eligibleGroups isPublished');
 
   if (slots.length !== uniqueSlotIds.length) {
-    throw new AppError(
-      409,
-      'One or more selected schedule slots could not be found',
-    );
+    throw new AppError(409, 'One or more selected schedule slots could not be found');
   }
 
-  const slotById = new Map(
-    slots.map((slot) => [String(slot._id), slot]),
-  );
+  const slotById = new Map(slots.map((slot) => [String(slot._id), slot]));
 
   return uniqueSlotIds.map((id) => slotById.get(id));
 }
@@ -147,19 +138,12 @@ async function validatePrerequisites(studentId, courses) {
     .select('course')
     .lean();
 
-  const passedCodes = new Set(
-    results
-      .map((result) => result.course?.code)
-      .filter(Boolean),
-  );
+  const passedCodes = new Set(results.map((result) => result.course?.code).filter(Boolean));
 
   for (const course of courses) {
     for (const prerequisite of course.prerequisites ?? []) {
       if (!passedCodes.has(prerequisite)) {
-        throw new AppError(
-          409,
-          `${course.code} requires prerequisite ${prerequisite}`,
-        );
+        throw new AppError(409, `${course.code} requires prerequisite ${prerequisite}`);
       }
     }
   }
@@ -225,14 +209,10 @@ async function validateMandatoryCourses(studentId, selectedCourses, termId) {
     (result) => result.course && offered.has(String(result.course._id)),
   );
 
-  const selectedCourseIds = new Set(
-    selectedCourses.map((course) => String(course._id)),
-  );
+  const selectedCourseIds = new Set(selectedCourses.map((course) => String(course._id)));
 
   const missingMandatory = unsuccessfulResults.find(
-    (result) =>
-      result.course &&
-      !selectedCourseIds.has(String(result.course._id)),
+    (result) => result.course && !selectedCourseIds.has(String(result.course._id)),
   );
 
   if (missingMandatory) {
@@ -309,18 +289,30 @@ async function resolveMandatorySelection(student, termId, slotCourses, courseIds
 
 /**
  * REQ-73: extra credit hours that are active for this student this term. Extra hours count only
- * once a Coordinator-approved request is paid or deferred to the next installment (REQ-87, 91,
- * 92); that flow (ExtraHoursRequest, Persons 6 and 10) plugs in here. Until it exists no student
- * has any, so every limit below is the standard allowance.
+ * once a Coordinator-approved request is paid or has an outstanding confirmed deferral
+ * (REQ-87, REQ-91, REQ-92). Pending, failed, cancelled and unactivated records grant nothing.
  */
-export async function activeExtraHours(_studentId, _termId) {
-  return 0;
+export async function activeExtraHours(studentId, termId, session = null) {
+  // REQ-91: only committed activations contribute; failed/captured-only attempts grant nothing.
+  const payments = await Payment.find({ student: studentId, term: termId, status: 'PAID' })
+    .select('activatedHours')
+    .session(session)
+    .lean();
+  // REQ-92: a committed outstanding deferral grants hours immediately, without a payment.
+  const charges = await DeferredCharge.find({
+    student: studentId,
+    term: termId,
+    status: 'OUTSTANDING',
+  })
+    .select('activatedHours')
+    .session(session)
+    .lean();
+  return [...payments, ...charges].reduce((sum, record) => sum + record.activatedHours, 0);
 }
 
 /** REQ-59/73: the selected, allowed, extra and remaining credit hours of a draft. */
 export function creditHourSummary(student, courses, extra = 0) {
-  const isOnProbation =
-    student.studentProfile.academicStanding === ACADEMIC_STANDING.PROBATION;
+  const isOnProbation = student.studentProfile.academicStanding === ACADEMIC_STANDING.PROBATION;
   const allowed = creditHourAllowance(student.studentProfile.currentSemester, isOnProbation);
   const selected = courses.reduce((total, course) => total + (course?.creditHours ?? 0), 0);
   return {
@@ -465,10 +457,7 @@ export async function getAdvisingScheduleOptions(studentId, viewer) {
       'course',
       'code name type creditHours lectureHours tutorialHours labHours prerequisites',
     )
-    .populate(
-      'offering',
-      'course term eligibleGroups isPublished',
-    )
+    .populate('offering', 'course term eligibleGroups isPublished')
     .sort({
       'course.code': 1,
       type: 1,
@@ -525,20 +514,11 @@ export async function getAdvisingSchedule(studentId, viewer) {
     })
     .lean();
 
-  if (
-    schedule &&
-    schedule.source !== SCHEDULE_SOURCES.ADVISING
-  ) {
-    throw new AppError(
-      409,
-      'The existing schedule is not an advising schedule',
-    );
+  if (schedule && schedule.source !== SCHEDULE_SOURCES.ADVISING) {
+    throw new AppError(409, 'The existing schedule is not an advising schedule');
   }
 
-  const preference = await getPreferences(
-    student._id,
-    term._id,
-  );
+  const preference = await getPreferences(student._id, term._id);
 
   // REQ-73: every course in the draft counts, including mandatory ones without groups yet
   const creditHours = creditHourSummary(
@@ -608,11 +588,7 @@ export async function createAdvisingDraft(studentId, viewer) {
 // Anything *wrong* is still refused (clashes, full groups, prerequisites, credit hours, offerings);
 // anything *missing* (mandatory courses, a course's other components) is reported by the
 // validation and review steps (REQ-79/80) instead of blocking the save.
-export async function saveAdvisingSchedule(
-  studentId,
-  viewer,
-  input,
-) {
+export async function saveAdvisingSchedule(studentId, viewer, input) {
   assertStaffViewer(viewer);
 
   const student = await getAdvisingStudent(studentId);
@@ -629,10 +605,7 @@ export async function saveAdvisingSchedule(
   }
 
   if (existingSchedule.source !== SCHEDULE_SOURCES.ADVISING) {
-    throw new AppError(
-      409,
-      'The existing schedule is not an advising schedule',
-    );
+    throw new AppError(409, 'The existing schedule is not an advising schedule');
   }
 
   if (existingSchedule?.processedAt) {
@@ -652,10 +625,7 @@ export async function saveAdvisingSchedule(
     );
   }
 
-  const slots = await getSelectedSlots(
-  input.slotIds,
-  term._id,
-);
+  const slots = await getSelectedSlots(input.slotIds, term._id);
 
   const heldSlotIds = new Set(
     (existingSchedule?.items ?? []).flatMap((item) => item.slots.map(String)),
@@ -667,12 +637,7 @@ export async function saveAdvisingSchedule(
   validateAdvisingEligibility(student, slots, await mandatoryCourseIds(student._id));
 
   const slotCourses = [
-    ...new Map(
-      slots.map((slot) => [
-        String(slot.course._id),
-        slot.course,
-      ]),
-    ).values(),
+    ...new Map(slots.map((slot) => [String(slot.course._id), slot.course])).values(),
   ];
 
   // REQ-63: ticked mandatory courses stay in the draft even before their groups are picked
@@ -683,10 +648,7 @@ export async function saveAdvisingSchedule(
     [...new Set((input.courseIds ?? []).map(String))],
   );
 
-  await validatePrerequisites(
-    student._id,
-    selectedCourses,
-  );
+  await validatePrerequisites(student._id, selectedCourses);
 
   // REQ-60: undefined keeps the saved choice, null removes the project, { season } adds or
   // changes it. Eligibility is re-checked on the server whenever it is added or changed.
@@ -792,10 +754,7 @@ export async function saveAdvisingSchedule(
 
   await markAdvisingDraftSaved(student._id);
 
-  const preference = await getPreferences(
-    student._id,
-    term._id,
-  );
+  const preference = await getPreferences(student._id, term._id);
 
   return {
     student,
@@ -807,7 +766,9 @@ export async function saveAdvisingSchedule(
   };
 }
 const meetingsOverlap = (a, b) =>
-  a.some((m) => b.some((n) => m.day === n.day && m.startTime < n.endTime && n.startTime < m.endTime));
+  a.some((m) =>
+    b.some((n) => m.day === n.day && m.startTime < n.endTime && n.startTime < m.endTime),
+  );
 
 /**
  * Demo/seed helper: a complete draft that passes every save rule above — mandatory courses first
@@ -818,7 +779,9 @@ const meetingsOverlap = (a, b) =>
 export async function proposeAdvisingSlots(studentId) {
   const student = await getAdvisingStudent(studentId);
   const term = await getCurrentTerm();
-  const { slots: options } = await getAdvisingScheduleOptions(studentId, { role: ROLES.COORDINATOR });
+  const { slots: options } = await getAdvisingScheduleOptions(studentId, {
+    role: ROLES.COORDINATOR,
+  });
   const mandatory = await mandatoryCourseIds(student._id);
   const passed = new Set(
     (
@@ -859,7 +822,10 @@ export async function proposeAdvisingSlots(studentId) {
         .sort((a, b) => a.groupNumber - b.groupNumber)
         .find(
           (slot) =>
-            !meetingsOverlap(slot.meetings, [...chosen, ...picks].flatMap((other) => other.meetings)),
+            !meetingsOverlap(
+              slot.meetings,
+              [...chosen, ...picks].flatMap((other) => other.meetings),
+            ),
         );
       if (!pick) {
         picks.length = 0;
@@ -873,11 +839,16 @@ export async function proposeAdvisingSlots(studentId) {
   }
 
   // Same checks as saving, so a proposal is always savable
-  const slots = await getSelectedSlots(chosen.map((slot) => slot._id), term._id);
+  const slots = await getSelectedSlots(
+    chosen.map((slot) => slot._id),
+    term._id,
+  );
   validateCapacity(slots);
   validateScheduleSlots(slots, { term: term._id, complete: true });
   validateAdvisingEligibility(student, slots, mandatory);
-  const courses = [...new Map(slots.map((slot) => [String(slot.course._id), slot.course])).values()];
+  const courses = [
+    ...new Map(slots.map((slot) => [String(slot.course._id), slot.course])).values(),
+  ];
   await validatePrerequisites(student._id, courses);
   await validateMandatoryCourses(student._id, courses, term._id);
   validateCreditHours(student, courses);

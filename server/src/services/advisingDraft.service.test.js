@@ -1,6 +1,17 @@
 // REQ-62 (and later Person 7 draft requirements): building an advising student's draft schedule.
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { Payment } from '../models/Payment.js';
+import { DeferredCharge } from '../models/DeferredCharge.js';
+
+// REQ-91: these pre-payment fixtures have no activated payments; never query MongoDB.
+test.beforeEach((t) => {
+  for (const Model of [Payment, DeferredCharge])
+    t.mock.method(Model, 'find', () => {
+      const query = { select: () => query, session: () => query, lean: async () => [] };
+      return query;
+    });
+});
 import { AcademicTerm } from '../models/AcademicTerm.js';
 import { SchedulingPreference } from '../models/SchedulingPreference.js';
 import { StudentSchedule } from '../models/StudentSchedule.js';

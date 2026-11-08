@@ -21,6 +21,9 @@ import StudentsPage from '../features/students/pages/StudentsPage';
 import StudentDetailsPage from '../features/students/pages/StudentDetailsPage';
 import NotFoundPage from '../features/system/pages/NotFoundPage';
 import WalletPage from '../features/wallet/pages/WalletPage';
+import MyFinancialHistoryPage from '../features/financialRecords/pages/MyFinancialHistoryPage';
+import FinancialRecordsPage from '../features/financialRecords/pages/FinancialRecordsPage';
+import FinancialRecordDetailsPage from '../features/financialRecords/pages/FinancialRecordDetailsPage';
 import UsersPage from '../features/users/pages/UsersPage';
 import UserDetailsPage from '../features/users/pages/UserDetailsPage';
 import AdvisorsPage from '../features/advisors/pages/AdvisorsPage';
@@ -113,6 +116,8 @@ export default function AppRoutes() {
           <Route element={<ProtectedRoute roles={[ROLES.STUDENT]} studentTypes={[STUDENT_TYPES.ADVISING]} />}>
             <Route path="/approved-extra-hours" element={<ApprovedExtraHoursPage />} />
             <Route path="/approved-extra-hours/:id" element={<ApprovedExtraHoursDetailsPage />} />
+            {/* REQ-97 */}
+            <Route path="/my-financial-history" element={<MyFinancialHistoryPage />} />
           </Route>
           {/* P6 — REQ-83–85 */}
           <Route element={<ProtectedRoute roles={[ROLES.ADVISOR]} />}>
@@ -233,6 +238,13 @@ export default function AppRoutes() {
           {/* Person 3 — student directory (Coordinator/Admin) */}
           <Route element={<ProtectedRoute roles={[ROLES.COORDINATOR, ROLES.ADMIN]} />}>
             <Route path="/students" element={<StudentsPage />} />
+            {/* REQ-98 */}
+            <Route path="/extra-hours-financial-records" element={<FinancialRecordsPage />} />
+            {/* REQ-101 */}
+            <Route
+              path="/extra-hours-financial-records/:resource/:id"
+              element={<FinancialRecordDetailsPage />}
+            />
             <Route path="/students/:id" element={<StudentDetailsPage />} />
             {/* REQ-123–126 */}
             <Route path="/schedule-history" element={<ScheduleHistoryPage />} />

@@ -25,3 +25,12 @@ export async function mine(req, res) {
 export async function mineById(req, res) {
   res.json({ data: await service.getApprovedExtraHours(req.user, req.valid.params.id) });
 }
+
+// REQ-90
+export async function selectSettlementOption(req, res) {
+  const data = await service.selectSettlementOption(req.user, req.valid.params.id, req.body);
+  res.json({
+    data,
+    message: 'Settlement option saved. Payment or deferral confirmation is still required',
+  });
+}

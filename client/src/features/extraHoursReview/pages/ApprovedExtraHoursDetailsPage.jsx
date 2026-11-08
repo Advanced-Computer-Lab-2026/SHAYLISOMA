@@ -7,7 +7,13 @@ import { useFetch } from '../../../hooks/useFetch';
 import { extraHoursReviewApi } from '../api';
 import RequestCostDetails from '../components/RequestCostDetails';
 
-// REQ-88
+import Stack from '@mui/material/Stack';
+import PaymentAction from '../../payments/PaymentAction';
+import SettlementDocumentCard from '../../settlementDocuments/SettlementDocumentCard';
+import DeferredChargeAction from '../../deferredCharges/DeferredChargeAction';
+import SettlementOptionAction from '../components/SettlementOptionAction';
+
+// REQ-88, REQ-90, REQ-91, REQ-92, REQ-94
 export default function ApprovedExtraHoursDetailsPage() {
   const { id } = useParams();
   const { data, loading, error, reload } = useFetch(() => extraHoursReviewApi.mineById(id), [id]);
@@ -30,7 +36,21 @@ export default function ApprovedExtraHoursDetailsPage() {
       ) : error ? (
         <ErrorState error={error} onRetry={reload} />
       ) : (
-        data && <RequestCostDetails request={data} />
+        data && (
+          <Stack spacing={2}>
+            <SettlementOptionAction key={data._id} request={data} onSelected={reload} />
+            <PaymentAction request={data} onPaid={reload} />
+            {data.decision === 'APPROVED' &&
+              data.settlementOption === 'NEXT_INSTALLMENT' &&
+              data.settlementStatus === 'AWAITING_PAYMENT_CHOICE' && (
+                <DeferredChargeAction request={data} onConfirmed={reload} />
+              )}
+            {['PAID', 'DEFERRED_TO_NEXT_INSTALLMENT'].includes(data.settlementStatus) && (
+              <SettlementDocumentCard requestId={data._id} />
+            )}
+            <RequestCostDetails request={data} />
+          </Stack>
+        )
       )}
     </PageLayout>
   );
