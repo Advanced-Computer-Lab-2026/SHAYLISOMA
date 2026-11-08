@@ -57,9 +57,10 @@ it displays an unavailable name and the original student ID. Password/OTP/wallet
 checkout URLs, return URLs, event payloads and activation internals are not exposed. Responses
 use Cache-Control private, no-store. No live Stripe call or wallet ledger read/write is needed.
 
-Search, status/date/option filtering, client-controlled sort, record-detail navigation,
-refund/cancellation actions and exports are deliberately absent. Unknown query fields
-return 400. Pagination and refreshing are the only list controls in this batch.
+REQ-99/100 now extend this staff list with identifier search and date/option/status filters;
+see their dedicated guides for the additive query contract. Student /mine stays pagination-only.
+Client-controlled sort, record-detail navigation, refund/cancellation actions and exports remain
+absent. Unknown query fields return 400.
 
 ## Later manual prerequisites
 
@@ -83,7 +84,7 @@ No new Stripe calls, seed, billing provisioning or new financial writes are need
 | UI-06 | Use a prepared dataset over 20 rows and page forward/back. | Pagination is global across both source types, with correct totals and deterministic date ordering. |
 | UI-07 | Refresh/reload or leave via Back to Home. | Navigation works; no financial or academic state changes. |
 | UI-08 | Log in as Advisor/Student and type the staff URL directly. | Forbidden; no sidebar access or global financial data. |
-| UI-09 | Inspect list controls and click a row/request ID. | No search, advanced filters, record-detail navigation, refund/cancel or export control. Only pagination/refresh are present. |
+| UI-09 | Inspect list controls and click a row/request ID. | REQ-99/100 staff search and filters are present; no record-detail navigation, refund/cancel or export control. |
 | UI-10 | Use an authorized empty test dataset. | Designed no-financial-records state. If unavailable, cite isolated automated empty-state data coverage; do not wipe development data. |
 
 For every case record actor, relevant references, preconditions, steps, expected/actual result,
@@ -111,7 +112,7 @@ that actor; keep them separate from the successful list sequence. Do not export 
 | API-02 | Coordinator/Admin requests student /mine endpoint. | 403; no impersonation. |
 | API-03 | Missing/expired session or inactive staff account. | 401. For No Auth also disable/clear cookies. |
 | API-04 | Invalid page/limit values or limit above 100. | 400. |
-| API-05 | search, student, status, settlementOption, fromDate or sort query. | 400; no later requirement is silently implemented. |
+| API-05 | student, method or sort query. | 400; these fields remain unsupported. |
 | API-06 | GET /extra-hours-financial-records/:recordId. | 404; no detail endpoint/navigation yet. |
 | API-07 | Repeated reads with wallet/schedule/payment counts compared. | No debit, settlement, activation, reconciliation or duplication. |
 | API-08 | Prepared empty dataset or out-of-range page. | 200 with empty data and appropriate total. No database reset is needed. |

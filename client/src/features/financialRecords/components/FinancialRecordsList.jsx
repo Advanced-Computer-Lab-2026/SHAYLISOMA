@@ -10,6 +10,7 @@ import { labelFor } from '../../../constants/labels';
 import { useFetch } from '../../../hooks/useFetch';
 import { formatDateTime, formatMoney } from '../../../utils/format';
 import { financialRecordsApi } from '../api';
+import FinancialRecordFilters from './FinancialRecordFilters';
 
 const columns = [
   {
@@ -102,13 +103,24 @@ const columns = [
   },
 ];
 
-// REQ-97, REQ-98: each stored attempt is one row; no detail navigation or settlement actions.
+// REQ-97, REQ-98, REQ-99, REQ-100: each stored attempt is one row; no detail navigation or settlement actions.
 export default function FinancialRecordsList({ staff = false }) {
   const [page, setPage] = useState(1);
+  const [filters, setFilters] = useState({
+    search: '',
+    settlementOption: '',
+    status: '',
+    fromDate: '',
+    toDate: '',
+  });
   const { data, meta, loading, error, reload } = useFetch(
-    () => (staff ? financialRecordsApi.list(page) : financialRecordsApi.mine(page)),
-    [staff, page],
+    () => (staff ? financialRecordsApi.list(page, filters) : financialRecordsApi.mine(page)),
+    [staff, page, filters],
   );
+  function updateFilters(next) {
+    setFilters(next);
+    setPage(1);
+  }
   const title = staff ? 'Extra-hours financial records' : 'My extra-hours financial history';
   return (
     <PageLayout
@@ -129,6 +141,14 @@ export default function FinancialRecordsList({ staff = false }) {
         Each payment attempt is shown separately. Outstanding deferred charges remain due with the
         university installment.
       </Typography>
+      {staff && (
+        <FinancialRecordFilters
+          values={filters}
+          onChange={updateFilters}
+          resultCount={meta?.total}
+          error={error}
+        />
+      )}
       <DataTable
         columns={columns}
         rows={data}
@@ -140,7 +160,11 @@ export default function FinancialRecordsList({ staff = false }) {
         page={page}
         onPageChange={setPage}
         emptyTitle={staff ? 'No extra-hours financial records' : 'No extra-hours financial history'}
-        emptyDescription="Records appear after a payment attempt or a confirmed installment deferral."
+        emptyDescription={
+          staff
+            ? 'No records match the current criteria. Clear search and filters to see all records.'
+            : 'Records appear after a payment attempt or a confirmed installment deferral.'
+        }
       />
     </PageLayout>
   );

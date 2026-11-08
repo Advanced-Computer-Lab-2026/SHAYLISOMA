@@ -2,7 +2,10 @@ import { Router } from 'express';
 import { ROLES, STUDENT_TYPES } from '../constants/enums.js';
 import { requireAuth, requireRole, requireStudentType } from '../middleware/auth.js';
 import { validate } from '../middleware/validate.js';
-import { financialRecordsQuery } from '../validators/financialRecord.validators.js';
+import {
+  financialRecordsQuery,
+  staffFinancialRecordsQuery,
+} from '../validators/financialRecord.validators.js';
 import * as controller from '../controllers/financialRecord.controller.js';
 const router = Router();
 router.use((_req, res, next) => {
@@ -17,11 +20,11 @@ router.get(
   validate(financialRecordsQuery, 'query'),
   controller.mine,
 );
-// REQ-98
+// REQ-98, REQ-99, REQ-100
 router.get(
   '/',
   requireRole(ROLES.COORDINATOR, ROLES.ADMIN),
-  validate(financialRecordsQuery, 'query'),
+  validate(staffFinancialRecordsQuery, 'query'),
   controller.list,
 );
 export default router;

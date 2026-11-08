@@ -179,11 +179,11 @@
       ]
     },
     {
-      "name": "Reject unsupported search",
+      "name": "Reject unsupported owner override",
       "request": {
         "method": "GET",
         "header": [],
-        "url": "{{baseUrl}}/extra-hours-financial-records?search=PAY"
+        "url": "{{baseUrl}}/extra-hours-financial-records?student={{requestId}}"
       },
       "event": [
         {
@@ -196,11 +196,11 @@
       ]
     },
     {
-      "name": "Reject unsupported settlement filter",
+      "name": "Reject unsupported method filter",
       "request": {
         "method": "GET",
         "header": [],
-        "url": "{{baseUrl}}/extra-hours-financial-records?settlementOption=PAY_NOW"
+        "url": "{{baseUrl}}/extra-hours-financial-records?method=STRIPE"
       },
       "event": [
         {
@@ -213,11 +213,11 @@
       ]
     },
     {
-      "name": "Reject unsupported date filter",
+      "name": "Reject unsupported sort",
       "request": {
         "method": "GET",
         "header": [],
-        "url": "{{baseUrl}}/extra-hours-financial-records?fromDate=2026-01-01"
+        "url": "{{baseUrl}}/extra-hours-financial-records?sort=-amount"
       },
       "event": [
         {

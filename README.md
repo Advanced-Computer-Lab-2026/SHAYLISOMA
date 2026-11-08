@@ -679,7 +679,25 @@ Both source types are merged, globally sorted and paginated without creating ano
 GET /api/extra-hours-financial-records/mine (own Advising Student history);
 GET /api/extra-hours-financial-records (Coordinator/Admin). Only page and limit are accepted.
 Rows show student, request, amount/currency, option, reference, relevant date and current status.
-No searching, advanced filtering, detail navigation, reversals or exports are added.
+Staff searching and date/option/status filtering are now supplied by REQ-99/100 below.
+Student history stays pagination-only; detail navigation, reversals and exports are not added.
 
 Later UI/Postman tests: [REQ-97](docs/testing/REQ-97.md) and [REQ-98](docs/testing/REQ-98.md).
 Collections: docs/postman/REQ-97.postman_collection.json and REQ-98.postman_collection.json.
+
+### REQ-99/100: staff financial-record search and filters
+
+Coordinator/Administrator can search the existing Financial records screen by student ID,
+request ID, transaction/PAY- reference or DEF- reference, and combine date, settlement-option
+and stored-status filters. Search is trimmed literal case-insensitive substring matching.
+Dates are inclusive Cairo calendar days on the existing relevant date (paidAt, otherwise
+payment createdAt; deferred confirmedAt). Clearing criteria restores the original list.
+
+GET /api/extra-hours-financial-records accepts page, limit, search, settlementOption, status,
+fromDate and toDate. Example: ?status=PAID&settlementOption=PAY_NOW&fromDate=2026-11-01&toDate=2026-11-08.
+Matching occurs before combined pagination/counting. Only staff have this expanded query
+contract; /mine remains strictly owner-scoped and pagination-only. No financial writes,
+provider calls, detail navigation, reversals or exports are added. No schema changes.
+
+Later testing: [REQ-99](docs/testing/REQ-99.md), [REQ-100](docs/testing/REQ-100.md).
+Collections: docs/postman/REQ-99.postman_collection.json and REQ-100.postman_collection.json.

@@ -11,6 +11,9 @@ const { User, StudentSchedule, WalletTransaction, UniversityInstallment } =
   await import('../models/index.js');
 const { listMyFinancialHistory, listFinancialRecords } =
   await import('./financialRecord.service.js');
+const { staffFinancialRecordsQuery } = await import('../validators/financialRecord.validators.js');
+const { FINANCIAL_RECORD_STATUSES, FINANCIAL_SETTLEMENT_OPTIONS } =
+  await import('../../../client/src/features/financialRecords/staffQuery.js');
 const { createApp } = await import('../app.js');
 const { signToken } = await import('../utils/token.js');
 const id = (n) => n.toString(16).padStart(24, '0');
@@ -49,6 +52,14 @@ function expression(value, row, variables = {}) {
     );
   if ('$arrayElemAt' in value)
     return expression(value.$arrayElemAt[0], row, variables)?.[value.$arrayElemAt[1]];
+  if ('$toString' in value) {
+    const result = expression(value.$toString, row, variables);
+    return result === null || result === undefined ? null : String(result);
+  }
+  if ('$regexMatch' in value) {
+    const rule = value.$regexMatch;
+    return new RegExp(rule.regex, rule.options).test(expression(rule.input, row, variables));
+  }
   if ('$eq' in value)
     return (
       String(expression(value.$eq[0], row, variables)) ===
@@ -57,6 +68,26 @@ function expression(value, row, variables = {}) {
   return Object.fromEntries(
     Object.entries(value).map(([key, item]) => [key, expression(item, row, variables)]),
   );
+}
+function matches(row, filter, variables = {}) {
+  return Object.entries(filter).every(([key, expected]) => {
+    if (key === '$or') return expected.some((branch) => matches(row, branch, variables));
+    if (key === '$expr') return expression(expected, row, variables);
+    const actual = path(row, key);
+    if (expected instanceof RegExp) return expected.test(String(actual ?? ''));
+    if (expected && typeof expected === 'object' && !(expected instanceof Date)) {
+      const checks = [];
+      if ('$in' in expected)
+        checks.push(expected.$in.some((value) => String(value) === String(actual)));
+      if ('$regex' in expected)
+        checks.push(new RegExp(expected.$regex, expected.$options).test(String(actual ?? '')));
+      if ('$type' in expected) checks.push(expected.$type === 'date' && actual instanceof Date);
+      if ('$gte' in expected) checks.push(actual >= expected.$gte);
+      if ('$lt' in expected) checks.push(actual < expected.$lt);
+      if (checks.length) return checks.every(Boolean);
+    }
+    return String(actual) === String(expected);
+  });
 }
 function fixtures() {
   const user = (n, role = 'STUDENT', type = 'ADVISING', isActive = true) => ({
@@ -141,14 +172,7 @@ test('REQ-97/98 read-only combined financial history and role contracts', async 
   // Explicit pipeline assertions below separately verify owner filters and public projections.
   function execute(rows, pipeline, variables = {}) {
     for (const stage of pipeline) {
-      if (stage.$match)
-        rows = rows.filter((row) =>
-          stage.$match.$expr
-            ? expression(stage.$match.$expr, row, variables)
-            : Object.entries(stage.$match).every(
-                ([key, value]) => String(path(row, key)) === String(value),
-              ),
-        );
+      if (stage.$match) rows = rows.filter((row) => matches(row, stage.$match, variables));
       else if (stage.$project)
         rows = rows.map((row) => {
           if (Object.values(stage.$project).every((value) => value === 0)) {
@@ -207,6 +231,16 @@ test('REQ-97/98 read-only combined financial history and role contracts', async 
     calls.push(pipeline);
     return execute(clone(state.payments), pipeline);
   });
+  t.mock.method(User, 'find', (filter) => ({
+    select() {
+      return this;
+    },
+    async lean() {
+      return clone(
+        state.users.filter((user) => matches(user, filter)).map((user) => ({ _id: user._id })),
+      );
+    },
+  }));
   t.mock.method(User, 'findById', async (value) =>
     clone(state.users.find((user) => user._id === value) ?? null),
   );
@@ -502,7 +536,7 @@ test('REQ-97/98 read-only combined financial history and role contracts', async 
         assert.equal((await http('', actor)).status, 403);
       for (const actor of [coordinator(), admin(), state.users[4], state.users[5]])
         assert.equal((await http('/mine', actor)).status, 403);
-      for (const query of ['search=PAY', 'status=PAID', 'student=' + id(1)])
+      for (const query of ['method=STRIPE', 'sort=-amount', 'student=' + id(1)])
         assert.equal((await http('?' + query, coordinator())).status, 400);
     },
   );
@@ -520,4 +554,227 @@ test('REQ-97/98 read-only combined financial history and role contracts', async 
       assert.equal((await http('/' + id(100), coordinator())).status, 404);
     },
   );
+  for (const [search, expected] of [
+    ['64-12001', 8],
+    ['12002', 2],
+    [id(60), 6],
+    ['03C', 6],
+    ['PI_test_5', 1],
+    ['PAY-test-4', 1],
+    ['PAY-TEST-5', 1],
+    ['DEF-test-200', 1],
+  ])
+    await run('REQ-99 identifier search ' + search, async () => {
+      const result = await listFinancialRecords(coordinator(), { search });
+      assert.equal(result.meta.total, expected);
+      const same = await listFinancialRecords(admin(), { search });
+      assert.deepEqual(same, result);
+      const query = '?search=' + encodeURIComponent(search);
+      const response = await http(query, coordinator());
+      assert.equal(response.status, 200);
+      assert.equal((await response.json()).meta.total, expected);
+    });
+  await run('REQ-99 literal metacharacters cannot become a regex or query injection', async () => {
+    for (const search of ['.*', '[x]', '^$', '{"$ne":null}', String.fromCharCode(92)])
+      assert.equal((await listFinancialRecords(coordinator(), { search })).meta.total, 0);
+    const search = '[x].*+?(){}|' + String.fromCharCode(92);
+    state.payments[0].reference = 'PAY-LITERAL-' + search;
+    const result = await listFinancialRecords(coordinator(), { search });
+    assert.equal(result.meta.total, 1);
+    assert.equal(result.data[0]._id, id(100));
+  });
+  await run(
+    'REQ-99 restricts search to specified identifiers, not names/emails/hidden fields',
+    async () => {
+      state.users[0].email = 'test-only-hidden@student.guc.edu.eg';
+      for (const search of ['Test User 1', state.users[0].email, 'DO-NOT-EXPOSE-CHECKOUT'])
+        assert.equal((await listFinancialRecords(coordinator(), { search })).meta.total, 0);
+    },
+  );
+  await run(
+    'REQ-99 blank/no-match searches preserve list and empty-result contracts without writes',
+    async () => {
+      const before = clone(state);
+      assert.deepEqual(
+        await listFinancialRecords(coordinator(), { search: '   ' }),
+        await listFinancialRecords(coordinator()),
+      );
+      assert.deepEqual(await listFinancialRecords(coordinator(), { search: 'no-such-reference' }), {
+        data: [],
+        meta: { page: 1, limit: 20, total: 0 },
+      });
+      assert.deepEqual(state, before);
+    },
+  );
+  for (const [criteria, expected] of [
+    [{ settlementOption: 'PAY_NOW' }, 7],
+    [{ settlementOption: 'NEXT_INSTALLMENT' }, 3],
+    [{ status: 'PAID' }, 3],
+    [{ status: 'OUTSTANDING' }, 2],
+    [{ status: 'CANCELLED' }, 2],
+    [{ status: 'PENDING' }, 1],
+    [{ status: 'PAID_ACTIVATION_PENDING' }, 1],
+    [{ status: 'FAILED' }, 1],
+  ])
+    await run('REQ-100 stored field filter ' + JSON.stringify(criteria), async () => {
+      const result = await listFinancialRecords(coordinator(), criteria);
+      assert.equal(result.meta.total, expected);
+      for (const row of result.data)
+        for (const [key, value] of Object.entries(criteria)) assert.equal(row[key], value);
+    });
+  await run(
+    'REQ-99/100 search and every filter combine before counts and global pagination',
+    async () => {
+      const criteria = {
+        search: '64-12001',
+        settlementOption: 'PAY_NOW',
+        status: 'PAID',
+        fromDate: '2026-11-08',
+        toDate: '2026-11-08',
+      };
+      const all = await listFinancialRecords(coordinator(), criteria);
+      assert.equal(all.meta.total, 2);
+      const one = await listFinancialRecords(coordinator(), { ...criteria, page: 1, limit: 1 });
+      const two = await listFinancialRecords(coordinator(), { ...criteria, page: 2, limit: 1 });
+      assert.equal(one.meta.total, 2);
+      assert.equal(two.meta.total, 2);
+      assert.deepEqual([...one.data, ...two.data], all.data);
+      assert.equal(
+        (
+          await listFinancialRecords(coordinator(), {
+            status: 'OUTSTANDING',
+            settlementOption: 'PAY_NOW',
+          })
+        ).meta.total,
+        0,
+      );
+      const pipeline = calls[0];
+      const union = pipeline.findIndex((stage) => stage.$unionWith);
+      const criteriaIndex = pipeline.findIndex((stage, index) => index > union && stage.$match);
+      assert.ok(
+        criteriaIndex > union && criteriaIndex < pipeline.findIndex((stage) => stage.$sort),
+      );
+      assert.ok(criteriaIndex < pipeline.findIndex((stage) => stage.$facet));
+    },
+  );
+  await run(
+    'REQ-100 Cairo dates include the complete selected day and exclude undated rows',
+    async () => {
+      const start = Date.parse('2026-11-07T22:00:00.000Z');
+      const end = Date.parse('2026-11-08T22:00:00.000Z');
+      const times = [start - 1, start, end - 1, end];
+      const payment = clone(state.payments[0]);
+      const charge = clone(state.charges[0]);
+      state.payments = times.map((time, index) => ({
+        ...payment,
+        _id: id(300 + index),
+        createdAt: new Date(time),
+      }));
+      state.charges = times.map((time, index) => ({
+        ...charge,
+        _id: id(400 + index),
+        confirmedAt: new Date(time),
+      }));
+      state.payments.push({ ...payment, _id: id(399), createdAt: null });
+      state.charges.push({ ...charge, _id: id(499), confirmedAt: null });
+      const result = await listFinancialRecords(coordinator(), {
+        fromDate: '2026-11-08',
+        toDate: '2026-11-08',
+      });
+      assert.equal(result.meta.total, 4);
+      assert.ok(result.data.every((row) => row.relevantAt >= start && row.relevantAt < end));
+      assert.equal(
+        (await listFinancialRecords(coordinator(), { fromDate: '2026-11-08' })).meta.total,
+        6,
+      );
+      assert.equal(
+        (await listFinancialRecords(coordinator(), { toDate: '2026-11-08' })).meta.total,
+        6,
+      );
+    },
+  );
+  await run(
+    'REQ-100 Cairo daylight-saving days use calendar boundaries, not a fixed 24 hours',
+    async () => {
+      for (const [date, hours] of [
+        ['2026-04-24', 23],
+        ['2026-10-29', 25],
+      ]) {
+        await listFinancialRecords(coordinator(), { fromDate: date, toDate: date });
+        const pipeline = calls.at(-1);
+        const range = pipeline.find((stage) => stage.$match?.relevantAt).$match.relevantAt;
+        assert.equal((range.$lt - range.$gte) / 3600000, hours);
+      }
+    },
+  );
+  await run('REQ-100 filters the original relevant date, not mutable update dates', async () => {
+    const result = await listFinancialRecords(coordinator(), {
+      fromDate: '2026-11-08',
+      toDate: '2026-11-08',
+    });
+    assert.equal(result.meta.total, 10);
+    assert.equal(
+      (await listFinancialRecords(coordinator(), { fromDate: '2026-11-12', toDate: '2026-11-12' }))
+        .meta.total,
+      0,
+    );
+  });
+  await run('REQ-99/100 trimming/clearing restores the unfiltered staff list', async () => {
+    const response = await http(
+      '?search=%20%20&status=&settlementOption=&fromDate=&toDate=',
+      coordinator(),
+    );
+    assert.equal(response.status, 200);
+    assert.equal((await response.json()).meta.total, 10);
+    const trimmed = await http('?status=%20PAID%20&search=%20PAY-TEST-4%20', coordinator());
+    assert.equal(trimmed.status, 200);
+    assert.equal((await trimmed.json()).meta.total, 1);
+  });
+  await run(
+    'REQ-99/100 rejects invalid dates, ranges, enums and typed query injection',
+    async () => {
+      const invalid = [
+        'fromDate=2026-02-30',
+        'toDate=2026-02-29',
+        'fromDate=08-11-2026',
+        'fromDate=2026-11-08T00:00:00Z',
+        'fromDate=2026-11-09&toDate=2026-11-08',
+        'status=UNKNOWN',
+        'status=DEFERRED_TO_NEXT_INSTALLMENT',
+        'status=REFUNDED',
+        'settlementOption=UNSELECTED',
+        'settlementOption=WALLET',
+        'search=' + 'a'.repeat(101),
+        'search[$ne]=x',
+        'status[$ne]=x',
+        'student=' + id(1),
+        'method=STRIPE',
+        'sort=-amount',
+      ];
+      for (const query of invalid)
+        assert.equal((await http('?' + query, coordinator())).status, 400, query);
+      assert.equal(staffFinancialRecordsQuery.safeParse({ fromDate: '2028-02-29' }).success, true);
+      assert.equal(staffFinancialRecordsQuery.safeParse({ search: {} }).success, false);
+    },
+  );
+  await run(
+    'REQ-99/100 new staff query parameters cannot broaden student history or role access',
+    async () => {
+      const query = '?search=64-12002&status=PAID&settlementOption=PAY_NOW';
+      assert.equal((await http('/mine' + query)).status, 400);
+      for (const actor of [owner(), state.users[4], state.users[5]])
+        assert.equal((await http(query, actor)).status, 403);
+      assert.equal((await http(query, null)).status, 401);
+      assert.equal((await http(query, state.users[6])).status, 401);
+      const result = await listMyFinancialHistory(owner(), { search: '64-12002', status: 'PAID' });
+      assert.equal(result.meta.total, 8);
+      assert.ok(result.data.every((row) => row.student._id === id(1)));
+    },
+  );
+  await run('REQ-100 client options match actual stored server enums', async () => {
+    for (const status of FINANCIAL_RECORD_STATUSES)
+      assert.equal(staffFinancialRecordsQuery.safeParse({ status }).success, true);
+    for (const settlementOption of FINANCIAL_SETTLEMENT_OPTIONS)
+      assert.equal(staffFinancialRecordsQuery.safeParse({ settlementOption }).success, true);
+  });
 });
