@@ -4,6 +4,8 @@ import { requireAuth, requireRole, requireStudentType } from '../middleware/auth
 import { validate } from '../middleware/validate.js';
 import {
   financialRecordsQuery,
+  financialRecordParams,
+  financialRecordDetailQuery,
   staffFinancialRecordsQuery,
 } from '../validators/financialRecord.validators.js';
 import * as controller from '../controllers/financialRecord.controller.js';
@@ -26,5 +28,13 @@ router.get(
   requireRole(ROLES.COORDINATOR, ROLES.ADMIN),
   validate(staffFinancialRecordsQuery, 'query'),
   controller.list,
+);
+// REQ-101
+router.get(
+  '/:resource/:id',
+  requireRole(ROLES.COORDINATOR, ROLES.ADMIN),
+  validate(financialRecordParams, 'params'),
+  validate(financialRecordDetailQuery, 'query'),
+  controller.details,
 );
 export default router;

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { paginationQuery } from './common.validators.js';
+import { objectId, paginationQuery } from './common.validators.js';
 import { Payment } from '../models/Payment.js';
 import { DeferredCharge } from '../models/DeferredCharge.js';
 // REQ-97, REQ-98: pagination only. Search, filters and client-selected owners are out of scope.
@@ -42,3 +42,12 @@ export const staffFinancialRecordsQuery = z
         message: 'From date must be on or before To date',
       });
   });
+
+// REQ-101: no client-controlled owner, amount, status or detail query overrides.
+export const financialRecordParams = z
+  .object({
+    resource: z.enum(['payments', 'deferred-charges']),
+    id: objectId,
+  })
+  .strict();
+export const financialRecordDetailQuery = z.object({}).strict();

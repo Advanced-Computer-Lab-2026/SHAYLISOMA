@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link as RouterLink } from 'react-router-dom';
+import { Link as RouterLink, useLocation, useNavigate } from 'react-router-dom';
 import Button from '@mui/material/Button';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
@@ -105,14 +105,19 @@ const columns = [
 
 // REQ-97, REQ-98, REQ-99, REQ-100: each stored attempt is one row; no detail navigation or settlement actions.
 export default function FinancialRecordsList({ staff = false }) {
-  const [page, setPage] = useState(1);
-  const [filters, setFilters] = useState({
-    search: '',
-    settlementOption: '',
-    status: '',
-    fromDate: '',
-    toDate: '',
-  });
+  const location = useLocation();
+  const navigate = useNavigate();
+  const saved = staff ? location.state?.financialList : null;
+  const [page, setPage] = useState(saved?.page ?? 1);
+  const [filters, setFilters] = useState(
+    saved?.filters ?? {
+      search: '',
+      settlementOption: '',
+      status: '',
+      fromDate: '',
+      toDate: '',
+    },
+  );
   const { data, meta, loading, error, reload } = useFetch(
     () => (staff ? financialRecordsApi.list(page, filters) : financialRecordsApi.mine(page)),
     [staff, page, filters],
@@ -152,6 +157,18 @@ export default function FinancialRecordsList({ staff = false }) {
       <DataTable
         columns={columns}
         rows={data}
+        onRowClick={
+          staff
+            ? (row) =>
+                navigate(
+                  '/extra-hours-financial-records/' +
+                    (row.kind === 'PAYMENT' ? 'payments' : 'deferred-charges') +
+                    '/' +
+                    row._id,
+                  { state: { financialList: { page, filters } } },
+                )
+            : undefined
+        }
         getRowId={(row) => row.kind + ':' + row._id}
         loading={loading}
         error={error}

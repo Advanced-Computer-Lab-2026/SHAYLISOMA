@@ -7,3 +7,9 @@ export async function mine(req, res) {
 export async function list(req, res) {
   res.json(await service.listFinancialRecords(req.user, req.valid.query));
 }
+
+// REQ-101
+export async function details(req, res) {
+  const { resource, id } = req.valid.params;
+  res.json({ data: await service.getFinancialRecord(req.user, resource, id) });
+}

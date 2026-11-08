@@ -22,6 +22,7 @@ import NotFoundPage from '../features/system/pages/NotFoundPage';
 import WalletPage from '../features/wallet/pages/WalletPage';
 import MyFinancialHistoryPage from '../features/financialRecords/pages/MyFinancialHistoryPage';
 import FinancialRecordsPage from '../features/financialRecords/pages/FinancialRecordsPage';
+import FinancialRecordDetailsPage from '../features/financialRecords/pages/FinancialRecordDetailsPage';
 import UsersPage from '../features/users/pages/UsersPage';
 import UserDetailsPage from '../features/users/pages/UserDetailsPage';
 import AdvisorsPage from '../features/advisors/pages/AdvisorsPage';
@@ -231,6 +232,11 @@ export default function AppRoutes() {
             <Route path="/students" element={<StudentsPage />} />
             {/* REQ-98 */}
             <Route path="/extra-hours-financial-records" element={<FinancialRecordsPage />} />
+            {/* REQ-101 */}
+            <Route
+              path="/extra-hours-financial-records/:resource/:id"
+              element={<FinancialRecordDetailsPage />}
+            />
             <Route path="/students/:id" element={<StudentDetailsPage />} />
             {/* REQ-123–126 */}
             <Route path="/schedule-history" element={<ScheduleHistoryPage />} />

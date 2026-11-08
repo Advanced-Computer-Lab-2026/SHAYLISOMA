@@ -3,6 +3,14 @@ import { staffFinancialParams } from './staffQuery';
 // REQ-97/98: read-only pagination. Owner identity never comes from query parameters.
 export const financialRecordsApi = {
   mine: (page) => http.get('/extra-hours-financial-records/mine', { params: { page, limit: 20 } }),
+  // REQ-101
+  details: (resource, id) =>
+    http.get(
+      '/extra-hours-financial-records/' +
+        encodeURIComponent(resource) +
+        '/' +
+        encodeURIComponent(id),
+    ),
   // REQ-99/100
   list: (page, filters) =>
     http.get('/extra-hours-financial-records', { params: staffFinancialParams(page, filters) }),

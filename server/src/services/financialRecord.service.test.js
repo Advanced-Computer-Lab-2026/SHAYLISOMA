@@ -9,7 +9,7 @@ const { Payment } = await import('../models/Payment.js');
 const { DeferredCharge } = await import('../models/DeferredCharge.js');
 const { User, StudentSchedule, WalletTransaction, UniversityInstallment } =
   await import('../models/index.js');
-const { listMyFinancialHistory, listFinancialRecords } =
+const { listMyFinancialHistory, listFinancialRecords, getFinancialRecord } =
   await import('./financialRecord.service.js');
 const { staffFinancialRecordsQuery } = await import('../validators/financialRecord.validators.js');
 const { FINANCIAL_RECORD_STATUSES, FINANCIAL_SETTLEMENT_OPTIONS } =
@@ -32,12 +32,16 @@ function assign(object, key, value) {
 }
 function expression(value, row, variables = {}) {
   if (typeof value === 'string') {
-    if (value.startsWith('$$')) return variables[value.slice(2)];
+    if (value.startsWith('$$')) return path(variables, value.slice(2));
     return value.startsWith('$') ? path(row, value.slice(1)) : value;
   }
   if (Array.isArray(value)) return value.map((item) => expression(item, row, variables));
   if (!value || typeof value !== 'object' || value instanceof Date) return value;
   if ('$literal' in value) return value.$literal;
+  if ('$map' in value)
+    return expression(value.$map.input, row, variables).map((item) =>
+      expression(value.$map.in, row, { ...variables, [value.$map.as]: item }),
+    );
   if ('$ifNull' in value)
     return (
       value.$ifNull
@@ -777,4 +781,113 @@ test('REQ-97/98 read-only combined financial history and role contracts', async 
     for (const settlementOption of FINANCIAL_SETTLEMENT_OPTIONS)
       assert.equal(staffFinancialRecordsQuery.safeParse({ settlementOption }).success, true);
   });
+
+  for (const actorName of ['coordinator', 'admin'])
+    await run(
+      'REQ-101 ' + actorName + ' opens each payment status and deferred records without writes',
+      async () => {
+        const actor = actorName === 'coordinator' ? coordinator() : admin();
+        const before = clone(state);
+        for (const row of state.payments) {
+          const response = await http('/payments/' + row._id, actor);
+          assert.equal(response.status, 200);
+          assert.match(response.headers.get('cache-control'), /no-store/);
+          const { data } = await response.json();
+          assert.equal(data._id, row._id);
+          assert.equal(data.status, row.status);
+          assert.equal(data.amount, row.amount);
+          assert.equal(data.request, row.request);
+          assert.deepEqual(
+            data.events.map((e) => e.type),
+            row.events.map((e) => e.type),
+          );
+          assert.equal(data.kind, 'PAYMENT');
+          for (const secret of [
+            'checkoutUrl',
+            'returnUrl',
+            'originalWorkflow',
+            'passwordHash',
+            'resetOtpHash',
+            'providerEventId',
+          ])
+            assert.ok(!JSON.stringify(data).includes(secret));
+        }
+        for (const row of state.charges) {
+          const { data } = await (await http('/deferred-charges/' + row._id, actor)).json();
+          assert.equal(data.kind, 'DEFERRED_CHARGE');
+          assert.equal(data.status, row.status);
+          assert.equal(data.installmentReference, row.installmentReference);
+          assert.equal(data.amount, row.amount);
+        }
+        assert.deepEqual(state, before);
+      },
+    );
+  await run(
+    'REQ-101 exact source disambiguates identical IDs and never falls back to the other collection',
+    async () => {
+      state.charges[0]._id = state.payments[0]._id;
+      assert.equal((await getFinancialRecord(admin(), 'payments', id(100))).kind, 'PAYMENT');
+      assert.equal(
+        (await getFinancialRecord(admin(), 'deferred-charges', id(100))).kind,
+        'DEFERRED_CHARGE',
+      );
+      assert.equal((await http('/payments/' + id(200), coordinator())).status, 404);
+      assert.equal((await http('/deferred-charges/' + id(105), coordinator())).status, 404);
+      assert.equal((await http('/payments/' + id(999), coordinator())).status, 404);
+    },
+  );
+  await run(
+    'REQ-101 authorization protects deep links regardless of record ownership',
+    async () => {
+      for (const actor of [owner(), state.users[4], state.users[5]]) {
+        for (const resource of ['payments', 'deferred-charges'])
+          assert.equal((await http('/' + resource + '/' + id(100), actor)).status, 403);
+        await assert.rejects(getFinancialRecord(actor, 'payments', id(100)), { status: 403 });
+      }
+      assert.equal((await http('/payments/' + id(100), null)).status, 401);
+      assert.equal((await http('/payments/' + id(100), state.users[6])).status, 401);
+    },
+  );
+  await run('REQ-101 strict parameter/query validation rejects forged values', async () => {
+    for (const suffix of [
+      '/payments/bad',
+      '/unknown/' + id(100),
+      '/payments/' + id(100) + '?amount=1',
+      '/payments/' + id(100) + '?student=' + id(2),
+      '/payments/' + id(100) + '?status=PAID',
+      '/payments/' + id(100) + '?search=x',
+    ])
+      assert.equal((await http(suffix, admin())).status, 400, suffix);
+    await assert.rejects(getFinancialRecord(null, 'payments', id(100)), { status: 401 });
+    await assert.rejects(getFinancialRecord(admin(), 'unknown', id(100)), { status: 400 });
+  });
+  await run(
+    'REQ-101 safe event projection strips provider internals and handles missing identity/events',
+    async () => {
+      state.payments[0].events[0].providerEventId = 'PRIVATE-PROVIDER';
+      state.users = state.users.filter((user) => user._id !== id(1));
+      const first = await getFinancialRecord(admin(), 'payments', id(100));
+      assert.equal(first.student.fullName, null);
+      assert.equal(first.student._id, id(1));
+      assert.deepEqual(Object.keys(first.events[0]).sort(), ['at', 'type']);
+      state.payments[0].events = null;
+      assert.deepEqual((await getFinancialRecord(admin(), 'payments', id(100))).events, []);
+    },
+  );
+  await run(
+    'REQ-101 details agree with filtered results without widening list projections',
+    async () => {
+      const list = await listFinancialRecords(coordinator(), {
+        search: 'PAY-TEST-4',
+        status: 'PAID',
+      });
+      const detail = await getFinancialRecord(coordinator(), 'payments', list.data[0]._id);
+      for (const [key, value] of Object.entries(list.data[0])) assert.deepEqual(detail[key], value);
+      assert.ok(!('events' in list.data[0]));
+      assert.ok(!('activatedHours' in list.data[0]));
+      const again = await getFinancialRecord(coordinator(), 'payments', detail._id);
+      assert.deepEqual(again, detail);
+      assert.equal((await listMyFinancialHistory(owner())).meta.total, 8);
+    },
+  );
 });

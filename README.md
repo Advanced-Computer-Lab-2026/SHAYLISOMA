@@ -701,3 +701,15 @@ provider calls, detail navigation, reversals or exports are added. No schema cha
 
 Later testing: [REQ-99](docs/testing/REQ-99.md), [REQ-100](docs/testing/REQ-100.md).
 Collections: docs/postman/REQ-99.postman_collection.json and REQ-100.postman_collection.json.
+
+### REQ-101: staff financial-record details
+
+Coordinator/Administrator can select a search/filter result to open a read-only details
+page and return to the saved list criteria/page. GET /api/extra-hours-financial-records/payments/:id
+and GET /api/extra-hours-financial-records/deferred-charges/:id return source-specific stored
+financial fields, safe type/date events and deferral installment snapshots. Server role checks
+protect deep links; student history/ownership and existing list responses remain unchanged.
+
+Testing: [REQ-101](docs/testing/REQ-101.md); collection docs/postman/REQ-101.postman_collection.json.
+REQ-102 is blocked pending cancellation eligibility, reversal-contract and unapplied-course
+rules: [dependency analysis](docs/testing/REQ-102.md). No refund/cancellation flow is implemented.
