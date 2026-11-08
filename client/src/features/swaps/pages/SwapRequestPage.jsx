@@ -54,13 +54,15 @@ function GroupSchedule({ title, group, selected, onToggle }) {
   );
 }
 
-// REQ-35, REQ-36, REQ-38, REQ-39
+// REQ-35, REQ-36, REQ-37, REQ-38, REQ-39
 export default function SwapRequestPage() {
   const toast = useToast();
   const [selectedIds, setSelectedIds] = useState([]);
   const [saving, setSaving] = useState(false);
   const [withdrawing, setWithdrawing] = useState(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [completing, setCompleting] = useState(null);
+  const [completionError, setCompletionError] = useState('');
   const {
     data: mine,
     loading: mineLoading,
@@ -112,6 +114,21 @@ export default function SwapRequestPage() {
       toast.error(error);
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function complete(requestId) {
+    setCompleting(requestId);
+    setCompletionError('');
+    try {
+      await swapApi.complete(requestId);
+      toast.success('Schedule swap completed');
+      refresh();
+    } catch (error) {
+      setCompletionError(error?.message ?? 'Unable to complete this schedule swap');
+      toast.error(error);
+    } finally {
+      setCompleting(null);
     }
   }
 
@@ -175,6 +192,24 @@ export default function SwapRequestPage() {
                           group={group}
                         />
                       ))}
+                      <Button
+                        variant="contained"
+                        disabled={Boolean(completing)}
+                        onClick={() => complete(request._id)}
+                        startIcon={
+                          completing === request._id ? (
+                            <CircularProgress size={16} color="inherit" />
+                          ) : null
+                        }
+                        sx={{ alignSelf: 'flex-start' }}
+                      >
+                        Complete swap
+                      </Button>
+                      {completionError && completing === null && (
+                        <Typography role="alert" variant="body2" sx={{ color: 'error.main' }}>
+                          {completionError}
+                        </Typography>
+                      )}
                     </Stack>
                   </AccordionDetails>
                 </Accordion>

@@ -1,12 +1,14 @@
 import { AcademicTerm } from '../models/AcademicTerm.js';
 import { StudentSchedule } from '../models/StudentSchedule.js';
 import { SwapRequest } from '../models/SwapRequest.js';
+import { Slot } from '../models/Slot.js';
 import { SWAP_STATUSES, ROLES, STUDENT_TYPES, SCHEDULE_SOURCES } from '../constants/enums.js';
 import { AppError } from '../utils/AppError.js';
 import { getEligibleSwapGroups, sameCourseCodeSet } from './eligibleSwapGroups.service.js';
 import { slotPopulation } from './scheduleTemplate.service.js';
 import { validateScheduleSlots } from './scheduleValidation.js';
 import { normalizeCourseCode } from '../models/Course.js';
+import { recomputeWorkflowStatus } from './workflow.service.js';
 
 function ensureNormalStudent(viewer) {
   if (
@@ -206,8 +208,31 @@ function isCompleteProcessedSchedule(schedule, termId) {
   }
 }
 
-async function populatedSchedule(studentId, termId) {
-  return StudentSchedule.findOne({ student: studentId, term: termId })
+// REQ-36: this same rule powers the list and the transaction's final eligibility check.
+export function isSwapRequestEligible(
+  viewerId,
+  viewerSchedule,
+  request,
+  requesterSchedule,
+  termId,
+) {
+  if (
+    !request ||
+    request.status !== SWAP_STATUSES.OPEN ||
+    String(request.requester) === String(viewerId) ||
+    String(request.term) !== String(termId) ||
+    !isCompleteProcessedSchedule(viewerSchedule, termId) ||
+    !isCompleteProcessedSchedule(requesterSchedule, termId) ||
+    !sameCourseCodeSet(scheduleCodes(viewerSchedule), scheduleCodes(requesterSchedule))
+  )
+    return false;
+
+  const viewerTemplateId = String(viewerSchedule.template._id ?? viewerSchedule.template);
+  return request.desiredGroups.some((group) => String(group.template) === viewerTemplateId);
+}
+
+function populatedSchedule(studentId, termId, session = null) {
+  const query = StudentSchedule.findOne({ student: studentId, term: termId })
     .populate('template', 'groupNumber major semester')
     .populate('items.course', 'code name')
     .populate({
@@ -215,6 +240,7 @@ async function populatedSchedule(studentId, termId) {
       options: { retainNullValues: true },
       populate: slotPopulation,
     });
+  return session ? query.session(session) : query;
 }
 
 // REQ-36: eligibility is derived from live processed schedules and the authenticated viewer.
@@ -253,10 +279,7 @@ export async function listEligibleSwapRequests(viewer) {
   const eligible = [];
   for (const request of requests) {
     const schedule = byStudent.get(String(request.requester));
-    if (!isCompleteProcessedSchedule(schedule, term._id)) continue;
-    if (!sameCourseCodeSet(scheduleCodes(viewerSchedule), scheduleCodes(schedule))) continue;
-    const viewerGroupId = String(viewerSchedule.template._id ?? viewerSchedule.template);
-    if (!request.desiredGroups.some((group) => String(group.template) === viewerGroupId)) continue;
+    if (!isSwapRequestEligible(viewer._id, viewerSchedule, request, schedule, term._id)) continue;
 
     eligible.push({
       _id: String(request._id),
@@ -285,6 +308,173 @@ export async function listEligibleSwapRequests(viewer) {
   }
 
   return { term: { season: term.season, academicYear: term.academicYear }, requests: eligible };
+}
+
+function scheduleSlotIds(schedule) {
+  return new Set(schedule.items.flatMap((item) => item.slots.map((slot) => String(slot._id))));
+}
+
+function scheduleItemsForWrite(schedule) {
+  return schedule.items.map((item) => ({
+    course: item.course._id ?? item.course,
+    slots: item.slots.map((slot) => slot._id ?? slot),
+  }));
+}
+
+function isTransientTransactionError(error) {
+  return (
+    error?.hasErrorLabel?.('TransientTransactionError') ||
+    error?.hasErrorLabel?.('UnknownTransactionCommitResult') ||
+    error?.code === 112 ||
+    error?.codeName === 'WriteConflict'
+  );
+}
+
+function hasUnknownCommitResult(error) {
+  return error?.hasErrorLabel?.('UnknownTransactionCommitResult');
+}
+
+function assertProcessedSchedule(schedule, studentId, termId) {
+  if (!isCompleteProcessedSchedule(schedule, termId)) {
+    throw new AppError(409, `Student ${studentId} needs a complete processed schedule to swap`);
+  }
+}
+
+// REQ-37: all revalidation, the winner CAS, schedule/seat writes and workflow recomputes commit
+// together. MongoDB's transaction helper retries transient conflicts; a remaining conflict is
+// returned as a refreshable 409 instead of leaking a driver error.
+export async function completeSwapRequest(viewer, requestId, now = null) {
+  ensureNormalStudent(viewer);
+  try {
+    return await StudentSchedule.db.transaction(async (session) => {
+      const term = await AcademicTerm.findOne({ isCurrent: true }).session(session);
+      ensureBeforeSwapDeadline(term, now ?? new Date());
+
+      const request = await SwapRequest.findById(requestId).session(session);
+      if (!request) throw new AppError(404, 'Swap request not found');
+      if (request.status !== SWAP_STATUSES.OPEN)
+        throw new AppError(409, 'This swap request is no longer open');
+      if (String(request.term) !== String(term._id))
+        throw new AppError(409, 'Only current-term swap requests can be completed');
+      if (String(request.requester) === String(viewer._id))
+        throw new AppError(409, 'You cannot complete your own swap request');
+
+      const viewerSchedule = await populatedSchedule(viewer._id, term._id, session);
+      const requesterSchedule = await populatedSchedule(request.requester, term._id, session);
+      assertProcessedSchedule(viewerSchedule, viewer._id, term._id);
+      assertProcessedSchedule(requesterSchedule, request.requester, term._id);
+      if (
+        !isSwapRequestEligible(viewer._id, viewerSchedule, request, requesterSchedule, term._id)
+      ) {
+        throw new AppError(409, 'This swap is no longer eligible. Refresh the request list');
+      }
+
+      ensureBeforeSwapDeadline(term, now ?? new Date());
+      const claimed = await SwapRequest.updateOne(
+        { _id: request._id, status: SWAP_STATUSES.OPEN },
+        { $set: { status: SWAP_STATUSES.COMPLETED } },
+        { session },
+      );
+      if (claimed.matchedCount !== 1)
+        throw new AppError(409, 'This swap request was already completed or closed');
+
+      const viewerSlots = scheduleSlotIds(viewerSchedule);
+      const requesterSlots = scheduleSlotIds(requesterSchedule);
+      const allSlotIds = [...new Set([...viewerSlots, ...requesterSlots])];
+      const slots = await Slot.find({ _id: { $in: allSlotIds } }).session(session);
+      const slotById = new Map(slots.map((slot) => [String(slot._id), slot]));
+      for (const slotId of allSlotIds) {
+        const slot = slotById.get(slotId);
+        if (!slot)
+          throw new AppError(409, 'A schedule slot no longer exists. Contact your Coordinator');
+
+        const wasAssignedCount = Number(slot.assignedCount ?? 0);
+        const capacity = Number(slot.capacity);
+        // The two schedules exchange occupants, so each slot's net assigned count is preserved.
+        const delta = 0;
+        const nextCount = wasAssignedCount + delta;
+        if (
+          !Number.isInteger(wasAssignedCount) ||
+          !Number.isInteger(capacity) ||
+          nextCount < 0 ||
+          nextCount > capacity
+        ) {
+          throw new AppError(409, 'A destination slot cannot accept this schedule swap');
+        }
+
+        // A zero net delta is still written for changed memberships, serializing swaps with
+        // Req 30 assignment and slot edits without rejecting a full group that has a leaver.
+        if (viewerSlots.has(slotId) !== requesterSlots.has(slotId)) {
+          const moved = await Slot.updateOne(
+            {
+              _id: slot._id,
+              assignedCount: wasAssignedCount,
+              __v: slot.__v,
+              $expr: {
+                $and: [
+                  { $gte: [{ $add: ['$assignedCount', delta] }, 0] },
+                  { $lte: [{ $add: ['$assignedCount', delta] }, '$capacity'] },
+                ],
+              },
+            },
+            { $inc: { assignedCount: delta, __v: 1 } },
+            { session },
+          );
+          if (moved.matchedCount !== 1)
+            throw new AppError(409, 'Slot capacity changed during the swap. Refresh and try again');
+        }
+      }
+
+      const scheduleUpdates = [
+        {
+          schedule: viewerSchedule,
+          template: requesterSchedule.template._id ?? requesterSchedule.template,
+          items: scheduleItemsForWrite(requesterSchedule),
+        },
+        {
+          schedule: requesterSchedule,
+          template: viewerSchedule.template._id ?? viewerSchedule.template,
+          items: scheduleItemsForWrite(viewerSchedule),
+        },
+      ];
+      for (const { schedule, template, items } of scheduleUpdates) {
+        const updated = await StudentSchedule.updateOne(
+          {
+            _id: schedule._id,
+            version: schedule.version,
+            template: schedule.template._id ?? schedule.template,
+          },
+          {
+            $set: {
+              template,
+              items,
+            },
+            $inc: { version: 1 },
+          },
+          { session, runValidators: true },
+        );
+        if (updated.matchedCount !== 1)
+          throw new AppError(
+            409,
+            'A student schedule changed during the swap. Refresh and try again',
+          );
+      }
+
+      await recomputeWorkflowStatus(viewer._id, session);
+      await recomputeWorkflowStatus(request.requester, session);
+      return { _id: request._id, status: SWAP_STATUSES.COMPLETED };
+    });
+  } catch (error) {
+    if (error instanceof AppError) throw error;
+    if (hasUnknownCommitResult(error))
+      throw new AppError(
+        409,
+        'The swap result could not be confirmed. Refresh your schedule before trying again',
+      );
+    if (isTransientTransactionError(error))
+      throw new AppError(409, 'Schedules changed during the swap. Refresh and try again');
+    throw error;
+  }
 }
 
 async function liveScheduleForRead(viewer) {
