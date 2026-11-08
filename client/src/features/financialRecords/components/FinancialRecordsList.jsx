@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link as RouterLink, useLocation, useNavigate } from 'react-router-dom';
 import Button from '@mui/material/Button';
 import Stack from '@mui/material/Stack';
@@ -8,6 +8,12 @@ import DataTable from '../../../components/common/DataTable';
 import StatusChip from '../../../components/common/StatusChip';
 import { labelFor } from '../../../constants/labels';
 import { useFetch } from '../../../hooks/useFetch';
+import { useToast } from '../../../hooks/useToast';
+import {
+  collectFinancialRecords,
+  financialRecordsCsv,
+  downloadFinancialRecords,
+} from '../exportFinancialRecords';
 import { formatDateTime, formatMoney } from '../../../utils/format';
 import { financialRecordsApi } from '../api';
 import FinancialRecordFilters from './FinancialRecordFilters';
@@ -105,6 +111,9 @@ const columns = [
 
 // REQ-97, REQ-98, REQ-99, REQ-100: each stored attempt is one row; no detail navigation or settlement actions.
 export default function FinancialRecordsList({ staff = false }) {
+  const toast = useToast();
+  const exportLock = useRef(false);
+  const [isExporting, setIsExporting] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
   const saved = staff ? location.state?.financialList : null;
@@ -122,6 +131,26 @@ export default function FinancialRecordsList({ staff = false }) {
     () => (staff ? financialRecordsApi.list(page, filters) : financialRecordsApi.mine(page)),
     [staff, page, filters],
   );
+  // REQ-127: staff API checks roles on every page; a synchronous lock prevents repeated clicks.
+  async function exportRecords() {
+    if (!staff || exportLock.current) return;
+    exportLock.current = true;
+    setIsExporting(true);
+    try {
+      const records = await collectFinancialRecords(filters, financialRecordsApi.list);
+      if (!records.length) {
+        toast.info('No financial records match the selected criteria.');
+        return;
+      }
+      downloadFinancialRecords(financialRecordsCsv(records, { labelFor, formatDateTime }));
+      toast.success('Exported ' + records.length + ' financial records');
+    } catch (exportError) {
+      toast.error(exportError);
+    } finally {
+      exportLock.current = false;
+      setIsExporting(false);
+    }
+  }
   function updateFilters(next) {
     setFilters(next);
     setPage(1);
@@ -132,7 +161,17 @@ export default function FinancialRecordsList({ staff = false }) {
       title={title}
       breadcrumbs={[{ label: 'Home', to: '/' }, { label: title }]}
       actions={
-        <Stack direction="row" spacing={1}>
+        <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', gap: 1 }}>
+          {staff && (
+            <Button
+              variant="contained"
+              onClick={exportRecords}
+              loading={isExporting}
+              disabled={loading || Boolean(error) || isExporting || !meta?.total}
+            >
+              Export CSV
+            </Button>
+          )}
           <Button variant="outlined" onClick={reload} disabled={loading}>
             Refresh
           </Button>

@@ -713,3 +713,16 @@ protect deep links; student history/ownership and existing list responses remain
 Testing: [REQ-101](docs/testing/REQ-101.md); collection docs/postman/REQ-101.postman_collection.json.
 REQ-102 is blocked pending cancellation eligibility, reversal-contract and unapplied-course
 rules: [dependency analysis](docs/testing/REQ-102.md). No refund/cancellation flow is implemented.
+
+### REQ-127: export filtered financial records
+
+Coordinator/Administrator can use Export CSV on Financial records to download all matches
+across pages using the selected identifier search and date/option/status filters. The existing
+server-authorized staff list supplies the original financial values; CSV includes the displayed
+columns, Cairo dates, prior attempts and distinct payment/deferred statuses. A later-page error
+or detected result change aborts the download. No new endpoint, schema or financial writes.
+
+Follows the existing schedule-history client CSV pattern, with quoting, UTF-8 BOM and formula
+protection. Student history has no export action. REQ-102 remains postponed and unchanged.
+Testing: [REQ-127](docs/testing/REQ-127.md); collection docs/postman/REQ-127.postman_collection.json
+tests the existing JSON source API; actual CSV download is verified through the UI later.
