@@ -40,6 +40,7 @@ export const NAVIGATION = {
     { label: 'Schedule history', path: '/schedule-history', icon: HistoryEduRounded }, // REQ-123–126
   ],
   [ROLES.COORDINATOR]: [
+    { label: 'Extra-hours history', path: '/extra-hours-history', icon: HistoryEduRounded }, // REQ-95
     { label: 'Exit-exam decisions', path: '/exit-exams', icon: SchoolRounded }, // REQ-109
     { label: 'Graduation plans', path: '/graduation-plans', icon: SchoolRounded }, // REQ-110–113
     { label: 'Home', path: '/', icon: HomeRounded },
@@ -57,6 +58,7 @@ export const NAVIGATION = {
     }, // P3 — REQ-43
   ],
   [ROLES.ADVISOR]: [
+    { label: 'Extra-hours history', path: '/extra-hours-history', icon: HistoryEduRounded }, // REQ-95/96
     { label: 'Graduation plans', path: '/graduation-plans', icon: SchoolRounded, advisingMember: true }, // REQ-103–108
     { label: 'Home', path: '/', icon: HomeRounded },
     { label: 'Request extra hours', path: '/extra-hours-requests/new', icon: PendingActionsRounded, advisingMember: true }, // P6 — REQ-83
@@ -81,6 +83,7 @@ export const NAVIGATION = {
     }, // P3 — REQ-43
   ],
   [ROLES.STUDENT]: [
+    { label: 'Extra-hours history', path: '/extra-hours-history', icon: HistoryEduRounded, studentTypes: [STUDENT_TYPES.ADVISING] }, // REQ-95
     { label: 'My graduation plans', path: '/my-graduation-plans', icon: SchoolRounded, studentTypes: [STUDENT_TYPES.ADVISING] }, // REQ-114
     { label: 'My exit-exam requests', path: '/my-exit-exams', icon: SchoolRounded, studentTypes: [STUDENT_TYPES.ADVISING] }, // REQ-115
     { label: 'Home', path: '/', icon: HomeRounded },

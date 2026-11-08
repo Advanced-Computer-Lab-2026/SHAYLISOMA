@@ -50,6 +50,23 @@ const schema = new Schema(
     responseNote: { type: String, trim: true, default: '' },
     coordinator: { type: Schema.Types.ObjectId, ref: 'User', default: null },
     decidedAt: { type: Date, default: null },
+    // REQ-95/96: append only real future decisions and withdrawals; no legacy backfill.
+    history: {
+      type: [
+        new Schema(
+          {
+            action: { type: String, enum: ['COORDINATOR_DECISION', 'WITHDRAWN'], required: true },
+            actor: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+            occurredAt: { type: Date, required: true },
+            decision: { type: String, enum: values(REQUEST_STATUSES), required: true },
+            settlementStatus: { type: String, required: true },
+            responseNote: { type: String, default: '' },
+          },
+          noId,
+        ),
+      ],
+      default: [],
+    },
   },
   schemaOptions(),
 );

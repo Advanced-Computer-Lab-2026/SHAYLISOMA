@@ -151,6 +151,8 @@ export async function decideExtraHoursRequest(viewer, id, input) {
   )
     throw new AppError(409, 'Only pending, unsettled requests can be decided. Reload the request');
   if (input.decision === 'APPROVED') await confirmEligibilityAndCost(request, viewer);
+  // REQ-95: history and decision share one atomic write and one timestamp.
+  const decidedAt = new Date();
   const updated = await ExtraHoursRequest.findOneAndUpdate(
     {
       _id: id,
@@ -165,10 +167,21 @@ export async function decideExtraHoursRequest(viewer, id, input) {
         decision: input.decision,
         responseNote: input.responseNote,
         coordinator: viewer._id,
-        decidedAt: new Date(),
+        decidedAt,
         ...(input.decision === 'APPROVED' && { settlementStatus: 'AWAITING_PAYMENT_CHOICE' }),
       },
       $inc: { __v: 1 },
+      $push: {
+        history: {
+          action: 'COORDINATOR_DECISION',
+          actor: viewer._id,
+          occurredAt: decidedAt,
+          decision: input.decision,
+          settlementStatus:
+            input.decision === 'APPROVED' ? 'AWAITING_PAYMENT_CHOICE' : request.settlementStatus,
+          responseNote: input.responseNote,
+        },
+      },
     },
     { returnDocument: 'after', runValidators: true },
   );
