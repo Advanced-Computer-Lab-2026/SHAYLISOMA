@@ -1,0 +1,649 @@
+{
+  "info": {
+    "name": "REQ-100 Staff financial records",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Read-only individual scenarios. Follow docs/testing/REQ-100.md. Switch actor before denial tests; do not run blindly. No seeds, payment writes or Stripe calls. Fixture variables must be filled from authorized data; dates are Cairo YYYY-MM-DD. Blank expectedTotal disables optional count assertion. Positive requests with placeholder identifiers require nonblank matching fixture values. Repeat positives as Coordinator and Administrator. No Auth also requires disabling session cookies."
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5000/api"
+    },
+    {
+      "key": "actorEmail",
+      "value": ""
+    },
+    {
+      "key": "actorPassword",
+      "value": ""
+    },
+    {
+      "key": "token",
+      "value": ""
+    },
+    {
+      "key": "studentId",
+      "value": ""
+    },
+    {
+      "key": "studentMongoId",
+      "value": ""
+    },
+    {
+      "key": "requestId",
+      "value": ""
+    },
+    {
+      "key": "transactionReference",
+      "value": ""
+    },
+    {
+      "key": "deferredChargeReference",
+      "value": ""
+    },
+    {
+      "key": "partialSearch",
+      "value": ""
+    },
+    {
+      "key": "absentSearch",
+      "value": "NO_MATCH_REQ99_PREPARED"
+    },
+    {
+      "key": "expectedTotal",
+      "value": ""
+    },
+    {
+      "key": "search",
+      "value": ""
+    },
+    {
+      "key": "status",
+      "value": "PAID"
+    },
+    {
+      "key": "settlementOption",
+      "value": "PAY_NOW"
+    },
+    {
+      "key": "fromDate",
+      "value": ""
+    },
+    {
+      "key": "toDate",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Setup: login as scenario actor (staff for positive cases)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/login",
+        "auth": {
+          "type": "noauth"
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{actorEmail}}\",\n  \"password\": \"{{actorPassword}}\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.response.to.have.status(200);",
+              "if (pm.response.code === 200) pm.collectionVariables.set('token', pm.response.json().data.tabToken);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "100-API-01 Settlement option (repeat both)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/extra-hours-financial-records?settlementOption={{settlementOption}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.response.to.have.status(200);",
+              "const b = pm.response.json();",
+              "pm.expect(b.data).to.be.an('array');",
+              "pm.expect(b.meta.total).to.be.a('number');",
+              "pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store');",
+              "pm.test('Stored settlementOption', () => b.data.forEach(r => pm.expect(r.settlementOption).to.eql(pm.collectionVariables.get('settlementOption').trim())));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "100-API-02 Status (repeat all six)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/extra-hours-financial-records?status={{status}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.response.to.have.status(200);",
+              "const b = pm.response.json();",
+              "pm.expect(b.data).to.be.an('array');",
+              "pm.expect(b.meta.total).to.be.a('number');",
+              "pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store');",
+              "pm.test('Stored status', () => b.data.forEach(r => pm.expect(r.status).to.eql(pm.collectionVariables.get('status').trim())));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "100-API-03 Inclusive Cairo date range / same day",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/extra-hours-financial-records?fromDate={{fromDate}}&toDate={{toDate}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.response.to.have.status(200);",
+              "const b = pm.response.json();",
+              "pm.expect(b.data).to.be.an('array');",
+              "pm.expect(b.meta.total).to.be.a('number');",
+              "pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store');",
+              "if (pm.collectionVariables.get('expectedTotal') !== '') pm.test('Prepared match count', () => pm.expect(b.meta.total).to.eql(Number(pm.collectionVariables.get('expectedTotal'))));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "100-API-03 From only",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/extra-hours-financial-records?fromDate={{fromDate}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.response.to.have.status(200);",
+              "const b = pm.response.json();",
+              "pm.expect(b.data).to.be.an('array');",
+              "pm.expect(b.meta.total).to.be.a('number');",
+              "pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store');"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "100-API-03 To only",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/extra-hours-financial-records?toDate={{toDate}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.response.to.have.status(200);",
+              "const b = pm.response.json();",
+              "pm.expect(b.data).to.be.an('array');",
+              "pm.expect(b.meta.total).to.be.a('number');",
+              "pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store');"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "100-API-04 All criteria page 1",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/extra-hours-financial-records?search={{search}}&status={{status}}&settlementOption={{settlementOption}}&fromDate={{fromDate}}&toDate={{toDate}}&page=1&limit=2"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.response.to.have.status(200);",
+              "const b = pm.response.json();",
+              "pm.expect(b.data).to.be.an('array');",
+              "pm.expect(b.meta.total).to.be.a('number');",
+              "pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store');",
+              "if (pm.collectionVariables.get('expectedTotal') !== '') pm.test('Prepared match count', () => pm.expect(b.meta.total).to.eql(Number(pm.collectionVariables.get('expectedTotal'))));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "100-API-04 All criteria page 2",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/extra-hours-financial-records?search={{search}}&status={{status}}&settlementOption={{settlementOption}}&fromDate={{fromDate}}&toDate={{toDate}}&page=2&limit=2"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.response.to.have.status(200);",
+              "const b = pm.response.json();",
+              "pm.expect(b.data).to.be.an('array');",
+              "pm.expect(b.meta.total).to.be.a('number');",
+              "pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store');",
+              "if (pm.collectionVariables.get('expectedTotal') !== '') pm.test('Prepared match count', () => pm.expect(b.meta.total).to.eql(Number(pm.collectionVariables.get('expectedTotal'))));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "100-API-05 Contradictory valid option and status",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/extra-hours-financial-records?settlementOption=PAY_NOW&status=OUTSTANDING"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.response.to.have.status(200);",
+              "const b = pm.response.json();",
+              "pm.expect(b.data).to.be.an('array');",
+              "pm.expect(b.meta.total).to.be.a('number');",
+              "pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store');",
+              "pm.expect(b.data).to.have.length(0); pm.expect(b.meta.total).to.eql(0);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "100-API-06 Blank criteria restore baseline",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/extra-hours-financial-records?search=&status=&settlementOption=&fromDate=&toDate="
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.response.to.have.status(200);",
+              "const b = pm.response.json();",
+              "pm.expect(b.data).to.be.an('array');",
+              "pm.expect(b.meta.total).to.be.a('number');",
+              "pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store');"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "100-API-07 Impossible date",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/extra-hours-financial-records?fromDate=2026-02-30"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.response.to.have.status(400);"]
+          }
+        }
+      ]
+    },
+    {
+      "name": "100-API-07 Wrong date format",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/extra-hours-financial-records?toDate=08-11-2026"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.response.to.have.status(400);"]
+          }
+        }
+      ]
+    },
+    {
+      "name": "100-API-07 Inverted range",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/extra-hours-financial-records?fromDate=2026-11-09&toDate=2026-11-08"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.response.to.have.status(400);"]
+          }
+        }
+      ]
+    },
+    {
+      "name": "100-API-07 Unknown status",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/extra-hours-financial-records?status=NOT_A_STATUS"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.response.to.have.status(400);"]
+          }
+        }
+      ]
+    },
+    {
+      "name": "100-API-07 Request status is not a financial status",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/extra-hours-financial-records?status=DEFERRED_TO_NEXT_INSTALLMENT"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.response.to.have.status(400);"]
+          }
+        }
+      ]
+    },
+    {
+      "name": "100-API-07 Unknown option",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/extra-hours-financial-records?settlementOption=WALLET"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.response.to.have.status(400);"]
+          }
+        }
+      ]
+    },
+    {
+      "name": "100-API-07 Typed status injection",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/extra-hours-financial-records?status%5B%24ne%5D=PAID"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.response.to.have.status(400);"]
+          }
+        }
+      ]
+    },
+    {
+      "name": "100-API-07 Unsupported sort",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/extra-hours-financial-records?sort=-amount"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.response.to.have.status(400);"]
+          }
+        }
+      ]
+    },
+    {
+      "name": "100-API-07 Unsupported method",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/extra-hours-financial-records?method=WALLET"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.response.to.have.status(400);"]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Authorization: wrong role (log in as Advisor/Student/Normal first)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/extra-hours-financial-records?status=PAID&search={{studentId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.response.to.have.status(403);"]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Authorization: inactive/expired session (switch actor/token)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/extra-hours-financial-records"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.response.to.have.status(401);"]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Authorization: No Auth (disable/clear cookies too)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/extra-hours-financial-records?search={{studentId}}",
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.response.to.have.status(401);"]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Student baseline: log in as Advising Student A; only own rows",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/extra-hours-financial-records/mine"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.response.to.have.status(200);",
+              "const b = pm.response.json();",
+              "pm.expect(b.data).to.be.an('array');",
+              "pm.expect(b.meta.total).to.be.a('number');",
+              "pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store');"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Student injection: Student A cannot use staff criteria on mine",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/extra-hours-financial-records/mine?search={{studentId}}&status=PAID"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.response.to.have.status(400);"]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Staff cannot impersonate student mine (log in as staff first)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/extra-hours-financial-records/mine"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.response.to.have.status(403);"]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Invalid page",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/extra-hours-financial-records?page=0"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.response.to.have.status(400);"]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Invalid limit",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/extra-hours-financial-records?limit=101"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.response.to.have.status(400);"]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Unknown owner parameter",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/extra-hours-financial-records?student={{studentMongoId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.response.to.have.status(400);"]
+          }
+        }
+      ]
+    }
+  ]
+}

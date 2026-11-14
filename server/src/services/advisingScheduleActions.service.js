@@ -439,7 +439,7 @@ const issue = (code, message, course = null) => ({
  * REQ-79: every problem in the draft at once (not just the first), so the advisor can fix them in
  * one pass. Any issue blocks Ready for Student Review (REQ-80) and processing (REQ-81).
  */
-export async function collectIssues(student, term, schedule) {
+export async function collectIssues(student, term, schedule, { extraHours } = {}) {
   const issues = [];
   const items = schedule.items.filter((item) => item.course);
   if (!items.length) issues.push(issue(ISSUE_CODES.EMPTY, 'The draft has no courses yet'));
@@ -530,7 +530,11 @@ export async function collectIssues(student, term, schedule) {
 
   // Allowed or approved credit hours (REQ-59/73)
   const courses = items.map((item) => item.course);
-  const hours = creditHourSummary(student, courses, await activeExtraHours(student._id, term._id));
+  const hours = creditHourSummary(
+    student,
+    courses,
+    extraHours ?? (await activeExtraHours(student._id, term._id)),
+  );
   if (hours.allowed === null) {
     issues.push(
       issue(

@@ -10,7 +10,7 @@ const { createApp } = await import('../app.js');
 const { User } = await import('../models/User.js');
 const { signToken } = await import('../utils/token.js');
 
-test('REQ-35 and REQ-39 endpoints enforce normal-student auth and strict input', async (t) => {
+test('REQ-35, REQ-37 and REQ-39 endpoints enforce Normal Student auth and strict input', async (t) => {
   const normal = {
     _id: '000000000000000000000001',
     role: 'STUDENT',
@@ -72,4 +72,10 @@ test('REQ-35 and REQ-39 endpoints enforce normal-student auth and strict input',
   );
   assert.equal((await request('/not-an-id/withdraw', { actor: normal })).status, 400);
   assert.equal((await request('/not-an-id/withdraw', { actor: admin })).status, 403);
+  assert.equal((await request('/eligible', { method: 'GET' })).status, 401);
+  assert.equal((await request('/eligible', { actor: advising, method: 'GET' })).status, 403);
+  assert.equal((await request('/eligible', { actor: admin, method: 'GET' })).status, 403);
+  assert.equal((await request('/not-an-id/complete', { actor: normal })).status, 400);
+  assert.equal((await request('/not-an-id/complete', { actor: admin })).status, 403);
+  assert.equal((await request('/not-an-id/complete')).status, 401);
 });

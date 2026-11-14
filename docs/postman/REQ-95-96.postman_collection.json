@@ -1,0 +1,115 @@
+{
+  "info": {
+    "name": "REQ-95-96 Extra-hours history and withdrawal",
+    "description": "Manual review only. Use a disposable test database: withdrawal changes the selected request. Set token from the existing login response, requestId to an owned pending request, otherRequestId to another user's request, and decidedRequestId to a decided request. No seeding or database reset is included.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5000/api" },
+    { "key": "token", "value": "" },
+    { "key": "requestId", "value": "" },
+    { "key": "otherRequestId", "value": "" },
+    { "key": "decidedRequestId", "value": "" }
+  ],
+  "auth": {
+    "type": "bearer",
+    "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }]
+  },
+  "item": [
+    {
+      "name": "REQ-95 List authorized requests",
+      "request": { "method": "GET", "url": "{{baseUrl}}/extra-hours-history?page=1&limit=20" },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('200 and paginated data', () => { pm.response.to.have.status(200); const body = pm.response.json(); pm.expect(body.data).to.be.an('array'); pm.expect(body.meta.total).to.be.a('number'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "REQ-95 Read own history",
+      "request": { "method": "GET", "url": "{{baseUrl}}/extra-hours-history/{{requestId}}" },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('200 current decision and settlement', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().data).to.include.all.keys('decision', 'settlementStatus'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "REQ-95 Other owner denied (Advisor or Student token)",
+      "request": { "method": "GET", "url": "{{baseUrl}}/extra-hours-history/{{otherRequestId}}" },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('404 hides inaccessible request', () => pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "REQ-96 Withdraw pending own request (Advisor token)",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/extra-hours-history/{{requestId}}/withdraw",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{}" }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('200 durable withdrawal event', () => { pm.response.to.have.status(200); const data = pm.response.json().data; pm.expect(data.decision).to.eql('WITHDRAWN'); pm.expect(data.history.at(-1).action).to.eql('WITHDRAWN'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "REQ-96 Repeat withdrawal denied",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/extra-hours-history/{{requestId}}/withdraw",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{}" }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": ["pm.test('409 repeated withdrawal', () => pm.response.to.have.status(409));"]
+          }
+        }
+      ]
+    },
+    {
+      "name": "REQ-96 Decided request denied (original Advisor token)",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/extra-hours-history/{{decidedRequestId}}/withdraw",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{}" }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": ["pm.test('409 decided request', () => pm.response.to.have.status(409));"]
+          }
+        }
+      ]
+    }
+  ]
+}

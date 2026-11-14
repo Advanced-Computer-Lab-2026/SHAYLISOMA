@@ -1,6 +1,17 @@
 // REQ-61 retakes in advising drafts (Lena's cases from main, run against the current service).
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { Payment } from '../models/Payment.js';
+import { DeferredCharge } from '../models/DeferredCharge.js';
+
+// REQ-91: these pre-payment fixtures have no activated payments; never query MongoDB.
+test.beforeEach((t) => {
+  for (const Model of [Payment, DeferredCharge])
+    t.mock.method(Model, 'find', () => {
+      const query = { select: () => query, session: () => query, lean: async () => [] };
+      return query;
+    });
+});
 import { User } from '../models/User.js';
 import { AcademicTerm } from '../models/AcademicTerm.js';
 import { CourseResult } from '../models/CourseResult.js';

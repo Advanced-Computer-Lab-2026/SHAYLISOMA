@@ -25,6 +25,16 @@ import workflowDashboardRoutes from './workflowDashboard.routes.js';
 import scheduleActivityRoutes from './scheduleActivity.routes.js';
 import swapRoutes from './swap.routes.js';
 import calendarConnectionRoutes from './calendarConnection.routes.js';
+import extraHoursRoutes from './extraHours.routes.js';
+import extraHoursReviewRoutes from './extraHoursReview.routes.js';
+import graduationPlanRoutes from './graduationPlan.routes.js';
+import slotChangeRequestRoutes from './slotChangeRequest.routes.js';
+import extraHoursHistoryRoutes from './extraHoursHistory.routes.js';
+
+import paymentRoutes from './payment.routes.js';
+import deferredChargeRoutes from './deferredCharge.routes.js';
+import settlementDocumentRoutes from './settlementDocument.routes.js';
+import financialRecordRoutes from './financialRecord.routes.js';
 
 const router = Router();
 
@@ -57,5 +67,18 @@ router.use('/advisor/students', advisorStudentsRoutes); // Person 9 — REQ-50�
 router.use('/transcripts', transcriptRoutes);
 router.use('/advising-schedules', advisingScheduleRoutes);
 router.use('/calendar-connections', calendarConnectionRoutes); // REQ-116
+router.use('/extra-hours-requests', extraHoursRoutes); // P6 — REQ-83–85
+router.use('/extra-hours-review', extraHoursReviewRoutes); // P6 — REQ-86–88
+router.use('/graduation-plans', graduationPlanRoutes); // REQ-103–109
+router.use('/slot-change-requests', slotChangeRequestRoutes); // P3 — REQ-40, REQ-41
+router.use('/extra-hours-history', extraHoursHistoryRoutes); // REQ-95/96
+
+router.use('/extra-hours-payments', paymentRoutes); // REQ-91
+
+router.use('/deferred-charges', deferredChargeRoutes); // REQ-92
+
+router.use('/settlement-documents', settlementDocumentRoutes); // REQ-94
+
+router.use('/extra-hours-financial-records', financialRecordRoutes); // REQ-97, REQ-98
 
 export default router;

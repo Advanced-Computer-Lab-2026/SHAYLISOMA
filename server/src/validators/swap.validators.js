@@ -14,3 +14,6 @@ export const createSwapRequestSchema = z.object({ desiredGroupIds }).strict();
 
 // REQ-39
 export const withdrawSwapParamsSchema = z.object({ id: objectId }).strict();
+
+// REQ-37
+export const completeSwapParamsSchema = z.object({ id: objectId }).strict();
