@@ -77,10 +77,13 @@ export default function AdvisingSchedulePage() {
   // Each load gets a ticket; answers for an older load (another student, or a reload that was
   // overtaken) are ignored so one student's data can never show on another's page
   const latestLoad = useRef(0);
+  const loadedFor = useRef(null); // the student whose data is on screen
 
   const loadPage = useCallback(async () => {
     const ticket = ++latestLoad.current;
-    setLoading(true);
+    // Only the first load of a student shows the skeleton. A refresh after a change keeps the
+    // builder on screen and swaps the new data in, so each step feels instant
+    if (loadedFor.current !== id) setLoading(true);
     setError(null);
     try {
       const [scheduleResponse, optionsResponse, summaryResponse] = await Promise.all([
@@ -94,6 +97,7 @@ export default function AdvisingSchedulePage() {
         : null;
       if (ticket !== latestLoad.current) return;
 
+      loadedFor.current = id;
       setValidation(validationResponse?.data ?? null);
       setData(scheduleResponse.data);
       setOptions(optionsResponse.data?.slots ?? []);

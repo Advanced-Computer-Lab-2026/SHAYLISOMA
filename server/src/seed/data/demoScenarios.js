@@ -26,7 +26,11 @@ import {
   getSubmissionOptions,
   withdrawSlotChangeRequest,
 } from '../../services/slotChangeRequest.service.js';
-import { submitSwapRequest } from '../../services/swap.service.js';
+import {
+  acceptSwapRequest,
+  confirmSwapRequest,
+  submitSwapRequest,
+} from '../../services/swap.service.js';
 
 const fresh = (id) => User.findById(id);
 const scheduleOf = (studentId, termId) =>
@@ -199,6 +203,38 @@ export const demoScenariosSeeder = {
       if (posted) done.push(`${posted} swap request(s) for Ali's tutorial`);
       else skipped.push("swap requests for Ali's tutorial (no eligible classmate)");
     }
+
+    // 6. Two-step swaps between the two CS semester-5 tutorials, one demo login per state.
+    //    A swap needs both students: one posts, a classmate asks to take it, the first confirms.
+    const byEmail = (name) =>
+      User.findOne({ email: `schedule.${name}.demo@student.guc.edu.eg`, isActive: true });
+    const templateOf = async (student) =>
+      String((await scheduleOf(student._id, term._id)).template);
+    const postAndAccept = async (poster, taker) => {
+      const request = await submitSwapRequest(await fresh(poster._id), {
+        desiredGroupIds: [await templateOf(taker)],
+      });
+      await acceptSwapRequest(await fresh(taker._id), request._id);
+      return request;
+    };
+    //    Rana posted, Yara asked to take it: Rana's page shows "Confirm swap", Yara's "Waiting"
+    await scenario('Rana Hassan: a swap waiting for her confirmation', async () => {
+      const [rana, yara] = [await byEmail('student1'), await byEmail('student9')];
+      if (!rana || !yara) throw new Error('students not seeded');
+      await postAndAccept(rana, yara);
+    });
+    //    Nada and Omar swapped twice (there and back): both have used every swap this term
+    await scenario('Nada Adel and Omar Amin: both swaps used', async () => {
+      const [nada, omar] = [await byEmail('student4'), await byEmail('student10')];
+      if (!nada || !omar) throw new Error('students not seeded');
+      for (const [poster, taker] of [
+        [nada, omar],
+        [omar, nada],
+      ]) {
+        const request = await postAndAccept(poster, taker);
+        await confirmSwapRequest(await fresh(poster._id), request._id);
+      }
+    });
 
     return `${done.length} scenarios${skipped.length ? `; skipped: ${skipped.join('; ')}` : ''}`;
   },
