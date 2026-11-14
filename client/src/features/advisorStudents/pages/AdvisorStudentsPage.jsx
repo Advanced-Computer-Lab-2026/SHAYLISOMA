@@ -1,6 +1,7 @@
+import Button from '@mui/material/Button';
 import Card from '@mui/material/Card';
 import Typography from '@mui/material/Typography';
-import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link as RouterLink, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import PageLayout from '../../../components/layout/PageLayout';
 import DenseTable from '../../../components/layout/DenseTable';
 import { NameCode, Panel, PanelBar, PillTabs } from '../../../components/layout/surfaces';
@@ -15,6 +16,14 @@ import { advisorStudentsApi } from '../api';
 import { EMPTY_FILTERS, PENDING_REQUEST_OPTIONS } from '../filters';
 
 const FILTER_KEYS = Object.keys(EMPTY_FILTERS);
+
+// REQ-58: building the schedule is the advisor's main job, so every row leads straight to it
+const scheduleActionLabel = (status) =>
+  status === ADVISING_WORKFLOW_STATUSES.NOT_STARTED
+    ? 'Build schedule'
+    : status === ADVISING_WORKFLOW_STATUSES.DRAFT || status === ADVISING_WORKFLOW_STATUSES.REOPENED
+      ? 'Continue'
+      : 'Open schedule';
 
 // REQ-50: every advising student, including those assigned to other advisors.
 // REQ-51: search by student ID, name or GUC email. REQ-52: combinable filters.
@@ -187,6 +196,28 @@ export default function AdvisorStudentsPage() {
                 <Typography variant="mono" sx={{ color: 'text.secondary', fontSize: 13 }}>
                   {formatDateTime(s.studentProfile.workflowUpdatedAt)}
                 </Typography>
+              ),
+            },
+            {
+              field: 'schedule',
+              headerName: '',
+              align: 'right',
+              render: (s) => (
+                <Button
+                  size="small"
+                  variant={
+                    s.studentProfile.workflowStatus === ADVISING_WORKFLOW_STATUSES.PROCESSED
+                      ? 'outlined'
+                      : 'contained'
+                  }
+                  component={RouterLink}
+                  to={`/advising-schedules/${s._id}`}
+                  // the row itself opens the student's details
+                  onClick={(event) => event.stopPropagation()}
+                  onKeyDown={(event) => event.stopPropagation()}
+                >
+                  {scheduleActionLabel(s.studentProfile.workflowStatus)}
+                </Button>
               ),
             },
           ]}

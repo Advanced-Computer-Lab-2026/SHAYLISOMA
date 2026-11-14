@@ -5,6 +5,7 @@ import Button from '@mui/material/Button';
 import Card from '@mui/material/Card';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
+import { useState } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import LoadingState from '../../../components/common/LoadingState';
 import ErrorState from '../../../components/common/ErrorState';
@@ -13,7 +14,10 @@ import { useFetch } from '../../../hooks/useFetch';
 import { labelFor } from '../../../constants/labels';
 import { FadeIn } from '../../../motion';
 import { liquid, monoFamily, sessionTone } from '../../../theme/tokens';
+import { useToast } from '../../../hooks/useToast';
+import WeeklySchedule from '../../schedules/components/WeeklySchedule';
 import { registrationApi } from '../api';
+import { downloadProcessedSchedule } from '../downloadProcessedSchedule';
 import { processedScheduleRows } from '../processedScheduleRows';
 import './processedSchedule.css';
 
@@ -38,6 +42,20 @@ const screenTable = {
 // REQ-49: standalone protected page avoids printing the application shell.
 export default function ProcessedSchedulePage() {
   const { data, loading, error, reload } = useFetch(() => registrationApi.processedSchedule());
+  const toast = useToast();
+  const [downloading, setDownloading] = useState(false);
+
+  async function download() {
+    setDownloading(true);
+    try {
+      await downloadProcessedSchedule(data);
+      toast.success('Schedule downloaded');
+    } catch {
+      toast.error('The schedule could not be downloaded. Try again, or print it instead.');
+    } finally {
+      setDownloading(false);
+    }
+  }
   return (
     <main className="processed-schedule">
       <Stack direction="row" spacing={1.5} className="schedule-print-controls">
@@ -50,12 +68,20 @@ export default function ProcessedSchedulePage() {
           Back to My schedule
         </Button>
         <Button
-          variant="contained"
+          variant="outlined"
           startIcon={<PrintRounded />}
           disabled={loading || Boolean(error) || !data}
           onClick={() => window.print()}
         >
           Print schedule
+        </Button>
+        <Button
+          variant="contained"
+          loading={downloading}
+          disabled={loading || Boolean(error) || !data}
+          onClick={download}
+        >
+          Download PDF
         </Button>
       </Stack>
       {loading ? (
@@ -106,6 +132,19 @@ export default function ProcessedSchedulePage() {
             <Typography sx={{ color: 'text.secondary', mt: 0.25 }}>
               {labelFor(data.term.season)} {data.term.academicYear} — All times are Cairo time
             </Typography>
+            {/* The same week grid as My schedule, so the processed schedule reads as a timetable */}
+            <div className="processed-schedule-week">
+              <WeeklySchedule
+                // the print payload carries no slot ids, and the grid needs one per block
+                items={data.items.map((item, itemIndex) => ({
+                  ...item,
+                  slots: item.slots.map((slot, slotIndex) => ({
+                    ...slot,
+                    _id: slot._id ?? `${itemIndex}-${slotIndex}`,
+                  })),
+                }))}
+              />
+            </div>
             <p className="processed-schedule-scroll-hint">
               Scroll the table sideways to see every column.
             </p>

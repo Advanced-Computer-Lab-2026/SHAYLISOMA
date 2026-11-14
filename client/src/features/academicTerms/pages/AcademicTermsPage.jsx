@@ -17,6 +17,7 @@ import {
   Progress,
 } from '../../../components/layout/surfaces';
 import { displayFamily } from '../../../theme/tokens';
+import FilterBar from '../../../components/common/FilterBar';
 import { useFetch } from '../../../hooks/useFetch';
 import { useToast } from '../../../hooks/useToast';
 import { formatDate, formatDateTime, formatRelative } from '../../../utils/format';
@@ -93,9 +94,10 @@ export default function AcademicTermsPage() {
   const [editingTerm, setEditingTerm] = useState(null);
   const [switchingId, setSwitchingId] = useState(null);
   const toast = useToast();
+  const [filters, setFilters] = useState({ search: '' });
   const { data, meta, loading, error, reload } = useFetch(
-    () => academicTermsApi.list(page),
-    [page],
+    () => academicTermsApi.list(page, filters.search),
+    [page, filters.search],
   );
 
   const current = data?.find((term) => term.isCurrent);
@@ -125,6 +127,16 @@ export default function AcademicTermsPage() {
       }
     >
       {current && <CurrentTerm term={current} onEdit={() => setEditingTerm(current)} />}
+      <FilterBar
+        values={filters}
+        onChange={(next) => {
+          setFilters(next);
+          setPage(1);
+        }}
+        searchPlaceholder="Search terms by season or year"
+        resultCount={meta?.total}
+        resultLabel="terms"
+      />
       <Panel flush aria-label="Academic terms">
         <DenseTable
           columns={[

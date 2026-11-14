@@ -23,7 +23,8 @@ import { glassBead } from './shellGlass';
  *
  * The Back button appears automatically with 2+ breadcrumbs (it goes to the previous one), or
  * when you pass `backTo`. Never rely on the browser's back button. `subtitle` sits under the
- * title; `maxWidth` narrows the page (lists of text read better at ~760px).
+ * title; `maxWidth` narrows the page (lists of text read better at ~760px). `showSearch={false}`
+ * drops the ⌘K pill on pages whose own search box would sit next to it.
  */
 export default function PageLayout({
   title,
@@ -32,6 +33,7 @@ export default function PageLayout({
   backTo,
   actions,
   maxWidth,
+  showSearch = true,
   children,
 }) {
   useDocumentTitle(title);
@@ -147,7 +149,7 @@ export default function PageLayout({
           </Typography>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
             {actions}
-            <SearchPill sx={{ display: { xs: 'none', md: 'flex' } }} />
+            {showSearch && <SearchPill sx={{ display: { xs: 'none', md: 'flex' } }} />}
           </Box>
         </Box>
         {subtitle && (

@@ -5,10 +5,12 @@ import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import StatusChip from '../../../components/common/StatusChip';
 import DenseTable from '../../../components/layout/DenseTable';
+import FilterBar from '../../../components/common/FilterBar';
 import PageLayout from '../../../components/layout/PageLayout';
 import { InkNumber, InkPanel, InkRow, NameCode, Panel } from '../../../components/layout/surfaces';
 import { monoFamily } from '../../../theme/tokens';
 import { useFetch } from '../../../hooks/useFetch';
+import { useToast } from '../../../hooks/useToast';
 import { formatDateTime } from '../../../utils/format';
 import { advisorsApi } from '../api';
 import AddAdvisorDialog from '../components/AddAdvisorDialog';
@@ -45,9 +47,29 @@ const columns = [
 export default function AdvisorsPage() {
   const [page, setPage] = useState(1);
   const [isAdding, setIsAdding] = useState(false);
-  const [isRemoving, setIsRemoving] = useState(false);
+  // false = closed, null = find by email, an advisor = that row's advisor, ready to confirm
+  const [removing, setRemoving] = useState(false);
+  const [lookingUp, setLookingUp] = useState('');
+  const [filters, setFilters] = useState({ search: '' });
+  const toast = useToast();
+
+  // REQ-12: the row's Remove button loads who would become unassigned, then asks to confirm
+  async function removeFromRow(advisor) {
+    setLookingUp(advisor._id);
+    try {
+      const { data: found } = await advisorsApi.lookup(advisor.email);
+      setRemoving(found);
+    } catch (lookupError) {
+      toast.error(lookupError);
+    } finally {
+      setLookingUp('');
+    }
+  }
   const [notificationMessage, setNotificationMessage] = useState('');
-  const { data, meta, loading, error, reload } = useFetch(() => advisorsApi.list(page), [page]);
+  const { data, meta, loading, error, reload } = useFetch(
+    () => advisorsApi.list(page, filters.search),
+    [page, filters.search],
+  );
   const allShown = (data?.length ?? 0) >= (meta?.total ?? 0);
 
   return (
@@ -57,7 +79,7 @@ export default function AdvisorsPage() {
       breadcrumbs={[{ label: 'Home', to: '/' }, { label: 'Advisors' }]}
       actions={
         <>
-          <Button variant="outlined" onClick={() => setIsRemoving(true)}>
+          <Button variant="outlined" onClick={() => setRemoving(null)}>
             Remove advisor
           </Button>
           <Button variant="contained" startIcon={<AddRounded />} onClick={() => setIsAdding(true)}>
@@ -71,6 +93,16 @@ export default function AdvisorsPage() {
           {notificationMessage}
         </Alert>
       )}
+      <FilterBar
+        values={filters}
+        onChange={(next) => {
+          setFilters(next);
+          setPage(1);
+        }}
+        searchPlaceholder="Search advisors by name or GUC email"
+        resultCount={meta?.total}
+        resultLabel="advisors"
+      />
       <Box
         sx={{
           display: 'grid',
@@ -81,7 +113,27 @@ export default function AdvisorsPage() {
       >
         <Panel flush aria-label="Advisors">
           <DenseTable
-            columns={columns}
+            columns={[
+              ...columns,
+              {
+                field: 'actions',
+                headerName: '',
+                align: 'right',
+                render: (advisor) => (
+                  <Button
+                    size="small"
+                    color="error"
+                    variant="outlined"
+                    loading={lookingUp === advisor._id}
+                    disabled={Boolean(lookingUp)}
+                    onClick={() => removeFromRow(advisor)}
+                    aria-label={`Remove ${advisor.fullName}`}
+                  >
+                    Remove
+                  </Button>
+                ),
+              },
+            ]}
             rows={data}
             loading={loading}
             error={error}
@@ -125,12 +177,14 @@ export default function AdvisorsPage() {
           }}
         />
       )}
-      {isRemoving && (
+      {removing !== false && (
         <RemoveAdvisorDialog
-          onClose={() => setIsRemoving(false)}
+          key={removing?._id ?? 'find'}
+          initialAdvisor={removing}
+          onClose={() => setRemoving(false)}
           onRemoved={(message) => {
             setNotificationMessage(message);
-            setIsRemoving(false);
+            setRemoving(false);
             setPage(1);
             reload();
           }}

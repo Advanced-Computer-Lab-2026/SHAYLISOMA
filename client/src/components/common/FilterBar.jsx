@@ -134,8 +134,15 @@ export default function FilterBar({
               exit={{ opacity: 0, scale: 0.95 }}
               transition={{ duration: duration.fast }}
             >
-              <Button size="small" variant="text" startIcon={<ClearRounded />} onClick={clearAll}>
-                Clear
+              <Button
+                size="small"
+                variant="outlined"
+                color="inherit"
+                startIcon={<ClearRounded />}
+                onClick={clearAll}
+                sx={{ height: 36, px: 1.75, whiteSpace: 'nowrap' }}
+              >
+                Clear filters
               </Button>
             </motion.div>
           )}

@@ -260,6 +260,12 @@ export default function CourseForm({ course, onCreated, onSaved }) {
               required
               label="Course code"
               placeholder="CSEN 301"
+              // The code is always stored in capitals, so it is shown that way while typing
+              onChange={(event) => {
+                event.target.value = event.target.value.toUpperCase();
+                fieldProps('code').onChange(event);
+              }}
+              helperText={errors.code ?? 'Capital letters, a space, then the number: CSEN 301'}
             />
             <TextField {...fieldProps('name')} required label="Course name" />
             <TextField {...fieldProps('type')} select required label="Course type">
@@ -347,6 +353,10 @@ export default function CourseForm({ course, onCreated, onSaved }) {
               {...fieldProps('prerequisites')}
               label="Prerequisite course codes"
               placeholder="CSEN 102, CSEN 202"
+              onChange={(event) => {
+                event.target.value = event.target.value.toUpperCase();
+                fieldProps('prerequisites').onChange(event);
+              }}
               helperText={
                 errors.prerequisites ??
                 'Separate codes with commas. Leave blank if there are no prerequisites.'
