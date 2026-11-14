@@ -47,6 +47,26 @@ async function ensureSwapsLeft(studentId, termId, who = 'You have') {
   }
 }
 
+// Swapping is a deal between two classmates, so each sees who the other is: name, student ID
+// and email, nothing else. Only students who could actually swap with each other get this.
+function studentCard(user) {
+  if (!user) return null;
+  return {
+    fullName: user.fullName,
+    studentId: user.studentProfile?.studentId ?? null,
+    email: user.email,
+  };
+}
+
+async function studentCards(ids) {
+  const wanted = [...new Set(ids.filter(Boolean).map(String))];
+  if (!wanted.length) return new Map();
+  const users = await User.find({ _id: { $in: wanted } }).select(
+    'fullName email studentProfile.studentId',
+  );
+  return new Map(users.map((user) => [String(user._id), studentCard(user)]));
+}
+
 // Best effort: a missed notice must never undo a swap step that already happened
 async function notify(userId, type, title, message) {
   try {
@@ -307,6 +327,7 @@ export async function listEligibleSwapRequests(viewer) {
         })
     : [];
   const byStudent = new Map(schedules.map((schedule) => [String(schedule.student), schedule]));
+  const cards = await studentCards(requesterIds);
   const eligible = [];
   for (const request of requests) {
     const schedule = byStudent.get(String(request.requester));
@@ -318,6 +339,7 @@ export async function listEligibleSwapRequests(viewer) {
     eligible.push({
       _id: String(request._id),
       status: SWAP_STATUSES.OPEN,
+      student: cards.get(String(request.requester)) ?? null,
       acceptedByMe: takenByViewer,
       acceptedAt: takenByViewer ? request.acceptedAt : null,
       requesterSchedule: eligibleSwapGroupForResponse({
@@ -603,6 +625,7 @@ export async function listMySwapRequests(viewer, now = new Date()) {
       .populate('term', 'season academicYear swapDeadline')
       .sort({ createdAt: -1 }),
   ]);
+  const partnerCards = await studentCards(requests.map((request) => request.acceptedBy));
   return {
     currentSchedule: current
       ? {
@@ -613,7 +636,11 @@ export async function listMySwapRequests(viewer, now = new Date()) {
       : null,
     requests: await Promise.all(
       requests.map(async (request) => {
-        const row = requestForResponse(request, now);
+        // The student on the other side: whoever asked to take it, or whoever it was swapped with
+        const row = {
+          ...requestForResponse(request, now),
+          otherStudent: partnerCards.get(String(request.acceptedBy ?? '')) ?? null,
+        };
         if (!row.awaitingConfirmation) return row;
         // Which group the requester would move to: the waiting student's current group
         const partner = await StudentSchedule.findOne({
@@ -666,7 +693,7 @@ export async function acceptSwapRequest(viewer, requestId, now = new Date()) {
     request.requester,
     'SWAP_AWAITING_CONFIRMATION',
     'A student wants to swap with you',
-    `A student in group ${viewerSchedule.template.groupNumber} asked to take your swap request. Confirm it to trade schedules, or decline it.`,
+    `${viewer.fullName} (${viewer.studentProfile?.studentId ?? 'student'}, group ${viewerSchedule.template.groupNumber}) asked to take your swap request. Confirm it to trade schedules, or decline it.`,
   );
   return { _id: claimed._id, status: claimed.status, acceptedByMe: true };
 }

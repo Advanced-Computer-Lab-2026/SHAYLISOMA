@@ -50,6 +50,9 @@ export function InkPanel({ children, sx, component = 'section', ...rest }) {
         p: '20px 22px',
         minWidth: 0,
         '& a:not(.MuiButtonBase-root)': { color: palette.ember[500] },
+        // Status pills are tinted for light cards; on black they get a white backing so the
+        // label stays readable
+        '& .status-chip': { backgroundColor: '#FFFFFF !important' },
         ...sx,
       }}
     >

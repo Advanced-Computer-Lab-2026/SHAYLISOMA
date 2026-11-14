@@ -15,7 +15,7 @@ import MiniWeek from '../../schedules/components/MiniWeek';
 import { labelFor } from '../../../constants/labels';
 import { useFetch } from '../../../hooks/useFetch';
 import { useToast } from '../../../hooks/useToast';
-import { displayFamily, palette } from '../../../theme/tokens';
+import { displayFamily, monoFamily, palette } from '../../../theme/tokens';
 import { tutorialLabel } from '../../../utils/scheduleGroup';
 import { registrationApi } from '../../registration/api';
 import { swapApi } from '../api';
@@ -24,6 +24,21 @@ import { swapApi } from '../api';
 const groupName = (group) =>
   group ? `${tutorialLabel(group)} · ${group.major} ${group.semester}` : '—';
 const rowRule = '1px solid rgba(17,17,17,.06)';
+
+// Who the other student is: name, then student ID and email in mono
+function StudentLine({ student }) {
+  if (!student) return null;
+  return (
+    <Typography sx={{ fontSize: 13, color: 'text.secondary', overflowWrap: 'anywhere' }}>
+      <Box component="span" sx={{ fontWeight: 600, color: 'text.primary' }}>
+        {student.fullName}
+      </Box>{' '}
+      <Box component="span" sx={{ fontFamily: monoFamily, fontSize: 12 }}>
+        · {student.studentId} · {student.email}
+      </Box>
+    </Typography>
+  );
+}
 
 function SectionTitle({ children, end }) {
   return (
@@ -87,6 +102,10 @@ export default function SwapRequestPage() {
 
   // A swap needs both students: one asks to take a request (accept), the one who posted it
   // confirms. Each of these, and backing out, goes through the confirmation dialog.
+  const other = dialog?.student;
+  const who = other
+    ? `${other.fullName} (${other.studentId}, ${other.email})`
+    : 'the other student';
   const DIALOGS = {
     withdraw: {
       title: 'Withdraw this swap request?',
@@ -98,15 +117,14 @@ export default function SwapRequestPage() {
     },
     accept: {
       title: `Ask to swap into ${dialog?.group ? tutorialLabel(dialog.group) : 'this group'}?`,
-      message:
-        'You would trade your whole tutorial schedule for theirs. Nothing changes until the other student confirms too, and you can cancel before that.',
+      message: `You would trade your whole tutorial schedule with ${who}. Nothing changes until they confirm too, and you can cancel before that.`,
       confirmLabel: 'Ask to swap',
       action: swapApi.accept,
       success: 'Sent. The swap happens when the other student confirms',
     },
     confirm: {
       title: `Swap into ${dialog?.group ? tutorialLabel(dialog.group) : 'their group'} now?`,
-      message: `Your whole tutorial schedule is traded with the other student's straight away. This uses one of your ${mine?.swapLimit ?? 2} swaps this semester and cannot be undone.`,
+      message: `Your whole tutorial schedule is traded with ${who} straight away. This uses one of your ${mine?.swapLimit ?? 2} swaps this semester and cannot be undone.`,
       confirmLabel: 'Confirm swap',
       action: swapApi.confirm,
       success: 'Schedule swap completed',
@@ -332,7 +350,7 @@ export default function SwapRequestPage() {
                       onMouseEnter={() => setPreviewKey(`offer-${request._id}`)}
                       sx={{
                         flex: '1 0 auto',
-                        maxHeight: 84,
+                        maxHeight: 96,
                         display: 'flex',
                         alignItems: 'center',
                         gap: 2,
@@ -344,6 +362,7 @@ export default function SwapRequestPage() {
                         <Typography sx={{ fontWeight: 600 }}>
                           {groupName(request.requesterSchedule)}
                         </Typography>
+                        <StudentLine student={request.student} />
                         <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
                           Wants group{request.desiredGroups.length === 1 ? '' : 's'}{' '}
                           {request.desiredGroups.map((group) => group.groupNumber).join(', ')} ·{' '}
@@ -378,6 +397,7 @@ export default function SwapRequestPage() {
                               kind: 'accept',
                               id: request._id,
                               group: request.requesterSchedule,
+                              student: request.student,
                             })
                           }
                         >
@@ -428,9 +448,12 @@ export default function SwapRequestPage() {
                       </Typography>
                       <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
                         {request.awaitingConfirmation
-                          ? `A student${request.acceptedGroup ? ` in ${tutorialLabel(request.acceptedGroup)}` : ''} wants to swap with you`
-                          : `${labelFor(request.term?.season)} ${request.term?.academicYear}`}
+                          ? `Wants to swap with you${request.acceptedGroup ? ` · ${tutorialLabel(request.acceptedGroup)}` : ''}`
+                          : request.otherStudent
+                            ? 'Swapped with'
+                            : `${labelFor(request.term?.season)} ${request.term?.academicYear}`}
                       </Typography>
+                      <StudentLine student={request.otherStudent} />
                     </Box>
                     {request.awaitingConfirmation ? (
                       <>
@@ -452,6 +475,7 @@ export default function SwapRequestPage() {
                               kind: 'confirm',
                               id: request._id,
                               group: request.acceptedGroup,
+                              student: request.otherStudent,
                             })
                           }
                         >

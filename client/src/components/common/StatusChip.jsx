@@ -19,6 +19,7 @@ export default function StatusChip({ status, label, size = 'medium', sx }) {
   return (
     <Box
       component={motion.span}
+      className="status-chip"
       initial={false}
       animate={{ backgroundColor: tone.bg, color: tone.fg }}
       transition={fade}

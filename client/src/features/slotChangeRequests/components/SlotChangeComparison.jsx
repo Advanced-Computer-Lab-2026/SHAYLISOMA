@@ -64,6 +64,8 @@ export default function SlotChangeComparison({ requestId, status, onChanged }) {
           <DataTable
             columns={columns}
             rows={data.alternatives}
+            // this page is a form that scrolls: the table keeps its own height
+            fill={false}
             emptyTitle="No alternative slots"
             emptyDescription="No other groups exist for this course component in the current term."
           />

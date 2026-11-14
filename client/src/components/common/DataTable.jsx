@@ -51,6 +51,7 @@ export default function DataTable({
   onPageChange,
   sort,
   onSortChange,
+  fill = true, // false: never stretch to the page height (for pages that scroll)
   emptyTitle = 'Nothing here yet',
   emptyDescription,
   emptyAction,
@@ -115,7 +116,7 @@ export default function DataTable({
 
   const count = serverPaging ? total : list.length;
   // A long table takes the page's leftover height and its rows share it (up to 84px each)
-  const fills = visibleRows.length >= 6;
+  const fills = fill && visibleRows.length >= 6;
 
   return (
     <Card
