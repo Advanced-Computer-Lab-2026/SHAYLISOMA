@@ -352,7 +352,7 @@ export default function SchedulingPreferencesPage() {
           <Alert severity="warning">You can no longer update your scheduling preferences.</Alert>
         )}
 
-        <Card sx={{ p: { xs: 2, md: 3 } }}>
+        <Card sx={{ p: { xs: 2, md: 2.5 } }}>
           <Stack
             direction="row"
             useFlexGap
@@ -416,9 +416,9 @@ export default function SchedulingPreferencesPage() {
                         md: '"bead kind value priority remove"',
                       },
                       columnGap: 1.5,
-                      rowGap: 1.25,
+                      rowGap: 1,
                       alignItems: 'start',
-                      py: 1.25,
+                      py: 0.75,
                       borderTop: '1px solid',
                       borderColor: 'divider',
                     }}
@@ -567,8 +567,8 @@ export default function SchedulingPreferencesPage() {
           <TextField
             label="Optional note"
             multiline
-            minRows={2}
-            maxRows={6}
+            minRows={1}
+            maxRows={4}
             fullWidth
             value={note}
             disabled={deadlinePassed}
@@ -579,11 +579,11 @@ export default function SchedulingPreferencesPage() {
                 maxLength: 1000,
               },
             }}
-            sx={{ mt: 2 }}
+            sx={{ mt: 1.5 }}
           />
 
           {!deadlinePassed && (
-            <Stack direction="row" sx={{ justifyContent: 'flex-end', mt: 2 }}>
+            <Stack direction="row" sx={{ justifyContent: 'flex-end', mt: 0.5 }}>
               <Button variant="contained" onClick={handleSave} disabled={saving}>
                 {saving ? 'Saving…' : 'Save preferences'}
               </Button>

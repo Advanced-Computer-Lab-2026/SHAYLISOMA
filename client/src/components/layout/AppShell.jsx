@@ -127,7 +127,7 @@ export default function AppShell() {
             mx: 'auto',
             px: { xs: 0.5, md: 1 },
             pt: { xs: 0, md: 1 },
-            pb: 5,
+            pb: { xs: 5, md: 1 },
             boxSizing: 'border-box',
           }}
         >

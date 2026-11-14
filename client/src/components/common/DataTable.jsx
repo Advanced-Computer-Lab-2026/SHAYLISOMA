@@ -114,17 +114,32 @@ export default function DataTable({
   };
 
   const count = serverPaging ? total : list.length;
+  // A long table takes the page's leftover height and its rows share it (up to 84px each)
+  const fills = visibleRows.length >= 6;
 
   return (
-    <Card sx={{ opacity: loading ? 0.6 : 1, transition: 'opacity 150ms' }} aria-busy={loading}>
+    <Card
+      className={fills ? 'table-fill' : undefined}
+      sx={{
+        opacity: loading ? 0.6 : 1,
+        transition: 'opacity 150ms',
+        ...(fills && {
+          display: 'flex',
+          flexDirection: 'column',
+          minHeight: 0,
+          maxHeight: visibleRows.length * 84 + 130,
+        }),
+      }}
+      aria-busy={loading}
+    >
       <Typography
         variant="caption"
         sx={{ display: { xs: 'block', md: 'none' }, color: 'text.secondary', px: 2, pt: 1 }}
       >
         Swipe the table sideways to see every column.
       </Typography>
-      <TableContainer>
-        <Table>
+      <TableContainer sx={fills ? { flex: 1, minHeight: 0, overflowY: 'auto' } : undefined}>
+        <Table sx={fills ? { height: '100%' } : undefined}>
           <TableHead>
             <TableRow>
               {columns.map((column) => {

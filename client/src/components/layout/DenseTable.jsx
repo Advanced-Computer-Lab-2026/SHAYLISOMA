@@ -12,6 +12,10 @@ import { rowRule } from './surfaceTokens';
 
 const PAGE_SIZE = 10;
 
+// A table this long takes the page's leftover height; its rows never grow past MAX_ROW
+export const FILL_ROWS = 6;
+export const MAX_ROW = 84;
+
 /**
  * The approved dense table (docs/approved-designs): 13px grey headers, 15px rows with a hairline
  * between them, the name bold with the code in mono under it, and a footer with a summary on the
@@ -123,24 +127,35 @@ export default function DenseTable({
   }
 
   const fillers = Math.max(0, minRows - visible.length);
+  // Enough rows to look right when stretched; fewer stay compact (no blank block under them)
+  const fills = !body && visible.length + fillers >= FILL_ROWS;
 
   return (
     <Box
+      className={fills ? 'table-fill' : undefined}
       sx={{
         flex: 1,
         minHeight: 0,
         display: 'flex',
         flexDirection: 'column',
+        // Rows grow up to MAX_ROW each; past that the panel ends and the page shows through
+        ...(fills && { maxHeight: (visible.length + fillers) * MAX_ROW + 110 }),
         opacity: loading && list.length ? 0.6 : 1,
         transition: 'opacity 150ms',
       }}
       aria-busy={loading}
     >
       {body ?? (
-        <Box sx={{ overflowX: 'auto' }}>
+        <Box sx={{ overflowX: 'auto', ...(fills && { flex: 1, minHeight: 0, overflowY: 'auto' }) }}>
           <Box
             component="table"
-            sx={{ width: '100%', borderCollapse: 'collapse', fontSize: 15, color: 'text.primary' }}
+            sx={{
+              width: '100%',
+              height: fills ? '100%' : undefined,
+              borderCollapse: 'collapse',
+              fontSize: 15,
+              color: 'text.primary',
+            }}
           >
             <thead>
               <tr>

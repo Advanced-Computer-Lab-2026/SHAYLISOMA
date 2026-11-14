@@ -160,7 +160,11 @@ export default function NotificationsPage() {
       )}
 
       {!error && data?.length > 0 && (
-        <Card sx={{ opacity: loading ? 0.6 : 1, transition: 'opacity 150ms' }}>
+        // One screen: the list scrolls inside its card and the pager stays in view
+        <Card
+          className="page-fill"
+          sx={{ opacity: loading ? 0.6 : 1, transition: 'opacity 150ms', overflowY: 'auto' }}
+        >
           <Box component="ul" sx={{ listStyle: 'none', m: 0, p: 0 }}>
             {data.map((notification, index) => (
               <Box
@@ -183,7 +187,7 @@ export default function NotificationsPage() {
       <NotificationDialog notification={opened} onClose={() => setOpened(null)} />
 
       {pageCount > 1 && (
-        <Box sx={{ display: 'flex', justifyContent: 'center', mt: 3 }}>
+        <Box sx={{ display: 'flex', justifyContent: 'center', mt: 1.5 }}>
           <Pagination count={pageCount} page={page} onChange={(_event, next) => setPage(next)} />
         </Box>
       )}

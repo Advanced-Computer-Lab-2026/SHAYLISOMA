@@ -8,8 +8,12 @@ import { Fragment } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
 import { RevealText } from '../../motion';
+import { layout } from '../../theme/tokens';
 import SearchPill from './SearchPill';
 import { glassBead } from './shellGlass';
+
+// One screen, less the shell's padding around the page
+const SCREEN = `calc(${layout.screenHeight} - ${layout.shellGap * 2 + 16}px)`;
 
 /**
  * Every page: breadcrumbs, then Back button + title + actions and the ⌘K search pill on one row,
@@ -94,7 +98,16 @@ export default function PageLayout({
     ) : null;
 
   return (
-    <Box>
+    <Box
+      sx={{
+        display: 'flex',
+        flexDirection: 'column',
+        // One screen tall (the shell's padding taken off), so a page never ends half way down
+        minHeight: { md: SCREEN },
+        // A page with a long table is exactly one screen: the table scrolls inside its card
+        '&:has(.table-fill, .page-fill)': { height: { md: SCREEN } },
+      }}
+    >
       {/* One compact block: breadcrumbs, then Back · title · actions on one centred row, then the
           one-sentence subtitle */}
       <Box component="header" sx={{ mb: 2 }}>
@@ -166,7 +179,28 @@ export default function PageLayout({
           </Typography>
         )}
       </Box>
-      <Box sx={{ maxWidth }}>{children}</Box>
+      <Box
+        sx={{
+          maxWidth,
+          flex: 1,
+          minHeight: 0,
+          display: 'flex',
+          flexDirection: 'column',
+          '& > *': { flexShrink: 0 },
+          // The leftover height goes to the part of the page holding a long table (its rows
+          // share it, or it scrolls); short tables and everything else stay as tall as their content
+          '& > .table-fill, & > .page-fill, & > :has(.table-fill, .page-fill)': {
+            flex: { md: '1 1 0' },
+            minHeight: { md: 260 },
+            // a grid around the table: its row takes the height, only the table's card stretches
+            gridTemplateRows: { md: 'minmax(0, 1fr)' },
+          },
+          '& > :has(.table-fill, .page-fill) > :has(.table-fill, .page-fill), & > :has(.page-fill) > .page-fill':
+            { alignSelf: 'stretch', minHeight: 0 },
+        }}
+      >
+        {children}
+      </Box>
     </Box>
   );
 }

@@ -178,7 +178,15 @@ export default function ScheduleTemplatesPage() {
         </Stack>
       ) : (
         // 20 groups a page (server paging): compact rows keep the page near one screen
-        <Box sx={{ '& .MuiTableCell-body': { py: 0.75 } }}>
+        <Box
+          sx={{
+            display: 'flex',
+            flexDirection: 'column',
+            minHeight: 0,
+            '& > .table-fill': { flex: 1 },
+            '& .MuiTableCell-body': { py: 0.75 },
+          }}
+        >
           <DataTable
             rows={data}
             loading={loading}

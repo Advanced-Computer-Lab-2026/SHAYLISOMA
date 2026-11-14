@@ -61,15 +61,6 @@ export default function SchedulePage() {
         { label: id ? 'Student schedule' : 'My schedule' },
       ]}
     >
-      {!id && (
-        <Box sx={{ mb: 2 }}>
-          <CalendarConnectionCard
-            processed={Boolean(schedule?.processedAt)}
-            version={schedule?.version}
-            scheduleId={schedule?._id}
-          />
-        </Box>
-      )}
       {loading ? (
         <LoadingState variant="details" rows={6} />
       ) : notFound ? (
@@ -145,6 +136,16 @@ export default function SchedulePage() {
           />
           <WeeklySchedule items={schedule.items} summary={false} laneHeight={96} />
         </Stack>
+      )}
+      {/* REQ-116: under the timetable, so the week is the first thing on the screen */}
+      {!id && (
+        <Box sx={{ mt: 2 }}>
+          <CalendarConnectionCard
+            processed={Boolean(schedule?.processedAt)}
+            version={schedule?.version}
+            scheduleId={schedule?._id}
+          />
+        </Box>
       )}
     </PageLayout>
   );
