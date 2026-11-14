@@ -1,8 +1,4 @@
-import ClearRounded from '@mui/icons-material/ClearRounded';
 import Card from '@mui/material/Card';
-import IconButton from '@mui/material/IconButton';
-import InputAdornment from '@mui/material/InputAdornment';
-import TextField from '@mui/material/TextField';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import { useEffect, useState } from 'react';
@@ -21,9 +17,7 @@ import {
   WORKFLOW_STATUSES,
 } from '../../../constants/enums';
 import { labelFor, optionsFor } from '../../../constants/labels';
-import { useDebounce } from '../../../hooks/useDebounce';
 import { useFetch } from '../../../hooks/useFetch';
-import { pillFieldSx } from '../../../theme/fieldProps';
 import { formatDateTime } from '../../../utils/format';
 import { studentsApi } from '../api';
 import StudentDrawer from '../components/StudentDrawer';
@@ -41,6 +35,24 @@ function workflowOptionsFor(studentType) {
   if (studentType === STUDENT_TYPES.ADVISING) return optionsFor(ADVISING_WORKFLOW_STATUSES);
   return optionsFor(WORKFLOW_STATUSES);
 }
+
+// REQ-7: every blocking step workflow.service (and the Sprint 2 flows) can write, so the filter
+// is a fixed list to pick from instead of free text that has to be spelled exactly
+const BLOCKING_STEPS = [
+  'Schedule assignment',
+  'Assign missing course slots',
+  'Swap response',
+  'Swap review',
+  'Advisor draft',
+  'Student review',
+  'Change request',
+  'Coordinator approval',
+  'Payment choice',
+  'Complete extra-hours payment',
+  'Next installment',
+  'Processing',
+  'Schedule confirmation',
+].map((step) => ({ value: step, label: step }));
 
 const studentFilters = [
   {
@@ -66,6 +78,7 @@ const studentFilters = [
     options: optionsFor(WORKFLOW_STATUSES),
     minWidth: 200,
   },
+  { name: 'blockingStep', label: 'Blocking step', options: BLOCKING_STEPS, minWidth: 170 },
   { name: 'accountStatus', label: 'Account status', options: ACCOUNT_STATUSES },
 ];
 
@@ -178,7 +191,6 @@ export default function StudentsPage() {
   const select = (id) => setSearchParams(id ? { selected: id } : {}, { replace: true });
   const [page, setPage] = useState(1);
   const [filters, setFilters] = useState(EMPTY_FILTERS);
-  const debouncedBlockingStep = useDebounce(filters.blockingStep);
   const advisorList = useFetch(() => studentsApi.listAdvisors(), []);
   const filtersWithAdvisors = studentFilters.map((filter) =>
     filter.name === 'assignedAdvisor'
@@ -197,7 +209,6 @@ export default function StudentsPage() {
     () =>
       studentsApi.list({
         ...filters,
-        blockingStep: debouncedBlockingStep,
         page,
         limit: PAGE_SIZE,
       }),
@@ -210,7 +221,7 @@ export default function StudentsPage() {
       filters.currentSemester,
       filters.academicStanding,
       filters.workflowStatus,
-      debouncedBlockingStep,
+      filters.blockingStep,
       filters.accountStatus,
     ],
   );
@@ -259,16 +270,6 @@ export default function StudentsPage() {
     setPage(1);
   };
 
-  const changeBlockingStep = (event) => {
-    setFilters((current) => ({ ...current, blockingStep: event.target.value }));
-    setPage(1);
-  };
-
-  const clearBlockingStep = () => {
-    setFilters((current) => ({ ...current, blockingStep: '' }));
-    setPage(1);
-  };
-
   return (
     <PageLayout
       title="Students"
@@ -282,33 +283,6 @@ export default function StudentsPage() {
         filters={filtersWithAdvisors}
         resultCount={meta?.total}
         resultLabel="students"
-        actionFilterNames={['blockingStep']}
-        actions={
-          <TextField
-            size="small"
-            value={filters.blockingStep}
-            onChange={changeBlockingStep}
-            placeholder="Blocking step"
-            sx={{ ...pillFieldSx, width: 170 }}
-            slotProps={{
-              htmlInput: { 'aria-label': 'Blocking step' },
-              input: {
-                endAdornment: filters.blockingStep ? (
-                  <InputAdornment position="end">
-                    <IconButton
-                      aria-label="Clear blocking step"
-                      edge="end"
-                      size="small"
-                      onClick={clearBlockingStep}
-                    >
-                      <ClearRounded fontSize="small" />
-                    </IconButton>
-                  </InputAdornment>
-                ) : undefined,
-              },
-            }}
-          />
-        }
       />
       {advisorList.error && (
         <Card sx={{ mb: 2 }}>

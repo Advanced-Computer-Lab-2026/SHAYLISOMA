@@ -7,6 +7,7 @@ import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import DataTable from '../../../components/common/DataTable';
 import PageLayout from '../../../components/layout/PageLayout';
+import FilterBar from '../../../components/common/FilterBar';
 import { useFetch } from '../../../hooks/useFetch';
 import { useToast } from '../../../hooks/useToast';
 import { formatDateTime } from '../../../utils/format';
@@ -60,9 +61,10 @@ export default function AcademicTermsPage() {
   const [editingTerm, setEditingTerm] = useState(null);
   const [switchingId, setSwitchingId] = useState(null);
   const toast = useToast();
+  const [filters, setFilters] = useState({ search: '' });
   const { data, meta, loading, error, reload } = useFetch(
-    () => academicTermsApi.list(page),
-    [page],
+    () => academicTermsApi.list(page, filters.search),
+    [page, filters.search],
   );
 
   async function makeCurrent(term) {
@@ -89,6 +91,16 @@ export default function AcademicTermsPage() {
         </Button>
       }
     >
+      <FilterBar
+        values={filters}
+        onChange={(next) => {
+          setFilters(next);
+          setPage(1);
+        }}
+        searchPlaceholder="Search terms by season or year"
+        resultCount={meta?.total}
+        resultLabel="terms"
+      />
       <DataTable
         columns={[
           ...columns,

@@ -14,6 +14,13 @@
 .processed-schedule-scroll-hint {
   display: none;
 }
+.processed-schedule-week {
+  margin: 16px 0 8px;
+}
+.processed-schedule h2 {
+  font-size: 1rem;
+  margin: 20px 0 8px;
+}
 .processed-schedule th,
 .processed-schedule td {
   padding: 8px;

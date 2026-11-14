@@ -64,6 +64,25 @@ async function templatesUsing(slotIds, session, extra = {}) {
 const groupNames = (templates) =>
   templates.map((t) => `${t.major} ${t.semester} group ${t.groupNumber}`).join(', ');
 
+// REQ-27: an offering can only be published once it has a group for every kind of session its
+// course teaches, so students are never scheduled into a course with no lecture or tutorial
+async function assertReadyToPublish(offering, session) {
+  const [course, slots] = await Promise.all([
+    Course.findById(offering.course).select('code lectureHours tutorialHours labHours').session(session),
+    Slot.find({ offering: offering._id }).select('type').session(session),
+  ]);
+  const count = (type) => slots.filter((slot) => slot.type === type).length;
+  const needed = [
+    ['LECTURE', 'lecture', course?.lectureHours],
+    ['TUTORIAL', 'tutorial', course?.tutorialHours],
+    ['LAB', 'lab', course?.labHours],
+  ].filter(([, , hours]) => Number(hours) > 0);
+  const missing = needed.filter(([type]) => count(type) === 0).map(([, name]) => name);
+  if (!missing.length) return;
+  const message = `${course?.code ?? 'This offering'} can't be published yet: add at least one ${missing.join(' and one ')} group first.`;
+  throw new AppError(409, message, [{ field: 'isPublished', message }]);
+}
+
 async function validatePublicationChange(offeringId, nextState, session) {
   // REQ-27 / REQ-30: schedules now exist; unpublishing must not invalidate them.
   if (nextState) return;
@@ -194,6 +213,7 @@ export async function createOffering(input) {
     }
 
     if (input.slots) await createSlots(input.slots, createdOffering, session);
+    if (input.isPublished) await assertReadyToPublish(createdOffering, session);
 
     return createdOffering;
   });
@@ -308,6 +328,11 @@ export async function updateOffering(id, { slots, ...input }) {
         },
         { session },
       );
+    }
+
+    // Checked last, so groups added in this same save count
+    if (input.isPublished === true && !offering.isPublished) {
+      await assertReadyToPublish(updated, session);
     }
 
     return updated;

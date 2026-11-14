@@ -5,6 +5,7 @@ import Button from '@mui/material/Button';
 import Typography from '@mui/material/Typography';
 import PageLayout from '../../../components/layout/PageLayout';
 import DataTable from '../../../components/common/DataTable';
+import FilterBar from '../../../components/common/FilterBar';
 import { labelFor } from '../../../constants/labels';
 import { useFetch } from '../../../hooks/useFetch';
 import { coursesApi } from '../api';
@@ -39,12 +40,17 @@ export default function CourseCatalogPage() {
   const navigate = useNavigate();
   const [page, setPage] = useState(1);
   const [isImporting, setIsImporting] = useState(false);
-  const { data, meta, loading, error, reload } = useFetch(() => coursesApi.list(page), [page]);
+  const [filters, setFilters] = useState({ search: '' });
+  const { data, meta, loading, error, reload } = useFetch(
+    () => coursesApi.list(page, 20, filters.search),
+    [page, filters.search],
+  );
   return (
     <PageLayout
       title="Course catalogue"
       subtitle="Select a course to view its details and prerequisites."
       breadcrumbs={[{ label: 'Home', to: '/' }, { label: 'Course catalogue' }]}
+      showSearch={false}
       actions={
         <>
           <Button variant="outlined" onClick={() => setIsImporting(true)}>
@@ -71,6 +77,16 @@ export default function CourseCatalogPage() {
           }}
         />
       )}
+      <FilterBar
+        values={filters}
+        onChange={(next) => {
+          setFilters(next);
+          setPage(1);
+        }}
+        searchPlaceholder="Search courses by code or name"
+        resultCount={meta?.total}
+        resultLabel="courses"
+      />
       <DataTable
         columns={columns}
         rows={data}
@@ -81,8 +97,12 @@ export default function CourseCatalogPage() {
         total={meta?.total}
         onPageChange={setPage}
         onRowClick={(course) => navigate(`/courses/${course._id}`)}
-        emptyTitle="No courses yet"
-        emptyDescription="Create the first course to start the catalogue."
+        emptyTitle={filters.search ? 'No courses match your search' : 'No courses yet'}
+        emptyDescription={
+          filters.search
+            ? 'Try a different code or name.'
+            : 'Create the first course to start the catalogue.'
+        }
       />
     </PageLayout>
   );

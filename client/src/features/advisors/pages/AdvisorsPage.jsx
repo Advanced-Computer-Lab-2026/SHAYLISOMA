@@ -4,9 +4,11 @@ import Button from '@mui/material/Button';
 import Alert from '@mui/material/Alert';
 import Typography from '@mui/material/Typography';
 import DataTable from '../../../components/common/DataTable';
+import FilterBar from '../../../components/common/FilterBar';
 import StatusChip from '../../../components/common/StatusChip';
 import PageLayout from '../../../components/layout/PageLayout';
 import { useFetch } from '../../../hooks/useFetch';
+import { useToast } from '../../../hooks/useToast';
 import { formatDateTime } from '../../../utils/format';
 import { advisorsApi } from '../api';
 import AddAdvisorDialog from '../components/AddAdvisorDialog';
@@ -39,9 +41,29 @@ const columns = [
 export default function AdvisorsPage() {
   const [page, setPage] = useState(1);
   const [isAdding, setIsAdding] = useState(false);
-  const [isRemoving, setIsRemoving] = useState(false);
+  // false = closed, null = find by email, an advisor = that row's advisor, ready to confirm
+  const [removing, setRemoving] = useState(false);
+  const [lookingUp, setLookingUp] = useState('');
+  const toast = useToast();
+
+  // REQ-12: the row's Remove button loads who would become unassigned, then asks to confirm
+  async function removeFromRow(advisor) {
+    setLookingUp(advisor._id);
+    try {
+      const { data: found } = await advisorsApi.lookup(advisor.email);
+      setRemoving(found);
+    } catch (lookupError) {
+      toast.error(lookupError);
+    } finally {
+      setLookingUp('');
+    }
+  }
   const [notificationMessage, setNotificationMessage] = useState('');
-  const { data, meta, loading, error, reload } = useFetch(() => advisorsApi.list(page), [page]);
+  const [filters, setFilters] = useState({ search: '' });
+  const { data, meta, loading, error, reload } = useFetch(
+    () => advisorsApi.list(page, filters.search),
+    [page, filters.search],
+  );
 
   return (
     <PageLayout
@@ -50,7 +72,7 @@ export default function AdvisorsPage() {
       breadcrumbs={[{ label: 'Home', to: '/' }, { label: 'Advisors' }]}
       actions={
         <>
-          <Button variant="outlined" onClick={() => setIsRemoving(true)}>
+          <Button variant="outlined" onClick={() => setRemoving(null)}>
             Remove advisor
           </Button>
           <Button variant="contained" startIcon={<AddRounded />} onClick={() => setIsAdding(true)}>
@@ -64,8 +86,37 @@ export default function AdvisorsPage() {
           {notificationMessage}
         </Alert>
       )}
+      <FilterBar
+        values={filters}
+        onChange={(next) => {
+          setFilters(next);
+          setPage(1);
+        }}
+        searchPlaceholder="Search advisors by name or GUC email"
+        resultCount={meta?.total}
+        resultLabel="advisors"
+      />
       <DataTable
-        columns={columns}
+        columns={[
+          ...columns,
+          {
+            field: 'actions',
+            headerName: '',
+            render: (advisor) => (
+              <Button
+                size="small"
+                color="error"
+                variant="outlined"
+                loading={lookingUp === advisor._id}
+                disabled={Boolean(lookingUp)}
+                onClick={() => removeFromRow(advisor)}
+                aria-label={`Remove ${advisor.fullName}`}
+              >
+                Remove
+              </Button>
+            ),
+          },
+        ]}
         rows={data}
         loading={loading}
         error={error}
@@ -87,12 +138,14 @@ export default function AdvisorsPage() {
           }}
         />
       )}
-      {isRemoving && (
+      {removing !== false && (
         <RemoveAdvisorDialog
-          onClose={() => setIsRemoving(false)}
+          key={removing?._id ?? 'find'}
+          initialAdvisor={removing}
+          onClose={() => setRemoving(false)}
           onRemoved={(message) => {
             setNotificationMessage(message);
-            setIsRemoving(false);
+            setRemoving(false);
             setPage(1);
             reload();
           }}

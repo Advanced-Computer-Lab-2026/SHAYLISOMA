@@ -55,7 +55,7 @@ export default function AdvisorStudentDetailsPage() {
       component={RouterLink}
       to={`/advising-schedules/${id}`}
     >
-      Create / Edit Advising Schedule
+      Build schedule
     </Button>
 
     <Button
@@ -63,7 +63,7 @@ export default function AdvisorStudentDetailsPage() {
       component={RouterLink}
       to={`/student-transcript/${id}`}
     >
-      View Transcript
+      View transcript
     </Button>
 
     <Button

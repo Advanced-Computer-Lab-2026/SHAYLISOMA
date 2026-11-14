@@ -38,9 +38,10 @@ function UnassignWarning({ students }) {
 // REQ-12: find by email and confirm the account before removing advising membership.
 // REQ-13: show the email outcome even when removal succeeded but delivery failed.
 // Errors and the success message show once (inline / page banner), never as a toast too.
-export default function RemoveAdvisorDialog({ onClose, onRemoved }) {
-  const [email, setEmail] = useState('');
-  const [advisor, setAdvisor] = useState(null);
+// `initialAdvisor` (looked up by the row's Remove button) opens straight on the confirmation step.
+export default function RemoveAdvisorDialog({ initialAdvisor = null, onClose, onRemoved }) {
+  const [email, setEmail] = useState(initialAdvisor?.email ?? '');
+  const [advisor, setAdvisor] = useState(initialAdvisor);
   const [isSaving, setIsSaving] = useState(false);
   const [fieldError, setFieldError] = useState('');
   const [message, setMessage] = useState('');
@@ -99,7 +100,11 @@ export default function RemoveAdvisorDialog({ onClose, onRemoved }) {
     <FormDialog
       open
       title="Remove advisor"
-      description="Find the advisor using their GUC email before removing their advising membership."
+      description={
+        initialAdvisor
+          ? 'Check who becomes unassigned, then confirm the removal.'
+          : 'Find the advisor using their GUC email before removing their advising membership.'
+      }
       submitLabel={advisor ? (isMember ? 'Remove advisor' : 'Close') : 'Find advisor'}
       loading={isSaving}
       onSubmit={findOrConfirm}
