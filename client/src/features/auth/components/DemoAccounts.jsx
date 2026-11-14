@@ -34,17 +34,13 @@ export default function DemoAccounts({ onPick }) {
       variants={chipsIn}
       initial="hidden"
       animate="visible"
-      sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}
+      sx={{ display: 'flex', flexDirection: 'column', gap: 1.25 }}
     >
-      {/* A dotted rule with the label in the middle, like "Or sign in with" */}
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25 }}>
-        <Box sx={{ flex: 1, borderTop: '1.5px dotted rgba(17,17,17,.14)' }} />
-        <Typography sx={{ fontSize: 12, color: 'text.secondary', whiteSpace: 'nowrap' }}>
-          Demo accounts{DEMO_PASSWORD ? ` · ${DEMO_PASSWORD}` : ' · SEED_PASSWORD'}
-        </Typography>
-        <Box sx={{ flex: 1, borderTop: '1.5px dotted rgba(17,17,17,.14)' }} />
-      </Box>
-      <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 1 }}>
+      {/* The label centred over the tiles (docs/approved-designs/Login) */}
+      <Typography sx={{ fontSize: 13, color: 'text.secondary', textAlign: 'center' }}>
+        Demo accounts{DEMO_PASSWORD ? ` · ${DEMO_PASSWORD}` : ' · SEED_PASSWORD'}
+      </Typography>
+      <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 0.75 }}>
         {ACCOUNTS.map((account) => (
           <ButtonBase
             key={account.email}
@@ -54,7 +50,7 @@ export default function DemoAccounts({ onPick }) {
               // A flat glass tile: whiter than the card, hairline edge; hover whitens it and
               // tints the edge red (no lift, no shadow)
               ...liquid.tile,
-              height: 36,
+              height: 32,
               px: 1,
               borderRadius: '10px',
               fontSize: 12,

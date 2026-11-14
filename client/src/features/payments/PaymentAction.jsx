@@ -3,7 +3,7 @@ import Alert from '@mui/material/Alert';
 import Button from '@mui/material/Button';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
-import DetailsCard from '../../components/common/DetailsCard';
+import PaymentSection from './PaymentSection';
 import { useFetch } from '../../hooks/useFetch';
 import { useToast } from '../../hooks/useToast';
 import { labelFor } from '../../constants/labels';
@@ -13,7 +13,7 @@ import { canRetryGatewayAttempt } from './retryPayment';
 import ConfirmDialog from '../../components/common/ConfirmDialog';
 
 // REQ-91, REQ-93: hosted Stripe test Checkout; no payment credential inputs in Advisa.
-export default function PaymentAction({ request, onPaid }) {
+export default function PaymentAction({ request, onPaid, bare = false }) {
   const {
     data: payment,
     loading,
@@ -78,8 +78,8 @@ export default function PaymentAction({ request, onPaid }) {
     request.settlementStatus === 'AWAITING_PAYMENT_CHOICE';
   if (!canPay && !payment) return null;
   return (
-    <DetailsCard title="Pay for approved extra hours">
-      <Stack spacing={2}>
+    <PaymentSection bare={bare} title="Pay for approved extra hours">
+      <Stack spacing={bare ? 1.25 : 2}>
         <Typography variant="body1">Amount: {formatMoney(request.totalCost)}</Typography>
         <Alert severity="info">
           Stripe uses Test Mode. Use test cards only on the Stripe checkout page.
@@ -87,7 +87,7 @@ export default function PaymentAction({ request, onPaid }) {
         {(failure || error) && <Alert severity="error">{failure || error.message}</Alert>}
         {payment && (
           <Typography variant="body2">
-            {labelFor(payment.method)} ? {labelFor(payment.status)} ? {payment.reference}
+            {labelFor(payment.method)} · {labelFor(payment.status)} · {payment.reference}
           </Typography>
         )}
         {payment?.status === 'PAID_ACTIVATION_PENDING' && (
@@ -155,6 +155,6 @@ export default function PaymentAction({ request, onPaid }) {
           setRetryOpen(false);
         }}
       />
-    </DetailsCard>
+    </PaymentSection>
   );
 }

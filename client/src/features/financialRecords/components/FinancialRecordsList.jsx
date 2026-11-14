@@ -1,115 +1,176 @@
 import { useRef, useState } from 'react';
 import { Link as RouterLink, useLocation, useNavigate } from 'react-router-dom';
+import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
-import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import PageLayout from '../../../components/layout/PageLayout';
-import DataTable from '../../../components/common/DataTable';
+import DenseTable from '../../../components/layout/DenseTable';
 import StatusChip from '../../../components/common/StatusChip';
+import {
+  BarSlot,
+  InkPanel,
+  NameCode,
+  Panel,
+  PanelBar,
+  PillTabs,
+} from '../../../components/layout/surfaces';
 import { labelFor } from '../../../constants/labels';
 import { useFetch } from '../../../hooks/useFetch';
 import { useToast } from '../../../hooks/useToast';
+import { displayFamily, monoFamily, palette, sessionTone } from '../../../theme/tokens';
 import {
   collectFinancialRecords,
   financialRecordsCsv,
   downloadFinancialRecords,
 } from '../exportFinancialRecords';
-import { formatDateTime, formatMoney } from '../../../utils/format';
+import { formatDateTime, formatMoney, formatShortDateTime } from '../../../utils/format';
 import { financialRecordsApi } from '../api';
 import FinancialRecordFilters from './FinancialRecordFilters';
 
+const mono = { fontFamily: monoFamily, fontSize: 13 };
+const secondary = { fontSize: 12, color: 'text.secondary' };
+const amountText = (row) =>
+  row.currency === 'EGP'
+    ? formatMoney(row.amount)
+    : String(row.amount) + ' ' + (row.currency ?? '(currency unavailable)');
+const methodText = (row) =>
+  row.method === 'STRIPE' ? 'Stripe Test Mode' : row.method ? labelFor(row.method) : null;
+
 const columns = [
   {
-    field: 'student',
-    headerName: 'Student',
-    wrap: true,
+    field: 'relevantAt',
+    headerName: 'Date (Cairo)',
     render: (row) => (
-      <Stack spacing={0.5}>
-        <Typography variant="body2">{row.student.fullName ?? 'Unavailable student'}</Typography>
-        <Typography variant="mono">{row.student.studentId ?? String(row.student._id)}</Typography>
-      </Stack>
+      <Box>
+        <Box component="span" sx={{ ...mono, color: 'text.secondary' }}>
+          {formatShortDateTime(row.relevantAt)}
+        </Box>
+        <Box sx={secondary}>{labelFor(row.dateKind)}</Box>
+      </Box>
     ),
   },
   {
-    field: 'kind',
-    headerName: 'Record type',
-    wrap: true,
+    field: 'student',
+    headerName: 'Student',
     render: (row) => (
-      <Stack spacing={0.5}>
-        <Typography variant="body2">{labelFor(row.kind)}</Typography>
-        {row.method && (
-          <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-            {row.method === 'STRIPE' ? 'Stripe Test Mode' : labelFor(row.method)}
-          </Typography>
-        )}
-      </Stack>
+      <NameCode
+        name={row.student.fullName ?? 'Unavailable student'}
+        code={row.student.studentId ?? String(row.student._id)}
+      />
     ),
   },
   {
     field: 'request',
     headerName: 'Extra-hours request',
-    wrap: true,
     render: (row) => (
-      <Typography variant="mono" sx={{ overflowWrap: 'anywhere' }}>
+      <Box
+        component="span"
+        title={String(row.request)}
+        sx={{
+          ...mono,
+          display: 'inline-block',
+          maxWidth: 150,
+          overflow: 'hidden',
+          textOverflow: 'ellipsis',
+          verticalAlign: 'bottom',
+        }}
+      >
         {String(row.request)}
-      </Typography>
+      </Box>
     ),
   },
   {
-    field: 'amount',
-    headerName: 'Amount',
+    field: 'kind',
+    headerName: 'Kind',
     render: (row) => (
-      <Typography variant="mono">
-        {row.currency === 'EGP'
-          ? formatMoney(row.amount)
-          : String(row.amount) + ' ' + (row.currency ?? '(currency unavailable)')}
-      </Typography>
+      <Box>
+        {labelFor(row.kind)}
+        <Box sx={secondary}>
+          {labelFor(row.settlementOption)}
+          {methodText(row) && ` · ${methodText(row)}`}
+        </Box>
+      </Box>
     ),
-  },
-  {
-    field: 'settlementOption',
-    headerName: 'Settlement option',
-    wrap: true,
-    render: (row) => labelFor(row.settlementOption),
   },
   {
     field: 'reference',
-    headerName: 'Transaction / charge reference',
-    wrap: true,
+    headerName: 'Reference',
     render: (row) => (
-      <Stack spacing={0.5}>
-        <Typography variant="mono" sx={{ overflowWrap: 'anywhere' }}>
+      <Box sx={{ maxWidth: 190 }}>
+        <Box sx={{ ...mono, overflow: 'hidden', textOverflow: 'ellipsis' }} title={row.reference}>
           {row.reference}
-        </Typography>
+        </Box>
         {row.recordReference !== row.reference && (
-          <Typography variant="caption" sx={{ color: 'text.secondary', overflowWrap: 'anywhere' }}>
+          <Box
+            sx={{ ...secondary, overflow: 'hidden', textOverflow: 'ellipsis' }}
+            title={row.recordReference}
+          >
             {row.recordReference}
-          </Typography>
+          </Box>
         )}
-      </Stack>
-    ),
-  },
-  {
-    field: 'relevantAt',
-    headerName: 'Date (Cairo)',
-    wrap: true,
-    render: (row) => (
-      <Stack spacing={0.5}>
-        <Typography variant="body2">{formatDateTime(row.relevantAt)}</Typography>
-        <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-          {labelFor(row.dateKind)}
-        </Typography>
-      </Stack>
+      </Box>
     ),
   },
   {
     field: 'status',
-    headerName: 'Current status',
-    render: (row) => <StatusChip status={row.status} />,
+    headerName: 'Status',
+    render: (row) => <StatusChip status={row.status} size="small" />,
+  },
+  {
+    field: 'amount',
+    headerName: 'Amount',
+    align: 'right',
+    render: (row) => (
+      <Box component="span" sx={mono}>
+        {amountText(row)}
+      </Box>
+    ),
   },
 ];
 
-// REQ-97, REQ-98, REQ-99, REQ-100: each stored attempt is one row; no detail navigation or settlement actions.
+// The settlement option is the table's tab row (REQ-99 criterion)
+const optionTabs = [
+  { value: '', label: 'All' },
+  { value: 'PAY_NOW', label: 'Payments' },
+  { value: 'NEXT_INSTALLMENT', label: 'Deferred charges' },
+];
+
+// Every record behind the totals: the staff list through the same checked collector as the CSV
+// export (same criteria), or the student's own pages
+async function loadAll(staff, filters) {
+  if (staff) return { data: await collectFinancialRecords(filters, financialRecordsApi.list) };
+  const rows = [];
+  let page = 1;
+  let result;
+  do {
+    result = await financialRecordsApi.mine(page++);
+    rows.push(...(result.data ?? []));
+  } while (rows.length < (result.meta?.total ?? 0) && result.data?.length > 0);
+  return { data: rows };
+}
+
+const isEgp = (row) => row.currency === 'EGP';
+const sum = (rows) => rows.reduce((total, row) => total + (Number(row.amount) || 0), 0);
+
+function totalsOf(rows) {
+  const egp = rows.filter(isEgp);
+  const paid = egp.filter((r) => r.kind === 'PAYMENT' && r.status === 'PAID');
+  const pending = egp.filter((r) => ['PENDING', 'PAID_ACTIVATION_PENDING'].includes(r.status));
+  const deferred = egp.filter((r) => r.kind === 'DEFERRED_CHARGE' && r.status === 'OUTSTANDING');
+  const failed = rows.filter((r) => ['FAILED', 'CANCELLED'].includes(r.status));
+  return {
+    all: sum(egp),
+    paid: sum(paid),
+    pending: { amount: sum(pending), count: pending.length },
+    deferred: {
+      amount: sum(deferred),
+      students: new Set(deferred.map((r) => String(r.student._id))).size,
+    },
+    failed: { amount: sum(failed.filter(isEgp)), count: failed.length },
+  };
+}
+
+// REQ-97, REQ-98, REQ-99, REQ-100: each stored attempt is one row; settlement actions live elsewhere.
 export default function FinancialRecordsList({ staff = false }) {
   const toast = useToast();
   const exportLock = useRef(false);
@@ -131,6 +192,9 @@ export default function FinancialRecordsList({ staff = false }) {
     () => (staff ? financialRecordsApi.list(page, filters) : financialRecordsApi.mine(page)),
     [staff, page, filters],
   );
+  const everything = useFetch(() => loadAll(staff, filters), [staff, filters]);
+  const totals = everything.data ? totalsOf(everything.data) : null;
+
   // REQ-127: staff API checks roles on every page; a synchronous lock prevents repeated clicks.
   async function exportRecords() {
     if (!staff || exportLock.current) return;
@@ -155,13 +219,32 @@ export default function FinancialRecordsList({ staff = false }) {
     setFilters(next);
     setPage(1);
   }
+  function refresh() {
+    reload();
+    everything.reload();
+  }
   const title = staff ? 'Extra-hours financial records' : 'My extra-hours financial history';
+  const scope =
+    staff && Object.values(filters).some(Boolean) ? 'matching the filters' : 'all records';
+
   return (
     <PageLayout
       title={title}
+      subtitle="Each payment attempt is shown separately. Outstanding deferred charges remain due with the university installment."
       breadcrumbs={[{ label: 'Home', to: '/' }, { label: title }]}
+      showSearch={!staff}
       actions={
-        <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', gap: 1 }}>
+        <>
+          {staff && (
+            <BarSlot>
+              <FinancialRecordFilters
+                part="header"
+                values={filters}
+                onChange={updateFilters}
+                error={error}
+              />
+            </BarSlot>
+          )}
           {staff && (
             <Button
               variant="contained"
@@ -169,59 +252,193 @@ export default function FinancialRecordsList({ staff = false }) {
               loading={isExporting}
               disabled={loading || Boolean(error) || isExporting || !meta?.total}
             >
-              Export CSV
+              Export
             </Button>
           )}
-          <Button variant="outlined" onClick={reload} disabled={loading}>
+          <Button variant="outlined" onClick={refresh} disabled={loading}>
             Refresh
           </Button>
           <Button component={RouterLink} to="/" variant="outlined">
             Back to Home
           </Button>
-        </Stack>
+        </>
       }
     >
-      <Typography variant="body2" sx={{ color: 'text.secondary', mb: 2 }}>
-        Each payment attempt is shown separately. Outstanding deferred charges remain due with the
-        university installment.
-      </Typography>
-      {staff && (
-        <FinancialRecordFilters
-          values={filters}
-          onChange={updateFilters}
-          resultCount={meta?.total}
-          error={error}
+      {/* A row of totals, led by the black card */}
+      <Box
+        sx={{
+          display: 'grid',
+          gap: 2,
+          mb: 2,
+          gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr', lg: '1.45fr 1fr 1fr 1fr' },
+        }}
+      >
+        <InkPanel>
+          <Typography sx={{ fontSize: 13, color: 'rgba(255,255,255,.72)' }}>
+            Collected · {scope}
+          </Typography>
+          <Typography
+            sx={{
+              fontFamily: displayFamily,
+              fontWeight: 700,
+              fontSize: 36,
+              letterSpacing: '-0.04em',
+              lineHeight: 1.2,
+            }}
+          >
+            {totals ? formatMoney(totals.paid) : everything.error ? '—' : '…'}
+          </Typography>
+          {totals && totals.all > 0 && (
+            <>
+              <Box
+                role="img"
+                aria-label="Paid, awaiting payment and deferred shares"
+                sx={{ display: 'flex', gap: '4px', height: 8, mt: 1.25 }}
+              >
+                {[
+                  [totals.paid, palette.successSolid],
+                  [totals.pending.amount, palette.ember[500]],
+                  [totals.deferred.amount, sessionTone('TUTORIAL').bg],
+                ]
+                  .filter(([amount]) => amount > 0)
+                  .map(([amount, color]) => (
+                    <Box key={color} sx={{ flex: amount, bgcolor: color, borderRadius: 99 }} />
+                  ))}
+              </Box>
+              <Typography sx={{ fontSize: 13, color: 'rgba(255,255,255,.72)', mt: 1 }}>
+                of {formatMoney(totals.all)} in these records
+              </Typography>
+            </>
+          )}
+          {everything.error && (
+            <Typography sx={{ fontSize: 13, color: 'rgba(255,255,255,.72)', mt: 0.5 }}>
+              Totals couldn't be loaded.{' '}
+              <Box
+                component="button"
+                type="button"
+                onClick={everything.reload}
+                sx={{ all: 'unset', cursor: 'pointer', color: palette.ember[500], fontWeight: 600 }}
+              >
+                Try again
+              </Box>
+            </Typography>
+          )}
+        </InkPanel>
+        <TotalCard
+          label="Deferred to the next installment"
+          value={totals ? formatMoney(totals.deferred.amount) : '—'}
+          sub={
+            totals &&
+            `${totals.deferred.students} ${totals.deferred.students === 1 ? 'student' : 'students'} · outstanding`
+          }
+          action={
+            staff && (
+              <Button
+                size="small"
+                variant="outlined"
+                onClick={() => updateFilters({ ...filters, settlementOption: 'NEXT_INSTALLMENT' })}
+              >
+                See deferred charges
+              </Button>
+            )
+          }
         />
-      )}
-      <DataTable
-        columns={columns}
-        rows={data}
-        onRowClick={
-          staff
-            ? (row) =>
-                navigate(
-                  '/extra-hours-financial-records/' +
-                    (row.kind === 'PAYMENT' ? 'payments' : 'deferred-charges') +
-                    '/' +
-                    row._id,
-                  { state: { financialList: { page, filters } } },
-                )
-            : undefined
-        }
-        getRowId={(row) => row.kind + ':' + row._id}
-        loading={loading}
-        error={error}
-        onRetry={reload}
-        total={meta?.total}
-        page={page}
-        onPageChange={setPage}
-        emptyTitle={staff ? 'No extra-hours financial records' : 'No extra-hours financial history'}
-        emptyDescription={
-          staff
-            ? 'No records match the current criteria. Clear search and filters to see all records.'
-            : 'Records appear after a payment attempt or a confirmed installment deferral.'
-        }
-      />
+        <TotalCard
+          label="Awaiting payment"
+          value={totals ? formatMoney(totals.pending.amount) : '—'}
+          sub={totals && `${totals.pending.count} pending or activating`}
+        />
+        <TotalCard
+          label="Failed or cancelled"
+          value={
+            totals
+              ? `${totals.failed.count} ${totals.failed.count === 1 ? 'attempt' : 'attempts'}`
+              : '—'
+          }
+          sub={totals && formatMoney(totals.failed.amount)}
+          action={
+            staff && (
+              <Button
+                size="small"
+                variant="outlined"
+                onClick={() => updateFilters({ ...filters, status: 'FAILED' })}
+              >
+                See failed
+              </Button>
+            )
+          }
+        />
+      </Box>
+
+      <Panel flush aria-label="Financial records">
+        {staff && (
+          <PanelBar
+            end={
+              <BarSlot>
+                <FinancialRecordFilters part="bar" values={filters} onChange={updateFilters} />
+              </BarSlot>
+            }
+          >
+            <PillTabs
+              label="Settlement option"
+              value={filters.settlementOption}
+              onChange={(settlementOption) => updateFilters({ ...filters, settlementOption })}
+              items={optionTabs.map((tab) => ({
+                ...tab,
+                count: tab.value === filters.settlementOption ? meta?.total : undefined,
+              }))}
+            />
+          </PanelBar>
+        )}
+        <DenseTable
+          columns={columns}
+          rows={data}
+          onRowClick={
+            staff
+              ? (row) =>
+                  navigate(
+                    '/extra-hours-financial-records/' +
+                      (row.kind === 'PAYMENT' ? 'payments' : 'deferred-charges') +
+                      '/' +
+                      row._id,
+                    { state: { financialList: { page, filters } } },
+                  )
+              : undefined
+          }
+          getRowId={(row) => row.kind + ':' + row._id}
+          loading={loading}
+          error={error}
+          onRetry={reload}
+          total={meta?.total}
+          page={page}
+          serverPageSize={meta?.limit ?? 20}
+          onPageChange={setPage}
+          emptyTitle={
+            staff ? 'No extra-hours financial records' : 'No extra-hours financial history'
+          }
+          emptyDescription={
+            staff
+              ? 'No records match the current criteria. Clear search and filters to see all records.'
+              : 'Records appear after a payment attempt or a confirmed installment deferral.'
+          }
+        />
+      </Panel>
     </PageLayout>
+  );
+}
+
+/** A glass total: label, a big Sora figure, one line under it, and an optional action. */
+function TotalCard({ label, value, sub, action }) {
+  return (
+    <Panel sx={{ display: 'flex', flexDirection: 'column', gap: 0.25 }}>
+      <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>{label}</Typography>
+      <Typography
+        sx={{ fontFamily: displayFamily, fontWeight: 700, fontSize: 26, letterSpacing: '-0.03em' }}
+      >
+        {value}
+      </Typography>
+      {sub && <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>{sub}</Typography>}
+      {action && <Box sx={{ mt: 1 }}>{action}</Box>}
+    </Panel>
   );
 }

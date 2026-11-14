@@ -1,24 +1,22 @@
 import { useRef, useState } from 'react';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
-import Checkbox from '@mui/material/Checkbox';
-import CircularProgress from '@mui/material/CircularProgress';
-import ListItemText from '@mui/material/ListItemText';
+import InputBase from '@mui/material/InputBase';
 import MenuItem from '@mui/material/MenuItem';
-import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
+import ToggleButton from '@mui/material/ToggleButton';
+import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 import Typography from '@mui/material/Typography';
-import { Link as RouterLink } from 'react-router-dom';
 import { COURSE_TYPES, FACULTY, MAJORS, SEASONS } from '../../../constants/enums';
-import { optionsFor } from '../../../constants/labels';
+import { labelFor, optionsFor } from '../../../constants/labels';
+import { useFetch } from '../../../hooks/useFetch';
 import { useToast } from '../../../hooks/useToast';
-import { Stagger, StaggerItem } from '../../../motion';
 import { labelAbove } from '../../../theme/fieldProps';
 import { InkPanel, InkRow, Panel } from '../../../components/layout/surfaces';
-import { TILE, rowRule } from '../../../components/layout/surfaceTokens';
-import { displayFamily, monoFamily, palette, sessionTone } from '../../../theme/tokens';
+import { rowRule } from '../../../components/layout/surfaceTokens';
+import { displayFamily, monoFamily, palette, sessionTone, tones } from '../../../theme/tokens';
 import { coursesApi } from '../api';
+import { SessionPill } from './SessionPills';
 
 const initialValues = {
   code: '',
@@ -47,66 +45,46 @@ const normalizeCode = (value) =>
     .replace(/\s+/g, ' ')
     .replace(/^([A-Z]+)(\d)/, '$1 $2');
 const codePattern = /^[A-Z]{2,5} \d{3,4}$/;
+const prerequisiteCodes = (text) =>
+  text.trim() ? text.split(',').map(normalizeCode).filter(Boolean) : [];
 
-// A group of related fields: a coloured-bar legend, the fields in a grid, a hairline between groups
-function FormSection({ index, title, columns = 2, color = 'red', children }) {
+// The board's segmented control: the chosen options are solid ink pills
+const segmentedSx = {
+  width: '100%',
+  '& .MuiToggleButton-root': { flex: 1, minHeight: 34 },
+  '& .MuiToggleButton-root.Mui-selected, & .MuiToggleButton-root.Mui-selected:hover': {
+    bgcolor: palette.ink[900],
+    color: '#FFFFFF',
+  },
+};
+
+function Label({ children, id, htmlFor }) {
   return (
-    <StaggerItem
-      index={index}
-      component="fieldset"
-      sx={{
-        m: 0,
-        minWidth: 0,
-        border: 0,
-        p: 0,
-        pt: index ? 2.25 : 0,
-        borderTop: index ? rowRule : 0,
-      }}
+    <Typography
+      component={htmlFor ? 'label' : 'span'}
+      id={id}
+      htmlFor={htmlFor}
+      sx={{ display: 'block', fontSize: 13, color: 'text.secondary', mb: 0.75 }}
     >
-      <Typography
-        component="legend"
-        sx={{
-          float: 'left',
-          width: '100%',
-          p: 0,
-          mb: 1.5,
-          fontSize: 15,
-          fontWeight: 600,
-          display: 'flex',
-          alignItems: 'center',
-          gap: 1,
-          '&::before': {
-            content: '""',
-            width: 4,
-            height: 16,
-            borderRadius: 4,
-            bgcolor: TILE[color],
-          },
-        }}
-      >
-        {title}
-      </Typography>
-      <Box
-        sx={{
-          clear: 'both',
-          display: 'grid',
-          gap: 2,
-          gridTemplateColumns: {
-            xs: '1fr',
-            sm: columns > 2 ? '1fr 1fr' : '1fr',
-            md: `repeat(${columns}, minmax(0, 1fr))`,
-          },
-        }}
-      >
-        {children}
-      </Box>
-    </StaggerItem>
+      {children}
+    </Typography>
+  );
+}
+
+function FieldError({ children }) {
+  if (!children) return null;
+  return (
+    <Typography role="alert" sx={{ fontSize: 12.5, color: 'error.main', mt: 0.5 }}>
+      {children}
+    </Typography>
   );
 }
 
 // REQ-18
 // REQ-20
-export default function CourseForm({ course, onCreated, onSaved }) {
+// The form on the left (the hours as coloured tiles); a live preview in black and the checks
+// before saving on the right. The page header's buttons submit it (form id "course-form").
+export default function CourseForm({ course, onCreated, onSaved, onSavingChange }) {
   const toast = useToast();
   const formRef = useRef(null);
   function revealErrors() {
@@ -139,18 +117,26 @@ export default function CourseForm({ course, onCreated, onSaved }) {
   );
   const [errors, setErrors] = useState({});
   const [message, setMessage] = useState('');
-  const [isSaving, setIsSaving] = useState(false);
+  const [isSaving, setIsSavingState] = useState(false);
+  const setIsSaving = (next) => {
+    setIsSavingState(next);
+    onSavingChange?.(next);
+  };
+  // The catalogue, for the live checks (code free, prerequisites exist)
+  const { data: catalogue } = useFetch(() => coursesApi.listAll(), []);
+
+  const setField = (field, value) => {
+    setValues((previous) => ({ ...previous, [field]: value }));
+    setErrors((previous) => ({ ...previous, [field]: undefined }));
+    setMessage('');
+  };
   const fieldProps = (field) => ({
     ...labelAbove,
     value: values[field],
     disabled: isSaving,
     error: Boolean(errors[field]),
     helperText: errors[field],
-    onChange: (event) => {
-      setValues((previous) => ({ ...previous, [field]: event.target.value }));
-      setErrors((previous) => ({ ...previous, [field]: undefined }));
-      setMessage('');
-    },
+    onChange: (event) => setField(field, event.target.value),
   });
 
   async function submit(event) {
@@ -234,160 +220,268 @@ export default function CourseForm({ course, onCreated, onSaved }) {
     }
   }
 
+  const known = new Set((catalogue ?? []).map((other) => other.code));
+  const prerequisites = prerequisiteCodes(values.prerequisites);
+  const missing = catalogue
+    ? prerequisites.filter((code) => codePattern.test(code) && !known.has(code))
+    : [];
+
+  const hourTiles = [
+    ['creditHours', 'Credit hours', null],
+    ['lectureHours', 'Lecture', sessionTone('LECTURE')],
+    ['tutorialHours', 'Tutorial', sessionTone('TUTORIAL')],
+    ['labHours', 'Lab', sessionTone('LAB')],
+  ];
+  const hourError = hourFields.map(([field]) => errors[field]).find(Boolean);
+  const sessions = [
+    ['LECTURE', 'lecture', values.lectureHours],
+    ['TUTORIAL', 'tutorial', values.tutorialHours],
+    ['LAB', 'lab', values.labHours],
+  ]
+    .map(([type, label, hours]) => [type, label, Math.round((Number(hours) || 0) / 2)])
+    .filter(([, , count]) => count > 0);
+
   return (
     <Box
       ref={formRef}
+      id="course-form"
       component="form"
       noValidate
       onSubmit={submit}
+      className="page-fill"
       sx={{
         display: 'grid',
         gap: 2,
-        alignItems: 'start',
-        gridTemplateColumns: { xs: '1fr', lg: 'minmax(0, 1fr) 320px' },
+        gridTemplateColumns: { xs: '1fr', lg: 'minmax(0, 1fr) 340px' },
+        gridTemplateRows: { lg: 'minmax(0, 1fr)' },
       }}
     >
-      <Panel sx={{ p: { xs: 2, md: '22px 24px' } }}>
-        {message && (
-          <Alert severity="error" sx={{ mb: 2 }}>
-            {message}
-          </Alert>
-        )}
-        <Stagger sx={{ display: 'grid', gap: 2.25 }}>
-          <FormSection index={0} title="Course">
-            <TextField
-              {...fieldProps('code')}
-              required
-              label="Course code"
-              placeholder="CSEN 301"
-              // The code is always stored in capitals, so it is shown that way while typing
-              onChange={(event) => {
-                event.target.value = event.target.value.toUpperCase();
-                fieldProps('code').onChange(event);
-              }}
-              helperText={errors.code ?? 'Capital letters, a space, then the number: CSEN 301'}
-            />
-            <TextField {...fieldProps('name')} required label="Course name" />
-            <TextField {...fieldProps('type')} select required label="Course type">
+      <Panel
+        sx={{
+          p: { xs: 2, md: '22px 24px' },
+          display: 'flex',
+          flexDirection: 'column',
+          justifyContent: 'space-between',
+          gap: 2,
+          minHeight: 0,
+          overflowY: 'auto',
+        }}
+      >
+        {message && <Alert severity="error">{message}</Alert>}
+        <Box
+          sx={{
+            display: 'grid',
+            gap: 2,
+            gridTemplateColumns: { xs: '1fr', sm: '220px minmax(0, 1fr)' },
+          }}
+        >
+          <TextField
+            {...fieldProps('code')}
+            required
+            label="Course code"
+            placeholder="CSEN 301"
+            // The code is always stored in capitals, so it is shown that way while typing
+            onChange={(event) => setField('code', event.target.value.toUpperCase())}
+            slotProps={{
+              ...labelAbove.slotProps,
+              htmlInput: { style: { fontFamily: monoFamily } },
+            }}
+            helperText={errors.code ?? 'Typed in capitals for you: letters, a space, the number'}
+          />
+          <TextField {...fieldProps('name')} required label="Course name" />
+        </Box>
+        <Box
+          sx={{
+            display: 'grid',
+            gap: 2,
+            gridTemplateColumns: { xs: '1fr', md: 'repeat(3, minmax(0, 1fr))' },
+            alignItems: 'start',
+          }}
+        >
+          <Box>
+            <Label id="course-type-label">Type</Label>
+            <ToggleButtonGroup
+              exclusive
+              size="small"
+              value={values.type}
+              disabled={isSaving}
+              onChange={(_event, next) => next && setField('type', next)}
+              aria-labelledby="course-type-label"
+              aria-invalid={Boolean(errors.type)}
+              sx={segmentedSx}
+            >
               {optionsFor(COURSE_TYPES).map(({ value, label }) => (
-                <MenuItem key={value} value={value}>
+                <ToggleButton key={value} value={value}>
                   {label}
-                </MenuItem>
+                </ToggleButton>
               ))}
-            </TextField>
-            <TextField
-              {...labelAbove}
-              label="Faculty"
-              value={FACULTY}
-              slotProps={{ ...labelAbove.slotProps, input: { readOnly: true } }}
-            />
-          </FormSection>
-          <FormSection index={1} title="Programme" columns={3} color="gold">
-            {[
-              ['majors', 'Majors', MAJORS],
-              ['offeringSeasons', 'Offering seasons', SEASONS],
-            ].map(([field, label, enumValues]) => {
-              // Several can be picked, so each option has a checkbox and the menu stays open
-              const options = optionsFor(enumValues);
-              const nameOf = (value) =>
-                options.find((option) => option.value === value)?.label ?? value;
-              return (
-                <TextField
-                  {...fieldProps(field)}
-                  key={field}
-                  select
+            </ToggleButtonGroup>
+            <FieldError>{errors.type}</FieldError>
+          </Box>
+          <Box>
+            <Label id="course-majors-label">Majors</Label>
+            <ToggleButtonGroup
+              size="small"
+              value={values.majors}
+              disabled={isSaving}
+              onChange={(_event, next) => setField('majors', next)}
+              aria-labelledby="course-majors-label"
+              aria-invalid={Boolean(errors.majors)}
+              sx={segmentedSx}
+            >
+              {optionsFor(MAJORS).map(({ value, label }) => (
+                <ToggleButton key={value} value={value}>
+                  {label}
+                </ToggleButton>
+              ))}
+            </ToggleButtonGroup>
+            <FieldError>{errors.majors}</FieldError>
+          </Box>
+          <TextField
+            {...fieldProps('recommendedSemester')}
+            select
+            required
+            label="Recommended semester"
+          >
+            {Array.from({ length: 10 }, (_, index) => index + 1).map((semester) => (
+              <MenuItem key={semester} value={String(semester)}>
+                {semester}
+              </MenuItem>
+            ))}
+          </TextField>
+        </Box>
+        <Box>
+          <Label>Hours a week</Label>
+          <Box
+            sx={{
+              display: 'grid',
+              gap: 1.5,
+              gridTemplateColumns: { xs: '1fr 1fr', md: 'repeat(4, minmax(0, 1fr))' },
+            }}
+          >
+            {hourTiles.map(([field, label, tone]) => (
+              <Box
+                key={field}
+                component="label"
+                sx={{
+                  borderRadius: '16px',
+                  px: 1.75,
+                  py: 1.25,
+                  cursor: 'text',
+                  bgcolor: tone ? tone.bg : 'rgba(255,255,255,.8)',
+                  color: tone ? tone.fg : 'text.primary',
+                  border: errors[field]
+                    ? `1.5px solid ${palette.accent[700]}`
+                    : '1px solid rgba(17,17,17,.07)',
+                  '&:focus-within': { outline: `2px solid ${palette.ink[900]}`, outlineOffset: 2 },
+                }}
+              >
+                <Box component="span" sx={{ fontSize: 13, opacity: 0.85 }}>
+                  {label}
+                </Box>
+                <InputBase
+                  type="number"
                   required
-                  label={label}
+                  value={values[field]}
+                  disabled={isSaving}
+                  error={Boolean(errors[field])}
+                  onChange={(event) => setField(field, event.target.value)}
                   slotProps={{
-                    ...labelAbove.slotProps,
-                    select: {
-                      multiple: true,
-                      renderValue: (selected) => selected.map(nameOf).join(', '),
+                    input: {
+                      min: 0,
+                      // credit hours are whole numbers; component hours may be fractions
+                      step: field === 'creditHours' ? 1 : 'any',
+                      'aria-label': hourFields.find(([name]) => name === field)[1],
+                      'aria-invalid': Boolean(errors[field]),
                     },
                   }}
-                >
-                  {options.map(({ value, label: optionLabel }) => (
-                    <MenuItem key={value} value={value} sx={{ py: 0.25 }}>
-                      <Checkbox
-                        size="small"
-                        checked={values[field].includes(value)}
-                        sx={{ ml: -1 }}
-                      />
-                      <ListItemText primary={optionLabel} />
-                    </MenuItem>
-                  ))}
-                </TextField>
-              );
-            })}
-            <TextField
-              {...fieldProps('recommendedSemester')}
-              select
-              required
-              label="Recommended semester"
-            >
-              {Array.from({ length: 10 }, (_, index) => index + 1).map((semester) => (
-                <MenuItem key={semester} value={String(semester)}>
-                  {semester}
-                </MenuItem>
-              ))}
-            </TextField>
-          </FormSection>
-          <FormSection index={2} title="Hours" columns={4} color="ink">
-            {hourFields.map(([field, label]) => (
-              <TextField
-                {...fieldProps(field)}
-                key={field}
-                required
-                type="number"
-                label={label}
-                slotProps={{
-                  ...labelAbove.slotProps,
-                  // credit hours are whole numbers; component hours may be fractions
-                  htmlInput: { min: 0, step: field === 'creditHours' ? 1 : 'any' },
-                }}
-              />
+                  sx={{
+                    display: 'block',
+                    color: 'inherit',
+                    fontFamily: displayFamily,
+                    fontWeight: 600,
+                    fontSize: 26,
+                    letterSpacing: '-0.03em',
+                    '& input': { p: 0, height: 34 },
+                    '& input.Mui-disabled': { WebkitTextFillColor: 'currentColor', opacity: 0.6 },
+                  }}
+                />
+              </Box>
             ))}
-          </FormSection>
-          <FormSection index={3} title="Prerequisites" columns={1} color="rose">
+          </Box>
+          {hourError ? (
+            <FieldError>{hourError}</FieldError>
+          ) : (
+            <Typography sx={{ fontSize: 12.5, color: 'text.secondary', mt: 0.75 }}>
+              2 hours make one weekly session
+              {sessions.length
+                ? `: ${sessions.map(([, label, count]) => `${count} ${label}${count === 1 ? '' : 's'}`).join(' and ')}.`
+                : '.'}
+            </Typography>
+          )}
+        </Box>
+        <Box
+          sx={{
+            display: 'grid',
+            gap: 2,
+            gridTemplateColumns: { xs: '1fr', md: 'minmax(0, 1fr) minmax(0, 1fr)' },
+            alignItems: 'start',
+          }}
+        >
+          <Box>
+            <Label id="course-seasons-label">Offered in</Label>
+            <ToggleButtonGroup
+              size="small"
+              value={values.offeringSeasons}
+              disabled={isSaving}
+              onChange={(_event, next) => setField('offeringSeasons', next)}
+              aria-labelledby="course-seasons-label"
+              aria-invalid={Boolean(errors.offeringSeasons)}
+              sx={segmentedSx}
+            >
+              {optionsFor(SEASONS).map(({ value, label }) => (
+                <ToggleButton key={value} value={value}>
+                  {label}
+                </ToggleButton>
+              ))}
+            </ToggleButtonGroup>
+            <FieldError>{errors.offeringSeasons}</FieldError>
+          </Box>
+          <Box>
             <TextField
               {...fieldProps('prerequisites')}
-              label="Prerequisite course codes"
+              fullWidth
+              label="Courses needed first"
               placeholder="CSEN 102, CSEN 202"
-              onChange={(event) => {
-                event.target.value = event.target.value.toUpperCase();
-                fieldProps('prerequisites').onChange(event);
+              onChange={(event) => setField('prerequisites', event.target.value.toUpperCase())}
+              slotProps={{
+                ...labelAbove.slotProps,
+                htmlInput: { style: { fontFamily: monoFamily } },
+                formHelperText:
+                  missing.length && !errors.prerequisites
+                    ? { sx: { color: 'error.main' } }
+                    : undefined,
               }}
               helperText={
                 errors.prerequisites ??
-                'Separate codes with commas. Leave blank if there are no prerequisites.'
+                (missing.length
+                  ? `${missing.join(', ')} ${missing.length === 1 ? 'is' : 'are'} not in the catalogue. Remove ${missing.length === 1 ? 'it' : 'them'} or create ${missing.length === 1 ? 'it' : 'them'} first.`
+                  : 'Separate codes with commas. Leave blank if there are no prerequisites.')
               }
             />
-          </FormSection>
-        </Stagger>
+          </Box>
+        </Box>
       </Panel>
-      <CoursePreview values={values} editing={Boolean(course)}>
-        <Stack direction="row" spacing={1.5} sx={{ mt: 2.5 }}>
-          <Button
-            component={RouterLink}
-            to={course ? `/courses/${course._id}` : '/courses'}
-            variant="outlined"
-            disabled={isSaving}
-            sx={{ flex: 1, color: '#FFFFFF' }}
-          >
-            Cancel
-          </Button>
-          <Button
-            type="submit"
-            variant="contained"
-            color="secondary"
-            disabled={isSaving}
-            sx={{ flex: 1.4 }}
-            startIcon={isSaving ? <CircularProgress size={16} color="inherit" /> : undefined}
-          >
-            {course ? 'Save changes' : 'Create course'}
-          </Button>
-        </Stack>
-      </CoursePreview>
+      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, minHeight: 0, minWidth: 0 }}>
+        <CoursePreview values={values} editing={Boolean(course)} sessions={sessions} />
+        <CourseChecks
+          values={values}
+          course={course}
+          catalogue={catalogue}
+          missing={missing}
+          prerequisites={prerequisites}
+        />
+      </Box>
     </Box>
   );
 }
@@ -398,61 +492,140 @@ const nameList = (values, enumValues) => {
 };
 
 // The focal card: the course as it will appear in the catalogue, updated as you type
-function CoursePreview({ values, editing, children }) {
-  const hours = [
-    ['LECTURE', 'Lecture', values.lectureHours],
-    ['TUTORIAL', 'Tutorial', values.tutorialHours],
-    ['LAB', 'Lab', values.labHours],
-  ];
+function CoursePreview({ values, editing, sessions }) {
+  const code = normalizeCode(values.code) || 'CODE 000';
   return (
-    <InkPanel sx={{ position: { lg: 'sticky' }, top: { lg: 20 } }}>
-      <Typography sx={{ fontSize: 12, color: '#A6A6A6' }}>
-        {editing ? 'After saving' : 'Preview'}
+    <InkPanel aria-label="Preview">
+      <Typography sx={{ fontSize: 13, color: 'rgba(255,255,255,.72)' }}>
+        {editing ? 'How it will look after saving' : 'How it will look'}
       </Typography>
-      <Box sx={{ fontFamily: monoFamily, fontSize: 13, color: palette.ember[500], mt: 1 }}>
-        {normalizeCode(values.code) || 'CODE 000'}
+      <Box sx={{ fontFamily: monoFamily, fontSize: 12, color: 'rgba(255,255,255,.72)', mt: 1.25 }}>
+        {code} · {labelFor(values.type)} · semester {values.recommendedSemester || '—'}
       </Box>
       <Typography
         sx={{
           fontFamily: displayFamily,
           fontWeight: 600,
-          fontSize: 21,
+          fontSize: 26,
           letterSpacing: '-0.03em',
-          lineHeight: 1.25,
+          lineHeight: 1.2,
+          my: 0.75,
           overflowWrap: 'anywhere',
         }}
       >
         {values.name.trim() || 'Course name'}
       </Typography>
-      <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 1, mt: 1.5 }}>
-        <Box sx={{ fontFamily: displayFamily, fontWeight: 700, fontSize: 40, lineHeight: 1 }}>
-          {values.creditHours || '0'}
-        </Box>
-        <Box sx={{ color: '#A6A6A6', fontSize: 15 }}>credit hours</Box>
+      <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5, mb: 1.5, minHeight: 22 }}>
+        {sessions.length ? (
+          sessions.map(([type, label, count]) => (
+            <SessionPill key={type} type={type}>
+              {`${label.charAt(0).toUpperCase()}${label.slice(1)} ×${count}`}
+            </SessionPill>
+          ))
+        ) : (
+          <Box component="span" sx={{ fontSize: 13, color: 'rgba(255,255,255,.72)' }}>
+            No weekly sessions yet
+          </Box>
+        )}
       </Box>
-      <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 0.75, my: 2 }}>
-        {hours.map(([type, label, value]) => {
-          const tone = sessionTone(type);
-          return (
-            <Box
-              key={type}
-              sx={{ bgcolor: tone.bg, color: tone.fg, borderRadius: '10px', px: 1.25, py: 0.75 }}
-            >
-              <Box sx={{ fontSize: 11.5, opacity: 0.85 }}>{label}</Box>
-              <Box sx={{ fontWeight: 700, fontSize: 16 }}>{value || 0} h</Box>
-            </Box>
-          );
-        })}
-      </Box>
-      <InkRow
-        label="Type"
-        value={optionsFor(COURSE_TYPES).find((o) => o.value === values.type)?.label}
-      />
+      <InkRow label="Credit hours" value={values.creditHours || '0'} tone="gold" />
       <InkRow label="Majors" value={nameList(values.majors, MAJORS).join(', ') || '—'} />
-      <InkRow label="Seasons" value={nameList(values.offeringSeasons, SEASONS).join(', ') || '—'} />
-      <InkRow label="Semester" value={values.recommendedSemester || '—'} tone="gold" />
-      <InkRow label="Prerequisites" value={values.prerequisites.trim() || 'None'} />
-      {children}
+      <InkRow label="Offered" value={nameList(values.offeringSeasons, SEASONS).join(', ') || '—'} />
+      <InkRow label="Faculty" value={FACULTY} />
+      <InkRow
+        label="Needs first"
+        value={prerequisiteCodes(values.prerequisites).join(', ') || 'None'}
+      />
     </InkPanel>
+  );
+}
+
+function Verdict({ ok, children }) {
+  const tone = ok === null ? tones.gray : ok ? tones.green : tones.red;
+  return (
+    <Box
+      component="span"
+      sx={{
+        px: 1.25,
+        py: 0.25,
+        borderRadius: 999,
+        fontSize: 12,
+        fontWeight: 600,
+        bgcolor: tone.bg,
+        color: tone.fg,
+        whiteSpace: 'nowrap',
+      }}
+    >
+      {children}
+    </Box>
+  );
+}
+
+// What the server will check, shown live (the server still decides)
+function CourseChecks({ values, course, catalogue, missing, prerequisites }) {
+  const code = normalizeCode(values.code);
+  const validCode = codePattern.test(code);
+  const taken =
+    validCode &&
+    (catalogue ?? []).some((other) => other.code === code && other._id !== course?._id);
+  const weekly = ['lectureHours', 'tutorialHours', 'labHours'].some(
+    (field) => Number(values[field]) > 0,
+  );
+  const selfPrerequisite = validCode && prerequisites.includes(code);
+  const checks = [
+    {
+      label: course ? 'Code is free (or its own)' : 'Code is free',
+      ok: !validCode || !catalogue ? null : !taken,
+      text: !validCode ? 'Enter a code' : !catalogue ? 'Checking' : taken ? 'Taken' : 'Yes',
+    },
+    {
+      label: 'Has weekly sessions',
+      ok: weekly,
+      text: weekly ? 'Yes' : 'No hours yet',
+    },
+    {
+      label: 'Prerequisites exist',
+      ok: !catalogue ? null : !missing.length && !selfPrerequisite,
+      text: !catalogue
+        ? 'Checking'
+        : selfPrerequisite
+          ? 'Its own code'
+          : missing.length
+            ? `${missing.length} missing`
+            : prerequisites.length
+              ? 'Yes'
+              : 'None needed',
+    },
+  ];
+  return (
+    <Panel
+      aria-label="Checks"
+      sx={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}
+    >
+      <Typography component="h2" sx={{ fontSize: 16, fontWeight: 600, mb: 0.75 }}>
+        {course ? 'Before you save' : 'Before you create'}
+      </Typography>
+      {checks.map((check) => (
+        <Box
+          key={check.label}
+          sx={{
+            flex: 1,
+            minHeight: 40,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 1.5,
+            borderTop: rowRule,
+            fontSize: 14,
+          }}
+        >
+          <span>{check.label}</span>
+          <Verdict ok={check.ok}>{check.text}</Verdict>
+        </Box>
+      ))}
+      <Typography sx={{ fontSize: 13, color: 'text.secondary', pt: 1, borderTop: rowRule }}>
+        The course is not offered until you create an offering for a term.
+      </Typography>
+    </Panel>
   );
 }

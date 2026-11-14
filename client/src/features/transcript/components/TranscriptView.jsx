@@ -34,6 +34,7 @@ import { Stagger, StaggerItem } from '../../../motion';
 import { pillFieldSx } from '../../../theme/fieldProps';
 import { displayFamily, monoFamily, palette } from '../../../theme/tokens';
 import { transcriptApi } from '../api';
+import DegreeMap from './DegreeMap';
 
 const PERIOD_ORDER = ['WINTER', 'SPRING', 'SUMMER', 'FIRST_MAKEUP', 'SECOND_MAKEUP'];
 
@@ -114,6 +115,8 @@ export default function TranscriptView({ studentId, title, breadcrumbs, intro })
   const [downloadError, setDownloadError] = useState('');
   const [searchParams, setSearchParams] = useSearchParams();
   const view = VIEWS.find((v) => v.value === searchParams.get('tab')) ?? VIEWS[0];
+  // REQ-54: the degree map is a second way to read the same transcript (?view=map)
+  const isMap = searchParams.get('view') === 'map';
 
   const { data, loading, error, reload } = useFetch(
     () =>
@@ -129,6 +132,13 @@ export default function TranscriptView({ studentId, title, breadcrumbs, intro })
     const params = new URLSearchParams(searchParams);
     if (next === VIEWS[0].value) params.delete('tab');
     else params.set('tab', next);
+    setSearchParams(params, { replace: true });
+  };
+
+  const changeMode = (next) => {
+    const params = new URLSearchParams(searchParams);
+    if (next === 'map') params.set('view', 'map');
+    else params.delete('view');
     setSearchParams(params, { replace: true });
   };
 
@@ -157,29 +167,40 @@ export default function TranscriptView({ studentId, title, breadcrumbs, intro })
   // The year narrows the whole transcript and the PDF, so it sits next to the download
   const actions = data && (
     <>
-      <TextField
-        select
-        size="small"
-        value={academicYear}
-        onChange={(event) => setAcademicYear(event.target.value)}
-        sx={{ ...pillFieldSx, minWidth: 190 }}
-        slotProps={{
-          select: {
-            displayEmpty: true,
-            inputProps: { 'aria-label': 'Academic year' },
-            renderValue: (value) => value || 'All academic years',
-          },
-        }}
-      >
-        <MenuItem value="">All academic years</MenuItem>
-        {(data.academicYears ?? []).map((year) => (
-          <MenuItem key={year} value={year}>
-            {year}
-          </MenuItem>
-        ))}
-      </TextField>
+      <PillTabs
+        label="Transcript or degree map"
+        value={isMap ? 'map' : 'table'}
+        onChange={changeMode}
+        items={[
+          { value: 'table', label: 'Transcript' },
+          { value: 'map', label: 'Degree map' },
+        ]}
+      />
+      {!isMap && (
+        <TextField
+          select
+          size="small"
+          value={academicYear}
+          onChange={(event) => setAcademicYear(event.target.value)}
+          sx={{ ...pillFieldSx, minWidth: 190 }}
+          slotProps={{
+            select: {
+              displayEmpty: true,
+              inputProps: { 'aria-label': 'Academic year' },
+              renderValue: (value) => value || 'All academic years',
+            },
+          }}
+        >
+          <MenuItem value="">All academic years</MenuItem>
+          {(data.academicYears ?? []).map((year) => (
+            <MenuItem key={year} value={year}>
+              {year}
+            </MenuItem>
+          ))}
+        </TextField>
+      )}
       <Button
-        variant="contained"
+        variant={isMap ? 'outlined' : 'contained'}
         startIcon={
           downloading ? <CircularProgress size={18} color="inherit" /> : <DownloadRounded />
         }
@@ -193,7 +214,7 @@ export default function TranscriptView({ studentId, title, breadcrumbs, intro })
 
   const layout = (children) => (
     <PageLayout
-      title={title}
+      title={isMap ? 'Degree map' : title}
       breadcrumbs={typeof breadcrumbs === 'function' ? breadcrumbs(student) : breadcrumbs}
       actions={actions}
     >
@@ -227,6 +248,19 @@ export default function TranscriptView({ studentId, title, breadcrumbs, intro })
   const probation = summary?.academicStanding === ACADEMIC_STANDING.PROBATION;
   const results = data?.results ?? [];
   const countFor = (v) => (v.rows ? (v.rows(data) ?? []).length : undefined);
+
+  if (isMap) {
+    return layout(
+      <Stack spacing={2} sx={{ minHeight: 0 }}>
+        {downloadError && (
+          <Alert severity="error" onClose={() => setDownloadError('')}>
+            {downloadError}
+          </Alert>
+        )}
+        <DegreeMap data={data} />
+      </Stack>,
+    );
+  }
 
   return layout(
     <Stack spacing={2}>

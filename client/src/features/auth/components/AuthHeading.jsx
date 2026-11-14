@@ -4,12 +4,13 @@ import { SHORT } from '../../../components/layout/AuthLayout';
 import { displayFamily } from '../../../theme/tokens';
 
 /**
- * The one heading every auth card uses (log in, forgot, reset): a centred display title and a
- * one-sentence description under it, so the three cards read the same.
+ * The one heading every auth card uses (log in, forgot, reset): a display title and a
+ * one-sentence description under it, left-aligned as on the Login board, so the three cards read
+ * the same.
  */
 export default function AuthHeading({ title, children }) {
   return (
-    <Box sx={{ textAlign: 'center' }}>
+    <Box>
       <Typography
         component="h1"
         sx={{
@@ -30,8 +31,7 @@ export default function AuthHeading({ title, children }) {
           sx={{
             color: 'text.secondary',
             mt: 0.75,
-            maxWidth: 320,
-            mx: 'auto',
+            fontSize: 13,
             textWrap: 'pretty',
             overflowWrap: 'anywhere',
           }}

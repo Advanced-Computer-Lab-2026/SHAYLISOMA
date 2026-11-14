@@ -2,30 +2,35 @@ import DoneAllRounded from '@mui/icons-material/DoneAllRounded';
 import NotificationsNoneRounded from '@mui/icons-material/NotificationsNoneRounded';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
-import Card from '@mui/material/Card';
 import CircularProgress from '@mui/material/CircularProgress';
-import Pagination from '@mui/material/Pagination';
-import Stack from '@mui/material/Stack';
-import ToggleButton from '@mui/material/ToggleButton';
-import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 import Typography from '@mui/material/Typography';
 import { useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import EmptyState from '../../../components/common/EmptyState';
 import ErrorState from '../../../components/common/ErrorState';
 import LoadingState from '../../../components/common/LoadingState';
+import { Pager } from '../../../components/layout/DenseTable';
 import PageLayout from '../../../components/layout/PageLayout';
+import { InkPanel, Panel, PanelBar, PillTabs } from '../../../components/layout/surfaces';
+import { rowRule } from '../../../components/layout/surfaceTokens';
 import { useFetch } from '../../../hooks/useFetch';
 import { useToast } from '../../../hooks/useToast';
+import { AnimatedNumber } from '../../../motion';
+import { displayFamily, palette } from '../../../theme/tokens';
 import { announceNotificationsChanged, notificationsApi, onNotificationsChanged } from '../api';
 import NotificationDialog from '../components/NotificationDialog';
 import NotificationItem from '../components/NotificationItem';
+import { linkLabel } from '../notificationLinks';
 
 const PAGE_SIZE = 10;
+const WAITING_SIZE = 5;
 
 // REQ-5, REQ-117, REQ-119, REQ-120, REQ-121
+// One screen (docs/approved-designs/Notifications): the list with one action per row on the
+// left; what is waiting on you (black) on the right.
 export default function NotificationsPage() {
   const toast = useToast();
+  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const status = searchParams.get('tab') === 'unread' ? 'unread' : 'all';
   const requestedPage = Number(searchParams.get('page'));
@@ -44,15 +49,21 @@ export default function NotificationsPage() {
     () => notificationsApi.list({ status, page, limit: PAGE_SIZE }),
     [status, page],
   );
+  // The unread ones that lead somewhere: the "waiting on you" card
+  const waiting = useFetch(
+    () => notificationsApi.list({ status: 'unread', page: 1, limit: WAITING_SIZE }),
+    [],
+  );
 
   // Changes made from the bell (e.g. "Mark all as read") show up here too
   useEffect(() => onNotificationsChanged(reload), [reload]);
+  useEffect(() => onNotificationsChanged(waiting.reload), [waiting.reload]);
 
   const unreadCount = meta?.unreadCount ?? 0;
   const pageCount = meta ? Math.ceil(meta.total / meta.limit) : 0;
+  const actionable = (waiting.data ?? []).filter((notification) => notification.link);
 
-  const changeStatus = (_event, next) => {
-    if (!next) return; // keep one option selected
+  const changeStatus = (next) => {
     setSearchParams((previous) => {
       const params = new URLSearchParams(previous);
       if (next === 'all') params.delete('tab');
@@ -96,15 +107,20 @@ export default function NotificationsPage() {
     setOpened(notification);
   };
 
+  // A row's action: mark it read (it has been acted on) and go where it points
+  const go = (notification) => {
+    if (!notification.isRead) markAsRead(notification);
+    navigate(notification.link);
+  };
+
   return (
     <PageLayout
       title="Notifications"
       subtitle="Updates about your account, schedule and requests."
       breadcrumbs={[{ label: 'Home', to: '/' }, { label: 'Notifications' }]}
-      maxWidth={960}
       actions={
         <Button
-          variant="contained"
+          variant="outlined"
           startIcon={
             busyId === 'all' ? <CircularProgress size={16} color="inherit" /> : <DoneAllRounded />
           }
@@ -115,82 +131,196 @@ export default function NotificationsPage() {
         </Button>
       }
     >
-      <Stack
-        direction="row"
-        spacing={2}
-        sx={{ mb: 2, alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap' }}
+      <Box
+        className="page-fill"
+        sx={{
+          display: 'grid',
+          gap: 2,
+          gridTemplateColumns: { xs: '1fr', lg: 'minmax(0, 1fr) 340px' },
+          gridTemplateRows: { lg: 'minmax(0, 1fr)' },
+        }}
       >
-        <ToggleButtonGroup
-          exclusive
-          size="small"
-          value={status}
-          onChange={changeStatus}
-          aria-label="Show notifications"
+        <Panel
+          flush
+          sx={{ minHeight: 0, opacity: loading && data ? 0.6 : 1, transition: 'opacity 150ms' }}
         >
-          <ToggleButton value="all">All</ToggleButton>
-          <ToggleButton value="unread">Unread ({unreadCount})</ToggleButton>
-        </ToggleButtonGroup>
-        {meta && (
-          <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-            {meta.total} {meta.total === 1 ? 'notification' : 'notifications'}
+          <PanelBar
+            end={meta && `${meta.total} ${meta.total === 1 ? 'notification' : 'notifications'}`}
+          >
+            <PillTabs
+              label="Show notifications"
+              value={status}
+              onChange={changeStatus}
+              items={[
+                { value: 'all', label: 'All', count: status === 'all' ? meta?.total : undefined },
+                { value: 'unread', label: 'Unread', count: unreadCount },
+              ]}
+            />
+          </PanelBar>
+
+          {loading && !data ? (
+            <LoadingState variant="table" rows={5} columns={1} />
+          ) : error ? (
+            <ErrorState
+              title="We couldn't load your notifications"
+              error={error}
+              onRetry={reload}
+              sx={{ m: 2 }}
+            />
+          ) : !data?.length ? (
+            <EmptyState
+              icon={NotificationsNoneRounded}
+              title={status === 'unread' ? "You're all caught up" : 'No notifications yet'}
+              description={
+                status === 'unread'
+                  ? 'You have no unread notifications.'
+                  : 'Updates about your schedule and requests will show up here.'
+              }
+              sx={{ py: 4 }}
+            />
+          ) : (
+            // The rows share the card's height (up to 100px each); the list scrolls past that
+            <Box
+              component="ul"
+              sx={{
+                listStyle: 'none',
+                m: 0,
+                p: 0,
+                flex: 1,
+                minHeight: 0,
+                overflowY: 'auto',
+                display: 'flex',
+                flexDirection: 'column',
+              }}
+            >
+              {data.map((notification, index) => (
+                <Box
+                  component="li"
+                  key={notification._id}
+                  sx={{
+                    flex: '1 0 auto',
+                    minHeight: 64,
+                    maxHeight: 100,
+                    borderTop: index > 0 ? rowRule : 0,
+                  }}
+                >
+                  <NotificationItem
+                    notification={notification}
+                    onOpen={open}
+                    onMarkAsRead={markAsRead}
+                    onGo={go}
+                    busy={busyId === notification._id}
+                  />
+                </Box>
+              ))}
+            </Box>
+          )}
+
+          {meta && data?.length > 0 && (
+            <Box
+              sx={{
+                mt: 'auto',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 1.5,
+                px: '22px',
+                py: 1.25,
+                borderTop: rowRule,
+                fontSize: 14,
+                color: 'text.secondary',
+              }}
+            >
+              <span>
+                Showing {(page - 1) * meta.limit + 1}–{Math.min(page * meta.limit, meta.total)} of{' '}
+                {meta.total}
+              </span>
+              {pageCount > 1 && <Pager page={page} pages={pageCount} onChange={setPage} />}
+            </Box>
+          )}
+        </Panel>
+
+        {/* What only the user can do right now: unread notifications that lead somewhere */}
+        <InkPanel
+          aria-label="Waiting on you"
+          sx={{
+            alignSelf: 'start',
+            maxHeight: { lg: '100%' },
+            display: 'flex',
+            flexDirection: 'column',
+            minHeight: 0,
+          }}
+        >
+          <Typography sx={{ fontSize: 12.5, color: 'rgba(255,255,255,.7)' }}>
+            Waiting on you
           </Typography>
-        )}
-      </Stack>
-
-      {loading && !data && <LoadingState variant="table" rows={5} columns={1} />}
-
-      {error && (
-        <Card>
-          <ErrorState title="We couldn't load your notifications" error={error} onRetry={reload} />
-        </Card>
-      )}
-
-      {!error && data?.length === 0 && (
-        <Card>
-          <EmptyState
-            icon={NotificationsNoneRounded}
-            title={status === 'unread' ? "You're all caught up" : 'No notifications yet'}
-            description={
-              status === 'unread'
-                ? 'You have no unread notifications.'
-                : 'Updates about your schedule and requests will show up here.'
-            }
-          />
-        </Card>
-      )}
-
-      {!error && data?.length > 0 && (
-        // One screen: the list scrolls inside its card and the pager stays in view
-        <Card
-          className="page-fill"
-          sx={{ opacity: loading ? 0.6 : 1, transition: 'opacity 150ms', overflowY: 'auto' }}
-        >
-          <Box component="ul" sx={{ listStyle: 'none', m: 0, p: 0 }}>
-            {data.map((notification, index) => (
+          <Box
+            sx={{
+              fontFamily: displayFamily,
+              fontWeight: 700,
+              fontSize: 40,
+              letterSpacing: '-0.04em',
+              lineHeight: 1.15,
+            }}
+          >
+            <AnimatedNumber value={unreadCount} />
+          </Box>
+          <Typography sx={{ fontSize: 13, color: 'rgba(255,255,255,.7)', mb: 1 }}>
+            {unreadCount
+              ? `Unread ${unreadCount === 1 ? 'notification' : 'notifications'}; the newest that need you are below`
+              : 'Nothing new. You are all caught up.'}
+          </Typography>
+          <Box sx={{ minHeight: 0, overflowY: 'auto' }}>
+            {actionable.map((notification) => (
               <Box
-                component="li"
                 key={notification._id}
-                sx={{ borderTop: index > 0 ? '1px solid' : 0, borderColor: 'divider' }}
+                sx={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 1.5,
+                  py: 1,
+                  borderTop: '1px solid rgba(255,255,255,.1)',
+                }}
               >
-                <NotificationItem
-                  notification={notification}
-                  onOpen={open}
-                  onMarkAsRead={markAsRead}
-                  busy={busyId === notification._id}
-                />
+                <Box sx={{ minWidth: 0 }}>
+                  <Typography sx={{ fontSize: 14, fontWeight: 500 }} noWrap>
+                    {notification.title}
+                  </Typography>
+                  <Typography sx={{ fontSize: 12.5, color: 'rgba(255,255,255,.6)' }}>
+                    {linkLabel(notification.link)}
+                  </Typography>
+                </Box>
+                <Box
+                  component="button"
+                  type="button"
+                  onClick={() => go(notification)}
+                  aria-label={`Open ${notification.title}`}
+                  sx={{
+                    flexShrink: 0,
+                    border: 0,
+                    cursor: 'pointer',
+                    font: 'inherit',
+                    fontSize: 13,
+                    fontWeight: 600,
+                    px: 2,
+                    height: 32,
+                    borderRadius: 999,
+                    bgcolor: palette.ember[500],
+                    color: palette.ink[900],
+                    '&:hover': { bgcolor: palette.ember[300] },
+                    '&:focus-visible': { outline: '2px solid #FFFFFF', outlineOffset: 2 },
+                  }}
+                >
+                  Open
+                </Box>
               </Box>
             ))}
           </Box>
-        </Card>
-      )}
+        </InkPanel>
+      </Box>
 
       <NotificationDialog notification={opened} onClose={() => setOpened(null)} />
-
-      {pageCount > 1 && (
-        <Box sx={{ display: 'flex', justifyContent: 'center', mt: 1.5 }}>
-          <Pagination count={pageCount} page={page} onChange={(_event, next) => setPage(next)} />
-        </Box>
-      )}
     </PageLayout>
   );
 }

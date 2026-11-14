@@ -1,22 +1,22 @@
 import MailOutlineRounded from '@mui/icons-material/MailOutlineRounded';
 import MarkEmailReadOutlined from '@mui/icons-material/MarkEmailReadOutlined';
 import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
 import ButtonBase from '@mui/material/ButtonBase';
-import Card from '@mui/material/Card';
-import Pagination from '@mui/material/Pagination';
-import PaginationItem from '@mui/material/PaginationItem';
 import Skeleton from '@mui/material/Skeleton';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { useTheme } from '@mui/material/styles';
-import { Link as RouterLink, useSearchParams } from 'react-router-dom';
+import { Link as RouterLink, useNavigate, useSearchParams } from 'react-router-dom';
 import EmptyState from '../../../components/common/EmptyState';
 import ErrorState from '../../../components/common/ErrorState';
 import LoadingState from '../../../components/common/LoadingState';
 import PageLayout from '../../../components/layout/PageLayout';
+import { Pager } from '../../../components/layout/DenseTable';
 import { Panel } from '../../../components/layout/surfaces';
-import { displayFamily, gradient } from '../../../theme/tokens';
+import { rowRule } from '../../../components/layout/surfaceTokens';
+import { displayFamily, monoFamily, palette } from '../../../theme/tokens';
 import { useFetch } from '../../../hooks/useFetch';
 import { FadeIn } from '../../../motion';
 import { formatDateTime, formatShortDateTime } from '../../../utils/format';
@@ -27,29 +27,6 @@ const PAGE_SIZE = 20; // the API's page size (advisorEmailsApi.list)
 // REQ-13: shorten only the display text; the received subject is kept as it is
 const displaySubject = (subject) =>
   (subject.replace(/^Advisa:\s*/i, '') || subject).replace(/^you\b/, 'You');
-
-// The sender's avatar: a flat ink disc with the initial
-function SenderAvatar({ size = 32 }) {
-  return (
-    <Box
-      aria-hidden
-      sx={{
-        width: size,
-        height: size,
-        flexShrink: 0,
-        borderRadius: '50%',
-        display: 'grid',
-        placeItems: 'center',
-        bgcolor: 'grey.900',
-        color: '#FFFFFF',
-        fontSize: size * 0.4,
-        fontWeight: 600,
-      }}
-    >
-      A
-    </Box>
-  );
-}
 
 /**
  * REQ-13: the Advisor's received emails, separate from REQ-5 Notifications. A fast mail view:
@@ -72,6 +49,7 @@ export default function InboxView() {
   const emails = data ?? [];
   const total = meta?.total ?? 0;
   const openId = selectedParam ?? (isDesktop ? emails[0]?._id : undefined);
+  const openIndex = emails.findIndex((email) => email._id === openId);
 
   // Links keep the page; `email` picks the open one
   const hrefFor = (params) => {
@@ -88,7 +66,6 @@ export default function InboxView() {
   return (
     <PageLayout
       title="Inbox"
-      subtitle="Emails about your advising system membership. Pick one to read it."
       breadcrumbs={
         phoneReading
           ? [
@@ -100,28 +77,29 @@ export default function InboxView() {
       }
     >
       {error ? (
-        <Card>
+        <Panel>
           <ErrorState error={error} onRetry={reload} />
-        </Card>
+        </Panel>
       ) : !loading && emails.length === 0 ? (
-        <Card>
+        <Panel>
           <EmptyState
             icon={MailOutlineRounded}
             title="No emails yet"
             description="Emails arrive here when a Coordinator adds you to or removes you from the advising system."
           />
-        </Card>
+        </Panel>
       ) : (
         <Box
+          className="page-fill"
           sx={{
             display: 'grid',
             gap: 2,
-            alignItems: 'start',
             gridTemplateColumns: {
               xs: 'minmax(0, 1fr)',
-              md: '340px minmax(0, 1fr)',
-              lg: '380px minmax(0, 1fr)',
+              md: '360px minmax(0, 1fr)',
+              lg: '420px minmax(0, 1fr)',
             },
+            gridTemplateRows: { md: 'minmax(0, 1fr)' },
           }}
         >
           {!phoneReading && (
@@ -136,17 +114,34 @@ export default function InboxView() {
           )}
           {(isDesktop || phoneReading) &&
             (openId ? (
-              <ReadingPane key={openId} id={openId} />
+              <ReadingPane
+                key={openId}
+                id={openId}
+                newer={
+                  openIndex > 0
+                    ? hrefFor({ page, email: emails[openIndex - 1]._id })
+                    : page > 1
+                      ? hrefFor({ page: page - 1 })
+                      : null
+                }
+                older={
+                  openIndex >= 0 && openIndex < emails.length - 1
+                    ? hrefFor({ page, email: emails[openIndex + 1]._id })
+                    : page * PAGE_SIZE < total
+                      ? hrefFor({ page: page + 1 })
+                      : null
+                }
+              />
             ) : loading ? (
               <LoadingState variant="details" rows={3} />
             ) : (
-              <Card>
+              <Panel>
                 <EmptyState
                   icon={MarkEmailReadOutlined}
                   title="Pick an email"
                   description="Choose an email from the list to read it here."
                 />
-              </Card>
+              </Panel>
             ))}
         </Box>
       )}
@@ -155,9 +150,11 @@ export default function InboxView() {
 }
 
 function EmailList({ emails, loading, total, page, openId, hrefFor }) {
+  const navigate = useNavigate();
   const pages = Math.ceil(total / PAGE_SIZE);
+  const first = (page - 1) * PAGE_SIZE + 1;
   return (
-    <Panel flush aria-label="Emails">
+    <Panel flush aria-label="Emails" sx={{ minHeight: { xs: 320, md: 0 } }}>
       <Stack
         direction="row"
         sx={{
@@ -166,7 +163,7 @@ function EmailList({ emails, loading, total, page, openId, hrefFor }) {
           gap: 2,
           px: 2.5,
           py: 1.5,
-          borderBottom: '1px solid rgba(17,17,17,.06)',
+          borderBottom: rowRule,
         }}
       >
         <Typography
@@ -189,9 +186,11 @@ function EmailList({ emails, loading, total, page, openId, hrefFor }) {
           listStyle: 'none',
           m: 0,
           p: 1,
-          display: 'grid',
-          // minmax(0, …): long subjects truncate instead of widening the list
-          gridTemplateColumns: 'minmax(0, 1fr)',
+          flex: 1,
+          minHeight: 0,
+          overflowY: 'auto',
+          display: 'flex',
+          flexDirection: 'column',
           gap: 0.5,
         }}
       >
@@ -205,7 +204,12 @@ function EmailList({ emails, loading, total, page, openId, hrefFor }) {
           : emails.map((email) => {
               const open = email._id === openId;
               return (
-                <Box component="li" key={email._id}>
+                <Box
+                  component="li"
+                  key={email._id}
+                  // rows share the list's height, never taller than 84px
+                  sx={{ flex: '1 0 auto', maxHeight: 84, display: 'flex' }}
+                >
                   <ButtonBase
                     component={RouterLink}
                     to={hrefFor({ page, email: email._id })}
@@ -214,189 +218,147 @@ function EmailList({ emails, loading, total, page, openId, hrefFor }) {
                     sx={{
                       width: '100%',
                       display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'flex-start',
-                      gap: 1.5,
+                      flexDirection: 'column',
+                      alignItems: 'flex-start',
+                      justifyContent: 'center',
+                      gap: 0.25,
                       px: 1.5,
                       py: 1.25,
-                      borderRadius: '14px',
+                      borderRadius: '16px',
                       textAlign: 'left',
                       color: 'text.primary',
-                      border: '1px solid transparent',
-                      transition: 'background-color 150ms, border-color 150ms',
+                      borderBottom: open ? 'none' : rowRule,
+                      transition: 'background-color 150ms',
                       '&:hover': { bgcolor: 'rgba(255,255,255,.7)', textDecoration: 'none' },
                       '&:focus-visible': {
                         outline: '2px solid',
                         outlineColor: 'accent.500',
                         outlineOffset: -2,
                       },
-                      // The open email: a red wash, like a selected table row
+                      // The open email: the ink row
                       ...(open && {
-                        bgcolor: 'rgba(226,0,26,.06)',
-                        borderColor: 'rgba(226,0,26,.14)',
-                        '&:hover': { bgcolor: 'rgba(226,0,26,.08)' },
+                        bgcolor: palette.ink[900],
+                        color: '#FFFFFF',
+                        '&:hover': { bgcolor: palette.ink[900] },
                       }),
                     }}
                   >
-                    <SenderAvatar />
-                    <Box sx={{ flex: 1, minWidth: 0 }}>
-                      <Stack
-                        direction="row"
-                        sx={{ alignItems: 'baseline', justifyContent: 'space-between', gap: 1 }}
-                      >
-                        <Typography
-                          component="span"
-                          sx={{ fontSize: 13, fontWeight: 600, color: 'text.secondary' }}
-                        >
-                          Advisa
-                        </Typography>
-                        <Typography
-                          component="time"
-                          dateTime={email.createdAt}
-                          title={formatDateTime(email.createdAt)}
-                          variant="mono"
-                          sx={{ fontSize: 12, color: 'text.secondary', flexShrink: 0 }}
-                        >
-                          {formatShortDateTime(email.createdAt)}
-                        </Typography>
-                      </Stack>
-                      <Typography
-                        title={email.subject}
-                        sx={{
-                          fontSize: 15,
-                          fontWeight: open ? 600 : 500,
-                          color: open ? 'accent.700' : 'text.primary',
-                          overflow: 'hidden',
-                          textOverflow: 'ellipsis',
-                          whiteSpace: 'nowrap',
-                        }}
-                      >
-                        {displaySubject(email.subject)}
-                      </Typography>
-                    </Box>
+                    <Typography
+                      title={email.subject}
+                      sx={{
+                        width: '100%',
+                        fontSize: 15,
+                        fontWeight: 600,
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      {displaySubject(email.subject)}
+                    </Typography>
+                    <Typography
+                      component="span"
+                      sx={{
+                        fontSize: 13,
+                        color: open ? 'rgba(255,255,255,.72)' : 'text.secondary',
+                      }}
+                    >
+                      Advisa ·{' '}
+                      <time dateTime={email.createdAt} title={formatDateTime(email.createdAt)}>
+                        {formatShortDateTime(email.createdAt)}
+                      </time>
+                    </Typography>
                   </ButtonBase>
                 </Box>
               );
             })}
       </Box>
 
-      {pages > 1 && (
+      {!loading && emails.length > 0 && (
         <Box
           sx={{
             display: 'flex',
-            justifyContent: 'center',
-            px: 1.5,
-            py: 1.25,
-            borderTop: '1px solid rgba(17,17,17,.06)',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 1.5,
+            px: 2.5,
+            py: 1,
+            borderTop: rowRule,
+            fontSize: 14,
+            color: 'text.secondary',
           }}
         >
-          {/* The page lives in the URL: every page button is a link */}
-          <Pagination
-            count={pages}
-            page={page}
-            size="small"
-            siblingCount={0}
-            aria-label="Email pages"
-            renderItem={(item) => (
-              <PaginationItem
-                component={RouterLink}
-                to={hrefFor({ page: item.page ?? page })}
-                {...item}
-              />
-            )}
-          />
+          <span>
+            Showing {first}–{first + emails.length - 1} of {total}
+          </span>
+          {/* The page lives in the URL */}
+          {pages > 1 && (
+            <Pager
+              page={page}
+              pages={pages}
+              onChange={(next) => navigate(hrefFor({ page: next }))}
+            />
+          )}
         </Box>
       )}
     </Panel>
   );
 }
 
-function ReadingPane({ id }) {
+function ReadingPane({ id, newer, older }) {
   const { data, loading, error, reload } = useFetch(() => advisorEmailsApi.getById(id), [id]);
 
   if (loading && !data) return <LoadingState variant="details" rows={3} />;
   if (error)
     return (
-      <Card>
+      <Panel>
         <ErrorState error={error} onRetry={reload} />
-      </Card>
+      </Panel>
     );
 
   // REQ-13: plain-text rendering keeps received content safe without inserting raw HTML
   return (
-    <FadeIn>
-      <Panel flush component="article" aria-labelledby="email-subject">
-        <Box sx={{ bgcolor: 'grey.900', color: '#FFFFFF', p: { xs: 2.5, sm: '22px 26px' } }}>
-          <Typography
-            id="email-subject"
-            component="h2"
-            sx={{
-              fontFamily: displayFamily,
-              fontWeight: 600,
-              fontSize: 24,
-              letterSpacing: '-0.03em',
-              lineHeight: 1.25,
-              overflowWrap: 'anywhere',
-              textWrap: 'balance',
-            }}
-          >
-            {data.subject}
-          </Typography>
-          <Stack direction="row" sx={{ alignItems: 'center', gap: 1.5, mt: 2 }}>
-            <Box
-              aria-hidden
-              sx={{
-                width: 36,
-                height: 36,
-                flexShrink: 0,
-                borderRadius: '50%',
-                display: 'grid',
-                placeItems: 'center',
-                background: gradient.progress,
-                fontWeight: 700,
-                fontSize: 14,
-              }}
-            >
-              A
-            </Box>
-            <Box sx={{ flex: 1, minWidth: 0 }}>
-              <Typography sx={{ fontSize: 15, fontWeight: 600 }}>Advisa</Typography>
-              <Typography sx={{ fontSize: 13, color: '#A6A6A6', overflowWrap: 'anywhere' }}>
-                To{' '}
-                <Typography
-                  component="span"
-                  variant="mono"
-                  sx={{ fontSize: 13, color: 'ember.500' }}
-                >
-                  {data.recipientEmail}
-                </Typography>
-              </Typography>
-              {/* Phones: the date goes under the recipient instead of squeezing it */}
-              <Typography
-                component="time"
-                dateTime={data.createdAt}
-                variant="mono"
-                sx={{ display: { xs: 'block', sm: 'none' }, fontSize: 13, color: '#A6A6A6' }}
-              >
-                {formatDateTime(data.createdAt)}
-              </Typography>
-            </Box>
-            <Typography
-              component="time"
-              dateTime={data.createdAt}
-              variant="mono"
-              sx={{
-                display: { xs: 'none', sm: 'block' },
-                fontSize: 13,
-                color: '#A6A6A6',
-                flexShrink: 0,
-              }}
-            >
-              {formatDateTime(data.createdAt)}
-            </Typography>
-          </Stack>
-        </Box>
-        <Stack spacing={1.75} sx={{ p: { xs: 2.5, sm: '22px 26px' }, maxWidth: 740 }}>
+    <FadeIn sx={{ minHeight: 0, display: 'flex' }}>
+      <Panel
+        component="article"
+        aria-labelledby="email-subject"
+        sx={{
+          flex: 1,
+          minHeight: 0,
+          display: 'flex',
+          flexDirection: 'column',
+          p: { xs: 2.5, sm: '26px 30px' },
+        }}
+      >
+        <Typography sx={{ fontSize: 13, color: 'text.secondary', overflowWrap: 'anywhere' }}>
+          From{' '}
+          <Box component="b" sx={{ color: 'text.primary', fontWeight: 600 }}>
+            Advisa
+          </Box>{' '}
+          · to{' '}
+          <Box component="span" sx={{ fontFamily: monoFamily }}>
+            {data.recipientEmail}
+          </Box>{' '}
+          · <time dateTime={data.createdAt}>{formatDateTime(data.createdAt)}</time>
+        </Typography>
+        <Typography
+          id="email-subject"
+          component="h2"
+          sx={{
+            fontFamily: displayFamily,
+            fontWeight: 600,
+            fontSize: { xs: 22, sm: 28 },
+            letterSpacing: '-0.03em',
+            lineHeight: 1.2,
+            mt: 1.25,
+            mb: 2,
+            overflowWrap: 'anywhere',
+            textWrap: 'balance',
+          }}
+        >
+          {data.subject}
+        </Typography>
+        <Stack spacing={1.75} sx={{ flex: 1, minHeight: 0, overflowY: 'auto', maxWidth: 740 }}>
           {data.text.split(/\r?\n[\t ]*\r?\n/).map((paragraph, index) => (
             <Typography
               key={index}
@@ -412,6 +374,42 @@ function ReadingPane({ id }) {
             </Typography>
           ))}
         </Stack>
+        <Box
+          sx={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 1.5,
+            flexWrap: 'wrap',
+            mt: 2,
+            pt: 1.5,
+            borderTop: rowRule,
+          }}
+        >
+          <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
+            Also sent to your GUC email
+          </Typography>
+          <Box sx={{ display: 'flex', gap: 1 }}>
+            <Button
+              size="small"
+              variant="outlined"
+              component={newer ? RouterLink : 'button'}
+              to={newer ?? undefined}
+              disabled={!newer}
+            >
+              ‹ Newer
+            </Button>
+            <Button
+              size="small"
+              variant="outlined"
+              component={older ? RouterLink : 'button'}
+              to={older ?? undefined}
+              disabled={!older}
+            >
+              Older ›
+            </Button>
+          </Box>
+        </Box>
       </Panel>
     </FadeIn>
   );

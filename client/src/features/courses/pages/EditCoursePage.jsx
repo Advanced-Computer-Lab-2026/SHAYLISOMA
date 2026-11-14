@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Link as RouterLink, useNavigate, useParams } from 'react-router-dom';
 import Button from '@mui/material/Button';
 import Card from '@mui/material/Card';
@@ -13,6 +14,7 @@ import CourseForm from '../components/CourseForm';
 export default function EditCoursePage() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const [saving, setSaving] = useState(false);
   const { data: course, loading, error, reload } = useFetch(() => coursesApi.getById(id), [id]);
   return (
     <PageLayout
@@ -23,6 +25,25 @@ export default function EditCoursePage() {
         { label: 'Course details', to: `/courses/${id}` },
         { label: 'Edit course' },
       ]}
+      actions={
+        course &&
+        !loading &&
+        !error && (
+          <>
+            <Button
+              component={RouterLink}
+              to={`/courses/${course._id}`}
+              variant="outlined"
+              disabled={saving}
+            >
+              Cancel
+            </Button>
+            <Button type="submit" form="course-form" variant="contained" loading={saving}>
+              Save changes
+            </Button>
+          </>
+        )
+      }
     >
       {loading ? (
         <LoadingState variant="details" rows={6} />
@@ -47,6 +68,7 @@ export default function EditCoursePage() {
           <CourseForm
             key={course._id}
             course={course}
+            onSavingChange={setSaving}
             onSaved={(saved) => navigate(`/courses/${saved._id}`)}
           />
         )

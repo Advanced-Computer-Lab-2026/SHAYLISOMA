@@ -134,17 +134,21 @@ export default function SchedulePage() {
               },
             ]}
           />
-          <WeeklySchedule items={schedule.items} summary={false} laneHeight={96} />
+          {/* REQ-116: one slim row, so the summary, the calendar and the whole week fit one screen */}
+          {!id && (
+            <CalendarConnectionCard
+              processed={Boolean(schedule.processedAt)}
+              version={schedule.version}
+              scheduleId={schedule._id}
+            />
+          )}
+          <WeeklySchedule items={schedule.items} summary={false} laneHeight={id ? 88 : 76} />
         </Stack>
       )}
-      {/* REQ-116: under the timetable, so the week is the first thing on the screen */}
-      {!id && (
+      {/* REQ-116: without a schedule the connection is still offered, under the message */}
+      {!id && !loading && !schedule && (
         <Box sx={{ mt: 2 }}>
-          <CalendarConnectionCard
-            processed={Boolean(schedule?.processedAt)}
-            version={schedule?.version}
-            scheduleId={schedule?._id}
-          />
+          <CalendarConnectionCard processed={false} />
         </Box>
       )}
     </PageLayout>

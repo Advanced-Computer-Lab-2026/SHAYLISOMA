@@ -1,7 +1,6 @@
 import EventBusyRounded from '@mui/icons-material/EventBusyRounded';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
-import Card from '@mui/material/Card';
 import ListItemButton from '@mui/material/ListItemButton';
 import Pagination from '@mui/material/Pagination';
 import Stack from '@mui/material/Stack';
@@ -13,6 +12,7 @@ import ErrorState from '../../../components/common/ErrorState';
 import LoadingState from '../../../components/common/LoadingState';
 import StatusChip from '../../../components/common/StatusChip';
 import PageLayout from '../../../components/layout/PageLayout';
+import { Panel } from '../../../components/layout/surfaces';
 import { useFetch } from '../../../hooks/useFetch';
 import { FadeIn } from '../../../motion';
 import { liquid } from '../../../theme/tokens';
@@ -101,15 +101,27 @@ export default function EligibleSwapGroupsPage() {
           description="No other published, complete tutorial matches your current registration in this term."
         />
       ) : (
+        // One screen: the list scrolls inside its card, the week beside it is sized to fit
         <Box
+          className="page-fill"
           sx={{
             display: 'grid',
             gap: 2,
             gridTemplateColumns: { xs: 'minmax(0, 1fr)', lg: '280px minmax(0, 1fr)' },
+            gridTemplateRows: { lg: 'minmax(0, 1fr)' },
             alignItems: 'start',
           }}
         >
-          <Card component="section" aria-label="Eligible tutorials" sx={{ p: 2 }}>
+          <Panel
+            aria-label="Eligible tutorials"
+            sx={{
+              p: 2,
+              maxHeight: { lg: '100%' },
+              minHeight: 0,
+              display: 'flex',
+              flexDirection: 'column',
+            }}
+          >
             {current && (
               <Box sx={{ ...liquid.tile, px: 1.5, py: 1, borderRadius: '14px', mb: 1.5 }}>
                 <Typography sx={{ fontSize: '0.8125rem', color: 'text.secondary' }}>
@@ -121,7 +133,7 @@ export default function EligibleSwapGroupsPage() {
               </Box>
             )}
             {/* Options grouped by group: your own group first, then the others */}
-            <Stack spacing={1.5}>
+            <Stack spacing={1.5} sx={{ minHeight: 0, overflowY: 'auto' }}>
               {byGroup(shown, current?.groupNumber).map(([groupNumber, tutorials]) => (
                 <Box key={groupNumber}>
                   <Stack
@@ -193,10 +205,10 @@ export default function EligibleSwapGroupsPage() {
                 sx={{ mt: 1.5, '& ul': { justifyContent: 'center' } }}
               />
             )}
-          </Card>
+          </Panel>
 
           {selected && (
-            <Card component="section" sx={{ p: { xs: 2, md: 2.5 } }}>
+            <Panel sx={{ p: { xs: 2, md: '18px 22px' } }}>
               <Box sx={{ mb: 1.5 }}>
                 <Typography variant="h5" component="h2">
                   {tutorialLabel(selected)}
@@ -207,9 +219,9 @@ export default function EligibleSwapGroupsPage() {
                 </Typography>
               </Box>
               <FadeIn key={selected._id}>
-                <WeeklySchedule items={selected.items} framed={false} />
+                <WeeklySchedule items={selected.items} framed={false} laneHeight={80} />
               </FadeIn>
-            </Card>
+            </Panel>
           )}
         </Box>
       )}

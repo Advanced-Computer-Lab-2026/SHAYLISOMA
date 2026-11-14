@@ -1,8 +1,4 @@
 import CheckRounded from '@mui/icons-material/CheckRounded';
-import LockRounded from '@mui/icons-material/LockRounded';
-import LoginRounded from '@mui/icons-material/LoginRounded';
-import MailRounded from '@mui/icons-material/MailRounded';
-import InputAdornment from '@mui/material/InputAdornment';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import CircularProgress from '@mui/material/CircularProgress';
@@ -30,6 +26,14 @@ function validate({ email, password }) {
   if (!password) errors.password = 'Enter your password';
   return errors;
 }
+
+// A field's label above it (docs/approved-designs/Login)
+const labelSx = {
+  display: 'block',
+  fontSize: 12.5,
+  color: 'text.secondary',
+  mb: 0.625,
+};
 
 // REQ-1: log in with GUC email and password (no sign-up; inactive accounts are refused)
 export default function LoginPage() {
@@ -99,7 +103,6 @@ export default function LoginPage() {
 
   return (
     <AuthLayout
-      icon={LoginRounded}
       backTo="/"
       backAriaLabel="Back to the Advisa home page"
       exiting={exiting}
@@ -128,39 +131,38 @@ export default function LoginPage() {
         noValidate
         sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}
       >
-        <Box sx={{ mb: 0.75 }}>
+        <Box sx={{ mb: 0.25 }}>
           <AuthHeading title="Log in with your GUC email">
             Your schedule, your advisor and every step until the semester is confirmed.
           </AuthHeading>
         </Box>
 
-        <TextField
-          type="email"
-          name="email"
-          autoComplete="username"
-          autoFocus={!values.email}
-          fullWidth
-          value={values.email}
-          onChange={handleChange('email')}
-          error={Boolean(fieldErrors.email)}
-          helperText={fieldErrors.email}
-          disabled={busy}
-          placeholder="GUC email"
-          spellCheck={false}
-          slotProps={{
-            htmlInput: { 'aria-label': 'GUC email' },
-            input: {
-              startAdornment: (
-                <InputAdornment position="start">
-                  <MailRounded />
-                </InputAdornment>
-              ),
-            },
-            formHelperText: { sx: { minHeight: 0 } },
-          }}
-        />
+        <Box>
+          <Box component="label" htmlFor="login-email" sx={labelSx}>
+            GUC email
+          </Box>
+          <TextField
+            id="login-email"
+            type="email"
+            name="email"
+            autoComplete="username"
+            autoFocus={!values.email}
+            fullWidth
+            value={values.email}
+            onChange={handleChange('email')}
+            error={Boolean(fieldErrors.email)}
+            helperText={fieldErrors.email}
+            disabled={busy}
+            placeholder="name@student.guc.edu.eg"
+            spellCheck={false}
+            slotProps={{ formHelperText: { sx: { minHeight: 0 } } }}
+          />
+        </Box>
 
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+          <Box component="label" htmlFor="login-password" sx={{ ...labelSx, mb: -0.375 }}>
+            Password
+          </Box>
           <PasswordField
             id="login-password"
             name="password"
@@ -172,25 +174,15 @@ export default function LoginPage() {
             error={Boolean(fieldErrors.password)}
             helperText={fieldErrors.password}
             disabled={busy}
-            placeholder="Password"
-            slotProps={{
-              htmlInput: { 'aria-label': 'Password' },
-              input: {
-                startAdornment: (
-                  <InputAdornment position="start">
-                    <LockRounded />
-                  </InputAdornment>
-                ),
-              },
-              formHelperText: { sx: { minHeight: 0 } },
-            }}
+            placeholder="Your password"
+            slotProps={{ formHelperText: { sx: { minHeight: 0 } } }}
           />
           {/* REQ-2 */}
           <Link
             component={RouterLink}
             to="/forgot-password"
             state={{ email: values.email.trim() }}
-            sx={{ alignSelf: 'flex-end', fontSize: 13, color: 'text.primary' }}
+            sx={{ alignSelf: 'flex-end', fontSize: 13, fontWeight: 500 }}
           >
             Forgot password?
           </Link>

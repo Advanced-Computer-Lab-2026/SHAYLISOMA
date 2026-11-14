@@ -2,19 +2,34 @@ import { useState } from 'react';
 import DownloadRounded from '@mui/icons-material/DownloadRounded';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
-import Card from '@mui/material/Card';
-import Chip from '@mui/material/Chip';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
-import DataTable from '../../../components/common/DataTable';
 import ErrorState from '../../../components/common/ErrorState';
 import FilterBar from '../../../components/common/FilterBar';
 import HistoryRail from '../../../components/common/HistoryRail';
 import LoadingState from '../../../components/common/LoadingState';
+import StatusChip from '../../../components/common/StatusChip';
+import DenseTable from '../../../components/layout/DenseTable';
+import PageLayout from '../../../components/layout/PageLayout';
+import {
+  BarSlot,
+  InkNumber,
+  InkPanel,
+  InkRow,
+  NameCode,
+  Panel,
+  PanelBar,
+  PanelTitle,
+  PillTabs,
+} from '../../../components/layout/surfaces';
+import { rowRule } from '../../../components/layout/surfaceTokens';
+import { labelFor } from '../../../constants/labels';
 import { useFetch } from '../../../hooks/useFetch';
 import { useToast } from '../../../hooks/useToast';
-import { formatDateTime } from '../../../utils/format';
+import { pillFieldSx } from '../../../theme/fieldProps';
+import { monoFamily, palette } from '../../../theme/tokens';
+import { formatDateTime, formatShortDateTime } from '../../../utils/format';
 import { scheduleHistoryApi } from '../api';
 
 const PAGE_SIZE = 20;
@@ -23,9 +38,11 @@ const ACTIONS = [
   { value: 'processed', label: 'Processed' },
   { value: 'reopened', label: 'Reopened' },
 ];
+const WEEK_DAYS = ['Sat', 'Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
 
 const actionLabel = (action) => action[0].toUpperCase() + action.slice(1);
-const eventTitle = (item) => `${actionLabel(item.action)} schedule · version ${item.scheduleVersion}`;
+const eventTitle = (item) =>
+  `${actionLabel(item.action)} schedule · version ${item.scheduleVersion}`;
 const csvColumns = [
   ['Student ID', (row) => row.studentId],
   ['Action', (row) => actionLabel(row.action)],
@@ -37,52 +54,70 @@ const csvColumns = [
   ['Reopening reason', (row) => row.reason ?? ''],
 ];
 
+const mono = { fontFamily: monoFamily, fontSize: 13 };
 const tableColumns = [
   {
-    field: 'studentId',
-    headerName: 'Student ID',
-    render: (row) => <Typography variant="mono">{row.studentId}</Typography>,
+    field: 'occurredAt',
+    headerName: 'When',
+    render: (row) => (
+      <Box component="span" sx={{ ...mono, color: 'text.secondary' }}>
+        {formatShortDateTime(row.occurredAt)}
+      </Box>
+    ),
   },
   {
     field: 'action',
-    headerName: 'Action',
+    headerName: 'What happened',
     render: (row) => (
-      <Chip
-        size="small"
-        label={actionLabel(row.action)}
-        color={row.action === 'reopened' ? 'warning' : 'success'}
-      />
+      <StatusChip status={row.action.toUpperCase()} label={actionLabel(row.action)} size="small" />
+    ),
+  },
+  {
+    field: 'studentId',
+    headerName: 'Student',
+    render: (row) => (
+      <Box component="span" sx={mono}>
+        {row.studentId}
+      </Box>
     ),
   },
   {
     field: 'scheduleVersion',
     headerName: 'Version',
-    render: (row) => <Typography variant="mono">v{row.scheduleVersion}</Typography>,
-  },
-  {
-    field: 'staffFullName',
-    headerName: 'Staff member',
-    minWidth: 210,
     render: (row) => (
-      <Box>
-        <Typography>{row.staffFullName}</Typography>
-        <Typography variant="mono" sx={{ color: 'text.secondary', overflowWrap: 'anywhere' }}>
-          {row.staffEmail}
-        </Typography>
+      <Box component="span" sx={mono}>
+        v{row.scheduleVersion}
       </Box>
     ),
   },
-  { field: 'staffRole', headerName: 'Role' },
   {
-    field: 'occurredAt',
-    headerName: 'Date and time',
-    render: (row) => <Typography variant="mono">{formatDateTime(row.occurredAt)}</Typography>,
+    field: 'staffFullName',
+    headerName: 'By',
+    minWidth: 180,
+    render: (row) => (
+      <NameCode name={row.staffFullName} code={`${row.staffEmail} · ${labelFor(row.staffRole)}`} />
+    ),
   },
-  { field: 'reason', headerName: 'Reopening reason', wrap: true, minWidth: 200 },
+  {
+    field: 'reason',
+    headerName: 'Note',
+    wrap: true,
+    minWidth: 180,
+    render: (row) =>
+      row.reason ? (
+        `"${row.reason}"`
+      ) : (
+        <Box component="span" sx={{ color: 'text.secondary' }}>
+          —
+        </Box>
+      ),
+  },
 ];
 
 function csvCell(value) {
-  const safe = String(value ?? '').replace(/[\r\n]+/g, ' ').replace(/^([=+\-@])/, "'$1");
+  const safe = String(value ?? '')
+    .replace(/[\r\n]+/g, ' ')
+    .replace(/^([=+\-@])/, "'$1");
   return `"${safe.replaceAll('"', '""')}"`;
 }
 
@@ -102,22 +137,44 @@ function downloadCsv(rows) {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+// The Saturday that starts this teaching week, as YYYY-MM-DD (the API's date filter format)
+function weekStart() {
+  const date = new Date();
+  date.setDate(date.getDate() - ((date.getDay() + 1) % 7));
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
 // REQ-123–126: shared by the global history page and selected advising student details.
 export default function ScheduleActivityHistory({ studentId }) {
   const isGlobal = !studentId;
   const [filters, setFilters] = useState({ search: '', action: '', fromDate: '', toDate: '' });
   const [page, setPage] = useState(1);
   const [isExporting, setIsExporting] = useState(false);
+  const [fromThisWeek] = useState(weekStart);
   const search = filters.search;
   const query = {
     ...(studentId && { studentId }),
-    ...(isGlobal && { search, action: filters.action, fromDate: filters.fromDate, toDate: filters.toDate }),
+    ...(isGlobal && {
+      search,
+      action: filters.action,
+      fromDate: filters.fromDate,
+      toDate: filters.toDate,
+    }),
     page,
     limit: PAGE_SIZE,
   };
   const { data, meta, loading, error, reload } = useFetch(
     () => scheduleHistoryApi.list(query),
     [studentId, search, filters.action, filters.fromDate, filters.toDate, page],
+  );
+  // This week's records (the black card and "Most active"): counted from what the API returns
+  const week = useFetch(
+    () =>
+      isGlobal
+        ? scheduleHistoryApi.list({ fromDate: fromThisWeek, limit: EXPORT_PAGE_SIZE, page: 1 })
+        : Promise.resolve({ data: null }),
+    [isGlobal, fromThisWeek],
   );
   const toast = useToast();
 
@@ -162,8 +219,8 @@ export default function ScheduleActivityHistory({ studentId }) {
       tone: item.action === 'reopened' ? 'warning' : 'success',
     }));
     return (
-      <Card sx={{ p: { xs: 2, sm: 3 } }}>
-        <Typography variant="h6" sx={{ mb: 2 }}>Schedule activity history</Typography>
+      <Panel>
+        <PanelTitle>Schedule activity history</PanelTitle>
         {loading && !data ? (
           <LoadingState variant="details" rows={3} />
         ) : error ? (
@@ -176,9 +233,17 @@ export default function ScheduleActivityHistory({ studentId }) {
           <HistoryRail items={railItems} />
         )}
         {meta?.total > PAGE_SIZE && (
-          <Stack direction="row" spacing={1} sx={{ alignItems: 'center', justifyContent: 'end', mt: 2 }}>
-            <Button disabled={page === 1} onClick={() => setPage((current) => current - 1)}>Previous</Button>
-            <Typography variant="mono">{meta.page} / {Math.ceil(meta.total / meta.limit)}</Typography>
+          <Stack
+            direction="row"
+            spacing={1}
+            sx={{ alignItems: 'center', justifyContent: 'end', mt: 2 }}
+          >
+            <Button disabled={page === 1} onClick={() => setPage((current) => current - 1)}>
+              Previous
+            </Button>
+            <Typography variant="mono">
+              {meta.page} / {Math.ceil(meta.total / meta.limit)}
+            </Typography>
             <Button
               disabled={page >= Math.ceil(meta.total / meta.limit)}
               onClick={() => setPage((current) => current + 1)}
@@ -187,62 +252,192 @@ export default function ScheduleActivityHistory({ studentId }) {
             </Button>
           </Stack>
         )}
-      </Card>
+      </Panel>
     );
   }
 
+  const dateField = (name, label) => (
+    <TextField
+      size="small"
+      type="date"
+      label={label}
+      value={filters[name]}
+      onChange={(event) => updateFilters({ ...filters, [name]: event.target.value })}
+      slotProps={{ inputLabel: { shrink: true }, htmlInput: { 'aria-label': `${label} date` } }}
+      sx={{ ...pillFieldSx, width: 160 }}
+    />
+  );
+
   return (
-    <Stack spacing={2}>
-      <FilterBar
-        values={filters}
-        onChange={updateFilters}
-        actionFilterNames={['fromDate', 'toDate']}
-        searchPlaceholder="Search student ID, staff name or GUC email"
-        filters={[{ name: 'action', label: 'Action', options: ACTIONS }]}
-        resultCount={meta?.total}
-        resultLabel="history entries"
-        actions={
-          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1}>
-            <TextField
-              size="small"
-              type="date"
-              label="From"
-              value={filters.fromDate}
-              onChange={(event) => updateFilters({ ...filters, fromDate: event.target.value })}
-              slotProps={{ inputLabel: { shrink: true }, htmlInput: { 'aria-label': 'From date' } }}
+    <PageLayout
+      title="Schedule history"
+      subtitle="Processing and reopening events for advising students."
+      breadcrumbs={[{ label: 'Home', to: '/' }, { label: 'Schedule history' }]}
+      showSearch={false}
+      actions={
+        <BarSlot>
+          <FilterBar
+            values={filters}
+            onChange={updateFilters}
+            actionFilterNames={['action', 'fromDate', 'toDate']}
+            searchPlaceholder="Search student ID, staff name or GUC email"
+            actions={
+              <>
+                {dateField('fromDate', 'From')}
+                {dateField('toDate', 'To')}
+              </>
+            }
+          />
+        </BarSlot>
+      }
+    >
+      <Box
+        className="page-fill"
+        sx={{
+          display: 'grid',
+          gap: 2,
+          gridTemplateColumns: { xs: '1fr', lg: 'minmax(0, 1fr) 300px' },
+        }}
+      >
+        <Panel flush aria-label="Schedule history" sx={{ alignSelf: 'start' }}>
+          <PanelBar>
+            <PillTabs
+              label="Action"
+              value={filters.action}
+              onChange={(action) => updateFilters({ ...filters, action })}
+              items={[{ value: '', label: 'All' }, ...ACTIONS].map((tab) => ({
+                ...tab,
+                count: tab.value === filters.action ? meta?.total : undefined,
+              }))}
             />
-            <TextField
-              size="small"
-              type="date"
-              label="To"
-              value={filters.toDate}
-              onChange={(event) => updateFilters({ ...filters, toDate: event.target.value })}
-              slotProps={{ inputLabel: { shrink: true }, htmlInput: { 'aria-label': 'To date' } }}
-            />
-            <Button
-              variant="outlined"
-              startIcon={<DownloadRounded />}
-              disabled={isExporting || !meta?.total}
-              onClick={exportDisplayedHistory}
-            >
-              {isExporting ? 'Exporting…' : 'Export CSV'}
-            </Button>
-          </Stack>
-        }
-      />
-      <DataTable
-        columns={tableColumns}
-        rows={data}
-        loading={loading}
-        error={error}
-        onRetry={reload}
-        total={meta?.total}
-        page={meta?.page ?? page}
-        pageSize={meta?.limit ?? PAGE_SIZE}
-        onPageChange={setPage}
-        emptyTitle="No history entries"
-        emptyDescription="Processing and reopening actions will appear here when recorded."
-      />
-    </Stack>
+          </PanelBar>
+          <DenseTable
+            columns={tableColumns}
+            rows={data}
+            loading={loading}
+            error={error}
+            onRetry={reload}
+            total={meta?.total}
+            page={meta?.page ?? page}
+            serverPageSize={meta?.limit ?? PAGE_SIZE}
+            onPageChange={setPage}
+            emptyTitle="No history entries"
+            emptyDescription="Processing and reopening actions will appear here when recorded."
+          />
+        </Panel>
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, minHeight: 0 }}>
+          <ThisWeekCard week={week} />
+          <MostActiveCard week={week} />
+          <Button
+            variant="outlined"
+            startIcon={<DownloadRounded />}
+            disabled={isExporting || !meta?.total}
+            onClick={exportDisplayedHistory}
+          >
+            {isExporting ? 'Exporting…' : 'Download as CSV'}
+          </Button>
+        </Box>
+      </Box>
+    </PageLayout>
+  );
+}
+
+// The page's black card: this week's processing, day by day (from the records the API returns)
+function ThisWeekCard({ week }) {
+  const rows = week.data ?? [];
+  const complete = rows.length >= (week.meta?.total ?? 0);
+  const processed = rows.filter((row) => row.action === 'processed');
+  const reopened = rows.filter((row) => row.action === 'reopened').length;
+  const byDay = WEEK_DAYS.map(
+    (_, index) =>
+      processed.filter((row) => (new Date(row.occurredAt).getDay() + 1) % 7 === index).length,
+  );
+  const most = Math.max(...byDay);
+  const busiest = most ? WEEK_DAYS[byDay.indexOf(most)] : null;
+  return (
+    <InkPanel>
+      {week.error ? (
+        <Typography sx={{ fontSize: 13 }}>We couldn't load this week's activity.</Typography>
+      ) : (
+        <>
+          <InkNumber
+            label="This week"
+            value={week.loading && !week.data ? '—' : processed.length}
+            suffix="schedules processed"
+          />
+          {complete && rows.length > 0 && (
+            <>
+              <Box
+                role="img"
+                aria-label={WEEK_DAYS.map((day, i) => `${day} ${byDay[i]}`).join(', ')}
+                sx={{ display: 'flex', alignItems: 'flex-end', gap: 0.75, height: 44, mt: 1.5 }}
+              >
+                {byDay.slice(0, 6).map((count, index) => (
+                  <Box
+                    key={WEEK_DAYS[index]}
+                    title={`${WEEK_DAYS[index]}: ${count}`}
+                    sx={{
+                      flex: 1,
+                      height: `${Math.max(18, most ? (count / most) * 100 : 0)}%`,
+                      borderRadius: 99,
+                      bgcolor:
+                        count && count === most ? palette.ember[500] : 'rgba(255,255,255,.22)',
+                    }}
+                  />
+                ))}
+              </Box>
+              <Typography sx={{ fontSize: 13, color: 'rgba(255,255,255,.72)', mt: 0.75, mb: 1 }}>
+                Sat to Thu{busiest ? ` · busiest on ${busiest}` : ''}
+              </Typography>
+            </>
+          )}
+          <InkRow label="Reopened" value={week.data ? reopened : '—'} tone="gold" />
+          {!complete && (
+            <Typography sx={{ fontSize: 12, color: 'rgba(255,255,255,.6)', mt: 0.5 }}>
+              Counts cover the latest {rows.length} of {week.meta?.total} records this week.
+            </Typography>
+          )}
+        </>
+      )}
+    </InkPanel>
+  );
+}
+
+// Who acted most this week
+function MostActiveCard({ week }) {
+  const counts = new Map();
+  for (const row of week.data ?? []) {
+    counts.set(row.staffFullName, (counts.get(row.staffFullName) ?? 0) + 1);
+  }
+  const top = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4);
+  return (
+    <Panel>
+      <PanelTitle color="gold">Most active this week</PanelTitle>
+      {!top.length ? (
+        <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
+          {week.loading ? 'Loading…' : 'No processing or reopening yet this week.'}
+        </Typography>
+      ) : (
+        top.map(([name, count], index) => (
+          <Box
+            key={name}
+            sx={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              gap: 1.5,
+              py: 1,
+              borderTop: index ? rowRule : 0,
+              fontSize: 14,
+            }}
+          >
+            <span>{name}</span>
+            <b>
+              {count}
+              {index === 0 ? (count === 1 ? ' action' : ' actions') : ''}
+            </b>
+          </Box>
+        ))
+      )}
+    </Panel>
   );
 }

@@ -1,13 +1,20 @@
-import Card from '@mui/material/Card';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
+import useMediaQuery from '@mui/material/useMediaQuery';
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import ErrorState from '../../../components/common/ErrorState';
 import FilterBar from '../../../components/common/FilterBar';
 import DenseTable from '../../../components/layout/DenseTable';
 import PageLayout from '../../../components/layout/PageLayout';
-import { NameCode, Panel, PanelBar, PillTabs } from '../../../components/layout/surfaces';
+import {
+  BarSlot,
+  Chip,
+  NameCode,
+  Panel,
+  PanelBar,
+  PillTabs,
+} from '../../../components/layout/surfaces';
 import StatusChip from '../../../components/common/StatusChip';
 import {
   ACADEMIC_STANDING,
@@ -19,7 +26,7 @@ import {
 } from '../../../constants/enums';
 import { labelFor, optionsFor } from '../../../constants/labels';
 import { useFetch } from '../../../hooks/useFetch';
-import { formatDateTime } from '../../../utils/format';
+import { formatShortDateTime } from '../../../utils/format';
 import { studentsApi } from '../api';
 import StudentDrawer from '../components/StudentDrawer';
 
@@ -37,10 +44,13 @@ function workflowOptionsFor(studentType) {
   return optionsFor(WORKFLOW_STATUSES);
 }
 
-// The student type is the card's tab row; the rest are the filter pills above it
+// The student type is the card's tab row; the rest are the filter pills beside it
 const typeTabs = [
-  { value: '', label: 'All students' },
-  ...optionsFor(STUDENT_TYPES).map((option) => ({ value: option.value, label: option.label })),
+  { value: '', label: 'All' },
+  ...optionsFor(STUDENT_TYPES).map((option) => ({
+    value: option.value,
+    label: option.label.replace(' Student', ''),
+  })),
 ];
 // REQ-7: every blocking step the workflow can write, so the filter is a fixed list to pick from
 // instead of free text that has to be spelled exactly
@@ -61,22 +71,23 @@ const BLOCKING_STEPS = [
 ].map((step) => ({ value: step, label: step }));
 
 const studentFilters = [
-  { name: 'assignedAdvisor', label: 'Assigned Advisor', options: [] },
-  { name: 'major', label: 'Major', options: optionsFor(MAJORS) },
-  { name: 'currentSemester', label: 'Current semester', options: CURRENT_SEMESTERS },
+  { name: 'assignedAdvisor', label: 'Advisor', options: [], minWidth: 130 },
+  { name: 'major', label: 'Major', options: optionsFor(MAJORS), minWidth: 110 },
+  { name: 'currentSemester', label: 'Semester', options: CURRENT_SEMESTERS, minWidth: 120 },
   {
     name: 'academicStanding',
-    label: 'Academic standing',
+    label: 'Standing',
     options: optionsFor(ACADEMIC_STANDING),
+    minWidth: 120,
   },
   {
     name: 'workflowStatus',
     label: 'Workflow status',
     options: optionsFor(WORKFLOW_STATUSES),
-    minWidth: 200,
+    minWidth: 160,
   },
-  { name: 'blockingStep', label: 'Blocking step', options: BLOCKING_STEPS, minWidth: 170 },
-  { name: 'accountStatus', label: 'Account status', options: ACCOUNT_STATUSES },
+  { name: 'blockingStep', label: 'Blocking step', options: BLOCKING_STEPS, minWidth: 150 },
+  { name: 'accountStatus', label: 'Account status', options: ACCOUNT_STATUSES, minWidth: 140 },
 ];
 
 const EMPTY_FILTERS = {
@@ -114,40 +125,44 @@ const columns = [
   {
     field: 'fullName',
     headerName: 'Student',
-    minWidth: 220,
+    minWidth: 190,
     render: (student) => {
       const idAndEmail = `${student.studentProfile?.studentId ?? '—'} · ${student.email}`;
       return (
         // A long email is cut off with "…"; the full text shows on hover
-        <Box sx={{ minWidth: 0, maxWidth: 280 }} title={idAndEmail}>
+        <Box sx={{ minWidth: 0, maxWidth: 240 }} title={idAndEmail}>
           <NameCode name={student.fullName} code={idAndEmail} />
         </Box>
       );
     },
   },
   {
-    field: 'studentType',
-    headerName: 'Type',
-    // "Normal" / "Advising": the column header already says what it is
-    render: (student) => labelFor(student.studentProfile?.studentType).replace(' Student', ''),
-  },
-  {
     field: 'major',
-    headerName: 'Major · Sem',
-    render: (student) =>
-      `${labelFor(student.studentProfile?.major)} · ${student.studentProfile?.currentSemester ?? '—'}`,
+    headerName: 'Major · sem',
+    render: (student) => (
+      <Box>
+        {`${labelFor(student.studentProfile?.major)} · ${student.studentProfile?.currentSemester ?? '—'}`}
+        {/* "Normal" / "Advising": the student type, under the cohort */}
+        {meta(labelFor(student.studentProfile?.studentType).replace(' Student', ''))}
+      </Box>
+    ),
   },
   {
     field: 'assignedAdvisor',
-    headerName: 'Assigned Advisor',
-    minWidth: 150,
+    headerName: 'Advisor',
+    minWidth: 130,
     render: (student) => {
       const advisor = student.studentProfile?.assignedAdvisor;
-      return advisor ? (
-        <Box sx={{ maxWidth: 200 }}>
-          {advisor.fullName}
-          {advisor.email && meta(advisor.email)}
-        </Box>
+      if (advisor) {
+        return (
+          <Box sx={{ maxWidth: 180 }}>
+            {advisor.fullName}
+            {advisor.email && meta(advisor.email)}
+          </Box>
+        );
+      }
+      return student.studentProfile?.studentType === STUDENT_TYPES.ADVISING ? (
+        <Chip tone="orange">Unassigned</Chip>
       ) : (
         '—'
       );
@@ -155,30 +170,31 @@ const columns = [
   },
   {
     field: 'workflowStatus',
-    headerName: 'Workflow status',
-    minWidth: 190,
+    headerName: 'Status',
     render: (student) => (
-      <Box>
-        <StatusChip status={student.studentProfile?.workflowStatus} size="small" />
-        {student.studentProfile?.blockingStep &&
-          meta(labelFor(student.studentProfile.blockingStep))}
-      </Box>
+      <StatusChip status={student.studentProfile?.workflowStatus} size="small" />
     ),
   },
   {
+    field: 'blockingStep',
+    headerName: 'Waiting on',
+    render: (student) =>
+      student.studentProfile?.blockingStep ? labelFor(student.studentProfile.blockingStep) : '—',
+  },
+  {
     field: 'workflowUpdatedAt',
-    headerName: 'Last update',
-    align: 'right',
+    headerName: 'Updated',
     render: (student) => (
       <Typography variant="mono" sx={{ color: 'text.secondary' }}>
-        {formatDateTime(student.studentProfile?.workflowUpdatedAt)}
+        {formatShortDateTime(student.studentProfile?.workflowUpdatedAt)}
       </Typography>
     ),
   },
 ];
 
-// REQ-6, REQ-7, REQ-8
+// REQ-6, REQ-7, REQ-8, REQ-9
 export default function StudentsPage() {
+  const wide = useMediaQuery((theme) => theme.breakpoints.up('lg'));
   const [searchParams, setSearchParams] = useSearchParams();
   const selectedId = searchParams.get('selected');
   const select = (id) => setSearchParams(id ? { selected: id } : {}, { replace: true });
@@ -198,7 +214,13 @@ export default function StudentsPage() {
         ? { ...filter, options: workflowOptionsFor(filters.studentType) }
         : filter,
   );
-  const { data, meta, loading, error, reload } = useFetch(
+  const {
+    data,
+    meta: listMeta,
+    loading,
+    error,
+    reload,
+  } = useFetch(
     () =>
       studentsApi.list({
         ...filters,
@@ -219,12 +241,15 @@ export default function StudentsPage() {
     ],
   );
 
-  // REQ-9: ↑ / ↓ move to the previous / next student while the drawer is open
+  // REQ-9: ↑ / ↓ move to the previous / next student while one is open; Esc closes the side card
   useEffect(() => {
     if (!selectedId || !data?.length) return undefined;
     const onKeyDown = (event) => {
-      if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
-      // Leave arrow keys to dialogs, menus, the search palette and form fields opened over it
+      const stepping = event.key === 'ArrowDown' || event.key === 'ArrowUp';
+      // On narrow screens the drawer closes itself on Esc
+      const closing = event.key === 'Escape' && wide;
+      if (!stepping && !closing) return;
+      // Leave keys to dialogs, menus, the search palette and form fields opened over it
       const target = event.target instanceof Element ? event.target : null;
       if (
         event.defaultPrevented ||
@@ -232,6 +257,10 @@ export default function StudentsPage() {
         target?.matches('input, textarea, select, [contenteditable="true"]')
       )
         return;
+      if (closing) {
+        setSearchParams({}, { replace: true });
+        return;
+      }
       const index = data.findIndex((student) => student._id === selectedId);
       const next = data[index + (event.key === 'ArrowDown' ? 1 : -1)];
       if (next) {
@@ -241,12 +270,12 @@ export default function StudentsPage() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [selectedId, data, setSearchParams]);
+  }, [selectedId, data, setSearchParams, wide]);
 
   const selectedIndex = data?.findIndex((student) => student._id === selectedId) ?? -1;
   const position =
-    selectedIndex >= 0 && meta
-      ? `${(page - 1) * PAGE_SIZE + selectedIndex + 1} of ${meta.total}`
+    selectedIndex >= 0 && listMeta
+      ? `${(page - 1) * PAGE_SIZE + selectedIndex + 1} of ${listMeta.total}`
       : null;
 
   const changeFilters = (nextFilters) => {
@@ -263,64 +292,103 @@ export default function StudentsPage() {
     setPage(1);
   };
 
+  const total = listMeta?.total;
+  const open = wide && Boolean(selectedId);
+
   return (
     <PageLayout
       title="Students"
       subtitle="View student scheduling workflow status and details."
       breadcrumbs={[{ label: 'Home', to: '/' }, { label: 'Students' }]}
+      showSearch={false}
+      actions={
+        <BarSlot sx={{ width: { xs: '100%', sm: 340 } }}>
+          <FilterBar
+            values={filters}
+            onChange={changeFilters}
+            searchPlaceholder="Search by student ID, name or GUC email"
+          />
+        </BarSlot>
+      }
     >
-      <FilterBar
-        values={filters}
-        onChange={changeFilters}
-        searchPlaceholder="Search by student ID, name or GUC email"
-        filters={filtersWithAdvisors}
-        actionFilterNames={['studentType']}
-      />
       {advisorList.error && (
-        <Card sx={{ mb: 2 }}>
+        <Panel sx={{ mb: 2 }}>
           <ErrorState
             title="We couldn't load the advisor list"
             error={advisorList.error}
             onRetry={advisorList.reload}
           />
-        </Card>
+        </Panel>
       )}
-      <Panel flush aria-label="Students">
-        <PanelBar
-          end={selectedId ? '↑ ↓ move between students' : 'Select a student to open their record'}
-        >
-          <PillTabs
-            label="Student type"
-            value={filters.studentType}
-            onChange={(studentType) => changeFilters({ studentType })}
-            items={typeTabs.map((tab) => ({
-              ...tab,
-              count: tab.value === filters.studentType ? meta?.total : undefined,
-            }))}
+      <Box
+        sx={{
+          display: 'grid',
+          gap: 2,
+          gridTemplateColumns: open ? 'minmax(0, 1fr) 380px' : 'minmax(0, 1fr)',
+        }}
+      >
+        <Panel flush aria-label="Students" sx={{ alignSelf: 'start' }}>
+          <PanelBar>
+            <PillTabs
+              label="Student type"
+              value={filters.studentType}
+              onChange={(studentType) => changeFilters({ studentType })}
+              items={typeTabs.map((tab) => ({
+                ...tab,
+                count: tab.value === filters.studentType ? total : undefined,
+              }))}
+            />
+            <BarSlot>
+              <FilterBar
+                showSearch={false}
+                values={filters}
+                onChange={changeFilters}
+                filters={filtersWithAdvisors}
+                actionFilterNames={['studentType']}
+              />
+            </BarSlot>
+          </PanelBar>
+          <DenseTable
+            columns={columns}
+            rows={data}
+            loading={loading}
+            error={error}
+            onRetry={reload}
+            onRowClick={(student) => select(student._id)}
+            selectedId={selectedId}
+            total={total}
+            page={listMeta?.page ?? page}
+            onPageChange={setPage}
+            serverPageSize={listMeta?.limit ?? PAGE_SIZE}
+            summary={
+              typeof total === 'number'
+                ? `${total.toLocaleString('en-US')} ${total === 1 ? 'student' : 'students'} · ${
+                    selectedId ? '↑ ↓ to step through' : 'select one to open it'
+                  }`
+                : undefined
+            }
+            emptyTitle="No students found"
+            emptyDescription="Try a different search or clear the filters."
           />
-        </PanelBar>
-        <DenseTable
-          columns={columns}
-          rows={data}
-          loading={loading}
-          error={error}
-          onRetry={reload}
-          onRowClick={(student) => select(student._id)}
-          selectedId={selectedId}
-          total={meta?.total}
-          page={meta?.page ?? page}
-          onPageChange={setPage}
-          serverPageSize={meta?.limit ?? PAGE_SIZE}
-          emptyTitle="No students found"
-          emptyDescription="Try a different search or clear the filters."
+        </Panel>
+        {open && (
+          <StudentDrawer
+            inline
+            studentId={selectedId}
+            position={position}
+            onClose={() => select(null)}
+            onUpdated={reload}
+          />
+        )}
+      </Box>
+      {!wide && (
+        <StudentDrawer
+          studentId={selectedId}
+          position={position}
+          onClose={() => select(null)}
+          onUpdated={reload}
         />
-      </Panel>
-      <StudentDrawer
-        studentId={selectedId}
-        position={position}
-        onClose={() => select(null)}
-        onUpdated={reload}
-      />
+      )}
     </PageLayout>
   );
 }

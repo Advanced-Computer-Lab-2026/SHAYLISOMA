@@ -1,4 +1,5 @@
 import { Link as RouterLink, useParams } from 'react-router-dom';
+import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import PageLayout from '../../../components/layout/PageLayout';
 import ErrorState from '../../../components/common/ErrorState';
@@ -6,14 +7,11 @@ import LoadingState from '../../../components/common/LoadingState';
 import { useFetch } from '../../../hooks/useFetch';
 import { extraHoursReviewApi } from '../api';
 import RequestCostDetails from '../components/RequestCostDetails';
-
-import Stack from '@mui/material/Stack';
-import PaymentAction from '../../payments/PaymentAction';
-import SettlementDocumentCard from '../../settlementDocuments/SettlementDocumentCard';
-import DeferredChargeAction from '../../deferredCharges/DeferredChargeAction';
-import SettlementOptionAction from '../components/SettlementOptionAction';
+import PaymentPanel from '../components/PaymentPanel';
 
 // REQ-88, REQ-90, REQ-91, REQ-92, REQ-94
+// The full record on the left; the same black payment panel as the list on the right (choose,
+// pay or defer, then the receipt or confirmation). Stripe returns here (?payment=).
 export default function ApprovedExtraHoursDetailsPage() {
   const { id } = useParams();
   const { data, loading, error, reload } = useFetch(() => extraHoursReviewApi.mineById(id), [id]);
@@ -37,19 +35,21 @@ export default function ApprovedExtraHoursDetailsPage() {
         <ErrorState error={error} onRetry={reload} />
       ) : (
         data && (
-          <Stack spacing={2}>
-            <SettlementOptionAction key={data._id} request={data} onSelected={reload} />
-            <PaymentAction request={data} onPaid={reload} />
-            {data.decision === 'APPROVED' &&
-              data.settlementOption === 'NEXT_INSTALLMENT' &&
-              data.settlementStatus === 'AWAITING_PAYMENT_CHOICE' && (
-                <DeferredChargeAction request={data} onConfirmed={reload} />
-              )}
-            {['PAID', 'DEFERRED_TO_NEXT_INSTALLMENT'].includes(data.settlementStatus) && (
-              <SettlementDocumentCard requestId={data._id} />
-            )}
-            <RequestCostDetails request={data} />
-          </Stack>
+          <Box
+            className="page-fill"
+            sx={{
+              display: 'grid',
+              gap: 2,
+              gridTemplateColumns: { xs: '1fr', lg: 'minmax(0, 1fr) 380px' },
+              gridTemplateRows: { lg: 'minmax(0, 1fr)' },
+            }}
+          >
+            {/* The record scrolls inside its column; the payment panel stays in view */}
+            <Box sx={{ minWidth: 0, minHeight: 0, overflowY: { lg: 'auto' } }}>
+              <RequestCostDetails request={data} />
+            </Box>
+            <PaymentPanel request={data} onChanged={reload} />
+          </Box>
         )
       )}
     </PageLayout>

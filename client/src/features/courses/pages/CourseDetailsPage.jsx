@@ -6,26 +6,16 @@ import { useToast } from '../../../hooks/useToast';
 import Button from '@mui/material/Button';
 import Card from '@mui/material/Card';
 import Box from '@mui/material/Box';
-import Stack from '@mui/material/Stack';
 import EmptyState from '../../../components/common/EmptyState';
 import ErrorState from '../../../components/common/ErrorState';
 import LoadingState from '../../../components/common/LoadingState';
 import PageLayout from '../../../components/layout/PageLayout';
-import {
-  Chip,
-  Facts,
-  InkNumber,
-  InkPanel,
-  InkRow,
-  Metric,
-  MetricRow,
-  Panel,
-  PanelTitle,
-} from '../../../components/layout/surfaces';
+import { Chip, Facts, Panel, PanelTitle } from '../../../components/layout/surfaces';
 import { labelFor } from '../../../constants/labels';
 import { useFetch } from '../../../hooks/useFetch';
-import { monoFamily, sessionTone } from '../../../theme/tokens';
+import { displayFamily, monoFamily, sessionTone } from '../../../theme/tokens';
 import { coursesApi } from '../api';
+import { SelectedCourse, ThisTerm } from '../components/CourseGlance';
 
 // REQ-19
 // REQ-21
@@ -37,6 +27,8 @@ export default function CourseDetailsPage() {
   const [isDeleting, setIsDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState('');
   const { data: course, loading, error, reload } = useFetch(() => coursesApi.getById(id), [id]);
+  // The catalogue, for the courses this one opens up
+  const { data: catalogue } = useFetch(() => coursesApi.listAll(), []);
 
   async function deleteCourse() {
     if (isDeleting) return;
@@ -121,71 +113,74 @@ export default function CourseDetailsPage() {
         </Card>
       ) : (
         course && (
-          // The name is the page title. The black card is the course at a glance; the three
-          // hour cards use the session colours; planning and prerequisites sit side by side.
-          <Stack spacing={2}>
-            <MetricRow lead count={4}>
-              <InkPanel sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-                <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 1 }}>
-                  <Box
-                    component="span"
-                    sx={{ fontFamily: monoFamily, fontSize: 13, color: '#A6A6A6' }}
-                  >
-                    {course.code}
-                  </Box>
-                  <Box
-                    component="span"
-                    sx={{
-                      fontSize: 12,
-                      fontWeight: 600,
-                      bgcolor: 'rgba(255,255,255,.14)',
-                      borderRadius: 99,
-                      px: 1.25,
-                      py: 0.25,
-                    }}
-                  >
-                    {labelFor(course.type)}
-                  </Box>
+          // The name is the page title. As on the catalogue: the course's facts on the left (the
+          // hours as tiles in the session colours), the black card and this term on the right.
+          <Box
+            sx={{
+              display: 'grid',
+              gap: 2,
+              alignItems: 'start',
+              gridTemplateColumns: { xs: '1fr', lg: 'minmax(0, 1fr) 340px' },
+            }}
+          >
+            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
+              <Panel>
+                <PanelTitle color="ink">Hours a week</PanelTitle>
+                <Box
+                  sx={{
+                    display: 'grid',
+                    gap: 1.5,
+                    gridTemplateColumns: { xs: '1fr 1fr', md: 'repeat(4, minmax(0, 1fr))' },
+                  }}
+                >
+                  {[
+                    ['Credit hours', course.creditHours, null],
+                    ['Lecture', course.lectureHours, sessionTone('LECTURE')],
+                    ['Tutorial', course.tutorialHours, sessionTone('TUTORIAL')],
+                    ['Lab', course.labHours, sessionTone('LAB')],
+                  ].map(([label, value, tone]) => (
+                    <Box
+                      key={label}
+                      sx={{
+                        borderRadius: '16px',
+                        px: 1.75,
+                        py: 1.25,
+                        bgcolor: tone ? tone.bg : 'rgba(255,255,255,.8)',
+                        color: tone ? tone.fg : 'text.primary',
+                        border: '1px solid rgba(17,17,17,.07)',
+                      }}
+                    >
+                      <Box sx={{ fontSize: 13, opacity: 0.85 }}>{label}</Box>
+                      <Box
+                        sx={{
+                          fontFamily: displayFamily,
+                          fontWeight: 600,
+                          fontSize: 26,
+                          letterSpacing: '-0.03em',
+                        }}
+                      >
+                        {value ?? 0}
+                      </Box>
+                    </Box>
+                  ))}
                 </Box>
-                <InkNumber value={course.creditHours} suffix="credit hours" />
-                <InkRow label="Faculty" value={course.faculty} />
-              </InkPanel>
-              <Metric
-                label="Lecture hours"
-                value={course.lectureHours}
-                tile={sessionTone('LECTURE').bg}
-                sub="Per week"
-              />
-              <Metric
-                label="Tutorial hours"
-                value={course.tutorialHours}
-                tile={sessionTone('TUTORIAL').bg}
-                sub="Per week"
-              />
-              <Metric
-                label="Lab hours"
-                value={course.labHours}
-                tile={sessionTone('LAB').bg}
-                sub="Per week"
-              />
-            </MetricRow>
-            <Box
-              sx={{
-                display: 'grid',
-                gap: 2,
-                gridTemplateColumns: { xs: '1fr', md: 'minmax(0, 1.4fr) minmax(0, 1fr)' },
-              }}
-            >
+                <Box sx={{ fontSize: 13, color: 'text.secondary', mt: 1 }}>
+                  2 hours make one weekly session.
+                </Box>
+              </Panel>
               <Panel>
                 <PanelTitle color="gold">Planning</PanelTitle>
                 <Facts
-                  columns={3}
+                  columns={4}
                   items={[
+                    { label: 'Type', value: labelFor(course.type) },
+                    { label: 'Faculty', value: course.faculty },
                     { label: 'Majors', value: course.majors.map(labelFor).join(', ') },
                     { label: 'Recommended semester', value: course.recommendedSemester },
                     {
                       label: 'Offering seasons',
                       value: course.offeringSeasons.map(labelFor).join(', '),
+                      span: 2,
                     },
                   ]}
                 />
@@ -205,7 +200,11 @@ export default function CourseDetailsPage() {
                 </Box>
               </Panel>
             </Box>
-          </Stack>
+            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
+              <SelectedCourse course={course} catalogue={catalogue} actions={false} />
+              <ThisTerm course={course} />
+            </Box>
+          </Box>
         )
       )}
     </PageLayout>

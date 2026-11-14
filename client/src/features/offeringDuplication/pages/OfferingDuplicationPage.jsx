@@ -1,23 +1,35 @@
-import { useState } from 'react';
-import ContentCopyRounded from '@mui/icons-material/ContentCopyRounded';
+import { useMemo, useState } from 'react';
+import ArrowForwardRounded from '@mui/icons-material/ArrowForwardRounded';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
-import Card from '@mui/material/Card';
-import Chip from '@mui/material/Chip';
-import CircularProgress from '@mui/material/CircularProgress';
-import FormControl from '@mui/material/FormControl';
-import InputLabel from '@mui/material/InputLabel';
 import MenuItem from '@mui/material/MenuItem';
 import Select from '@mui/material/Select';
-import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import EmptyState from '../../../components/common/EmptyState';
 import ErrorState from '../../../components/common/ErrorState';
+import FilterBar from '../../../components/common/FilterBar';
 import LoadingState from '../../../components/common/LoadingState';
+import DenseTable from '../../../components/layout/DenseTable';
 import PageLayout from '../../../components/layout/PageLayout';
+import {
+  BarSlot,
+  InkPanel,
+  InkRow,
+  Panel,
+  PanelBar,
+  PillTabs,
+} from '../../../components/layout/surfaces';
+import { rowRule } from '../../../components/layout/surfaceTokens';
+import { MAJORS } from '../../../constants/enums';
+import { optionsFor } from '../../../constants/labels';
 import { useFetch } from '../../../hooks/useFetch';
 import { useToast } from '../../../hooks/useToast';
+import { displayFamily, monoFamily, palette, tones } from '../../../theme/tokens';
+import { coursesApi } from '../../courses/api';
+import { SessionPill } from '../../courses/components/SessionPills';
+import { offeringsApi } from '../../offerings/api';
+import { SESSION_TYPES, useOfferingSlots } from '../../offerings/components/offeringReadiness';
 import { offeringDuplicationApi } from '../api';
 
 const termName = (term) =>
@@ -26,18 +38,144 @@ const meetingText = (meeting) =>
   `${meeting.day} ${meeting.startTime}–${meeting.endTime}${
     meeting.room ? ` · ${meeting.room}` : ''
   }`;
+const time = (value) => new Date(value).getTime();
+const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
+
+// The usual pair: into the current term, from the latest earlier term of the same season
+function defaultTerms(terms) {
+  const target = terms.find((term) => term.isCurrent) ?? terms[0];
+  const earlier = terms
+    .filter((term) => target && time(term.endDate) < time(target.startDate))
+    .sort((a, b) => time(b.startDate) - time(a.startDate));
+  const source = earlier.find((term) => term.season === target?.season) ?? earlier[0];
+  return { source: source?._id ?? '', target: target?._id ?? '' };
+}
+
+function Tag({ tone, children }) {
+  const t = tones[tone];
+  return (
+    <Box
+      component="span"
+      sx={{
+        px: 1.25,
+        py: 0.25,
+        borderRadius: 999,
+        fontSize: 12,
+        fontWeight: 600,
+        bgcolor: t.bg,
+        color: t.fg,
+        whiteSpace: 'nowrap',
+      }}
+    >
+      {children}
+    </Box>
+  );
+}
+
+// A term picker shown as the card's big title
+function TermSelect({ label, value, terms, onChange, dark }) {
+  return (
+    <Select
+      value={value}
+      onChange={(event) => onChange(event.target.value)}
+      displayEmpty
+      variant="standard"
+      disableUnderline
+      inputProps={{ 'aria-label': label }}
+      renderValue={(id) => {
+        const term = terms.find((t) => t._id === id);
+        return term ? termName(term) : 'Choose a term';
+      }}
+      sx={{
+        mt: 0.5,
+        fontFamily: displayFamily,
+        fontWeight: 600,
+        fontSize: 26,
+        letterSpacing: '-0.03em',
+        color: 'inherit',
+        '& .MuiSelect-select': { py: 0, pr: '36px !important' },
+        '& .MuiSelect-icon': { color: 'inherit' },
+        ...(dark && { '& .MuiSelect-select:focus': { bgcolor: 'transparent' } }),
+      }}
+    >
+      {terms.map((term) => (
+        <MenuItem key={term._id} value={term._id}>
+          {termName(term)}
+          {term.isCurrent ? ' · current' : ''}
+        </MenuItem>
+      ))}
+    </Select>
+  );
+}
 
 // REQ-24
+// From-term and into-term cards on top; the source term's offerings with what happens to each;
+// the black card says what the copy will create and runs it.
 export default function OfferingDuplicationPage() {
-  const [sourceTermId, setSourceTermId] = useState('');
-  const [targetTermId, setTargetTermId] = useState('');
+  const [chosen, setChosen] = useState({ source: null, target: null });
   const [result, setResult] = useState(null);
   const [isDuplicating, setIsDuplicating] = useState(false);
-  const { data: terms, loading, error, reload } = useFetch(
-    () => offeringDuplicationApi.terms(),
-    [],
-  );
+  const [filters, setFilters] = useState({ search: '', major: '' });
+  const [view, setView] = useState('preview');
+  const [version, setVersion] = useState(0);
+  const {
+    data: terms,
+    loading,
+    error,
+    reload,
+  } = useFetch(() => offeringDuplicationApi.terms(), []);
+  const { data: courses } = useFetch(() => coursesApi.listAll(), []);
   const toast = useToast();
+
+  const termList = useMemo(() => terms ?? [], [terms]);
+  const defaults = useMemo(() => defaultTerms(termList), [termList]);
+  const sourceTermId = chosen.source ?? defaults.source;
+  const targetTermId = chosen.target ?? defaults.target;
+  const sourceTerm = termList.find((term) => term._id === sourceTermId);
+  const targetTerm = termList.find((term) => term._id === targetTermId);
+  const orderProblem =
+    sourceTerm && targetTerm
+      ? sourceTermId === targetTermId
+        ? 'Choose a different target term from the source term.'
+        : time(sourceTerm.endDate) >= time(targetTerm.startDate)
+          ? 'The source term must be earlier than the target term.'
+          : ''
+      : '';
+
+  const { data: sourceOfferings, loading: sourceLoading } = useFetch(
+    () => (sourceTermId ? offeringsApi.listAll({ term: sourceTermId }) : { data: [] }),
+    [sourceTermId, version],
+  );
+  const { data: targetOfferings } = useFetch(
+    () => (targetTermId ? offeringsApi.listAll({ term: targetTermId }) : { data: [] }),
+    [targetTermId, version],
+  );
+  const sourceIds = useMemo(() => (sourceOfferings ?? []).map((o) => o._id), [sourceOfferings]);
+  const { slotsById } = useOfferingSlots(sourceIds, version);
+
+  const rows = useMemo(() => {
+    const coursesById = Object.fromEntries((courses ?? []).map((c) => [c._id, c]));
+    const inTarget = new Set((targetOfferings ?? []).map((o) => o.course));
+    return (sourceOfferings ?? []).map((offering) => ({
+      ...offering,
+      courseInfo: coursesById[offering.course],
+      slots: slotsById[offering._id],
+      skipped: inTarget.has(offering.course),
+    }));
+  }, [sourceOfferings, targetOfferings, courses, slotsById]);
+  const visible = rows.filter((row) => {
+    const text = `${row.courseInfo?.code ?? ''} ${row.courseInfo?.name ?? ''}`.toLowerCase();
+    return (
+      (!filters.search || text.includes(filters.search.toLowerCase())) &&
+      (!filters.major || row.eligibleGroups?.some((g) => g.major === filters.major))
+    );
+  });
+  const toCopy = rows.filter((row) => !row.skipped);
+  const skipped = rows.length - toCopy.length;
+  const groupCounts = SESSION_TYPES.map(([type, label]) => [
+    label.toLowerCase(),
+    toCopy.reduce((sum, row) => sum + (row.slots ?? []).filter((s) => s.type === type).length, 0),
+  ]).filter(([, count]) => count > 0);
 
   async function submit() {
     setIsDuplicating(true);
@@ -46,6 +184,8 @@ export default function OfferingDuplicationPage() {
       const response = await offeringDuplicationApi.duplicate({ sourceTermId, targetTermId });
       setResult(response.data);
       toast.success(response.message);
+      if (response.data?.conflicts?.length) setView('conflicts');
+      setVersion((v) => v + 1);
     } catch (requestError) {
       toast.error(requestError);
     } finally {
@@ -53,9 +193,80 @@ export default function OfferingDuplicationPage() {
     }
   }
 
+  const pick = (field) => (id) => {
+    setChosen((previous) => ({ ...previous, [field]: id }));
+    setResult(null);
+    setView('preview');
+  };
+
+  const columns = [
+    {
+      field: 'course',
+      headerName: 'Course',
+      wrap: true,
+      // The name bold with its code beside it in mono, as on the board
+      render: (row) => (
+        <Box component="span">
+          <Box component="b" sx={{ fontWeight: 600 }}>
+            {row.courseInfo?.name ?? '—'}
+          </Box>{' '}
+          <Box
+            component="span"
+            sx={{
+              fontFamily: monoFamily,
+              fontSize: 12,
+              color: 'text.secondary',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            {row.courseInfo?.code}
+          </Box>
+        </Box>
+      ),
+    },
+    {
+      field: 'groups',
+      headerName: 'Groups copied',
+      render: (row) =>
+        row.slots ? (
+          <Box sx={{ display: 'flex', gap: 0.5 }}>
+            {SESSION_TYPES.map(([type, label]) => {
+              const count = row.slots.filter((slot) => slot.type === type).length;
+              return count ? (
+                <SessionPill key={type} type={type} title={`${label} groups`}>
+                  {count}
+                </SessionPill>
+              ) : null;
+            })}
+            {!row.slots.length && '—'}
+          </Box>
+        ) : (
+          '…'
+        ),
+    },
+    {
+      field: 'instructors',
+      headerName: 'Instructor',
+      wrap: true,
+      render: (row) => row.instructors?.join(', ') || '—',
+    },
+    {
+      field: 'skipped',
+      headerName: 'In the target term',
+      render: (row) =>
+        row.skipped ? (
+          <Tag tone="gray">Already offered · skipped</Tag>
+        ) : (
+          <Tag tone="green">Will be created</Tag>
+        ),
+    },
+  ];
+
+  const conflicts = result?.conflicts ?? [];
+
   return (
     <PageLayout
-      title="Duplicate course offerings"
+      title="Copy offerings to another term"
       subtitle="Copy a previous term’s offerings into a target term as unpublished drafts."
       breadcrumbs={[{ label: 'Home', to: '/' }, { label: 'Duplicate offerings' }]}
     >
@@ -63,156 +274,268 @@ export default function OfferingDuplicationPage() {
         <LoadingState variant="details" rows={3} />
       ) : error ? (
         <ErrorState error={error} onRetry={reload} />
-      ) : !terms?.length ? (
+      ) : !termList.length ? (
         <EmptyState
           title="No academic terms yet"
           description="Create academic terms before duplicating course offerings."
         />
       ) : (
-        <Stack spacing={2}>
-          <Card sx={{ p: { xs: 2, sm: 3 } }}>
-            <Stack spacing={2}>
-              <Typography variant="h6">Choose terms</Typography>
-              <Stack direction={{ xs: 'column', md: 'row' }} spacing={2}>
-                <FormControl fullWidth>
-                  <InputLabel id="source-term-label">Source term</InputLabel>
-                  <Select
-                    labelId="source-term-label"
-                    label="Source term"
-                    value={sourceTermId}
-                    onChange={(event) => {
-                      setSourceTermId(event.target.value);
-                      setResult(null);
-                    }}
-                  >
-                    {(terms ?? []).map((term) => (
-                      <MenuItem key={term._id} value={term._id}>
-                        {termName(term)}
-                      </MenuItem>
-                    ))}
-                  </Select>
-                </FormControl>
-                <FormControl fullWidth>
-                  <InputLabel id="target-term-label">Target term</InputLabel>
-                  <Select
-                    labelId="target-term-label"
-                    label="Target term"
-                    value={targetTermId}
-                    onChange={(event) => {
-                      setTargetTermId(event.target.value);
-                      setResult(null);
-                    }}
-                  >
-                    {(terms ?? []).map((term) => (
-                      <MenuItem key={term._id} value={term._id}>
-                        {termName(term)}
-                      </MenuItem>
-                    ))}
-                  </Select>
-                </FormControl>
-              </Stack>
-              <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-                The source must be earlier than the target. Existing offerings in the target are
-                skipped. Copies start unpublished with no assigned students.
+        <>
+          <Box
+            sx={{
+              display: 'grid',
+              gap: 2,
+              mb: 2,
+              alignItems: 'center',
+              gridTemplateColumns: { xs: '1fr', md: 'minmax(0, 1fr) auto minmax(0, 1fr)' },
+            }}
+          >
+            <Panel aria-label="Copy from">
+              <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>Copy from</Typography>
+              <TermSelect
+                label="Source term"
+                value={sourceTermId}
+                terms={termList}
+                onChange={pick('source')}
+              />
+              <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
+                {sourceLoading ? '…' : plural(rows.length, 'offering')}
+                {sourceTerm && targetTerm && sourceTerm.season === targetTerm.season
+                  ? ' · same season'
+                  : ''}
               </Typography>
-              <Box>
-                <Button
-                  variant="contained"
-                  startIcon={
-                    isDuplicating ? (
-                      <CircularProgress size={16} color="inherit" />
-                    ) : (
-                      <ContentCopyRounded />
-                    )
-                  }
-                  disabled={
-                    !sourceTermId ||
-                    !targetTermId ||
-                    sourceTermId === targetTermId ||
-                    isDuplicating
-                  }
-                  onClick={submit}
+            </Panel>
+            <ArrowForwardRounded
+              aria-hidden
+              sx={{ fontSize: 30, justifySelf: 'center', display: { xs: 'none', md: 'block' } }}
+            />
+            <InkPanel aria-label="Into">
+              <Typography sx={{ fontSize: 13, color: 'rgba(255,255,255,.72)' }}>Into</Typography>
+              <TermSelect
+                dark
+                label="Target term"
+                value={targetTermId}
+                terms={termList}
+                onChange={pick('target')}
+              />
+              <Typography sx={{ fontSize: 13, color: 'rgba(255,255,255,.72)' }}>
+                {plural((targetOfferings ?? []).length, 'offering')} already there
+              </Typography>
+            </InkPanel>
+          </Box>
+          <Box
+            sx={{
+              display: 'grid',
+              gap: 2,
+              alignItems: 'start',
+              gridTemplateColumns: { xs: '1fr', lg: 'minmax(0, 1fr) 340px' },
+            }}
+          >
+            <Panel flush aria-label="Offerings to copy">
+              <PanelBar
+                end={
+                  view === 'preview' && (
+                    <BarSlot>
+                      <FilterBar
+                        values={filters}
+                        onChange={setFilters}
+                        searchPlaceholder="Search courses"
+                        filters={[
+                          {
+                            name: 'major',
+                            label: 'Major',
+                            options: optionsFor(MAJORS),
+                            minWidth: 110,
+                          },
+                        ]}
+                      />
+                    </BarSlot>
+                  )
+                }
+              >
+                {conflicts.length ? (
+                  <PillTabs
+                    label="View"
+                    value={view}
+                    onChange={setView}
+                    items={[
+                      { value: 'preview', label: 'Choose what to copy' },
+                      {
+                        value: 'conflicts',
+                        label: 'Conflicts to review',
+                        count: conflicts.length,
+                        tone: 'gold',
+                      },
+                    ]}
+                  />
+                ) : (
+                  <Typography component="h2" sx={{ fontSize: 16, fontWeight: 600 }}>
+                    Choose what to copy
+                  </Typography>
+                )}
+              </PanelBar>
+              {view === 'conflicts' && conflicts.length ? (
+                <Box
+                  className="page-fill"
+                  sx={{ overflowY: 'auto', p: 2, display: 'grid', gap: 1, alignContent: 'start' }}
                 >
-                  {isDuplicating ? 'Duplicating…' : 'Duplicate offerings'}
-                </Button>
-              </Box>
-            </Stack>
-          </Card>
-
-          {result && (
-            <Stack spacing={2}>
-              <Card sx={{ p: { xs: 2, sm: 3 } }}>
-                <Stack spacing={1.5}>
-                  <Typography variant="h6">
-                    {termName(result.sourceTerm)} → {termName(result.targetTerm)}
-                  </Typography>
-                  <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap' }}>
-                    <Chip label={`Copied ${result.summary.copied}`} />
-                    <Chip label={`Skipped ${result.summary.skipped}`} />
-                    <Chip
-                      label={`Conflicts ${result.summary.conflicts}`}
-                      color={result.summary.conflicts ? 'warning' : 'default'}
+                  {conflicts.map((conflict, index) => (
+                    <Alert key={`${conflict.type}-${index}`} severity="warning">
+                      <strong>{conflict.type.toLowerCase()} conflict:</strong> {conflict.course}{' '}
+                      {conflict.slot} ({meetingText(conflict.meeting)}) clashes with{' '}
+                      {conflict.clashesWith.course} {conflict.clashesWith.slot} (
+                      {meetingText(conflict.clashesWith.meeting)})
+                      {conflict.instructor ? ` · Instructor: ${conflict.instructor}` : ''}
+                    </Alert>
+                  ))}
+                </Box>
+              ) : (
+                <DenseTable
+                  key={`${sourceTermId}|${filters.search}|${filters.major}`}
+                  columns={columns}
+                  rows={visible}
+                  loading={sourceLoading}
+                  emptyTitle={
+                    filters.search || filters.major
+                      ? 'No offerings match your filters'
+                      : 'No offerings in this term'
+                  }
+                  emptyDescription={
+                    filters.search || filters.major
+                      ? 'Try a different search, or clear the filters.'
+                      : 'Choose a source term that has course offerings.'
+                  }
+                />
+              )}
+            </Panel>
+            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
+              <InkPanel aria-label="Copy summary">
+                {result ? (
+                  <>
+                    <Typography sx={{ fontSize: 13, color: 'rgba(255,255,255,.72)' }}>
+                      {termName(result.sourceTerm)} → {termName(result.targetTerm)}
+                    </Typography>
+                    <BigText>{plural(result.summary.copied, 'offering')} copied</BigText>
+                    <InkRow label="Skipped (already offered)" value={result.summary.skipped} />
+                    <InkRow
+                      label="Conflicts to review"
+                      value={result.summary.conflicts}
+                      tone={result.summary.conflicts ? 'gold' : 'green'}
                     />
-                  </Stack>
-                  <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-                    Review each draft and its listed conflicts before publishing.
-                  </Typography>
-                </Stack>
-              </Card>
-
-              {result.copied.length > 0 && (
-                <Card sx={{ p: { xs: 2, sm: 3 } }}>
-                  <Typography variant="h6" sx={{ mb: 1 }}>
-                    Copied drafts
-                  </Typography>
-                  <Stack spacing={0.75}>
-                    {result.copied.map((item) => (
-                      <Typography key={item.offeringId} variant="body2">
-                        <strong>{item.course}</strong> · {item.slots} slot groups · Unpublished
-                        draft
+                    <InkRow label="Status of the copies" value="Unpublished drafts" />
+                    {result.copied.length > 0 && (
+                      <Typography sx={{ fontSize: 13, color: 'rgba(255,255,255,.72)', mt: 1 }}>
+                        {result.copied
+                          .map((item) => `${item.course} (${plural(item.slots, 'group')})`)
+                          .join(', ')}
                       </Typography>
-                    ))}
-                  </Stack>
-                </Card>
-              )}
-
-              {result.skipped.length > 0 && (
-                <Card sx={{ p: { xs: 2, sm: 3 } }}>
-                  <Typography variant="h6" sx={{ mb: 1 }}>
-                    Skipped existing offerings
-                  </Typography>
-                  <Stack spacing={0.75}>
-                    {result.skipped.map((item) => (
-                      <Typography key={item.course} variant="body2">
-                        <strong>{item.course}</strong> · {item.reason}
+                    )}
+                    <Button
+                      fullWidth
+                      variant="outlined"
+                      onClick={() => setResult(null)}
+                      sx={{ mt: 1.5, color: '#FFFFFF' }}
+                    >
+                      Done
+                    </Button>
+                  </>
+                ) : (
+                  <>
+                    <Typography sx={{ fontSize: 13, color: 'rgba(255,255,255,.72)' }}>
+                      This will create
+                    </Typography>
+                    <BigText>{plural(toCopy.length, 'offering')}</BigText>
+                    <Typography sx={{ fontSize: 13, color: 'rgba(255,255,255,.72)', mb: 1 }}>
+                      {groupCounts.length
+                        ? `with ${groupCounts.map(([label, count]) => `${count} ${label}`).join(', ')} groups`
+                        : toCopy.length
+                          ? 'Counting their groups…'
+                          : 'Nothing new to copy'}
+                    </Typography>
+                    <InkRow label="Days, times, rooms, capacity" value="Copied" />
+                    <InkRow label="Assigned students" value="Not copied" />
+                    <InkRow label="Status" value="Unpublished" tone="gold" />
+                    <Button
+                      fullWidth
+                      variant="contained"
+                      color="secondary"
+                      loading={isDuplicating}
+                      disabled={
+                        !sourceTermId || !targetTermId || Boolean(orderProblem) || !toCopy.length
+                      }
+                      onClick={submit}
+                      sx={{
+                        mt: 1.5,
+                        bgcolor: palette.ember[500],
+                        color: palette.ink[900],
+                        '&:hover': { bgcolor: palette.ember[300] },
+                        '&.Mui-disabled': {
+                          bgcolor: 'rgba(255,255,255,.16)',
+                          color: 'rgba(255,255,255,.55)',
+                        },
+                      }}
+                    >
+                      {`Copy ${plural(toCopy.length, 'offering')}`}
+                    </Button>
+                    {orderProblem && (
+                      <Typography
+                        role="alert"
+                        sx={{
+                          fontSize: 12.5,
+                          color: palette.ember[500],
+                          mt: 0.75,
+                          textAlign: 'center',
+                        }}
+                      >
+                        {orderProblem}
                       </Typography>
-                    ))}
-                  </Stack>
-                </Card>
-              )}
-
-              {result.conflicts.length > 0 && (
-                <Card sx={{ p: { xs: 2, sm: 3 } }}>
-                  <Typography variant="h6" sx={{ mb: 1 }}>
-                    Conflicts to review
-                  </Typography>
-                  <Stack spacing={1}>
-                    {result.conflicts.map((conflict, index) => (
-                      <Alert key={`${conflict.type}-${index}`} severity="warning">
-                        <strong>{conflict.type.toLowerCase()} conflict:</strong> {conflict.course}{' '}
-                        {conflict.slot} ({meetingText(conflict.meeting)}) clashes with{' '}
-                        {conflict.clashesWith.course} {conflict.clashesWith.slot} (
-                        {meetingText(conflict.clashesWith.meeting)})
-                        {conflict.instructor ? ` · Instructor: ${conflict.instructor}` : ''}
-                      </Alert>
-                    ))}
-                  </Stack>
-                </Card>
-              )}
-            </Stack>
-          )}
-        </Stack>
+                    )}
+                  </>
+                )}
+              </InkPanel>
+              <Panel aria-label="Left out">
+                <Typography component="h2" sx={{ fontSize: 16, fontWeight: 600, mb: 0.75 }}>
+                  Left out
+                </Typography>
+                <Box
+                  sx={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    py: 1,
+                    borderTop: rowRule,
+                    fontSize: 14,
+                  }}
+                >
+                  <span>Already offered in the target</span>
+                  <b>{skipped}</b>
+                </Box>
+                <Typography
+                  sx={{ fontSize: 13, color: 'text.secondary', pt: 1, borderTop: rowRule }}
+                >
+                  The whole term is copied; nothing in the target term is overwritten. Check rooms
+                  and publish each copy from Course offerings.
+                </Typography>
+              </Panel>
+            </Box>
+          </Box>
+        </>
       )}
     </PageLayout>
+  );
+}
+
+function BigText({ children }) {
+  return (
+    <Box
+      sx={{
+        fontFamily: displayFamily,
+        fontWeight: 600,
+        fontSize: 34,
+        letterSpacing: '-0.04em',
+        lineHeight: 1.15,
+      }}
+    >
+      {children}
+    </Box>
   );
 }
