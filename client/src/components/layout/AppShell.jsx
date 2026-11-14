@@ -2,7 +2,7 @@ import Box from '@mui/material/Box';
 import Drawer from '@mui/material/Drawer';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { useTheme } from '@mui/material/styles';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { PageTransition, ScrollProgress } from '../../motion';
 import { liquid, layout, radius } from '../../theme/tokens';
 import { CommandPaletteProvider } from './CommandPalette';
@@ -14,6 +14,16 @@ import TopBar from './TopBar';
 // sheen or shadow). The phone drawer adds a little more white because it floats over the page.
 const railGlass = { ...liquid.card, overscrollBehavior: 'contain' };
 
+// The rail remembers whether it was closed, per browser
+const RAIL_KEY = 'advisa.railCollapsed';
+function readCollapsed() {
+  try {
+    return window.localStorage.getItem(RAIL_KEY) === '1';
+  } catch {
+    return false; // storage blocked (private window): start open
+  }
+}
+
 /**
  * Every logged-in page renders inside this: drifting colour backdrop, the liquid-glass side rail
  * (a liquid-glass drawer on phones), and the animated page area. ⌘K works everywhere inside.
@@ -22,6 +32,31 @@ export default function AppShell() {
   const theme = useTheme();
   const isDesktop = useMediaQuery(theme.breakpoints.up('md'));
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(readCollapsed);
+
+  const toggleRail = () =>
+    setCollapsed((current) => {
+      try {
+        window.localStorage.setItem(RAIL_KEY, current ? '0' : '1');
+      } catch {
+        // not remembered, still works for this visit
+      }
+      return !current;
+    });
+
+  // Ctrl/⌘ + B closes and opens the rail, like an editor's side bar
+  useEffect(() => {
+    const onKeyDown = (event) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'b') {
+        event.preventDefault();
+        toggleRail();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  const railWidth = collapsed ? layout.railCollapsedWidth : layout.railWidth;
   const gap = `${layout.shellGap}px`;
 
   return (
@@ -33,7 +68,8 @@ export default function AppShell() {
           position: 'relative',
           zIndex: 1,
           display: 'grid',
-          gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: `${layout.railWidth}px minmax(0, 1fr)` },
+          gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: `${railWidth}px minmax(0, 1fr)` },
+          transition: 'grid-template-columns 260ms cubic-bezier(0.65, 0, 0.2, 1)',
           gap,
           p: { xs: 1.5, md: gap },
           minHeight: layout.screenHeight,
@@ -52,9 +88,10 @@ export default function AppShell() {
               boxSizing: 'border-box',
               borderRadius: `${radius.rail}px`,
               overflowY: 'auto',
+              overflowX: 'hidden',
             }}
           >
-            <Sidebar />
+            <Sidebar collapsed={collapsed} onToggle={toggleRail} />
           </Box>
         ) : (
           <Drawer
@@ -85,7 +122,8 @@ export default function AppShell() {
           sx={{
             minWidth: 0,
             width: '100%',
-            maxWidth: layout.contentMaxWidth,
+            // With the rail closed the page may use the width it freed
+            maxWidth: collapsed ? layout.contentMaxWidth + 164 : layout.contentMaxWidth,
             mx: 'auto',
             px: { xs: 0.5, md: 1 },
             pt: { xs: 0, md: 1 },

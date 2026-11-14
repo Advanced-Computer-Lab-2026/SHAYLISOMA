@@ -256,6 +256,7 @@ export const focusRing = '0 0 0 4px rgba(226,0,26,.15)';
 
 export const layout = {
   railWidth: 232,
+  railCollapsedWidth: 68, // icons only: the page gets the rest of the width
   shellGap: 20, // padding around and between the rail and the page
   contentMaxWidth: 1320,
   // A full screen's height. Laptops shrink the whole app with CSS zoom (see theme/uiZoom.js)

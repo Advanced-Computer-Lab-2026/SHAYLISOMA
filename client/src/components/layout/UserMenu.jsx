@@ -59,7 +59,7 @@ export function UserAvatar({ name, size = 30, ring = false }) {
 }
 
 /** Bottom of the rail: who's logged in (opens My profile, REQ-4) and Log out (REQ-3). */
-export function RailUser({ onNavigate }) {
+export function RailUser({ onNavigate, collapsed = false }) {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const { pathname } = useLocation();
@@ -105,8 +105,9 @@ export function RailUser({ onNavigate }) {
           gap: 1.25,
           // Same left inset as the rail rows, so the avatar lines up with their icons
           py: 1,
-          pl: 1.25,
-          pr: 1,
+          pl: collapsed ? 0 : 1.25,
+          pr: collapsed ? 0 : 1,
+          ...(collapsed && { justifyContent: 'center' }),
           borderRadius: '14px',
           textAlign: 'left',
           // On My profile the tile is the rail's active bead
@@ -127,7 +128,14 @@ export function RailUser({ onNavigate }) {
         }}
       >
         <UserAvatar name={user.fullName} size={32} />
-        <Box sx={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
+        <Box
+          sx={{
+            flex: 1,
+            minWidth: 0,
+            display: collapsed ? 'none' : 'flex',
+            flexDirection: 'column',
+          }}
+        >
           <Typography
             component="span"
             sx={{
@@ -154,7 +162,12 @@ export function RailUser({ onNavigate }) {
         </Box>
         <ChevronRightRounded
           className="rail-user-arrow"
-          sx={{ fontSize: 18, color: 'text.disabled', transition: 'transform 200ms, color 200ms' }}
+          sx={{
+            display: collapsed ? 'none' : 'block',
+            fontSize: 18,
+            color: 'text.disabled',
+            transition: 'transform 200ms, color 200ms',
+          }}
         />
       </ButtonBase>
 
@@ -162,14 +175,15 @@ export function RailUser({ onNavigate }) {
       <ButtonBase
         onClick={handleLogout}
         disabled={leaving}
+        aria-label="Log out"
         sx={{
           position: 'relative',
           display: 'flex',
           alignItems: 'center',
-          justifyContent: 'flex-start',
+          justifyContent: collapsed ? 'center' : 'flex-start',
           gap: 1.25,
           height: 38,
-          px: 1.25,
+          px: collapsed ? 0 : 1.25,
           borderRadius: '12px',
           fontSize: 14,
           color: 'grey.700',
@@ -192,7 +206,7 @@ export function RailUser({ onNavigate }) {
         ) : (
           <LogoutRounded sx={{ fontSize: 18 }} />
         )}
-        <span>{leaving ? 'Logging out…' : 'Log out'}</span>
+        {!collapsed && <span>{leaving ? 'Logging out…' : 'Log out'}</span>}
       </ButtonBase>
     </Box>
   );
