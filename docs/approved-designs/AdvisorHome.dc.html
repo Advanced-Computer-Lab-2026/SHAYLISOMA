@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Advisor home</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&amp;family=Geist+Mono:wght@400;500&amp;family=Sora:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#B8001A}a:hover{color:#7D0011}
+.pg{width:1440px;height:900px;box-sizing:border-box;padding:20px;display:flex;gap:20px;font-family:Geist,sans-serif;color:#111;font-size:14px;background:radial-gradient(800px 500px at 70% -10%,#fff,transparent 60%),radial-gradient(600px 400px at 100% 100%,rgba(255,194,14,.18),transparent 60%),#E4E2E3}
+.nav{width:212px;flex-shrink:0;border-radius:22px;background:rgba(255,255,255,.62);padding:16px 10px;display:flex;flex-direction:column;gap:2px;font-size:13px}
+.nav b{font:600 16px Sora,sans-serif;padding:0 8px 12px;display:block}
+.nav a{padding:8px 12px;border-radius:999px;color:#3C3C3C;text-decoration:none}
+.nav a.on{background:#111;color:#fff;font-weight:600}
+.nav a.cta{background:linear-gradient(135deg,#E2001A,#7D0011);color:#fff;font-weight:600;text-align:center;padding:11px 12px;margin-bottom:10px}
+.mn{flex:1;min-width:0;display:flex;flex-direction:column;gap:14px}
+.hd{display:flex;align-items:flex-end;gap:12px}
+.hd h1{margin:0;font:600 30px Sora,sans-serif;letter-spacing:-.04em}
+.hd small{display:block;font-size:12px;color:#5E5E5E}
+.sp{margin-left:auto;display:flex;gap:8px;align-items:center}
+.c{border-radius:22px;background:rgba(255,255,255,.72);padding:18px 20px}
+.k{border-radius:22px;background:#111;color:#fff;padding:20px}
+.h{border-radius:22px;background:linear-gradient(135deg,#E2001A 0%,#8A0014 60%,#3A0008 100%);color:#fff;padding:24px 26px}
+h2{margin:0;font:600 16px Geist,sans-serif}
+.mu{color:#5E5E5E;font-size:12.5px}
+.k .mu,.h .mu{color:rgba(255,255,255,.72)}
+.n{font:600 26px Sora,sans-serif;letter-spacing:-.03em}
+.m{font-family:'Geist Mono',monospace;font-size:12px}
+.b{display:inline-block;border-radius:999px;padding:8px 16px;font:600 13px Geist,sans-serif;background:rgba(17,17,17,.88);color:#fff;text-decoration:none}
+.b.o{background:rgba(255,255,255,.7);color:#111;box-shadow:inset 0 0 0 1px rgba(17,17,17,.12)}
+.b.w{background:#fff;color:#111}
+.b.g{background:#FFC20E;color:#111}
+.b.sm{padding:6px 14px;font-size:12.5px}
+.t{display:inline-block;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:600}
+.t.gr{background:rgba(52,199,89,.16);color:#1F7A3A}.t.rd{background:rgba(226,0,26,.12);color:#B8001A}.t.or{background:rgba(255,149,0,.16);color:#A54D00}.t.gy{background:rgba(118,118,128,.14);color:#4A4A50}.t.bl{background:rgba(17,17,17,.88);color:#fff}
+table{width:100%;border-collapse:collapse}
+th{text-align:left;font-size:12.5px;color:#5E5E5E;font-weight:600;padding:8px 10px}
+td{padding:6px 10px;border-top:1px solid rgba(17,17,17,.06)}
+.row{display:flex;gap:14px}.col{display:flex;flex-direction:column;gap:14px}.f1{flex:1;min-width:0}
+.ln{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 0;border-top:1px solid rgba(17,17,17,.06)}
+.k .ln{border-top:1px solid rgba(255,255,255,.1)}
+.tabs{display:flex;gap:6px}.tabs button{border:0;background:none;font:inherit;font-size:13px;padding:7px 14px;border-radius:999px}.tabs .on{background:#111;color:#fff;font-weight:600}
+.bar{display:flex;gap:3px;height:10px;margin:12px 0 6px}
+.bar i{border-radius:99px}
+.pr{display:inline-block;width:70px;height:6px;border-radius:99px;background:rgba(17,17,17,.1);vertical-align:middle;margin-right:8px;overflow:hidden}
+.pr i{display:block;height:100%;border-radius:99px;background:#111}
+.se{border-radius:999px;background:rgba(255,255,255,.75);box-shadow:inset 0 0 0 1px rgba(17,17,17,.08);padding:9px 16px;color:#8A8A8A;font-size:13px;width:230px}
+.c>table{flex:1}
+.xl{display:flex;flex-direction:column}.xl>.ln{flex:1}
+.nx{flex:none!important}
+</style>
+</helmet>
+<div class="pg">
+  <nav class="nav" aria-label="Main">
+    <b>Advisa</b>
+    <a href="#" class="cta">+ Build a schedule</a>
+    <a href="#" class="on">Home</a><a href="#">Advising students</a><a href="#">Student schedules</a><a href="#">Slot-change requests</a><a href="#">Request extra hours</a><a href="#">Graduation plans</a><a href="#">Extra-hours history</a><a href="#">Inbox</a><a href="#">Notifications</a>
+    <a href="#" style="margin-top: auto; background: rgba(17,17,17,.06); font-weight: 600">Mona Hassan</a>
+  </nav>
+  <main class="mn">
+    <header class="hd">
+      <div><small>Winter 2026/2027 · advising closes 29 Oct, 23:59</small><h1>Good morning, Mona</h1></div>
+      <div class="sp"><span class="se">Find a student by name or ID</span></div>
+    </header>
+
+    <div class="row">
+      <section class="h f1" style="display: flex; flex-direction: column">
+        <div class="mu">Next up · 4 students still need a schedule</div>
+        <div style="font: 600 34px/1.1 Sora,sans-serif; letter-spacing: -.04em; margin: 8px 0 6px">Build Farida Samir's schedule</div>
+        <div class="mu" style="font-size: 13.5px">Probation · up to 21 credit hours · 2 courses she must take · wants mornings and Thursday off</div>
+        <div style="display: flex; gap: 10px; align-items: center; margin-top: 20px">
+          <a href="#" class="b w" style="padding: 12px 24px; font-size: 14px">Start building</a>
+          <a href="#" class="b" style="background: rgba(255,255,255,.16); padding: 12px 20px">Pick another student</a>
+          <span class="mu" style="margin-left: auto">6 days left</span>
+        </div>
+      </section>
+      <section class="k" style="width: 360px; box-sizing: border-box">
+        <div class="mu">Your 12 students</div>
+        <div class="n" style="font-size: 34px; line-height: 1.15">3 <span style="font: 500 15px Geist,sans-serif; color: rgba(255,255,255,.6)">of 12 processed</span></div>
+        <div class="bar"><i style="flex: 4; background: rgba(255,255,255,.25)"></i><i style="flex: 2; background: #FFC20E"></i><i style="flex: 2; background: #F5A3AD"></i><i style="flex: 1; background: #E2001A"></i><i style="flex: 3; background: #30D158"></i></div>
+        <div class="ln"><span>Not started</span><b>4</b></div>
+        <div class="ln"><span>Draft, still building</span><b>2</b></div>
+        <div class="ln"><span>With the student</span><b>2</b></div>
+        <div class="ln"><span>Ready to process</span><b>1</b></div>
+      </section>
+    </div>
+
+    <div class="row" style="flex: 1; min-height: 0">
+      <section class="c f1" style="display: flex; flex-direction: column; padding-bottom: 12px">
+        <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 6px"><h2>Schedules</h2><div class="tabs" role="tablist" style="margin-left: auto"><button type="button" class="on">Needs you 7</button><button type="button">With student 2</button><button type="button">Processed 3</button></div></div>
+        <table>
+          <thead><tr><th>Student</th><th>Why advising</th><th>Schedule</th><th>Built so far</th><th></th></tr></thead>
+          <tbody>
+            <tr><td><b>Farida Samir</b><br><span class="m mu">55-2001 · DMET · sem 7</span></td><td>Probation</td><td><span class="t gy">Not started</span></td><td class="mu">Nothing yet</td><td style="text-align: right"><a href="#" class="b sm">Build</a></td></tr>
+            <tr><td><b>Youssef Adel</b><br><span class="m mu">52-1187 · CS · sem 9</span></td><td>More than two failed</td><td><span class="t gy">Not started</span></td><td class="mu">Nothing yet</td><td style="text-align: right"><a href="#" class="b sm">Build</a></td></tr>
+            <tr><td><b>Nour El-Din Tarek</b><br><span class="m mu">58-3340 · CS · sem 5</span></td><td>Transfer</td><td><span class="t gy">Draft</span></td><td><span class="pr"><i style="width: 60%"></i></span>3 of 5 courses</td><td style="text-align: right"><a href="#" class="b sm">Continue</a></td></tr>
+            <tr><td><b>Salma Hesham</b><br><span class="m mu">55-0912 · DMET · sem 7</span></td><td>Unattended courses</td><td><span class="t gy">Draft</span></td><td><span class="pr"><i style="width: 85%"></i></span>1 group left</td><td style="text-align: right"><a href="#" class="b sm">Continue</a></td></tr>
+            <tr><td><b>Omar Khaled</b><br><span class="m mu">49-2276 · CS · sem 10</span></td><td>Probation</td><td><span class="t rd">Reopened</span></td><td class="mu">Coordinator asked for a fix</td><td style="text-align: right"><a href="#" class="b sm">Fix</a></td></tr>
+            <tr><td><b>Laila Mostafa</b><br><span class="m mu">52-4410 · DMET · sem 9</span></td><td>Probation</td><td><span class="t gr">Ready to Process</span></td><td class="mu">Accepted by the student</td><td style="text-align: right"><a href="#" class="b sm g">Process</a></td></tr>
+          </tbody>
+        </table>
+        <div style="margin-top: auto; display: flex; justify-content: space-between; color: #5E5E5E; font-size: 13px; padding-top: 8px"><span>Showing 1–6 of 7</span><span>‹ <b style="background: #111; color: #fff; border-radius: 50%; padding: 3px 8px">1</b> 2 ›</span></div>
+      </section>
+
+      <aside class="col" style="width: 360px">
+        <section class="c">
+          <h2>Also waiting on you</h2>
+          <div class="ln" style="margin-top: 6px"><span><b style="font-weight: 600">2 slot-change requests</b><br><span class="mu">Oldest from Hana Wael, 2 days ago</span></span><a href="#" class="b o sm">Review</a></div>
+          <div class="ln"><span><b style="font-weight: 600">1 graduation plan returned</b><br><span class="mu">Coordinator left a comment</span></span><a href="#" class="b o sm">Open</a></div>
+          <div class="ln"><span><b style="font-weight: 600">3 unread emails</b><br><span class="mu">From the coordinator</span></span><a href="#" class="b o sm">Inbox</a></div>
+        </section>
+        <section class="c f1 xl">
+          <h2>Key dates</h2>
+          <div class="ln" style="margin-top: 6px"><span>Advising closes</span><span><b class="m">29 Oct, 23:59</b> <span class="t rd">6 days</span></span></div>
+          <div class="ln"><span>Teaching starts</span><b class="m">7 Nov</b></div>
+          <div class="ln"><span>Extra-hours payment due</span><b class="m">2 Nov</b></div>
+        </section>
+      </aside>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

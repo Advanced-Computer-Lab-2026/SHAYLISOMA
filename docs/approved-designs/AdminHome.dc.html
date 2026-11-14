@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Administrator home</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./ui.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&amp;family=Geist+Mono:wght@400;500&amp;family=Sora:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.stp{flex:1;border-radius:16px;background:rgba(255,255,255,.14);padding:12px 14px;font-size:13px}
+.stp b{display:block;font:600 20px Sora,sans-serif;margin:4px 0}
+.stp.td{background:#fff;color:#111}
+</style>
+</helmet>
+<div class="pg">
+  <nav class="nav" aria-label="Main">
+    <b>Advisa</b>
+    <a href="#" class="on">Home</a><a href="#">Users</a><a href="#">Students</a><a href="#">Academic terms</a><a href="#">Course catalogue</a><a href="#">Course offerings</a><a href="#">Duplicate offerings</a><a href="#">Student schedules</a><a href="#">Schedule history</a><a href="#">Financial records</a><a href="#">Notifications</a>
+    <a href="#" class="me">Nadia El-Sayed</a>
+  </nav>
+  <main class="mn">
+    <header class="hd">
+      <div><small>Current term · Winter 2026/2027</small><h1>Good morning, Nadia</h1></div>
+      <div class="sp"><span class="se">Find a user, course or offering</span></div>
+    </header>
+    <section class="h">
+      <div style="display: flex; align-items: flex-end; gap: 14px"><span class="f1"><span class="mu">Term setup</span><br><span class="big">6 offerings are still unpublished</span></span><a href="#" class="b w lg">Review and publish</a></div>
+      <div class="row" style="margin-top: 16px; gap: 10px">
+        <div class="stp">Term dates<b>Set</b>Advising closes 29 Oct</div>
+        <div class="stp">Course catalogue<b>96 courses</b>CS, DMET, electives, languages</div>
+        <div class="stp td">Offerings<b>42 of 48 published</b>4 are missing a tutorial group</div>
+        <div class="stp">Schedule groups<b>16 of 18 published</b>Owned by the coordinator</div>
+        <div class="stp">Students scheduled<b>23 of 27 normal</b>9 of 31 advising processed</div>
+      </div>
+    </section>
+    <div class="row fill">
+      <section class="c f1" style="display: flex; flex-direction: column; padding-bottom: 12px">
+        <div style="display: flex; align-items: center"><h2>Offerings that can't be published yet</h2><a href="#" style="margin-left: auto; font-weight: 600">All offerings</a></div>
+        <table style="margin-top: 4px">
+          <thead><tr><th>Course</th><th>Lecture</th><th>Tutorial</th><th>Lab</th><th>What's missing</th><th></th></tr></thead>
+          <tbody>
+            <tr><td><b>Advanced Media Lab</b> <span class="m mu">DMET 706</span></td><td><span class="s L">1</span></td><td class="mu">—</td><td><span class="s p">0</span></td><td>Add a lab group</td><td style="text-align: right"><a href="#" class="b sm">Add group</a></td></tr>
+            <tr><td><b>Cloud Computing</b> <span class="m mu">CSEN 909</span></td><td><span class="s L">1</span></td><td><span class="s p">0</span></td><td class="mu">—</td><td>Add a tutorial group</td><td style="text-align: right"><a href="#" class="b sm">Add group</a></td></tr>
+            <tr><td><b>Game Development</b> <span class="m mu">DMET 802</span></td><td><span class="s p">0</span></td><td><span class="s p">0</span></td><td><span class="s p">0</span></td><td>No groups yet</td><td style="text-align: right"><a href="#" class="b sm">Add groups</a></td></tr>
+            <tr><td><b>German 4</b> <span class="m mu">DE 404</span></td><td class="mu">—</td><td><span class="s T">3</span></td><td class="mu">—</td><td><span class="t gr">Ready</span></td><td style="text-align: right"><a href="#" class="b sm g">Publish</a></td></tr>
+            <tr><td><b>Seminar</b> <span class="m mu">HUMA 801</span></td><td><span class="s L">2</span></td><td class="mu">—</td><td class="mu">—</td><td><span class="t gr">Ready</span></td><td style="text-align: right"><a href="#" class="b sm g">Publish</a></td></tr>
+            <tr><td><b>Project Management</b> <span class="m mu">MNGT 901</span></td><td><span class="s L">1</span></td><td><span class="s p">0</span></td><td class="mu">—</td><td>Add a tutorial group</td><td style="text-align: right"><a href="#" class="b sm">Add group</a></td></tr>
+          </tbody>
+        </table>
+        <div class="ft"><span>Showing 6 of 6</span><span></span></div>
+      </section>
+      <aside class="col" style="width: 360px">
+        <section class="k">
+          <div class="mu">Accounts</div>
+          <div class="big">46 <span style="font: 500 15px Geist,sans-serif; color: rgba(255,255,255,.6)">active of 48</span></div>
+          <div class="ln" style="margin-top: 8px"><span>Students</span><b>39</b></div>
+          <div class="ln"><span>Advisors</span><b>5</b></div>
+          <div class="ln"><span>Deactivated</span><span><b>2</b> <a href="#" style="color: #FFC20E; font-weight: 600; margin-left: 6px">Review</a></span></div>
+        </section>
+        <section class="c f1">
+          <h2>Next term</h2>
+          <div class="mu" style="margin: 4px 0 10px">Spring 2026/2027 has dates but no offerings.</div>
+          <a href="#" class="b" style="display: block; text-align: center">Copy this term's offerings</a>
+          <div class="ln" style="margin-top: 10px"><span>Term starts</span><b class="m">6 Feb 2027</b></div>
+        </section>
+      </aside>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

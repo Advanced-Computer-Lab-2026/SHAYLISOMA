@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Graduation plans and exit exams</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&amp;family=Geist+Mono:wght@400;500&amp;family=Sora:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#B8001A}a:hover{color:#7D0011}
+.pg{width:1440px;height:900px;box-sizing:border-box;padding:20px;display:flex;gap:20px;font-family:Geist,sans-serif;color:#111;font-size:14px;background:radial-gradient(800px 500px at 70% -10%,#fff,transparent 60%),radial-gradient(600px 400px at 100% 100%,rgba(255,194,14,.18),transparent 60%),#E4E2E3}
+.nav{width:212px;flex-shrink:0;border-radius:22px;background:rgba(255,255,255,.62);padding:16px 10px;display:flex;flex-direction:column;gap:2px;font-size:13px}
+.nav b{font:600 16px Sora,sans-serif;padding:0 8px 14px;display:block}
+.nav a{padding:8px 12px;border-radius:999px;color:#3C3C3C;text-decoration:none}
+.nav a.on{background:#111;color:#fff;font-weight:600}
+.mn{flex:1;min-width:0;display:flex;flex-direction:column;gap:14px}
+.hd{display:flex;align-items:flex-end;gap:12px}
+.hd h1{margin:0;font:600 30px Sora,sans-serif;letter-spacing:-.04em}
+.hd small{display:block;font-size:12px;color:#5E5E5E}
+.sp{margin-left:auto;display:flex;gap:8px;align-items:center}
+.c{border-radius:22px;background:rgba(255,255,255,.72);padding:18px 20px}
+.k{border-radius:22px;background:#111;color:#fff;padding:18px 20px}
+h2{margin:0;font:600 16px Geist,sans-serif}
+.mu{color:#5E5E5E;font-size:12.5px}
+.k .mu{color:rgba(255,255,255,.7)}
+.n{font:600 26px Sora,sans-serif;letter-spacing:-.03em}
+.m{font-family:'Geist Mono',monospace;font-size:12px}
+.b{display:inline-block;border-radius:999px;padding:8px 16px;font:600 13px Geist,sans-serif;background:rgba(17,17,17,.88);color:#fff;text-decoration:none}
+.b.o{background:rgba(255,255,255,.7);color:#111;box-shadow:inset 0 0 0 1px rgba(17,17,17,.12)}
+.t{display:inline-block;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:600}
+.t.gr{background:rgba(52,199,89,.16);color:#1F7A3A}.t.rd{background:rgba(226,0,26,.12);color:#B8001A}.t.or{background:rgba(255,149,0,.16);color:#A54D00}.t.gy{background:rgba(118,118,128,.14);color:#4A4A50}.t.gd{background:#FFC20E;color:#111}
+table{width:100%;border-collapse:collapse}
+th{text-align:left;font-size:12.5px;color:#5E5E5E;font-weight:600;padding:8px 10px}
+td{padding:10px;border-top:1px solid rgba(17,17,17,.06)}
+.row{display:flex;gap:14px}.col{display:flex;flex-direction:column;gap:14px}.f1{flex:1;min-width:0}
+.ln{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 0;border-top:1px solid rgba(255,255,255,.1)}
+.tabs{display:flex;gap:6px}.tabs button{border:0;background:none;font:inherit;font-size:13px;padding:7px 14px;border-radius:999px}.tabs .on{background:#111;color:#fff;font-weight:600}
+.tm{flex:1;min-width:0;border-radius:16px;background:rgba(255,255,255,.8);padding:12px 14px}
+.tm.now{background:#111;color:#fff}
+.tm p{margin:6px 0 0;font-size:13px;display:flex;justify-content:space-between;gap:8px}
+.tm p span{font-family:'Geist Mono',monospace;font-size:11.5px;opacity:.7}
+.tm{display:flex;flex-direction:column}.tm p{flex:1;align-items:center}
+</style>
+</helmet>
+<div class="pg">
+  <nav class="nav" aria-label="Main">
+    <b>Advisa</b>
+    <a href="#">Home</a><a href="#">Registered courses</a><a href="#">My schedule</a><a href="#">Slot-change requests</a><a href="#">Transcript</a><a href="#">Preferences</a><a href="#">Approved extra hours</a><a href="#">Wallet</a><a href="#" class="on">Graduation plans</a><a href="#">Notifications</a>
+  </nav>
+  <main class="mn">
+    <header class="hd">
+      <div><small>Home › Graduation plans</small><h1>My graduation plan</h1></div>
+      <div class="sp"><div class="tabs" role="tablist"><button type="button" class="on">Plan</button><button type="button">Exit-exam requests 2</button><button type="button">Earlier versions 2</button></div></div>
+    </header>
+    <div class="row">
+      <section class="k" style="width: 340px">
+        <div class="mu">You graduate after</div>
+        <div class="n" style="font-size: 30px">Spring 2027/2028</div>
+        <div class="mu" style="margin-bottom: 10px">4 terms · 24 courses · 96 credit hours left</div>
+        <div class="ln"><span>Plan</span><span class="t gr">Accepted · version 3</span></div>
+        <div class="ln"><span>Advisor</span><b>Mona Hassan</b></div>
+        <div class="ln"><span>Accepted by</span><b>Karim Mansour, 12 Oct</b></div>
+      </section>
+      <section class="c f1">
+        <div style="display: flex; justify-content: space-between; align-items: center"><h2>Exit-exam requests</h2><span class="mu">For failed courses you can't repeat before graduating</span></div>
+        <table style="margin-top: 6px">
+          <thead><tr><th>Course</th><th>Advisor's reason</th><th>Status</th><th>Coordinator's response</th><th>Decided</th></tr></thead>
+          <tbody>
+            <tr><td><b>Computer System Architecture</b><br><span class="m mu">CSEN 601</span></td><td>Not offered again before Spring 2027/2028</td><td><span class="t gr">Approved</span></td><td>Exit exam in January</td><td class="mu">12 Oct 2026</td></tr>
+            <tr><td><b>Scientific Methods</b><br><span class="m mu">SM 101</span></td><td>Clashes with the bachelor project</td><td><span class="t or">Pending</span></td><td class="mu">Waiting for the coordinator</td><td class="mu">—</td></tr>
+          </tbody>
+        </table>
+      </section>
+    </div>
+    <section class="c f1" style="display: flex; flex-direction: column">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px"><h2>Remaining courses, term by term</h2><span class="mu">Read-only. Ask your advisor to change it.</span></div>
+      <div class="row f1">
+        <div class="tm now"><b>Winter 2026/2027</b> <span class="t gd">Now</span><div style="font-size: 12px; opacity: .7">6 courses · 23 hours</div><p>Computer System Architecture <span>CSEN 601</span></p><p>Embedded System Architecture <span>CSEN 701</span></p><p>Visualization and Animation <span>DMET 702</span></p><p>Video and Audio Technology <span>DMET 703</span></p><p>Multimedia &amp; Networking <span>DMET 704</span></p><p>Advanced Media Lab <span>DMET 706</span></p></div>
+        <div class="tm"><b>Spring 2026/2027</b><div class="mu">6 courses · 26 hours</div><p>Computer Graphics <span>DMET 502</span></p><p>Image Processing <span>DMET 801</span></p><p>Game Development <span>DMET 802</span></p><p>Computer Vision <span>DMET 901</span></p><p>Seminar <span>HUMA 801</span></p><p>German 4 <span>DE 404</span></p></div>
+        <div class="tm"><b>Winter 2027/2028</b><div class="mu">6 courses · 25 hours</div><p>Machine Learning <span>CSEN 905</span></p><p>Cloud Computing <span>CSEN 909</span></p><p>Mobile App Development <span>CSEN 913</span></p><p>Advanced Video Processing <span>DMET 902</span></p><p>Project Management <span>MNGT 901</span></p><p>Elective I <span>ELCT 9xx</span></p></div>
+        <div class="tm"><b>Spring 2027/2028</b> <span class="t gr">Graduation</span><div class="mu">Bachelor project + 4 courses</div><p><b>Bachelor project</b> <span>CSEN 1001</span></p><p>Elective II <span>ELCT 9xx</span></p><p>Elective III <span>ELCT 9xx</span></p><p>Introduction to Management <span>MNGT 601</span></p><p>German 5 <span>DE 505</span></p></div>
+      </div>
+    </section>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

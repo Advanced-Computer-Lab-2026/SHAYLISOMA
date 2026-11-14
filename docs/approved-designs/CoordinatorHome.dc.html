@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Coordinator home</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./ui.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&amp;family=Geist+Mono:wght@400;500&amp;family=Sora:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="pg">
+  <nav class="nav" aria-label="Main">
+    <b>Advisa</b>
+    <a href="#" class="on">Home</a><a href="#">Pending work</a><a href="#">Students</a><a href="#">Advisors</a><a href="#">Schedule groups</a><a href="#">Student schedules</a><a href="#">Slot-change requests</a><a href="#">Extra-hours requests</a><a href="#">Graduation plans</a><a href="#">Exit-exam decisions</a><a href="#">Schedule history</a><a href="#">Financial records</a><a href="#">Notifications</a>
+    <a href="#" class="me">Karim Mansour</a>
+  </nav>
+  <main class="mn">
+    <header class="hd">
+      <div><small>Winter 2026/2027 · advising closes 29 Oct, 23:59</small><h1>Good morning, Karim</h1></div>
+      <div class="sp"><span class="se">Find a student, advisor or request</span></div>
+    </header>
+    <div class="row">
+      <section class="h f1" style="display: flex; flex-direction: column">
+        <div class="mu">Waiting for your decision</div>
+        <div class="big" style="margin: 8px 0 6px">7 requests, the oldest is 3 days old</div>
+        <div class="mu" style="font-size: 13.5px">3 extra-hours requests · 2 graduation plans · 1 exit exam · 1 slot change</div>
+        <div style="display: flex; gap: 10px; align-items: center; margin-top: 20px"><a href="#" class="b w lg">Start with the oldest</a><a href="#" class="b d lg">See all pending work</a></div>
+      </section>
+      <section class="k" style="width: 380px; box-sizing: border-box">
+        <div class="mu">31 advising students</div>
+        <div class="big">9 <span style="font: 500 15px Geist,sans-serif; color: rgba(255,255,255,.6)">of 31 processed</span></div>
+        <div class="bar"><i style="flex: 8; background: rgba(255,255,255,.25)"></i><i style="flex: 6; background: #FFC20E"></i><i style="flex: 5; background: #F5A3AD"></i><i style="flex: 3; background: #E2001A"></i><i style="flex: 9; background: #30D158"></i></div>
+        <div class="ln"><span>Not started</span><b>8</b></div>
+        <div class="ln"><span>Draft or with the student</span><b>11</b></div>
+        <div class="ln"><span>Approval and payment</span><b>3</b></div>
+      </section>
+    </div>
+    <div class="row fill">
+      <section class="c f1" style="display: flex; flex-direction: column; padding-bottom: 12px">
+        <div style="display: flex; align-items: center"><h2>Decide next</h2><span class="mu" style="margin-left: auto">Oldest first</span></div>
+        <table style="margin-top: 4px">
+          <thead><tr><th>Request</th><th>Student</th><th>From</th><th>Waiting</th><th></th></tr></thead>
+          <tbody>
+            <tr><td><b>Extra hours</b> · 5 hrs · EGP 4,400</td><td>Farida Samir <span class="m mu">55-2001</span></td><td>Mona Hassan</td><td><span class="t rd">3 days</span></td><td style="text-align: right"><a href="#" class="b sm">Review</a></td></tr>
+            <tr><td><b>Graduation plan</b> · version 2</td><td>Youssef Adel <span class="m mu">52-1187</span></td><td>Mona Hassan</td><td><span class="t or">2 days</span></td><td style="text-align: right"><a href="#" class="b sm">Review</a></td></tr>
+            <tr><td><b>Exit exam</b> · SM 101</td><td>Farida Samir <span class="m mu">55-2001</span></td><td>Mona Hassan</td><td><span class="t or">2 days</span></td><td style="text-align: right"><a href="#" class="b sm">Decide</a></td></tr>
+            <tr><td><b>Extra hours</b> · 2 hrs · EGP 2,000</td><td>Kareem Fawzy <span class="m mu">52-7731</span></td><td>Omar Fathy</td><td><span class="t gy">Yesterday</span></td><td style="text-align: right"><a href="#" class="b sm">Review</a></td></tr>
+            <tr><td><b>Slot change</b> · CSEN 502 tutorial</td><td>Hana Wael <span class="m mu">55-0471</span></td><td>Student</td><td><span class="t gy">Yesterday</span></td><td style="text-align: right"><a href="#" class="b sm">Review</a></td></tr>
+            <tr><td><b>Graduation plan</b> · version 1</td><td>Dina Ashraf <span class="m mu">58-2219</span></td><td>Salma Adel</td><td><span class="t gy">Today</span></td><td style="text-align: right"><a href="#" class="b sm">Review</a></td></tr>
+          </tbody>
+        </table>
+        <div class="ft"><span>Showing 6 of 7</span><a href="#" style="font-weight: 600">All pending work</a></div>
+      </section>
+      <aside class="col" style="width: 380px">
+        <section class="c">
+          <h2>Needs attention</h2>
+          <div class="ln" style="margin-top: 6px"><span><b style="font-weight: 600">4 students have no advisor</b><br><span class="mu">After Salma Adel was removed</span></span><a href="#" class="b o sm">Assign</a></div>
+          <div class="ln"><span><b style="font-weight: 600">2 advisors have not started</b><br><span class="mu">8 students still at Not started</span></span><a href="#" class="b o sm">Email them</a></div>
+          <div class="ln"><span><b style="font-weight: 600">DMET 5 group 2 is unpublished</b><br><span class="mu">14 normal students wait for it</span></span><a href="#" class="b o sm">Open</a></div>
+        </section>
+        <section class="c f1">
+          <h2>Key dates</h2>
+          <div class="ln" style="margin-top: 6px"><span>Advising closes</span><span><b class="m">29 Oct, 23:59</b> <span class="t rd">6 days</span></span></div>
+          <div class="ln"><span>Swap deadline</span><b class="m">1 Nov, 23:59</b></div>
+          <div class="ln"><span>Teaching starts</span><b class="m">7 Nov</b></div>
+        </section>
+      </aside>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Wallet and financial history</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&amp;family=Geist+Mono:wght@400;500&amp;family=Sora:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#B8001A}a:hover{color:#7D0011}
+.pg{width:1440px;height:900px;box-sizing:border-box;padding:20px;display:flex;gap:20px;font-family:Geist,sans-serif;color:#111;font-size:14px;background:radial-gradient(800px 500px at 70% -10%,#fff,transparent 60%),radial-gradient(600px 400px at 100% 100%,rgba(255,194,14,.18),transparent 60%),#E4E2E3}
+.nav{width:212px;flex-shrink:0;border-radius:22px;background:rgba(255,255,255,.62);padding:16px 10px;display:flex;flex-direction:column;gap:2px;font-size:13px}
+.nav b{font:600 16px Sora,sans-serif;padding:0 8px 14px;display:block}
+.nav a{padding:8px 12px;border-radius:999px;color:#3C3C3C;text-decoration:none}
+.nav a.on{background:#111;color:#fff;font-weight:600}
+.mn{flex:1;min-width:0;display:flex;flex-direction:column;gap:14px}
+.hd{display:flex;align-items:flex-end;gap:12px}
+.hd h1{margin:0;font:600 30px Sora,sans-serif;letter-spacing:-.04em}
+.hd small{display:block;font-size:12px;color:#5E5E5E}
+.sp{margin-left:auto;display:flex;gap:8px;align-items:center}
+.c{border-radius:22px;background:rgba(255,255,255,.72);padding:18px 20px}
+.k{border-radius:22px;background:#111;color:#fff;padding:18px 20px}
+.h{background:radial-gradient(160px 120px at 30% 20%,#FFB000,transparent 70%),radial-gradient(200px 160px at 90% 10%,#FF5A00,transparent 70%),linear-gradient(160deg,#E2001A,#3A0008 85%);color:#fff;border-radius:22px;padding:18px 20px}
+h2{margin:0;font:600 16px Geist,sans-serif}
+.mu{color:#5E5E5E;font-size:12.5px}
+.k .mu,.h .mu{color:rgba(255,255,255,.75)}
+.n{font:600 26px Sora,sans-serif;letter-spacing:-.03em}
+.m{font-family:'Geist Mono',monospace;font-size:12px}
+.b{display:inline-block;border-radius:999px;padding:8px 16px;font:600 13px Geist,sans-serif;background:rgba(17,17,17,.88);color:#fff;text-decoration:none}
+.b.o{background:rgba(255,255,255,.7);color:#111;box-shadow:inset 0 0 0 1px rgba(17,17,17,.12)}
+.b.w{background:#fff;color:#111}
+.t{display:inline-block;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:600}
+.t.gr{background:rgba(52,199,89,.16);color:#1F7A3A}.t.rd{background:rgba(226,0,26,.12);color:#B8001A}.t.or{background:rgba(255,149,0,.16);color:#A54D00}.t.gy{background:rgba(118,118,128,.14);color:#4A4A50}
+table{width:100%;border-collapse:collapse}
+th{text-align:left;font-size:12.5px;color:#5E5E5E;font-weight:600;padding:8px 10px}
+td{padding:9px 10px;border-top:1px solid rgba(17,17,17,.06)}
+.row{display:flex;gap:14px}.col{display:flex;flex-direction:column;gap:14px}.f1{flex:1;min-width:0}
+.ln{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 0;border-top:1px solid rgba(255,255,255,.1)}
+.tabs{display:flex;gap:6px}.tabs button{border:0;background:none;font:inherit;font-size:13px;padding:7px 14px;border-radius:999px}.tabs .on{background:#111;color:#fff;font-weight:600}
+.ft{margin-top:auto;display:flex;justify-content:space-between;align-items:center;color:#5E5E5E;font-size:13px;padding-top:10px}
+.io{width:28px;height:28px;border-radius:9px;display:inline-grid;place-items:center;font-weight:700;margin-right:10px}
+.io.in{background:rgba(52,199,89,.16);color:#1F7A3A}.io.out{background:rgba(226,0,26,.12);color:#B8001A}
+.c>table{flex:1}
+.xl{display:flex;flex-direction:column}.xl>.ln{flex:1}
+.nx{flex:none!important}
+</style>
+</helmet>
+<div class="pg">
+  <nav class="nav" aria-label="Main">
+    <b>Advisa</b>
+    <a href="#">Home</a><a href="#">Registered courses</a><a href="#">My schedule</a><a href="#">Slot-change requests</a><a href="#">Transcript</a><a href="#">Preferences</a><a href="#">Approved extra hours</a><a href="#" class="on">Wallet</a><a href="#">Graduation plans</a><a href="#">Notifications</a>
+  </nav>
+  <main class="mn">
+    <header class="hd">
+      <div><small>Home › Wallet</small><h1>Wallet</h1></div>
+    </header>
+    <div class="row">
+      <section class="k" style="width: 340px">
+        <div class="mu">Current balance</div>
+        <div class="n" style="font-size: 44px; line-height: 1.15">EGP 1,400</div>
+        <div class="mu">Refunds land here. Use it to pay for extra hours.</div>
+      </section>
+      <section class="h f1" style="display: flex; align-items: center; gap: 18px">
+        <div class="f1"><div class="mu">Payment waiting for you</div><div class="n" style="font-size: 22px">2 extra credit hours · EGP 1,600</div><div class="mu">Approved 16 Oct. Choose how to pay so your schedule can be processed.</div></div>
+        <a href="#" class="b w">Pay now</a><a href="#" class="b" style="background: rgba(255,255,255,.2)">Next installment</a>
+      </section>
+      <section class="c" style="width: 220px"><div class="mu">Deferred to next installment</div><div class="n">EGP 0</div><div class="mu">Nothing deferred</div></section>
+    </div>
+    <section class="c f1" style="display: flex; flex-direction: column; padding-bottom: 12px">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px">
+        <div class="tabs" role="tablist"><button type="button" class="on">Wallet activity</button><button type="button">Extra-hours payments</button><button type="button">Deferred charges</button></div>
+        <span class="mu">Times in Cairo</span>
+      </div>
+      <table>
+        <thead><tr><th>Activity</th><th>Reference</th><th>Date</th><th style="text-align: right">Amount</th><th style="text-align: right">Balance</th></tr></thead>
+        <tbody>
+          <tr><td><span class="io in">↓</span><b>Refund for a removed extra credit hour</b></td><td class="m mu">Extra-hours request #38F533</td><td class="mu">17 Oct 2026, 00:37</td><td class="m" style="text-align: right; color: #1F7A3A">+ EGP 1,000</td><td class="m" style="text-align: right">EGP 1,400</td></tr>
+          <tr><td><span class="io out">↑</span><b>Deferred charge settled from the first installment</b></td><td class="m mu">Deferred charge #38F532</td><td class="mu">14 Oct 2026, 00:37</td><td class="m" style="text-align: right; color: #B8001A">− EGP 800</td><td class="m" style="text-align: right">EGP 400</td></tr>
+          <tr><td><span class="io in">↓</span><b>Refund of the late-registration fee</b></td><td class="m mu">Payment #38F531</td><td class="mu">12 Oct 2026, 00:37</td><td class="m" style="text-align: right; color: #1F7A3A">+ EGP 400</td><td class="m" style="text-align: right">EGP 1,200</td></tr>
+          <tr><td><span class="io out">↑</span><b>Payment for 2 extra credit hours</b></td><td class="m mu">Payment #38F530</td><td class="mu">6 Oct 2026, 00:37</td><td class="m" style="text-align: right; color: #B8001A">− EGP 1,600</td><td class="m" style="text-align: right">EGP 800</td></tr>
+          <tr><td><span class="io in">↓</span><b>Refund for a cancelled extra-hours request</b></td><td class="m mu">Extra-hours request #38F52F</td><td class="mu">28 Sep 2026, 00:37</td><td class="m" style="text-align: right; color: #1F7A3A">+ EGP 2,000</td><td class="m" style="text-align: right">EGP 2,400</td></tr>
+          <tr><td><span class="io out">↑</span><b>Payment for 1 extra credit hour (Summer 2026)</b></td><td class="m mu">Payment #38F52E</td><td class="mu">9 Aug 2026, 00:37</td><td class="m" style="text-align: right; color: #B8001A">− EGP 800</td><td class="m" style="text-align: right">EGP 400</td></tr>
+        <tr><td><span class="io out">↑</span><b>Payment for 3 extra credit hours</b></td><td class="m mu">Payment #38F52D</td><td class="mu">2 Mar 2026, 10:12</td><td class="m" style="text-align: right; color: #B8001A">− EGP 2,400</td><td class="m" style="text-align: right">EGP 1,200</td></tr>
+          <tr><td><span class="io in">↓</span><b>Wallet top-up by card</b></td><td class="m mu">Top-up #38F52C</td><td class="mu">1 Mar 2026, 18:40</td><td class="m" style="text-align: right; color: #1F7A3A">+ EGP 3,000</td><td class="m" style="text-align: right">EGP 3,600</td></tr>
+          <tr><td><span class="io in">↓</span><b>Refund for a dropped repeated course</b></td><td class="m mu">Extra-hours request #38F52B</td><td class="mu">20 Feb 2026, 09:05</td><td class="m" style="text-align: right; color: #1F7A3A">+ EGP 600</td><td class="m" style="text-align: right">EGP 600</td></tr>
+          </tbody>
+      </table>
+      <div class="ft"><span>Showing 1–9 of 19</span><span>‹ <b style="background: #111; color: #fff; border-radius: 50%; padding: 3px 8px">1</b> 2 3 4 ›</span></div>
+    </section>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
