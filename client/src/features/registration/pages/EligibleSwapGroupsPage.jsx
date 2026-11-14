@@ -73,6 +73,12 @@ export default function EligibleSwapGroupsPage() {
       title="Eligible tutorials"
       subtitle="Tutorials you can swap into: same term and exactly your registered courses, in any group. A swap trades your whole tutorial schedule."
       breadcrumbs={[{ label: 'Home', to: '/' }, { label: 'Eligible tutorials' }]}
+      actions={
+        // Looking is free; the swap itself is requested on the swaps page
+        <Button component={RouterLink} to="/swaps" variant="contained">
+          Go to schedule swaps
+        </Button>
+      }
     >
       {loading ? (
         <LoadingState variant="cards" count={3} />

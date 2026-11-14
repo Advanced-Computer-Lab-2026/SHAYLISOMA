@@ -58,6 +58,11 @@ const swapRequestSchema = new Schema(
       required: true,
     },
     scheduleVersion: { type: Number, required: true, min: 1 },
+    // The student who asked to take this request. Nothing moves until the requester confirms,
+    // so a swap always needs both students to agree. Kept after completion: it is how the
+    // second student's swap counts towards the per-term limit.
+    acceptedBy: { type: Schema.Types.ObjectId, ref: 'User', default: null },
+    acceptedAt: { type: Date, default: null },
     requesterSchedule: { type: groupSnapshotSchema, required: true, immutable: true },
     desiredGroups: {
       type: [groupSnapshotSchema],
@@ -75,5 +80,6 @@ swapRequestSchema.index(
   { unique: true, partialFilterExpression: { status: SWAP_STATUSES.OPEN } },
 );
 swapRequestSchema.index({ term: 1, status: 1 });
+swapRequestSchema.index({ acceptedBy: 1, term: 1, status: 1 });
 
 export const SwapRequest = mongoose.model('SwapRequest', swapRequestSchema);

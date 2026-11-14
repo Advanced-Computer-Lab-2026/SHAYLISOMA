@@ -143,13 +143,13 @@ function studentActions(type, status, swapOpen) {
   if (status === 'NOT_STARTED') return link('Notifications', '/notifications');
   if (status === 'SWAP_REQUEST_OPEN') {
     return [
-      link('View my swap request', '/eligible-swap-groups'),
+      link('View my swap request', '/swaps'),
       link('My schedule', '/my-schedule', 'glass'),
     ];
   }
   if (swapOpen && status !== 'SWAP_COMPLETED') {
     return [
-      link('Find a student', '/eligible-swap-groups'),
+      link('Find a student', '/swaps'),
       link('My schedule', '/my-schedule', 'glass'),
     ];
   }
@@ -272,14 +272,14 @@ function StudentHome({ user, term, header }) {
         key: 'swap',
         title: 'Your swap request is open',
         meta: 'Waiting for a student who takes exactly your courses',
-        action: { label: 'View', to: '/eligible-swap-groups', primary: true },
+        action: { label: 'View', to: '/swaps', primary: true },
       });
     } else if (swapOpen && status !== 'SWAP_COMPLETED') {
       todo.push({
         key: 'swap',
         title: 'Find a student to swap with',
         meta: `Trade whole tutorial schedules · until ${shortDay(term.swapDeadline)}`,
-        action: { label: 'Find', to: '/eligible-swap-groups', primary: true },
+        action: { label: 'Find', to: '/swaps', primary: true },
       });
     }
     todo.push({
@@ -579,7 +579,7 @@ function SwapCard({ term, status, hasSchedule, courses, classes, notes, groups }
           </Typography>
         </Box>
         {open && hasSchedule && status !== 'SWAP_COMPLETED' && (
-          <PillLink tone="ink" to="/eligible-swap-groups">
+          <PillLink tone="ink" to="/swaps">
             {status === 'SWAP_REQUEST_OPEN' ? 'My request' : 'Find a student'}
           </PillLink>
         )}
@@ -602,7 +602,7 @@ function SwapCard({ term, status, hasSchedule, courses, classes, notes, groups }
             key: g._id,
             title: `${g.major} ${g.semester} · Group ${g.groupNumber} · Tutorial ${g.tutorialNumber}`,
             meta: `Same ${plural(g.items?.length ?? 0, 'course')} as you`,
-            to: '/eligible-swap-groups',
+            to: '/swaps',
           }))}
         />
       )}

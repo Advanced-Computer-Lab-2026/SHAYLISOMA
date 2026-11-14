@@ -1,6 +1,9 @@
 import { AcademicTerm } from '../models/AcademicTerm.js';
 import { StudentSchedule } from '../models/StudentSchedule.js';
 import { SwapRequest } from '../models/SwapRequest.js';
+import { Notification } from '../models/Notification.js';
+import { User } from '../models/User.js';
+import { MAX_SWAPS_PER_TERM } from '../constants/rules.js';
 import { Slot } from '../models/Slot.js';
 import { SWAP_STATUSES, ROLES, STUDENT_TYPES, SCHEDULE_SOURCES } from '../constants/enums.js';
 import { AppError } from '../utils/AppError.js';
@@ -22,6 +25,34 @@ function ensureNormalStudent(viewer) {
 export function ensureBeforeSwapDeadline(term, now = new Date()) {
   if (!term?.swapDeadline || now.getTime() >= new Date(term.swapDeadline).getTime()) {
     throw new AppError(409, 'The schedule swap deadline has passed');
+  }
+}
+
+// A student may complete at most MAX_SWAPS_PER_TERM swaps a term, counted on either side:
+// as the one who posted the request or as the one who took it.
+export async function countCompletedSwaps(studentId, termId) {
+  return SwapRequest.countDocuments({
+    term: termId,
+    status: SWAP_STATUSES.COMPLETED,
+    $or: [{ requester: studentId }, { acceptedBy: studentId }],
+  });
+}
+
+async function ensureSwapsLeft(studentId, termId, who = 'You have') {
+  if ((await countCompletedSwaps(studentId, termId)) >= MAX_SWAPS_PER_TERM) {
+    throw new AppError(
+      409,
+      `${who} already used the ${MAX_SWAPS_PER_TERM} schedule swaps allowed this semester`,
+    );
+  }
+}
+
+// Best effort: a missed notice must never undo a swap step that already happened
+async function notify(userId, type, title, message) {
+  try {
+    await Notification.create({ user: userId, type, title, message, link: '/swaps' });
+  } catch {
+    // the swap page shows the same state, so nothing is lost
   }
 }
 
@@ -280,10 +311,15 @@ export async function listEligibleSwapRequests(viewer) {
   for (const request of requests) {
     const schedule = byStudent.get(String(request.requester));
     if (!isSwapRequestEligible(viewer._id, viewerSchedule, request, schedule, term._id)) continue;
+    // Once a student has asked to take a request it is theirs until the requester answers
+    const takenByViewer = String(request.acceptedBy ?? '') === String(viewer._id);
+    if (request.acceptedBy && !takenByViewer) continue;
 
     eligible.push({
       _id: String(request._id),
       status: SWAP_STATUSES.OPEN,
+      acceptedByMe: takenByViewer,
+      acceptedAt: takenByViewer ? request.acceptedAt : null,
       requesterSchedule: eligibleSwapGroupForResponse({
         groupNumber: schedule.template.groupNumber,
         major: schedule.template.major,
@@ -307,7 +343,12 @@ export async function listEligibleSwapRequests(viewer) {
     });
   }
 
-  return { term: { season: term.season, academicYear: term.academicYear }, requests: eligible };
+  return {
+    term: { season: term.season, academicYear: term.academicYear },
+    requests: eligible,
+    swapsUsed: await countCompletedSwaps(viewer._id, term._id),
+    swapLimit: MAX_SWAPS_PER_TERM,
+  };
 }
 
 function scheduleSlotIds(schedule) {
@@ -358,6 +399,9 @@ export async function completeSwapRequest(viewer, requestId, now = null) {
         throw new AppError(409, 'Only current-term swap requests can be completed');
       if (String(request.requester) === String(viewer._id))
         throw new AppError(409, 'You cannot complete your own swap request');
+      // Two-step swaps: only the student the requester confirmed may trade places
+      if (request.acceptedBy && String(request.acceptedBy) !== String(viewer._id))
+        throw new AppError(409, 'Another student already asked to take this swap request');
 
       const viewerSchedule = await populatedSchedule(viewer._id, term._id, session);
       const requesterSchedule = await populatedSchedule(request.requester, term._id, session);
@@ -372,7 +416,7 @@ export async function completeSwapRequest(viewer, requestId, now = null) {
       ensureBeforeSwapDeadline(term, now ?? new Date());
       const claimed = await SwapRequest.updateOne(
         { _id: request._id, status: SWAP_STATUSES.OPEN },
-        { $set: { status: SWAP_STATUSES.COMPLETED } },
+        { $set: { status: SWAP_STATUSES.COMPLETED, acceptedBy: viewer._id } },
         { session },
       );
       if (claimed.matchedCount !== 1)
@@ -495,9 +539,13 @@ async function liveScheduleForRead(viewer) {
 
 function requestForResponse(request, now) {
   const row = request.toObject ? request.toObject() : request;
+  const status = requestStatusForRead(row, now);
   return {
     ...row,
-    status: requestStatusForRead(row, now),
+    // The other student stays anonymous: only whether someone is waiting for an answer
+    acceptedBy: undefined,
+    awaitingConfirmation: status === SWAP_STATUSES.OPEN && Boolean(row.acceptedBy),
+    status,
     requesterSchedule: snapshotForResponse(row.requesterSchedule),
     desiredGroups: row.desiredGroups.map(snapshotForResponse),
   };
@@ -509,6 +557,7 @@ export async function submitSwapRequest(viewer, { desiredGroupIds }, now = new D
   await expirePastDeadlineRequests({ now });
   const term = await currentTerm();
   ensureBeforeSwapDeadline(term, now);
+  await ensureSwapsLeft(viewer._id, term._id);
   const schedule = await currentProcessedSchedule(viewer._id, term._id);
   const eligible = await getEligibleSwapGroups(viewer);
   const wantedIds = new Set(desiredGroupIds.map(String));
@@ -562,8 +611,122 @@ export async function listMySwapRequests(viewer, now = new Date()) {
           ...snapshotForResponse(snapshotFromSchedule(current.schedule)),
         }
       : null,
-    requests: requests.map((request) => requestForResponse(request, now)),
+    requests: await Promise.all(
+      requests.map(async (request) => {
+        const row = requestForResponse(request, now);
+        if (!row.awaitingConfirmation) return row;
+        // Which group the requester would move to: the waiting student's current group
+        const partner = await StudentSchedule.findOne({
+          student: request.acceptedBy,
+          term: request.term?._id ?? request.term,
+        }).populate('template', 'groupNumber major semester');
+        const group = row.desiredGroups.find(
+          (desired) => String(desired.template) === String(partner?.template?._id),
+        );
+        return { ...row, acceptedGroup: group ?? null };
+      }),
+    ),
+    swapsUsed: current ? await countCompletedSwaps(viewer._id, current.term._id) : 0,
+    swapLimit: MAX_SWAPS_PER_TERM,
   };
+}
+
+// REQ-37, step 1: a matching student asks to take the request. Nothing moves yet.
+export async function acceptSwapRequest(viewer, requestId, now = new Date()) {
+  ensureNormalStudent(viewer);
+  const term = await currentTerm();
+  ensureBeforeSwapDeadline(term, now);
+  await ensureSwapsLeft(viewer._id, term._id);
+  const request = await SwapRequest.findById(requestId);
+  if (!request) throw new AppError(404, 'Swap request not found');
+  if (request.status !== SWAP_STATUSES.OPEN)
+    throw new AppError(409, 'This swap request is no longer open');
+  if (String(request.requester) === String(viewer._id))
+    throw new AppError(409, 'You cannot take your own swap request');
+  if (request.acceptedBy && String(request.acceptedBy) !== String(viewer._id))
+    throw new AppError(409, 'Another student already asked to take this swap request');
+  const [viewerSchedule, requesterSchedule] = await Promise.all([
+    populatedSchedule(viewer._id, term._id),
+    populatedSchedule(request.requester, term._id),
+  ]);
+  if (!isSwapRequestEligible(viewer._id, viewerSchedule, request, requesterSchedule, term._id))
+    throw new AppError(409, 'This swap is no longer eligible. Refresh the request list');
+
+  const claimed = await SwapRequest.findOneAndUpdate(
+    {
+      _id: request._id,
+      status: SWAP_STATUSES.OPEN,
+      $or: [{ acceptedBy: null }, { acceptedBy: viewer._id }],
+    },
+    { $set: { acceptedBy: viewer._id, acceptedAt: now } },
+    { returnDocument: 'after' },
+  );
+  if (!claimed) throw new AppError(409, 'Another student already asked to take this swap request');
+  await notify(
+    request.requester,
+    'SWAP_AWAITING_CONFIRMATION',
+    'A student wants to swap with you',
+    `A student in group ${viewerSchedule.template.groupNumber} asked to take your swap request. Confirm it to trade schedules, or decline it.`,
+  );
+  return { _id: claimed._id, status: claimed.status, acceptedByMe: true };
+}
+
+// Either student can call the pending swap off: the requester declines it, or the student who
+// asked changes their mind. The request stays open for someone else.
+export async function declineSwapAcceptance(viewer, requestId) {
+  ensureNormalStudent(viewer);
+  const request = await SwapRequest.findById(requestId);
+  if (!request) throw new AppError(404, 'Swap request not found');
+  const isRequester = String(request.requester) === String(viewer._id);
+  const isAccepter = String(request.acceptedBy ?? '') === String(viewer._id);
+  if (!isRequester && !isAccepter) throw new AppError(404, 'Swap request not found');
+  if (request.status !== SWAP_STATUSES.OPEN || !request.acceptedBy)
+    throw new AppError(409, 'There is no pending swap to cancel on this request');
+  const cleared = await SwapRequest.findOneAndUpdate(
+    { _id: request._id, status: SWAP_STATUSES.OPEN, acceptedBy: request.acceptedBy },
+    { $set: { acceptedBy: null, acceptedAt: null } },
+    { returnDocument: 'after' },
+  );
+  if (!cleared) throw new AppError(409, 'This swap request changed. Refresh and try again');
+  await notify(
+    isRequester ? request.acceptedBy : request.requester,
+    'SWAP_ACCEPTANCE_CANCELLED',
+    isRequester ? 'Your swap was declined' : 'The other student cancelled the swap',
+    isRequester
+      ? 'The student declined the swap. Your schedule did not change.'
+      : 'The student who asked to take your swap request cancelled. Your request is open again.',
+  );
+  return { _id: cleared._id, status: cleared.status };
+}
+
+// REQ-37, step 2: the requester confirms the student who asked, and only then do the two
+// schedules trade places (in one transaction, with every check run again).
+export async function confirmSwapRequest(viewer, requestId, now = null) {
+  ensureNormalStudent(viewer);
+  const request = await SwapRequest.findOne({ _id: requestId, requester: viewer._id });
+  if (!request) throw new AppError(404, 'Swap request not found');
+  if (request.status !== SWAP_STATUSES.OPEN)
+    throw new AppError(409, 'This swap request is no longer open');
+  if (!request.acceptedBy)
+    throw new AppError(409, 'No student has asked to take this swap request yet');
+  const partner = await User.findById(request.acceptedBy);
+  if (!partner?.isActive) {
+    await SwapRequest.updateOne(
+      { _id: request._id, acceptedBy: request.acceptedBy },
+      { $set: { acceptedBy: null, acceptedAt: null } },
+    );
+    throw new AppError(409, 'The other student is no longer available. Your request is open again');
+  }
+  await ensureSwapsLeft(viewer._id, request.term);
+  await ensureSwapsLeft(partner._id, request.term, 'The other student has');
+  const result = await completeSwapRequest(partner, requestId, now);
+  await notify(
+    partner._id,
+    'SWAP_COMPLETED',
+    'Schedule swap completed',
+    'The other student confirmed. Your schedules have been swapped: check your new week.',
+  );
+  return result;
 }
 
 // REQ-39: only the authenticated request owner may withdraw an Open request before the cutoff.
