@@ -1,9 +1,20 @@
 import CheckRounded from '@mui/icons-material/CheckRounded';
+import FlagRounded from '@mui/icons-material/FlagRounded';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
+import { keyframes } from '@emotion/react';
 import { motion, useReducedMotion } from 'motion/react';
 import { duration, ease } from '../../motion';
-import { liveGradient, palette, shadows, tones } from '../../theme/tokens';
+import { liquid, tones } from '../../theme/tokens';
+
+const BEAD = 26; // node diameter
+const TUBE = 10; // track thickness
+
+// The liquid in the tube flows slowly toward the current step
+const flow = keyframes`
+  from { background-position: 0 0, 0 0; }
+  to { background-position: 0 0, 200px 0; }
+`;
 
 /**
  * The rail: progress through ordered steps (AGENTS.md §7, "Grid & Rail").
@@ -17,6 +28,7 @@ import { liveGradient, palette, shadows, tones } from '../../theme/tokens';
  *   ]} />
  *
  * state: 'done' | 'current' | 'upcoming' | 'deadline'
+ * A flat track filled red → gold up to the current step; every step is a flat circle.
  */
 export default function Rail({ steps, sx }) {
   const reduceMotion = useReducedMotion();
@@ -26,6 +38,13 @@ export default function Rail({ steps, sx }) {
   const reached = currentIndex >= 0 ? currentIndex : lastDone;
   const progress = count > 1 && reached > 0 ? reached / (count - 1) : 0;
   const inset = `${100 / (count * 2)}%`;
+  const tube = {
+    position: 'absolute',
+    left: inset,
+    right: inset,
+    top: (BEAD - TUBE) / 2,
+    height: TUBE,
+  };
 
   return (
     <Box
@@ -40,19 +59,8 @@ export default function Rail({ steps, sx }) {
         ...sx,
       }}
     >
-      <Box
-        aria-hidden
-        sx={{
-          position: 'absolute',
-          left: inset,
-          right: inset,
-          top: 10,
-          height: 2,
-          borderRadius: 2,
-          bgcolor: 'grey.100',
-        }}
-      />
-      <Box aria-hidden sx={{ position: 'absolute', left: inset, right: inset, top: 10, height: 2 }}>
+      <Box aria-hidden sx={{ ...tube, ...liquid.groove, borderRadius: 999 }} />
+      <Box aria-hidden sx={{ ...tube, p: '2px' }}>
         <Box
           component={motion.div}
           initial={reduceMotion ? false : { scaleX: 0 }}
@@ -61,9 +69,12 @@ export default function Rail({ steps, sx }) {
           sx={{
             height: '100%',
             width: `${progress * 100}%`,
-            borderRadius: 2,
+            borderRadius: 999,
             transformOrigin: 'left center',
-            background: `linear-gradient(90deg, ${palette.ink[900]}, ${palette.accent[500]})`,
+            backgroundImage:
+              'repeating-linear-gradient(90deg, #111111 0px, #E2001A 70px, #FFB000 130px, #E2001A 170px, #111111 200px)',
+            animation: `${flow} 6s linear infinite`,
+            '@media (prefers-reduced-motion: reduce)': { animation: 'none' },
           }}
         />
       </Box>
@@ -87,8 +98,8 @@ export default function Rail({ steps, sx }) {
             delay={0.15 + (index / Math.max(1, count - 1)) * duration.draw}
           />
           <Typography
-            variant="body2"
             sx={{
+              fontSize: '0.875rem',
               fontWeight: step.state === 'upcoming' ? 500 : 600,
               color: step.state === 'upcoming' ? 'text.secondary' : 'text.primary',
               lineHeight: 1.3,
@@ -101,7 +112,11 @@ export default function Rail({ steps, sx }) {
               variant="mono"
               sx={{
                 fontSize: '0.6875rem',
-                letterSpacing: '0.04em',
+                letterSpacing: '0.06em',
+                px: 0.875,
+                py: 0.25,
+                borderRadius: 999,
+                ...(step.state === 'current' && liquid.tile),
                 color:
                   step.state === 'current'
                     ? 'accent.700'
@@ -119,6 +134,17 @@ export default function Rail({ steps, sx }) {
   );
 }
 
+const bead = {
+  width: BEAD,
+  height: BEAD,
+  borderRadius: '50%',
+  display: 'grid',
+  placeItems: 'center',
+  position: 'relative',
+  zIndex: 1,
+  boxSizing: 'border-box',
+};
+
 function Node({ state, delay }) {
   const reduceMotion = useReducedMotion();
   const pop = reduceMotion
@@ -135,45 +161,50 @@ function Node({ state, delay }) {
         component={motion.span}
         {...pop}
         sx={{
-          width: 22,
-          height: 22,
-          borderRadius: '50%',
-          bgcolor: 'primary.main',
-          color: '#fff',
-          display: 'grid',
-          placeItems: 'center',
-          position: 'relative',
-          zIndex: 1,
+          ...bead,
+          color: '#FFFFFF',
+          bgcolor: 'grey.900',
         }}
       >
-        <CheckRounded sx={{ fontSize: 14 }} />
+        <CheckRounded sx={{ fontSize: 15 }} />
       </Box>
     );
   }
 
   if (state === 'current') {
     return (
-      <Box
-        component={motion.span}
-        {...pop}
-        sx={{ width: 22, height: 22, position: 'relative', zIndex: 1 }}
-      >
-        {!reduceMotion && (
-          <Box
-            component={motion.span}
-            aria-hidden
-            animate={{ scale: [1, 2.1], opacity: [0.45, 0] }}
-            transition={{ duration: 2.4, repeat: Infinity, ease: 'easeOut' }}
-            sx={{ position: 'absolute', inset: 0, borderRadius: '50%', background: liveGradient }}
-          />
-        )}
+      <Box component={motion.span} {...pop} sx={bead}>
+        {!reduceMotion &&
+          [0, 0.9].map((offset) => (
+            <Box
+              key={offset}
+              component={motion.span}
+              aria-hidden
+              animate={{ scale: [1, 2.3], opacity: [0.5, 0] }}
+              transition={{ duration: 1.8, delay: offset, repeat: Infinity, ease: 'easeOut' }}
+              sx={{
+                position: 'absolute',
+                inset: 0,
+                borderRadius: '50%',
+                border: '2px solid rgba(226,0,26,.55)',
+              }}
+            />
+          ))}
         <Box
           sx={{
             position: 'absolute',
             inset: 0,
             borderRadius: '50%',
-            background: liveGradient,
-            boxShadow: shadows.glow,
+            background: 'linear-gradient(135deg, #E2001A, #FF7A00 60%, #FFC20E)',
+          }}
+        />
+        <Box
+          sx={{
+            position: 'relative',
+            width: 8,
+            height: 8,
+            borderRadius: '50%',
+            bgcolor: '#FFFFFF',
           }}
         />
       </Box>
@@ -181,20 +212,12 @@ function Node({ state, delay }) {
   }
 
   return (
-    <Box
-      component={motion.span}
-      {...pop}
-      sx={{
-        width: 22,
-        height: 22,
-        borderRadius: '50%',
-        bgcolor: 'background.paper',
-        border:
-          state === 'deadline' ? `3px solid ${tones.warning.dot}` : `2px solid ${palette.ink[300]}`,
-        boxSizing: 'border-box',
-        position: 'relative',
-        zIndex: 1,
-      }}
-    />
+    <Box component={motion.span} {...pop} sx={{ ...bead, ...liquid.tile }}>
+      {state === 'deadline' ? (
+        <FlagRounded sx={{ fontSize: 14, color: tones.warning.solid }} />
+      ) : (
+        <Box sx={{ width: 6, height: 6, borderRadius: '50%', bgcolor: 'grey.300' }} />
+      )}
+    </Box>
   );
 }

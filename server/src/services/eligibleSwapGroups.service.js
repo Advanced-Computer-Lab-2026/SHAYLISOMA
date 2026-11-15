@@ -80,6 +80,7 @@ export async function getEligibleSwapGroups(viewer) {
     groups.push({
       _id: candidate._id,
       groupNumber: candidate.groupNumber,
+      tutorialNumber: candidate.tutorialNumber ?? 1,
       major: candidate.major,
       semester: candidate.semester,
       items: [...items.values()],
@@ -87,7 +88,10 @@ export async function getEligibleSwapGroups(viewer) {
   }
   groups.sort(
     (a, b) =>
-      a.groupNumber - b.groupNumber || a.major.localeCompare(b.major) || a.semester - b.semester,
+      a.groupNumber - b.groupNumber ||
+      a.tutorialNumber - b.tutorialNumber ||
+      a.major.localeCompare(b.major) ||
+      a.semester - b.semester,
   );
   return { term: registration.term, hasSchedule: true, groups };
 }

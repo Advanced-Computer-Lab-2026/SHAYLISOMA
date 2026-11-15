@@ -1,18 +1,115 @@
 import Box from '@mui/material/Box';
 import ButtonBase from '@mui/material/ButtonBase';
+import Menu from '@mui/material/Menu';
+import MenuItem from '@mui/material/MenuItem';
 import Typography from '@mui/material/Typography';
 import { motion } from 'motion/react';
+import { useState } from 'react';
 import { wordIn } from '../../../motion';
-import { glass } from '../../../theme/tokens';
+import { liquid } from '../../../theme/tokens';
 
-// Seeded accounts (server/src/seed/data/users.js). Shown in development builds ONLY.
-const ACCOUNTS = [
-  { label: 'Normal Student', email: 'normal.student.demo@student.guc.edu.eg' },
-  { label: 'Advising Student', email: 'advising.student.demo@student.guc.edu.eg' },
-  { label: 'Advisor', email: 'advisor1.demo@guc.edu.eg' },
-  { label: 'Coordinator', email: 'coordinator.demo@guc.edu.eg' },
-  { label: 'Administrator', email: 'admin.demo@guc.edu.eg' },
-  { label: 'Deactivated', email: 'inactive.student.demo@student.guc.edu.eg' },
+// Seeded accounts (server/src/seed/data/users.js and demoScenarios.js). Shown in development
+// builds ONLY. Each role has one account per situation worth testing, so every feature has a
+// login that lands right on it. `note` says what that account is in the middle of.
+const student = (name) => `${name}.demo@student.guc.edu.eg`;
+const ROLES = [
+  {
+    label: 'Normal Student',
+    accounts: [
+      {
+        name: 'Ali Hamdy',
+        note: 'Classmates want his group: can swap schedules',
+        email: student('normal.student'),
+      },
+      {
+        name: 'Rana Hassan',
+        note: 'Has an open swap request (can withdraw it)',
+        email: student('schedule.student1'),
+      },
+      {
+        name: 'Yara Khaled',
+        note: 'Can complete Rana’s open request',
+        email: student('schedule.student9'),
+      },
+      {
+        name: 'Nada Adel',
+        note: 'Completed a swap: now in the other tutorial',
+        email: student('schedule.student4'),
+      },
+      {
+        name: 'Mostafa Kamal',
+        note: 'Withdrew a swap request',
+        email: student('schedule.student2'),
+      },
+      { name: 'Laila Mostafa', note: 'No schedule yet', email: student('laila.mostafa') },
+    ],
+  },
+  {
+    label: 'Advising Student',
+    accounts: [
+      {
+        name: 'Farida Samir',
+        note: 'On probation · schedule ready for her review',
+        email: student('advising.student'),
+      },
+      {
+        name: 'Adam Elebiary',
+        note: 'Not started: no schedule built yet',
+        email: 'adam.elebiary@student.guc.edu.eg',
+      },
+      { name: 'Hadeer Sameh', note: 'Advisor is still drafting', email: student('hadeer.sameh') },
+      {
+        name: 'Rana Khalil',
+        note: 'Asked for a class change, waiting for a decision',
+        email: student('rana.khalil'),
+      },
+      {
+        name: 'Noha Emad',
+        note: 'Extra hours waiting for approval',
+        email: student('noha.emad'),
+      },
+      {
+        name: 'Amr Wael',
+        note: 'Extra hours approved: has to choose how to pay',
+        email: student('amr.wael'),
+      },
+      {
+        name: 'Dina Ashraf',
+        note: 'Payment deferred to the next installment',
+        email: student('dina.ashraf'),
+      },
+      { name: 'Seif Nader', note: 'Schedule processed', email: student('seif.nader') },
+    ],
+  },
+  {
+    label: 'Advisor',
+    accounts: [
+      {
+        name: 'Mona Hassan',
+        note: 'Most students: schedules to build, requests to decide',
+        email: 'advisor1.demo@guc.edu.eg',
+      },
+      { name: 'Omar Fathy', note: 'A draft in progress', email: 'advisor2.demo@guc.edu.eg' },
+      { name: 'Salma Adel', note: 'Mostly finished students', email: 'advisor3.demo@guc.edu.eg' },
+      {
+        name: 'Youssef Ibrahim',
+        note: 'Not in the advising system',
+        email: 'advisor4.demo@guc.edu.eg',
+      },
+    ],
+  },
+  {
+    label: 'Coordinator',
+    accounts: [{ name: 'Karim Mansour', email: 'coordinator.demo@guc.edu.eg' }],
+  },
+  {
+    label: 'Administrator',
+    accounts: [{ name: 'Nadia El-Sayed', email: 'admin.demo@guc.edu.eg' }],
+  },
+  {
+    label: 'Deactivated',
+    accounts: [{ name: 'Tarek Nabil', email: student('inactive.student') }],
+  },
 ];
 
 // SEED_PASSWORD from server/.env, injected by vite.config.js on the dev server only
@@ -23,42 +120,95 @@ const chipsIn = {
   visible: { ...wordIn.visible, transition: { ...wordIn.visible.transition, delay: 0.8 } },
 };
 
-/** Glass chips under the login card: one click fills a seeded account's email + password. */
+/**
+ * Flat glass tiles at the foot of the login card, one per role. A role with one account fills
+ * its email + password in one click; a role with several opens the list of situations first.
+ */
 export default function DemoAccounts({ onPick }) {
+  const [menu, setMenu] = useState(null); // { anchor, role }
+  const pick = (account) => {
+    setMenu(null);
+    onPick(account.email, DEMO_PASSWORD);
+  };
   return (
     <Box
       component={motion.div}
       variants={chipsIn}
       initial="hidden"
       animate="visible"
-      sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1 }}
+      sx={{ display: 'flex', flexDirection: 'column', gap: 1.25 }}
     >
-      <Typography sx={{ fontSize: 12, color: 'text.disabled' }}>
-        Demo accounts
-        {DEMO_PASSWORD ? ` · password ${DEMO_PASSWORD}` : ' · password = SEED_PASSWORD'}
+      {/* The label centred over the tiles (docs/approved-designs/Login) */}
+      <Typography sx={{ fontSize: 13, color: 'text.secondary', textAlign: 'center' }}>
+        Demo accounts{DEMO_PASSWORD ? ` · ${DEMO_PASSWORD}` : ' · SEED_PASSWORD'}
       </Typography>
-      <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75, justifyContent: 'center' }}>
-        {ACCOUNTS.map((account) => (
+      <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 0.75 }}>
+        {ROLES.map((role) => (
           <ButtonBase
-            key={account.email}
-            onClick={() => onPick(account.email, DEMO_PASSWORD)}
-            title={account.email}
+            key={role.label}
+            aria-haspopup={role.accounts.length > 1 ? 'menu' : undefined}
+            onClick={(event) =>
+              role.accounts.length > 1
+                ? setMenu({ anchor: event.currentTarget, role })
+                : pick(role.accounts[0])
+            }
+            title={
+              role.accounts.length > 1
+                ? `${role.accounts.length} accounts to choose from`
+                : role.accounts[0].email
+            }
             sx={{
-              ...glass.pill,
-              height: 28,
-              px: 1.5,
-              borderRadius: 999,
+              // A flat glass tile: whiter than the card, hairline edge; hover whitens it and
+              // tints the edge red (no lift, no shadow)
+              ...liquid.tile,
+              height: 32,
+              px: 1,
+              borderRadius: '10px',
               fontSize: 12,
+              fontWeight: 500,
               color: 'text.primary',
-              transition: 'background 200ms, transform 200ms',
-              '&:hover': { background: 'rgba(255,255,255,.9)', transform: 'translateY(-1px)' },
-              '&:active': { transform: 'scale(.97)' },
+              background: 'rgba(255,255,255,.8)',
+              whiteSpace: 'nowrap',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              transition: 'background-color 200ms, border-color 200ms, transform 200ms',
+              '&:hover': { background: '#FFFFFF', borderColor: 'rgba(226,0,26,.28)' },
+              '&:active': { transform: 'scale(.98)' },
+              '&:focus-visible': {
+                outline: '2px solid',
+                outlineColor: 'accent.500',
+                outlineOffset: 2,
+              },
             }}
           >
-            {account.label}
+            {role.label}
+            {role.accounts.length > 1 && (
+              <Box component="span" sx={{ ml: 0.5, color: 'text.secondary' }}>
+                · {role.accounts.length}
+              </Box>
+            )}
           </ButtonBase>
         ))}
       </Box>
+      <Menu
+        open={Boolean(menu)}
+        anchorEl={menu?.anchor}
+        onClose={() => setMenu(null)}
+        anchorOrigin={{ vertical: 'top', horizontal: 'center' }}
+        transformOrigin={{ vertical: 'bottom', horizontal: 'center' }}
+        slotProps={{ paper: { sx: { width: 340, maxHeight: 380 } } }}
+      >
+        {(menu?.role.accounts ?? []).map((account) => (
+          <MenuItem
+            key={account.email}
+            onClick={() => pick(account)}
+            sx={{ display: 'block', py: 0.875, whiteSpace: 'normal' }}
+          >
+            <Typography sx={{ fontSize: 13.5, fontWeight: 600 }}>{account.name}</Typography>
+            <Typography sx={{ fontSize: 12.5, color: 'text.secondary' }}>{account.note}</Typography>
+          </MenuItem>
+        ))}
+      </Menu>
     </Box>
   );
 }

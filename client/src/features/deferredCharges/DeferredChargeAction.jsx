@@ -2,7 +2,7 @@ import { useState } from 'react';
 import Alert from '@mui/material/Alert';
 import Button from '@mui/material/Button';
 import Stack from '@mui/material/Stack';
-import DetailsCard from '../../components/common/DetailsCard';
+import PaymentSection from '../payments/PaymentSection';
 import ConfirmDialog from '../../components/common/ConfirmDialog';
 import ErrorState from '../../components/common/ErrorState';
 import LoadingState from '../../components/common/LoadingState';
@@ -12,7 +12,7 @@ import { formatDateTime, formatMoney } from '../../utils/format';
 import { deferredChargesApi } from './api';
 
 // REQ-92: authoritative installment preview; never accepts a student-entered billing reference.
-export default function DeferredChargeAction({ request, onConfirmed }) {
+export default function DeferredChargeAction({ request, onConfirmed, bare = false }) {
   const { data, loading, error, reload } = useFetch(
     () => deferredChargesApi.preview(request._id),
     [request._id],
@@ -42,7 +42,8 @@ export default function DeferredChargeAction({ request, onConfirmed }) {
   if (error) return <ErrorState error={error} onRetry={reload} />;
   if (!data) return null;
   return (
-    <DetailsCard
+    <PaymentSection
+      bare={bare}
       title="Confirm next-installment deferral"
       items={[
         { label: 'University installment reference', value: data.installment.reference },
@@ -50,7 +51,7 @@ export default function DeferredChargeAction({ request, onConfirmed }) {
         { label: 'Amount to defer', value: formatMoney(data.amount) },
       ]}
     >
-      <Stack spacing={2} sx={{ mt: 2 }}>
+      <Stack spacing={bare ? 1.25 : 2} sx={{ mt: bare ? 1 : 2 }}>
         <Alert severity="info">
           This creates an outstanding charge on the displayed installment and activates your
           approved extra hours. Your wallet will not be charged.
@@ -76,6 +77,6 @@ export default function DeferredChargeAction({ request, onConfirmed }) {
         onConfirm={confirm}
         onClose={() => setOpen(false)}
       />
-    </DetailsCard>
+    </PaymentSection>
   );
 }

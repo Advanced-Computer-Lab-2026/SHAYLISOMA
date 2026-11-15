@@ -5,7 +5,10 @@ import { normalizeCourseCode } from '../models/Course.js';
 import { paginationQuery } from './common.validators.js';
 
 // REQ-19
-export const listCoursesQuery = z.object({ ...paginationQuery });
+export const listCoursesQuery = z.object({
+  ...paginationQuery,
+  search: z.string().trim().max(100).optional(),
+});
 
 const courseCode = z
   .string()

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { tutorialLabel } from '../../../utils/scheduleGroup';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
@@ -52,7 +53,10 @@ function AssignmentDialog({ student, onClose, onUpdated }) {
     return {
       data: [...first.data, ...rest.flatMap((r) => r.data)]
         .filter((t) => t.isPublished)
-        .sort((a, b) => a.groupNumber - b.groupNumber),
+        .sort(
+          (a, b) =>
+            a.groupNumber - b.groupNumber || (a.tutorialNumber ?? 1) - (b.tutorialNumber ?? 1),
+        ),
     };
   }, [currentTerm?._id, student._id]);
   // Marks the student's current group; the dialog still works if this can't be loaded.
@@ -129,8 +133,8 @@ function AssignmentDialog({ student, onClose, onUpdated }) {
             >
               {(templates.data ?? []).map((t) => (
                 <MenuItem key={t._id} value={t._id}>
-                  Group {t.groupNumber}
-                  {String(t._id) === String(currentTemplateId) && ' (current group)'}
+                  {tutorialLabel(t)}
+                  {String(t._id) === String(currentTemplateId) && ' (current tutorial)'}
                   {seatsText(t) && (
                     <Typography
                       component="span"

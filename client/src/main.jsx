@@ -1,4 +1,5 @@
 import '@fontsource-variable/geist';
+import '@fontsource-variable/sora';
 import '@fontsource-variable/geist-mono';
 import 'dayjs/locale/en-gb';
 import { StrictMode } from 'react';

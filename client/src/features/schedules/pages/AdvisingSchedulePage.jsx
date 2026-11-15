@@ -20,8 +20,7 @@ import WeeklySchedule from '../components/WeeklySchedule.jsx';
 import MandatoryCoursesCard from '../components/advising/MandatoryCoursesCard.jsx';
 import EligibleCoursesCard from '../components/advising/EligibleCoursesCard.jsx';
 import CreditHoursSummary from '../components/advising/CreditHoursSummary.jsx';
-import DraftCoursesCard from '../components/advising/DraftCoursesCard';
-import ScheduleReviewCard from '../components/advising/ScheduleReviewCard';
+import ScheduleBuilder from '../components/advising/ScheduleBuilder';
 import BachelorProjectCard from '../components/advising/BachelorProjectCard.jsx';
 import { companionCounts } from '../components/advising/bachelorLimits.js';
 import DetailsCard from '../../../components/common/DetailsCard.jsx';
@@ -30,6 +29,7 @@ import ErrorState from '../../../components/common/ErrorState.jsx';
 import LoadingState from '../../../components/common/LoadingState.jsx';
 import StatusChip from '../../../components/common/StatusChip.jsx';
 import PageLayout from '../../../components/layout/PageLayout.jsx';
+import { PillTabs } from '../../../components/layout/surfaces.jsx';
 import { ROLES } from '../../../constants/enums.js';
 import { labelFor } from '../../../constants/labels.js';
 import { useAuth } from '../../../hooks/useAuth.js';
@@ -70,14 +70,20 @@ export default function AdvisingSchedulePage() {
   const [version, setVersion] = useState(undefined);
   // REQ-79 (Person 8): the draft's validation issues, refreshed after every change
   const [validation, setValidation] = useState(null);
+  // The builder is the page; the student's details, preferences and the bachelor project sit
+  // one tab away
+  const [view, setView] = useState('builder');
 
   // Each load gets a ticket; answers for an older load (another student, or a reload that was
   // overtaken) are ignored so one student's data can never show on another's page
   const latestLoad = useRef(0);
+  const loadedFor = useRef(null); // the student whose data is on screen
 
   const loadPage = useCallback(async () => {
     const ticket = ++latestLoad.current;
-    setLoading(true);
+    // Only the first load of a student shows the skeleton. A refresh after a change keeps the
+    // builder on screen and swaps the new data in, so each step feels instant
+    if (loadedFor.current !== id) setLoading(true);
     setError(null);
     try {
       const [scheduleResponse, optionsResponse, summaryResponse] = await Promise.all([
@@ -91,6 +97,7 @@ export default function AdvisingSchedulePage() {
         : null;
       if (ticket !== latestLoad.current) return;
 
+      loadedFor.current = id;
       setValidation(validationResponse?.data ?? null);
       setData(scheduleResponse.data);
       setOptions(optionsResponse.data?.slots ?? []);
@@ -363,185 +370,214 @@ export default function AdvisingSchedulePage() {
 
   return (
     <PageLayout
-      title="Advising schedule"
-      subtitle={`${processedAt ? 'The processed schedule' : readOnly ? 'The draft schedule' : 'Create or update the draft schedule'} for ${
-        student?.fullName ?? 'this student'
-      }.`}
+      title={
+        hasDraft
+          ? `${readOnly ? '' : 'Build '}${student?.fullName?.split(' ')[0] ?? 'the student'}’s schedule`
+          : 'Advising schedule'
+      }
+      subtitle={[
+        profile?.studentId,
+        labelFor(profile?.major),
+        profile?.currentSemester && `semester ${profile.currentSemester}`,
+        term && `${labelFor(term.season)} ${term.academicYear}`,
+        term?.advisingDeadline && `advising closes ${formatDateTime(term.advisingDeadline)}`,
+      ]
+        .filter(Boolean)
+        .join(' · ')}
       breadcrumbs={breadcrumbs}
-      actions={saveButton}
+      actions={
+        <>
+          {hasDraft && (
+            <PillTabs
+              label="View"
+              value={view}
+              onChange={setView}
+              items={[
+                { value: 'builder', label: 'Builder' },
+                { value: 'details', label: 'Student and preferences' },
+              ]}
+            />
+          )}
+          {view === 'details' && saveButton}
+        </>
+      }
     >
-      <Stack spacing={2.5}>
-        {term && (
-          <Alert severity="info">
-            {labelFor(term.season)} {term.academicYear}
-            {term.advisingDeadline
-              ? ` · Advising deadline: ${formatDateTime(term.advisingDeadline)}`
-              : ''}
-          </Alert>
-        )}
-
-        {processedAt ? (
-          <Alert severity="success">
-            This schedule was processed on {formatDateTime(processedAt)}. It can no longer be
-            edited.
-          </Alert>
-        ) : (
-          lock && <Alert severity="warning">{lock}</Alert>
-        )}
-
-        <DetailsCard
-          title="Student"
-          columns={2}
-          items={[
-            { label: 'Name', value: student?.fullName },
-            { label: 'Student ID', value: profile?.studentId },
-            { label: 'Major', value: labelFor(profile?.major) },
-            { label: 'Semester', value: profile?.currentSemester },
-            {
-              label: 'Academic standing',
-              value: profile?.academicStanding ? (
-                <StatusChip status={profile.academicStanding} size="small" />
-              ) : (
-                '—'
-              ),
-            },
-          ]}
-        />
-
-        <MandatoryCoursesCard
-          courses={mandatoryCourses}
-          includedIds={includedMandatory}
-          onToggle={handleMandatoryToggle}
-          mandatoryHours={mandatoryHours}
-          allowance={hourLimit}
-          readOnly={readOnly || !hasDraft}
-        />
-
-        {/* REQ-70: what else this student may take; "In draft" follows the picks live */}
-        <EligibleCoursesCard
-          studentId={id}
-          draftCourseIds={selectedCourses}
-          onAdd={hasDraft && !readOnly ? handleAddCourse : undefined}
-        />
-
-        {hasDraft && (
-          // REQ-60
-          <BachelorProjectCard
-            eligibility={bachelorEligibility}
-            season={bachelorSeason}
-            onChange={setBachelorSeason}
-            counts={bachelorCounts}
+      {hasDraft && view === 'builder' ? (
+        <Stack spacing={2}>
+          {processedAt ? (
+            <Alert severity="success">
+              This schedule was processed on {formatDateTime(processedAt)}. It can no longer be
+              edited.
+            </Alert>
+          ) : (
+            lock && <Alert severity="warning">{lock}</Alert>
+          )}
+          <ScheduleBuilder
+            studentId={id}
+            data={data}
+            mandatoryCourses={mandatoryCourses}
+            validation={validation}
+            hourLimit={hourLimit}
             readOnly={readOnly}
+            onChanged={loadPage}
           />
-        )}
+        </Stack>
+      ) : (
+        <Stack spacing={2.5}>
+          {term && (
+            <Alert severity="info">
+              {labelFor(term.season)} {term.academicYear}
+              {term.advisingDeadline
+                ? ` · Advising deadline: ${formatDateTime(term.advisingDeadline)}`
+                : ''}
+            </Alert>
+          )}
 
-        <Card>
-          <CardContent>
-            <Stack spacing={2}>
-              <Typography variant="h6">Latest scheduling preferences</Typography>
+          {processedAt ? (
+            <Alert severity="success">
+              This schedule was processed on {formatDateTime(processedAt)}. It can no longer be
+              edited.
+            </Alert>
+          ) : (
+            lock && <Alert severity="warning">{lock}</Alert>
+          )}
 
-              {!preference ? (
-                <Alert severity="info">
-                  This student has not submitted any scheduling preferences. You can still create a
-                  schedule.
-                </Alert>
-              ) : (
-                <>
-                  <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-                    Last updated: {formatDateTime(preference.updatedAt)}
-                  </Typography>
-
-                  {preference.note && (
-                    <Alert severity="info">
-                      <strong>Student note:</strong> {preference.note}
-                    </Alert>
-                  )}
-
-                  <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap' }} useFlexGap>
-                    {sortPreferences(preference.items).map((item) => (
-                      <Chip
-                        key={`${item.kind}-${item.value}-${item.priority}`}
-                        label={`#${item.priority} ${preferenceLabel(item)}`}
-                      />
-                    ))}
-                  </Stack>
-
-                  <Alert severity="warning">
-                    Student preferences are preferences only. They do not override mandatory
-                    courses, prerequisites, offerings, capacity, clashes, credit-hour limits, or
-                    approved extra-hour rules.
-                  </Alert>
-                </>
-              )}
-            </Stack>
-          </CardContent>
-        </Card>
-
-        {hasDraft && (
-          // REQ-73: selected follows the picks live; allowed and extra come from the server
-          <CreditHoursSummary
-            selected={totalCreditHours}
-            allowed={allowance}
-            extra={extraHours}
-            isOnProbation={data?.creditHours?.isOnProbation}
-            semester={profile?.currentSemester}
+          <DetailsCard
+            title="Student"
+            columns={2}
+            items={[
+              { label: 'Name', value: student?.fullName },
+              { label: 'Student ID', value: profile?.studentId },
+              { label: 'Major', value: labelFor(profile?.major) },
+              { label: 'Semester', value: profile?.currentSemester },
+              {
+                label: 'Academic standing',
+                value: profile?.academicStanding ? (
+                  <StatusChip status={profile.academicStanding} size="small" />
+                ) : (
+                  '—'
+                ),
+              },
+            ]}
           />
-        )}
 
-        {!hasDraft ? (
-          // REQ-62: open an empty draft first; the preferences above stay in view while it's built
-          <Card>
-            <EmptyState
-              icon={EditCalendarRounded}
-              title="No draft schedule yet"
-              description={
-                lock
-                  ? lock
-                  : `Create an open draft for ${labelFor(term?.season)} ${term?.academicYear ?? ''}, then add the mandatory courses first. Preferences are optional.`
-              }
-              action={
-                !lock && (
-                  <Button
-                    variant="contained"
-                    onClick={handleCreateDraft}
-                    disabled={creating}
-                    startIcon={creating ? <CircularProgress size={16} color="inherit" /> : null}
-                  >
-                    Create draft
-                  </Button>
-                )
-              }
-            />
-          </Card>
-        ) : (
-          <>
-            {/* REQ-72, REQ-75–78 (Person 8): courses and groups, each change saved at once */}
-            <DraftCoursesCard
-              studentId={id}
-              schedule={data.schedule}
-              mandatoryIds={mandatoryIds}
+          <MandatoryCoursesCard
+            courses={mandatoryCourses}
+            includedIds={includedMandatory}
+            onToggle={handleMandatoryToggle}
+            mandatoryHours={mandatoryHours}
+            allowance={hourLimit}
+            readOnly={readOnly || !hasDraft}
+          />
+
+          {/* REQ-70: what else this student may take; "In draft" follows the picks live */}
+          <EligibleCoursesCard
+            studentId={id}
+            draftCourseIds={selectedCourses}
+            onAdd={hasDraft && !readOnly ? handleAddCourse : undefined}
+          />
+
+          {hasDraft && (
+            // REQ-60
+            <BachelorProjectCard
+              eligibility={bachelorEligibility}
+              season={bachelorSeason}
+              onChange={setBachelorSeason}
+              counts={bachelorCounts}
               readOnly={readOnly}
-              onChanged={loadPage}
             />
-            {/* REQ-79–82 (Person 8): validation, review, processing and reopening */}
-            <ScheduleReviewCard
-              studentId={id}
-              data={data}
-              validation={validation}
-              onChanged={loadPage}
-            />
-          </>
-        )}
+          )}
 
-        {selectedSlots.length > 0 && (
-          <Box>
-            <Typography variant="h6" sx={{ mb: 1.5 }}>
-              Schedule preview
-            </Typography>
-            <WeeklySchedule items={selectedSlots.map(getSlotScheduleItem)} />
-          </Box>
-        )}
-      </Stack>
+          <Card>
+            <CardContent>
+              <Stack spacing={2}>
+                <Typography variant="h6">Latest scheduling preferences</Typography>
+
+                {!preference ? (
+                  <Alert severity="info">
+                    This student has not submitted any scheduling preferences. You can still create
+                    a schedule.
+                  </Alert>
+                ) : (
+                  <>
+                    <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+                      Last updated: {formatDateTime(preference.updatedAt)}
+                    </Typography>
+
+                    {preference.note && (
+                      <Alert severity="info">
+                        <strong>Student note:</strong> {preference.note}
+                      </Alert>
+                    )}
+
+                    <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap' }} useFlexGap>
+                      {sortPreferences(preference.items).map((item) => (
+                        <Chip
+                          key={`${item.kind}-${item.value}-${item.priority}`}
+                          label={`#${item.priority} ${preferenceLabel(item)}`}
+                        />
+                      ))}
+                    </Stack>
+
+                    <Alert severity="warning">
+                      Student preferences are preferences only. They do not override mandatory
+                      courses, prerequisites, offerings, capacity, clashes, credit-hour limits, or
+                      approved extra-hour rules.
+                    </Alert>
+                  </>
+                )}
+              </Stack>
+            </CardContent>
+          </Card>
+
+          {hasDraft && (
+            // REQ-73: selected follows the picks live; allowed and extra come from the server
+            <CreditHoursSummary
+              selected={totalCreditHours}
+              allowed={allowance}
+              extra={extraHours}
+              isOnProbation={data?.creditHours?.isOnProbation}
+              semester={profile?.currentSemester}
+            />
+          )}
+
+          {!hasDraft ? (
+            // REQ-62: open an empty draft first; the preferences above stay in view while it's built
+            <Card>
+              <EmptyState
+                icon={EditCalendarRounded}
+                title="No draft schedule yet"
+                description={
+                  lock
+                    ? lock
+                    : `Create an open draft for ${labelFor(term?.season)} ${term?.academicYear ?? ''}, then add the mandatory courses first. Preferences are optional.`
+                }
+                action={
+                  !lock && (
+                    <Button
+                      variant="contained"
+                      onClick={handleCreateDraft}
+                      disabled={creating}
+                      startIcon={creating ? <CircularProgress size={16} color="inherit" /> : null}
+                    >
+                      Create draft
+                    </Button>
+                  )
+                }
+              />
+            </Card>
+          ) : null}
+
+          {selectedSlots.length > 0 && (
+            <Box>
+              <Typography variant="h6" sx={{ mb: 1.5 }}>
+                Schedule preview
+              </Typography>
+              <WeeklySchedule items={selectedSlots.map(getSlotScheduleItem)} />
+            </Box>
+          )}
+        </Stack>
+      )}
     </PageLayout>
   );
 }

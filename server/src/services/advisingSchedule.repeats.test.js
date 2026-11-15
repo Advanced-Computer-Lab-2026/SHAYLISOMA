@@ -47,7 +47,8 @@ const offering = {
   eligibleGroups: [{ major: 'CS', semester: 3 }],
 };
 const slots = planned.slots
-  .filter((s) => s.type === 'LECTURE' || s.groupNumber === 3)
+  // Group 1's lecture (the planner gives every group its own) plus one tutorial's classes
+  .filter((s) => (s.type === 'LECTURE' ? s.groupNumber === 1 : s.groupNumber === 3))
   .map((s, i) => ({
     ...s,
     _id: `slot-${i}`,

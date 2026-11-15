@@ -1,17 +1,19 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
-import Card from '@mui/material/Card';
-import CardContent from '@mui/material/CardContent';
-import Stack from '@mui/material/Stack';
+import IconButton from '@mui/material/IconButton';
+import Skeleton from '@mui/material/Skeleton';
+import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
-import Alert from '@mui/material/Alert';
+import CloseRounded from '@mui/icons-material/CloseRounded';
+import EventAvailableRounded from '@mui/icons-material/EventAvailableRounded';
 import SyncRounded from '@mui/icons-material/SyncRounded';
 import ConfirmDialog from '../../../components/common/ConfirmDialog';
-import ErrorState from '../../../components/common/ErrorState';
-import LoadingState from '../../../components/common/LoadingState';
+import { Panel, Tile } from '../../../components/layout/surfaces';
 import { useFetch } from '../../../hooks/useFetch';
 import { useToast } from '../../../hooks/useToast';
+import { tones } from '../../../theme/tokens';
 import { formatDateTime } from '../../../utils/format';
 import { calendarApi } from '../api';
 
@@ -24,7 +26,11 @@ const results = {
   error: ['error', 'Google Calendar could not connect. Check your login and try connecting again.'],
 };
 
+const resultColor = { success: tones.green.fg, info: 'text.primary', error: tones.red.fg };
+
 // REQ-116
+// One slim row above the timetable, so My schedule stays one screen: what the connection is
+// doing on the left (the tooltip holds the whole sentence when it is cut), its actions on the right.
 export default function CalendarConnectionCard({ processed, version, scheduleId }) {
   const { data, loading, error, reload } = useFetch(calendarApi.status, []);
   const [busy, setBusy] = useState('');
@@ -52,78 +58,121 @@ export default function CalendarConnectionCard({ processed, version, scheduleId 
       setBusy('');
     }
   }
+  const dismissResult = () => {
+    const next = new URLSearchParams(search);
+    next.delete('calendar');
+    setSearch(next, { replace: true });
+  };
+
+  // Coming back from Google, the result leads until it is dismissed; then the usual status
+  const message = result
+    ? result[1]
+    : error
+      ? error.message || 'Google Calendar status could not be loaded.'
+      : [
+          !data?.configured
+            ? 'Google Calendar is not configured yet. Contact the Administrator to enable it.'
+            : data.connected
+              ? 'Connected. Sync creates recurring classes in your Advisa calendar, in Cairo time.'
+              : 'Connect your Google account to add your processed timetable to Google Calendar.',
+          data?.lastSyncedAt &&
+            `Last synchronized: ${formatDateTime(data.lastSyncedAt)}${
+              hasScheduleChanged ? ' · Schedule changed; sync again.' : '.'
+            }`,
+          !processed && 'Synchronization becomes available after your schedule is processed.',
+        ]
+          .filter(Boolean)
+          .join(' ');
+
   return (
-    <Card>
-      <CardContent>
-        <Stack spacing={2}>
-          <Typography variant="h6">Google Calendar</Typography>
-          {result && (
-            <Alert
-              severity={result[0]}
-              onClose={() => {
-                const next = new URLSearchParams(search);
-                next.delete('calendar');
-                setSearch(next, { replace: true });
+    <Panel
+      aria-label="Google Calendar"
+      sx={{
+        p: '10px 14px 10px 12px',
+        borderRadius: '18px',
+        display: 'flex',
+        alignItems: 'center',
+        flexWrap: { xs: 'wrap', md: 'nowrap' },
+        gap: 1.5,
+      }}
+    >
+      <Tile color={data?.connected ? 'red' : 'ink'} icon={EventAvailableRounded} size={34} />
+      <Typography sx={{ fontSize: 15, fontWeight: 600, whiteSpace: 'nowrap' }}>
+        Google Calendar
+      </Typography>
+      {loading ? (
+        <Skeleton aria-label="Loading Google Calendar status" sx={{ flex: 1, height: 22 }} />
+      ) : (
+        <>
+          <Tooltip title={message}>
+            <Typography
+              role={result || error ? 'alert' : undefined}
+              sx={{
+                flex: '1 1 240px',
+                minWidth: 0,
+                fontSize: 13,
+                color: result
+                  ? resultColor[result[0]]
+                  : error
+                    ? tones.red.fg
+                    : hasScheduleChanged
+                      ? tones.orange.fg
+                      : 'text.secondary',
+                fontWeight: result || hasScheduleChanged ? 600 : 400,
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: { xs: 'normal', md: 'nowrap' },
               }}
             >
-              {result[1]}
-            </Alert>
+              {message}
+            </Typography>
+          </Tooltip>
+          {result && (
+            <Tooltip title="Dismiss">
+              <IconButton size="small" aria-label="Dismiss message" onClick={dismissResult}>
+                <CloseRounded sx={{ fontSize: 18 }} />
+              </IconButton>
+            </Tooltip>
           )}
-          {loading ? (
-            <LoadingState rows={1} />
-          ) : error ? (
-            <ErrorState error={error} onRetry={reload} />
-          ) : (
-            <>
-              <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-                {!data?.configured
-                  ? 'Google Calendar is not configured yet. Contact the Administrator to enable it.'
-                  : data.connected
-                    ? 'Connected. Sync creates recurring classes in your Advisa calendar, in Cairo time.'
-                    : 'Connect your Google account to add your processed timetable to Google Calendar.'}
-              </Typography>
-              {data?.lastSyncedAt && (
-                <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-                  Last synchronized: {formatDateTime(data.lastSyncedAt)}
-                  {hasScheduleChanged ? ' · Schedule changed; sync again.' : ''}
-                </Typography>
-              )}
-              {!processed && (
-                <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-                  Synchronization becomes available after your schedule is processed.
-                </Typography>
-              )}
-              <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', gap: 1 }}>
-                {data?.connected ? (
-                  <>
-                    <Button
-                      variant="contained"
-                      startIcon={<SyncRounded />}
-                      loading={busy === 'sync'}
-                      disabled={Boolean(busy) || !processed || !data.configured}
-                      onClick={() => run('sync')}
-                    >
-                      Sync schedule
-                    </Button>
-                    <Button disabled={Boolean(busy)} onClick={() => setConfirmDisconnect(true)}>
-                      Disconnect
-                    </Button>
-                  </>
-                ) : (
-                  <Button
-                    variant="contained"
-                    loading={busy === 'connect'}
-                    disabled={Boolean(busy) || !data?.configured}
-                    onClick={() => run('connect')}
-                  >
-                    Connect Google Calendar
-                  </Button>
-                )}
-              </Stack>
-            </>
-          )}
-        </Stack>
-      </CardContent>
+          <Box sx={{ display: 'flex', gap: 1, flexShrink: 0 }}>
+            {error ? (
+              <Button variant="outlined" size="small" onClick={reload}>
+                Try again
+              </Button>
+            ) : data?.connected ? (
+              <>
+                <Button
+                  variant="contained"
+                  size="small"
+                  startIcon={<SyncRounded />}
+                  loading={busy === 'sync'}
+                  disabled={Boolean(busy) || !processed || !data.configured}
+                  onClick={() => run('sync')}
+                >
+                  Sync schedule
+                </Button>
+                <Button
+                  size="small"
+                  disabled={Boolean(busy)}
+                  onClick={() => setConfirmDisconnect(true)}
+                >
+                  Disconnect
+                </Button>
+              </>
+            ) : (
+              <Button
+                variant="contained"
+                size="small"
+                loading={busy === 'connect'}
+                disabled={Boolean(busy) || !data?.configured}
+                onClick={() => run('connect')}
+              >
+                Connect Google Calendar
+              </Button>
+            )}
+          </Box>
+        </>
+      )}
       <ConfirmDialog
         open={confirmDisconnect}
         title="Disconnect Google Calendar?"
@@ -133,6 +182,6 @@ export default function CalendarConnectionCard({ processed, version, scheduleId 
         onClose={() => !busy && setConfirmDisconnect(false)}
         onConfirm={() => run('disconnect')}
       />
-    </Card>
+    </Panel>
   );
 }

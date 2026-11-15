@@ -69,9 +69,19 @@ export const NAVIGATION = {
   ],
   [ROLES.ADVISOR]: [
     { label: 'Extra-hours history', path: '/extra-hours-history', icon: HistoryEduRounded }, // REQ-95/96
-    { label: 'Graduation plans', path: '/graduation-plans', icon: SchoolRounded, advisingMember: true }, // REQ-103–108
+    {
+      label: 'Graduation plans',
+      path: '/graduation-plans',
+      icon: SchoolRounded,
+      advisingMember: true,
+    }, // REQ-103–108
     { label: 'Home', path: '/', icon: HomeRounded },
-    { label: 'Request extra hours', path: '/extra-hours-requests/new', icon: PendingActionsRounded, advisingMember: true }, // P6 — REQ-83
+    {
+      label: 'Request extra hours',
+      path: '/extra-hours-requests/new',
+      icon: PendingActionsRounded,
+      advisingMember: true,
+    }, // P6 — REQ-83
     { label: 'Inbox', path: '/inbox', icon: MailOutlineRounded }, // REQ-13
     {
       label: 'Student schedules',
@@ -93,9 +103,24 @@ export const NAVIGATION = {
     }, // P3 — REQ-43
   ],
   [ROLES.STUDENT]: [
-    { label: 'Extra-hours history', path: '/extra-hours-history', icon: HistoryEduRounded, studentTypes: [STUDENT_TYPES.ADVISING] }, // REQ-95
-    { label: 'My graduation plans', path: '/my-graduation-plans', icon: SchoolRounded, studentTypes: [STUDENT_TYPES.ADVISING] }, // REQ-114
-    { label: 'My exit-exam requests', path: '/my-exit-exams', icon: SchoolRounded, studentTypes: [STUDENT_TYPES.ADVISING] }, // REQ-115
+    {
+      label: 'Extra-hours history',
+      path: '/extra-hours-history',
+      icon: HistoryEduRounded,
+      studentTypes: [STUDENT_TYPES.ADVISING],
+    }, // REQ-95
+    {
+      label: 'My graduation plans',
+      path: '/my-graduation-plans',
+      icon: SchoolRounded,
+      studentTypes: [STUDENT_TYPES.ADVISING],
+    }, // REQ-114
+    {
+      label: 'My exit-exam requests',
+      path: '/my-exit-exams',
+      icon: SchoolRounded,
+      studentTypes: [STUDENT_TYPES.ADVISING],
+    }, // REQ-115
     { label: 'Home', path: '/', icon: HomeRounded },
     {
       label: 'Financial history',
@@ -103,9 +128,14 @@ export const NAVIGATION = {
       icon: AccountBalanceWalletRounded,
       studentTypes: [STUDENT_TYPES.ADVISING],
     }, // REQ-97
-    { label: 'Approved extra hours', path: '/approved-extra-hours', icon: PendingActionsRounded, studentTypes: [STUDENT_TYPES.ADVISING] }, // REQ-88
     {
-      label: 'Eligible schedule groups',
+      label: 'Approved extra hours',
+      path: '/approved-extra-hours',
+      icon: PendingActionsRounded,
+      studentTypes: [STUDENT_TYPES.ADVISING],
+    }, // REQ-88
+    {
+      label: 'Eligible tutorials',
       path: '/eligible-swap-groups',
       icon: CalendarViewWeekRounded,
       studentTypes: [STUDENT_TYPES.NORMAL],
@@ -129,8 +159,18 @@ export const NAVIGATION = {
       icon: CalendarViewWeekRounded,
       studentTypes: [STUDENT_TYPES.ADVISING],
     }, // P3 — REQ-40, REQ-41
-     { label: 'Transcript', path: '/transcript', icon: HistoryEduRounded, studentTypes: [STUDENT_TYPES.ADVISING] }, // Person 10
-     { label: 'Scheduling Preferences', path: '/preferences', icon: CalendarViewWeekRounded, studentTypes: [STUDENT_TYPES.ADVISING] }, // Person 10 — REQ-57
+    {
+      label: 'Transcript',
+      path: '/transcript',
+      icon: HistoryEduRounded,
+      studentTypes: [STUDENT_TYPES.ADVISING],
+    }, // Person 10
+    {
+      label: 'Scheduling Preferences',
+      path: '/preferences',
+      icon: CalendarViewWeekRounded,
+      studentTypes: [STUDENT_TYPES.ADVISING],
+    }, // Person 10 — REQ-57
     {
       label: 'Wallet',
       path: '/wallet',
@@ -155,17 +195,83 @@ const DEV_ITEMS = import.meta.env.DEV
   ? [{ label: 'Design system', path: '/design-system', icon: PaletteRounded, dev: true }]
   : [];
 
+// The order the rail shows each role's pages in: Home first, then the daily work, then records.
+// The registry above stays "add one line, don't reorder"; a page missing here keeps its place
+// after the listed ones.
+const RAIL_ORDER = {
+  [ROLES.STUDENT]: [
+    '/',
+    '/registered-courses',
+    '/my-schedule',
+    '/eligible-swap-groups',
+    '/swaps',
+    '/slot-change-requests',
+    '/transcript',
+    '/preferences',
+    '/approved-extra-hours',
+    '/wallet',
+    '/my-financial-history',
+    '/my-graduation-plans',
+    '/my-exit-exams',
+    '/extra-hours-history',
+  ],
+  [ROLES.ADVISOR]: [
+    '/',
+    '/advising-students',
+    '/student-schedules',
+    '/advising-slot-change-requests',
+    '/extra-hours-requests/new',
+    '/graduation-plans',
+    '/extra-hours-history',
+    '/inbox',
+  ],
+  [ROLES.COORDINATOR]: [
+    '/',
+    '/pending-work',
+    '/students',
+    '/advisors',
+    '/schedule-templates',
+    '/student-schedules',
+    '/advising-slot-change-requests',
+    '/extra-hours-requests',
+    '/graduation-plans',
+    '/exit-exams',
+    '/schedule-history',
+    '/extra-hours-history',
+    '/extra-hours-financial-records',
+  ],
+  [ROLES.ADMIN]: [
+    '/',
+    '/users',
+    '/students',
+    '/academic-terms',
+    '/courses',
+    '/course-offerings',
+    '/course-offering-duplication',
+    '/student-schedules',
+    '/schedule-history',
+    '/extra-hours-financial-records',
+  ],
+};
+const railRank = (role, path) => {
+  const index = (RAIL_ORDER[role] ?? []).indexOf(path);
+  return index === -1 ? Number.MAX_SAFE_INTEGER : index;
+};
+
 export function getNavigation(user) {
   if (!user) return [];
   const items = NAVIGATION[user.role] ?? [];
   const studentType = user.studentProfile?.studentType;
   const isAdvisingMember = isInAdvisingSystem(user);
   return [
-    ...items.filter(
-      (item) =>
-        (!item.studentTypes || item.studentTypes.includes(studentType)) &&
-        (!item.advisingMember || isAdvisingMember),
-    ),
+    ...items
+      .filter(
+        (item) =>
+          (!item.studentTypes || item.studentTypes.includes(studentType)) &&
+          (!item.advisingMember || isAdvisingMember),
+      )
+      // Array.sort is stable, so unlisted pages keep their registry order
+      .sort((a, b) => railRank(user.role, a.path) - railRank(user.role, b.path)),
     ...COMMON_ITEMS,
     ...DEV_ITEMS,
   ];

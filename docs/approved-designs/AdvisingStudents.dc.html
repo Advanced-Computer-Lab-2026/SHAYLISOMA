@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Advising students</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./ui.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&amp;family=Geist+Mono:wght@400;500&amp;family=Sora:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="pg">
+  <nav class="nav" aria-label="Main">
+    <b>Advisa</b>
+    <a href="#" class="cta">+ Build a schedule</a>
+    <a href="#">Home</a><a href="#" class="on">Advising students</a><a href="#">Student schedules</a><a href="#">Slot-change requests</a><a href="#">Request extra hours</a><a href="#">Graduation plans</a><a href="#">Extra-hours history</a><a href="#">Inbox</a><a href="#">Notifications</a>
+    <a href="#" class="me">Mona Hassan</a>
+  </nav>
+  <main class="mn">
+    <header class="hd">
+      <div><small>Home › Advising students</small><h1>Advising students</h1></div>
+      <div class="sp"><span class="se">Search by student ID, name or GUC email</span></div>
+    </header>
+    <div class="row fill">
+      <section class="c f1" style="display: flex; flex-direction: column; padding-bottom: 12px">
+        <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 6px">
+          <div class="tabs" role="tablist"><button type="button" class="on">Mine 12</button><button type="button">All advisors 31</button></div>
+          <span class="fp" style="margin-left: auto">Major ▾</span><span class="fp">Why advising ▾</span><span class="fp">Schedule status ▾</span><span class="fp">Pending request ▾</span>
+        </div>
+        <table>
+          <thead><tr><th>Student</th><th>Why advising</th><th>Schedule</th><th>Waiting on</th><th>Updated</th><th></th></tr></thead>
+          <tbody>
+            <tr><td><b>Farida Samir</b><br><span class="m mu">55-2001 · DMET · sem 7</span></td><td>Probation</td><td><span class="t gy">Not started</span></td><td>You</td><td class="m mu">—</td><td style="text-align: right"><a href="#" class="b sm">Build schedule</a></td></tr>
+            <tr><td><b>Youssef Adel</b><br><span class="m mu">52-1187 · CS · sem 9</span></td><td>More than two failed</td><td><span class="t gy">Not started</span></td><td>You</td><td class="m mu">—</td><td style="text-align: right"><a href="#" class="b sm">Build schedule</a></td></tr>
+            <tr><td><b>Nour El-Din Tarek</b><br><span class="m mu">58-3340 · CS · sem 5</span></td><td>Transfer</td><td><span class="t gy">Draft</span></td><td>You · 2 groups left</td><td class="m mu">Today, 09:10</td><td style="text-align: right"><a href="#" class="b sm">Continue</a></td></tr>
+            <tr><td><b>Omar Khaled</b><br><span class="m mu">49-2276 · CS · sem 10</span></td><td>Probation</td><td><span class="t rd">Reopened</span></td><td>You · fix asked</td><td class="m mu">Yesterday</td><td style="text-align: right"><a href="#" class="b sm">Fix</a></td></tr>
+            <tr><td><b>Hana Wael</b><br><span class="m mu">55-0471 · DMET · sem 7</span></td><td>Unattended courses</td><td><span class="t or">Change Request Pending</span></td><td>You · slot change</td><td class="m mu">2 days ago</td><td style="text-align: right"><a href="#" class="b sm o">Review request</a></td></tr>
+            <tr><td><b>Salma Hesham</b><br><span class="m mu">55-0912 · DMET · sem 7</span></td><td>Unattended courses</td><td><span class="t gr">Ready for Student Review</span></td><td>Student</td><td class="m mu">17 Oct</td><td style="text-align: right"><a href="#" class="b sm o">Open</a></td></tr>
+            <tr><td><b>Kareem Fawzy</b><br><span class="m mu">52-7731 · CS · sem 9</span></td><td>Probation</td><td><span class="t or">Pending Approval</span></td><td>Coordinator · extra hours</td><td class="m mu">16 Oct</td><td style="text-align: right"><a href="#" class="b sm o">Open</a></td></tr>
+            <tr><td><b>Laila Mostafa</b><br><span class="m mu">52-4410 · DMET · sem 9</span></td><td>Probation</td><td><span class="t gr">Ready to Process</span></td><td>You</td><td class="m mu">16 Oct</td><td style="text-align: right"><a href="#" class="b sm g">Process</a></td></tr>
+            <tr><td><b>Dina Ashraf</b><br><span class="m mu">58-2219 · CS · sem 5</span></td><td>Undeclared major</td><td><span class="t gr">Processed</span></td><td class="mu">Nobody</td><td class="m mu">12 Oct</td><td style="text-align: right"><a href="#" class="b sm o">Open</a></td></tr>
+          </tbody>
+        </table>
+        <div class="ft"><span>Showing 1–9 of 12</span><span>‹ <b>1</b> 2 ›</span></div>
+      </section>
+      <aside class="col" style="width: 300px">
+        <section class="k">
+          <div class="mu">Waiting on you</div>
+          <div class="big">6 <span style="font: 500 15px Geist,sans-serif; color: rgba(255,255,255,.6)">of 12 students</span></div>
+          <div class="bar"><i style="flex: 2; background: rgba(255,255,255,.25)"></i><i style="flex: 1; background: #FFC20E"></i><i style="flex: 1; background: #E2001A"></i><i style="flex: 1; background: #F5A3AD"></i><i style="flex: 1; background: #30D158"></i></div>
+          <div class="ln"><span>Build a schedule</span><b>2</b></div>
+          <div class="ln"><span>Finish a draft</span><b>1</b></div>
+          <div class="ln"><span>Fix a reopened one</span><b>1</b></div>
+          <div class="ln"><span>Answer a slot change</span><b>1</b></div>
+          <div class="ln"><span>Process</span><b>1</b></div>
+        </section>
+        <section class="c nx">
+          <h2>Closest deadline</h2>
+          <div class="n" style="margin-top: 8px">6 days</div>
+          <div class="mu">Advising closes 29 Oct, 23:59. After that drafts are locked and only the coordinator can reopen them.</div>
+        </section>
+      </aside>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

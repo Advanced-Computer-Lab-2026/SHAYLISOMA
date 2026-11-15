@@ -1,18 +1,21 @@
+import PrintRounded from '@mui/icons-material/PrintRounded';
 import SearchOffRounded from '@mui/icons-material/SearchOffRounded';
+import { tutorialLabel } from '../../../utils/scheduleGroup';
 import Button from '@mui/material/Button';
 import Box from '@mui/material/Box';
 import Stack from '@mui/material/Stack';
 import { Link as RouterLink, useParams } from 'react-router-dom';
 import PageLayout from '../../../components/layout/PageLayout';
-import DetailsCard from '../../../components/common/DetailsCard';
 import LoadingState from '../../../components/common/LoadingState';
 import ErrorState from '../../../components/common/ErrorState';
 import EmptyState from '../../../components/common/EmptyState';
-import StatusChip from '../../../components/common/StatusChip';
+import { labelFor } from '../../../constants/labels';
 import { useFetch } from '../../../hooks/useFetch';
 import { schedulesApi } from '../api';
 import WeeklySchedule from '../components/WeeklySchedule';
 import ScheduleNotReady from '../components/ScheduleNotReady';
+import SummaryStrip from '../components/SummaryStrip';
+import { daysWithoutMeetings, weeklyMeetings } from '../scheduleCalendar';
 import { isScheduleNotReady } from '../scheduleErrors';
 import CalendarConnectionCard from '../../calendar/components/CalendarConnectionCard';
 
@@ -28,16 +31,26 @@ export default function SchedulePage() {
     [id],
   );
   const schedule = data?.schedule;
+  const meetings = schedule ? weeklyMeetings(schedule.items) : [];
   const notFound = malformedId || (Boolean(id) && error?.status === 404);
   return (
     <PageLayout
       title={id ? 'Student schedule' : 'My schedule'}
-      subtitle="Current weekly schedule, shown in Cairo time."
+      subtitle={
+        id && data?.student
+          ? `${data.student.fullName}'s current weekly schedule, in Cairo time.`
+          : 'Your current weekly schedule, in Cairo time.'
+      }
       actions={
         // REQ-49: only a processed schedule can be printed.
         !id &&
         schedule?.processedAt && (
-          <Button component={RouterLink} to="/processed-schedule">
+          <Button
+            component={RouterLink}
+            to="/processed-schedule"
+            variant="outlined"
+            startIcon={<PrintRounded />}
+          >
             Print processed schedule
           </Button>
         )
@@ -48,15 +61,6 @@ export default function SchedulePage() {
         { label: id ? 'Student schedule' : 'My schedule' },
       ]}
     >
-      {!id && (
-        <Box sx={{ mb: 2 }}>
-          <CalendarConnectionCard
-            processed={Boolean(schedule?.processedAt)}
-            version={schedule?.version}
-            scheduleId={schedule?._id}
-          />
-        </Box>
-      )}
       {loading ? (
         <LoadingState variant="details" rows={6} />
       ) : notFound ? (
@@ -102,32 +106,50 @@ export default function SchedulePage() {
         />
       ) : (
         <Stack spacing={2}>
-          <DetailsCard
-            title={data.student.fullName}
-            columns={2}
-            items={[
-              { label: 'Student ID', value: data.student.studentProfile.studentId },
-              { label: 'Academic term', value: data.term.name },
+          {/* One short summary row, then the timetable: the whole week fits one screen */}
+          <SummaryStrip
+            lead={{
+              label: schedule.template ? 'Tutorial' : 'Schedule',
+              value: schedule.template ? tutorialLabel(schedule.template) : 'Advising schedule',
+              status: schedule.processedAt
+                ? 'PROCESSED'
+                : data.student.studentProfile.workflowStatus,
+            }}
+            stats={[
+              ...(id
+                ? [
+                    {
+                      label: data.student.fullName,
+                      value: data.student.studentProfile.studentId,
+                      mono: true,
+                    },
+                  ]
+                : []),
+              { label: 'Term', value: data.term.name },
+              { label: 'Courses', value: schedule.items.length },
+              { label: 'Sessions a week', value: meetings.length },
               {
-                label: 'Study group',
-                value: schedule.template?.groupNumber ?? 'Advising schedule',
-              },
-              {
-                label: 'Schedule state',
-                value: (
-                  <StatusChip
-                    status={
-                      schedule.processedAt
-                        ? 'PROCESSED'
-                        : data.student.studentProfile.workflowStatus
-                    }
-                  />
-                ),
+                label: 'Days off',
+                value: [...daysWithoutMeetings(meetings).map(labelFor), 'Friday'].join(', '),
               },
             ]}
           />
-          <WeeklySchedule items={schedule.items} />
+          {/* REQ-116: one slim row, so the summary, the calendar and the whole week fit one screen */}
+          {!id && (
+            <CalendarConnectionCard
+              processed={Boolean(schedule.processedAt)}
+              version={schedule.version}
+              scheduleId={schedule._id}
+            />
+          )}
+          <WeeklySchedule items={schedule.items} summary={false} laneHeight={id ? 88 : 76} />
         </Stack>
+      )}
+      {/* REQ-116: without a schedule the connection is still offered, under the message */}
+      {!id && !loading && !schedule && (
+        <Box sx={{ mt: 2 }}>
+          <CalendarConnectionCard processed={false} />
+        </Box>
       )}
     </PageLayout>
   );

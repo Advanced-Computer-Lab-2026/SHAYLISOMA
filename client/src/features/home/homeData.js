@@ -2,32 +2,6 @@
 import { ROLES } from '../../constants/enums';
 import { formatDate } from '../../utils/format';
 
-// Where each workflow status sits in the advising pipeline (home hero for staff)
-export const PIPELINE_STAGES = [
-  { label: 'Not started', color: 'rgba(118,118,128,.45)', statuses: ['NOT_STARTED', 'DRAFT'] },
-  {
-    label: 'In review',
-    color: '#0A84FF',
-    statuses: ['READY_FOR_STUDENT_REVIEW', 'CHANGE_REQUEST_PENDING', 'SWAP_REQUEST_OPEN'],
-  },
-  {
-    label: 'Approval & payment',
-    color: '#FF9F0A',
-    statuses: [
-      'PENDING_APPROVAL',
-      'AWAITING_PAYMENT_CHOICE',
-      'READY_TO_PROCESS',
-      'DEFERRED_TO_NEXT_INSTALLMENT',
-    ],
-  },
-  { label: 'Needs rework', color: '#FF453A', statuses: ['REOPENED', 'SWAP_EXPIRED'] },
-  {
-    label: 'Done',
-    color: '#30D158',
-    statuses: ['PROCESSED', 'SCHEDULE_ASSIGNED', 'SWAP_COMPLETED'],
-  },
-];
-
 // Shown in "Needs attention" on the coordinator / admin home
 export const ATTENTION_STATUSES = [
   'CHANGE_REQUEST_PENDING',
@@ -38,6 +12,41 @@ export const ATTENTION_STATUSES = [
 ];
 
 export const DONE_STATUSES = ['PROCESSED', 'SCHEDULE_ASSIGNED', 'SWAP_COMPLETED'];
+
+// "Where students are" on the staff Home: every workflow status falls in one stage
+export const STAGES = [
+  { label: 'Not started', statuses: ['NOT_STARTED'] },
+  { label: 'Advisor drafting', statuses: ['DRAFT', 'REOPENED'] },
+  { label: 'Student review', statuses: ['READY_FOR_STUDENT_REVIEW', 'CHANGE_REQUEST_PENDING'] },
+  {
+    label: 'Approval & payment',
+    statuses: [
+      'PENDING_APPROVAL',
+      'AWAITING_PAYMENT_CHOICE',
+      'DEFERRED_TO_NEXT_INSTALLMENT',
+      'READY_TO_PROCESS',
+    ],
+  },
+  { label: 'Swaps', statuses: ['SWAP_REQUEST_OPEN', 'SWAP_WITHDRAWN', 'SWAP_EXPIRED'] },
+  { label: 'Done', statuses: DONE_STATUSES },
+];
+
+// The caption under each step in the student's "Your steps" list
+export const STEP_HINTS = {
+  ADVISING: [
+    'Your advisor builds it',
+    'Accept it or request a change',
+    'The coordinator checks it',
+    'Only for extra credit hours',
+    'Your schedule is final',
+  ],
+  NORMAL: [
+    'Your group schedule is published',
+    'Check your week',
+    'Swap with a student',
+    'No more changes',
+  ],
+};
 
 // The student's journey on their home hero: steps + which step each status is on
 export const JOURNEYS = {
@@ -137,22 +146,22 @@ export const STUDENT_HERO = {
   SCHEDULE_ASSIGNED: ['Your schedule is assigned', 'Check your week below.'],
   SWAP_REQUEST_OPEN: [
     'Your swap request is open',
-    "We'll let you know when a matching swap is found.",
+    "We'll let you know when a student who takes exactly your courses agrees to swap.",
   ],
   SWAP_COMPLETED: ['Your swap is complete', 'Your updated schedule is final.'],
   SWAP_WITHDRAWN: ['You withdrew your swap request', 'Your assigned schedule stays as it is.'],
   SWAP_EXPIRED: [
     'Your swap request expired',
-    'No match was found before the deadline. Your assigned schedule stays.',
+    'No student to swap with was found before the deadline. Your assigned schedule stays.',
   ],
 };
 
 export const ROLE_LINE = {
-  [ROLES.ADMIN]: "Let's get the semester ready.",
+  [ROLES.ADMIN]: "Here's how the semester setup stands.",
   [ROLES.COORDINATOR]: "Here's where advising stands.",
-  [ROLES.ADVISOR]: 'Your advising students are waiting.',
+  [ROLES.ADVISOR]: "Here's who is waiting on you.",
   // REQ-11/12: an advisor who isn't (or is no longer) in the advising system has no students
-  ADVISOR_OUTSIDE: 'You are not in the advising system right now.',
-  ADVISING: "Let's plan your semester.",
+  ADVISOR_OUTSIDE: "Here's your inbox and the term's dates.",
+  ADVISING: "Here's where your schedule stands.",
   NORMAL: "Here's your week at a glance.",
 };

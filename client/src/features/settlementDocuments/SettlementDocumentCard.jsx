@@ -2,7 +2,7 @@ import { useState } from 'react';
 import Alert from '@mui/material/Alert';
 import Button from '@mui/material/Button';
 import Stack from '@mui/material/Stack';
-import DetailsCard from '../../components/common/DetailsCard';
+import PaymentSection from '../payments/PaymentSection';
 import ErrorState from '../../components/common/ErrorState';
 import LoadingState from '../../components/common/LoadingState';
 import { useFetch } from '../../hooks/useFetch';
@@ -12,7 +12,7 @@ import { labelFor } from '../../constants/labels';
 import { settlementDocumentsApi } from './api';
 
 // REQ-94: deferred confirmations and paid receipts have distinct headings and fields.
-export default function SettlementDocumentCard({ requestId }) {
+export default function SettlementDocumentCard({ requestId, bare = false }) {
   const { data, loading, error, reload } = useFetch(
     () => settlementDocumentsApi.forRequest(requestId),
     [requestId],
@@ -71,8 +71,8 @@ export default function SettlementDocumentCard({ requestId }) {
       { label: 'Confirmation date (Cairo)', value: formatDateTime(data.confirmedAt) },
     );
   return (
-    <DetailsCard title={data.title} items={items}>
-      <Stack spacing={2} sx={{ mt: 2 }}>
+    <PaymentSection bare={bare} title={data.title} items={items}>
+      <Stack spacing={bare ? 1.25 : 2} sx={{ mt: bare ? 1 : 2 }}>
         {!paid && (
           <Alert severity="info">
             Amount remains due with the specified university installment.
@@ -87,6 +87,6 @@ export default function SettlementDocumentCard({ requestId }) {
               : 'Download deferred confirmation'}
         </Button>
       </Stack>
-    </DetailsCard>
+    </PaymentSection>
   );
 }

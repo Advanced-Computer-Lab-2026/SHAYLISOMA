@@ -1,109 +1,85 @@
 import Box from '@mui/material/Box';
 import { keyframes } from '@emotion/react';
 
-// Slow drifting colour blobs behind every glass surface (AGENTS.md §7.5: one of the few
-// infinite animations). The static colour field itself is the body background (theme.js).
+// Soft white highlights and faint GUC colour drifting over the neutral page (AGENTS.md §7.5: one of the few
+// infinite animations). They give the frosted glass something to blur.
 const drift1 = keyframes`
   0%, 100% { transform: translate(0, 0) scale(1); }
   33% { transform: translate(12vw, 8vh) scale(1.15); }
-  66% { transform: translate(-6vw, 14vh) scale(0.9); }
+  66% { transform: translate(-6vw, 14vh) scale(.9); }
 `;
 const drift2 = keyframes`
   0%, 100% { transform: translate(0, 0) scale(1); }
   50% { transform: translate(-14vw, -10vh) scale(1.2); }
 `;
 const drift3 = keyframes`
-  0%, 100% { transform: translate(0, 0) rotate(0deg); }
+  0%, 100% { transform: translate(0, 0) rotate(0); }
   50% { transform: translate(8vw, -12vh) rotate(40deg); }
 `;
 
-const BLOBS = [
-  {
-    size: 560,
-    color: '80,140,255',
-    alpha: 0.42,
-    pos: { left: '10%', top: '-12%' },
-    anim: drift1,
-    secs: 26,
-  },
-  {
-    size: 520,
-    color: '180,110,255',
-    alpha: 0.36,
-    pos: { right: '-6%', top: '22%' },
-    anim: drift2,
-    secs: 30,
-  },
-  {
-    size: 520,
-    color: '40,200,180',
-    alpha: 0.32,
-    pos: { left: '36%', bottom: '-18%' },
-    anim: drift3,
-    secs: 34,
-  },
-  {
-    size: 380,
-    color: '255,160,100',
-    alpha: 0.28,
-    pos: { left: '-6%', bottom: '6%' },
-    anim: drift2,
-    secs: 28,
-    reverse: true,
-  },
-];
+const WHITE = 'radial-gradient(circle, rgba(255,255,255,.95), rgba(255,255,255,0) 70%)';
+// Faint GUC colour for the liquid glass to bend and tint (red, gold, rose)
+const glow = (rgb, alpha) => `radial-gradient(circle, rgba(${rgb},${alpha}), rgba(${rgb},0) 68%)`;
+const RED = glow('226,0,26', 0.16);
+const GOLD = glow('255,194,14', 0.26);
+const ROSE = glow('245,163,173', 0.34);
 
-// The login page: three softer blobs
-const LOGIN_BLOBS = [
-  {
-    size: 420,
-    color: '80,140,255',
-    alpha: 0.45,
-    pos: { left: '8%', top: '6%' },
-    anim: drift1,
-    secs: 24,
-  },
-  {
-    size: 380,
-    color: '180,110,255',
-    alpha: 0.38,
-    pos: { right: '6%', top: '30%' },
-    anim: drift2,
-    secs: 28,
-  },
-  {
-    size: 360,
-    color: '40,200,180',
-    alpha: 0.32,
-    pos: { left: '42%', bottom: '-6%' },
-    anim: drift3,
-    secs: 32,
-  },
-];
+// [size, position, animation, background]
+const LIGHTS = {
+  app: [
+    [560, { left: '10%', top: '-12%' }, `${drift1} 26s ease-in-out infinite`],
+    [520, { right: '-6%', top: '22%' }, `${drift2} 30s ease-in-out infinite`],
+    [520, { left: '36%', bottom: '-18%' }, `${drift3} 34s ease-in-out infinite`],
+    [380, { left: '-6%', bottom: '6%' }, `${drift2} 28s ease-in-out infinite reverse`],
+    [620, { right: '-12%', top: '-18%' }, `${drift3} 38s ease-in-out infinite`, GOLD],
+    [540, { left: '18%', top: '38%' }, `${drift1} 42s ease-in-out infinite reverse`, ROSE],
+    [460, { right: '14%', bottom: '-14%' }, `${drift2} 36s ease-in-out infinite`, RED],
+  ],
+  login: [
+    [420, { left: '8%', top: '6%' }, `${drift1} 24s ease-in-out infinite`],
+    [380, { right: '6%', top: '30%' }, `${drift2} 28s ease-in-out infinite`],
+    [360, { left: '42%', bottom: '-6%' }, `${drift3} 32s ease-in-out infinite`],
+  ],
+};
 
 /**
  * Fixed, behind everything (z-index 0). Put page content in a sibling with z-index 1.
- * `variant`: "app" (four blobs) or "login" (three).
+ * `variant`: "app" or "login" (adds a faint ink shadow behind the form so the glass reads).
+ * The file keeps its old name so existing imports still work.
  */
 export default function GlassBackdrop({ variant = 'app' }) {
-  const blobs = variant === 'login' ? LOGIN_BLOBS : BLOBS;
+  const lights = LIGHTS[variant] ?? LIGHTS.app;
   return (
     <Box
       aria-hidden
       sx={{ position: 'fixed', inset: 0, zIndex: 0, overflow: 'hidden', pointerEvents: 'none' }}
     >
-      {blobs.map((blob) => (
+      {variant === 'login' && (
         <Box
-          key={blob.color}
           sx={{
             position: 'absolute',
-            ...blob.pos,
-            width: blob.size,
-            height: blob.size,
+            width: 520,
+            height: 520,
+            left: '30%',
+            top: '20%',
             borderRadius: '50%',
-            background: `radial-gradient(circle, rgba(${blob.color},${blob.alpha}), rgba(${blob.color},0) 70%)`,
-            animation: `${blob.anim} ${blob.secs}s ease-in-out infinite${blob.reverse ? ' reverse' : ''}`,
-            willChange: 'transform',
+            background: 'radial-gradient(circle, rgba(17,17,17,.07), rgba(17,17,17,0) 70%)',
+            animation: `${drift2} 30s ease-in-out infinite`,
+            '@media (prefers-reduced-motion: reduce)': { animation: 'none' },
+          }}
+        />
+      )}
+      {lights.map(([size, position, animation, background = WHITE], i) => (
+        <Box
+          key={i}
+          sx={{
+            position: 'absolute',
+            width: size,
+            height: size,
+            ...position,
+            borderRadius: '50%',
+            background,
+            animation,
             '@media (prefers-reduced-motion: reduce)': { animation: 'none' },
           }}
         />
