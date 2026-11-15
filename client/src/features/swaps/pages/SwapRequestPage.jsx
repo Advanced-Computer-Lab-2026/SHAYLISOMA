@@ -15,7 +15,7 @@ import MiniWeek from '../../schedules/components/MiniWeek';
 import { labelFor } from '../../../constants/labels';
 import { useFetch } from '../../../hooks/useFetch';
 import { useToast } from '../../../hooks/useToast';
-import { displayFamily, monoFamily, palette } from '../../../theme/tokens';
+import { displayFamily, palette } from '../../../theme/tokens';
 import { tutorialLabel } from '../../../utils/scheduleGroup';
 import { registrationApi } from '../../registration/api';
 import { swapApi } from '../api';
@@ -24,21 +24,6 @@ import { swapApi } from '../api';
 const groupName = (group) =>
   group ? `${tutorialLabel(group)} · ${group.major} ${group.semester}` : '—';
 const rowRule = '1px solid rgba(17,17,17,.06)';
-
-// Who the other student is: name, then student ID and email in mono
-function StudentLine({ student }) {
-  if (!student) return null;
-  return (
-    <Typography sx={{ fontSize: 13, color: 'text.secondary', overflowWrap: 'anywhere' }}>
-      <Box component="span" sx={{ fontWeight: 600, color: 'text.primary' }}>
-        {student.fullName}
-      </Box>{' '}
-      <Box component="span" sx={{ fontFamily: monoFamily, fontSize: 12 }}>
-        · {student.studentId} · {student.email}
-      </Box>
-    </Typography>
-  );
-}
 
 function SectionTitle({ children, end }) {
   return (
@@ -58,8 +43,12 @@ export default function SwapRequestPage() {
   const toast = useToast();
   const [selectedIds, setSelectedIds] = useState([]);
   const [saving, setSaving] = useState(false);
-  // Every step that changes something is confirmed first: { kind, id, group }
-  const [dialog, setDialog] = useState(null);
+  const [withdrawing, setWithdrawing] = useState(null);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [completing, setCompleting] = useState(null);
+  // REQ-37: a swap is immediate and cannot be undone, so it is confirmed first
+  const [swapWith, setSwapWith] = useState(null); // the open request about to be completed
+  const [completionError, setCompletionError] = useState('');
   const [previewKey, setPreviewKey] = useState(null); // the group whose week is shown
   const {
     data: mine,
@@ -100,67 +89,34 @@ export default function SwapRequestPage() {
     }
   }
 
-  // A swap needs both students: one asks to take a request (accept), the one who posted it
-  // confirms. Each of these, and backing out, goes through the confirmation dialog.
-  const other = dialog?.student;
-  const who = other
-    ? `${other.fullName} (${other.studentId}, ${other.email})`
-    : 'the other student';
-  const DIALOGS = {
-    withdraw: {
-      title: 'Withdraw this swap request?',
-      message: 'Only an open request can be withdrawn. This action cannot be undone.',
-      confirmLabel: 'Withdraw request',
-      destructive: true,
-      action: swapApi.withdraw,
-      success: 'Schedule swap request withdrawn',
-    },
-    accept: {
-      title: `Ask to swap into ${dialog?.group ? tutorialLabel(dialog.group) : 'this group'}?`,
-      message: `You would trade your whole tutorial schedule with ${who}. Nothing changes until they confirm too, and you can cancel before that.`,
-      confirmLabel: 'Ask to swap',
-      action: swapApi.accept,
-      success: 'Sent. The swap happens when the other student confirms',
-    },
-    confirm: {
-      title: `Swap into ${dialog?.group ? tutorialLabel(dialog.group) : 'their group'} now?`,
-      message: `Your whole tutorial schedule is traded with ${who} straight away. This uses one of your ${mine?.swapLimit ?? 2} swaps this semester and cannot be undone.`,
-      confirmLabel: 'Confirm swap',
-      action: swapApi.confirm,
-      success: 'Schedule swap completed',
-    },
-    decline: {
-      title: 'Decline this swap?',
-      message: 'Your schedule stays as it is and your request stays open for another student.',
-      confirmLabel: 'Decline',
-      destructive: true,
-      action: swapApi.decline,
-      success: 'Swap declined',
-    },
-    cancel: {
-      title: 'Cancel your swap offer?',
-      message: 'The other student has not confirmed yet, so nothing has changed.',
-      confirmLabel: 'Cancel my offer',
-      destructive: true,
-      action: swapApi.decline,
-      success: 'Your offer was cancelled',
-    },
-  };
-  const step = dialog ? DIALOGS[dialog.kind] : null;
-
-  async function runDialog() {
+  async function withdraw() {
     setSaving(true);
     try {
-      await step.action(dialog.id);
-      toast.success(step.success);
-      setDialog(null);
+      await swapApi.withdraw(withdrawing);
+      toast.success('Schedule swap request withdrawn');
+      setConfirmOpen(false);
+      setWithdrawing(null);
       refresh();
     } catch (error) {
       toast.error(error);
-      setDialog(null);
-      refresh();
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function complete(requestId) {
+    setCompleting(requestId);
+    setCompletionError('');
+    try {
+      await swapApi.complete(requestId);
+      toast.success('Schedule swap completed');
+      refresh();
+    } catch (error) {
+      setCompletionError(error?.message ?? 'Unable to complete this schedule swap');
+      toast.error(error);
+    } finally {
+      setCompleting(null);
+      setSwapWith(null);
     }
   }
 
@@ -169,11 +125,6 @@ export default function SwapRequestPage() {
   const current = mine?.currentSchedule;
   const offers = eligibleRequests?.requests ?? [];
   const groups = eligible?.groups ?? [];
-  // At most 2 swaps a semester (the server enforces it; this explains it up front)
-  const swapLimit = mine?.swapLimit ?? 2;
-  const swapsUsed = mine?.swapsUsed ?? 0;
-  const noSwapsLeft = swapsUsed >= swapLimit;
-  const awaitingMe = requests.some((request) => request.awaitingConfirmation);
 
   // The week on the right: the offer or group last pointed at, else the first one available
   const previews = [
@@ -193,16 +144,8 @@ export default function SwapRequestPage() {
   return (
     <PageLayout
       title="Schedule swaps"
-      subtitle="Trade your whole tutorial schedule with a student who takes exactly your courses. Both of you confirm before anything moves."
+      subtitle="Trade your whole tutorial schedule with a student who takes exactly your courses. The other student stays anonymous."
       breadcrumbs={[{ label: 'Home', to: '/' }, { label: 'Schedule swaps' }]}
-      actions={
-        mine && (
-          <StatusChip
-            status={noSwapsLeft ? 'REJECTED' : 'OPEN'}
-            label={`${swapsUsed} of ${swapLimit} swaps used this semester`}
-          />
-        )
-      }
     >
       {mineLoading ? (
         <LoadingState variant="details" rows={5} />
@@ -287,10 +230,8 @@ export default function SwapRequestPage() {
                   })}
                   <Button
                     variant="contained"
-                    disabled={
-                      !selectedIds.length || saving || openRequest || !current || noSwapsLeft
-                    }
-                    loading={saving && !dialog}
+                    disabled={!selectedIds.length || saving || openRequest || !current}
+                    loading={saving && !confirmOpen}
                     onClick={submit}
                     sx={{
                       ml: 'auto',
@@ -307,16 +248,10 @@ export default function SwapRequestPage() {
                   </Button>
                 </Box>
               )}
-              {noSwapsLeft ? (
+              {openRequest && (
                 <Typography sx={{ mt: 1, fontSize: 12.5, opacity: 0.85 }}>
-                  You have used both swaps allowed this semester.
+                  You already have an open request. Withdraw it to post another.
                 </Typography>
-              ) : (
-                openRequest && (
-                  <Typography sx={{ mt: 1, fontSize: 12.5, opacity: 0.85 }}>
-                    You already have an open request. Withdraw it to post another.
-                  </Typography>
-                )
               )}
             </Box>
 
@@ -332,7 +267,7 @@ export default function SwapRequestPage() {
               ) : !offers.length ? (
                 <EmptyState
                   title="Nobody is asking for your group yet"
-                  description="Post a request above. When a matching student asks to take it, you confirm and the swap happens."
+                  description="Post a request above. The swap happens as soon as a matching student takes it."
                 />
               ) : (
                 <Box
@@ -350,7 +285,7 @@ export default function SwapRequestPage() {
                       onMouseEnter={() => setPreviewKey(`offer-${request._id}`)}
                       sx={{
                         flex: '1 0 auto',
-                        maxHeight: 96,
+                        maxHeight: 84,
                         display: 'flex',
                         alignItems: 'center',
                         gap: 2,
@@ -362,7 +297,6 @@ export default function SwapRequestPage() {
                         <Typography sx={{ fontWeight: 600 }}>
                           {groupName(request.requesterSchedule)}
                         </Typography>
-                        <StudentLine student={request.student} />
                         <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
                           Wants group{request.desiredGroups.length === 1 ? '' : 's'}{' '}
                           {request.desiredGroups.map((group) => group.groupNumber).join(', ')} ·{' '}
@@ -370,55 +304,29 @@ export default function SwapRequestPage() {
                           {eligibleRequests.term?.academicYear}
                         </Typography>
                       </Box>
-                      {request.acceptedByMe ? (
-                        <>
-                          <StatusChip
-                            status="PENDING"
-                            label="Waiting for them to confirm"
-                            size="small"
-                          />
-                          <Button
-                            size="small"
-                            variant="outlined"
-                            disabled={saving}
-                            onClick={() => setDialog({ kind: 'cancel', id: request._id })}
-                          >
-                            Cancel
-                          </Button>
-                        </>
-                      ) : (
-                        <Button
-                          size="small"
-                          variant="contained"
-                          color="secondary"
-                          disabled={saving || noSwapsLeft}
-                          onClick={() =>
-                            setDialog({
-                              kind: 'accept',
-                              id: request._id,
-                              group: request.requesterSchedule,
-                              student: request.student,
-                            })
-                          }
-                        >
-                          Ask to swap
-                        </Button>
-                      )}
+                      <Button
+                        size="small"
+                        variant="contained"
+                        color="secondary"
+                        disabled={Boolean(completing)}
+                        loading={completing === request._id}
+                        onClick={() => setSwapWith(request)}
+                      >
+                        Swap schedules
+                      </Button>
                     </Box>
                   ))}
                 </Box>
               )}
+              {completionError && completing === null && (
+                <Typography role="alert" sx={{ fontSize: 13, color: 'error.main', mt: 1 }}>
+                  {completionError}
+                </Typography>
+              )}
             </Panel>
 
             {/* REQ-38/39: your own requests */}
-            {/* A swap waiting for your answer is the first thing to see: it moves above the list */}
-            <Panel
-              sx={{
-                maxHeight: 190,
-                overflowY: 'auto',
-                ...(awaitingMe && { order: -1, borderColor: 'rgba(226,0,26,.35)' }),
-              }}
-            >
+            <Panel sx={{ maxHeight: 190, overflowY: 'auto' }}>
               <SectionTitle
                 end={`${requests.filter((request) => request.status === SWAP_STATUSES.OPEN).length} open`}
               >
@@ -447,56 +355,23 @@ export default function SwapRequestPage() {
                         {request.desiredGroups.map((group) => group.groupNumber).join(', ')}
                       </Typography>
                       <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
-                        {request.awaitingConfirmation
-                          ? `Wants to swap with you${request.acceptedGroup ? ` · ${tutorialLabel(request.acceptedGroup)}` : ''}`
-                          : request.otherStudent
-                            ? 'Swapped with'
-                            : `${labelFor(request.term?.season)} ${request.term?.academicYear}`}
+                        {labelFor(request.term?.season)} {request.term?.academicYear}
                       </Typography>
-                      <StudentLine student={request.otherStudent} />
                     </Box>
-                    {request.awaitingConfirmation ? (
-                      <>
-                        <Button
-                          size="small"
-                          variant="outlined"
-                          disabled={saving}
-                          onClick={() => setDialog({ kind: 'decline', id: request._id })}
-                        >
-                          Decline
-                        </Button>
-                        <Button
-                          size="small"
-                          variant="contained"
-                          color="secondary"
-                          disabled={saving || noSwapsLeft}
-                          onClick={() =>
-                            setDialog({
-                              kind: 'confirm',
-                              id: request._id,
-                              group: request.acceptedGroup,
-                              student: request.otherStudent,
-                            })
-                          }
-                        >
-                          Confirm swap
-                        </Button>
-                      </>
-                    ) : (
-                      <>
-                        <StatusChip status={request.status} size="small" />
-                        {request.status === SWAP_STATUSES.OPEN && (
-                          <Button
-                            size="small"
-                            variant="outlined"
-                            color="error"
-                            disabled={saving}
-                            onClick={() => setDialog({ kind: 'withdraw', id: request._id })}
-                          >
-                            Withdraw
-                          </Button>
-                        )}
-                      </>
+                    <StatusChip status={request.status} size="small" />
+                    {request.status === SWAP_STATUSES.OPEN && (
+                      <Button
+                        size="small"
+                        variant="outlined"
+                        color="error"
+                        disabled={saving}
+                        onClick={() => {
+                          setWithdrawing(request._id);
+                          setConfirmOpen(true);
+                        }}
+                      >
+                        Withdraw
+                      </Button>
                     )}
                   </Box>
                 ))
@@ -537,15 +412,27 @@ export default function SwapRequestPage() {
         </Box>
       )}
       <ConfirmDialog
-        open={Boolean(dialog)}
-        title={step?.title}
-        message={step?.message}
-        confirmLabel={step?.confirmLabel}
+        open={Boolean(swapWith)}
+        title={`Swap into ${swapWith ? tutorialLabel(swapWith.requesterSchedule) : 'this group'}?`}
+        message="Your whole tutorial schedule is traded with the other student's straight away. This cannot be undone."
+        confirmLabel="Swap schedules"
         cancelLabel="Back"
-        destructive={step?.destructive}
+        loading={Boolean(completing)}
+        onConfirm={() => complete(swapWith._id)}
+        onClose={() => setSwapWith(null)}
+      />
+      <ConfirmDialog
+        open={confirmOpen}
+        title="Withdraw this swap request?"
+        message="Only an open request can be withdrawn. This action cannot be undone."
+        confirmLabel="Withdraw request"
+        destructive
         loading={saving}
-        onConfirm={runDialog}
-        onClose={() => setDialog(null)}
+        onConfirm={withdraw}
+        onClose={() => {
+          setConfirmOpen(false);
+          setWithdrawing(null);
+        }}
       />
     </PageLayout>
   );

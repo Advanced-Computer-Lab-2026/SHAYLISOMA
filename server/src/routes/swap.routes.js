@@ -28,37 +28,13 @@ router.get(
   requireStudentType(STUDENT_TYPES.NORMAL),
   swapController.eligible,
 );
-// REQ-37 (step 1: a matching student asks to take the request)
-router.post(
-  '/:id/accept',
-  requireAuth,
-  requireStudentType(STUDENT_TYPES.NORMAL),
-  validate(completeSwapParamsSchema, 'params'),
-  swapController.accept,
-);
-// REQ-37 (step 2: the requester confirms and the schedules swap)
-router.post(
-  '/:id/confirm',
-  requireAuth,
-  requireStudentType(STUDENT_TYPES.NORMAL),
-  validate(completeSwapParamsSchema, 'params'),
-  swapController.confirm,
-);
-// REQ-37 (kept for older clients: same as confirm, never a one-sided swap)
+// REQ-37
 router.post(
   '/:id/complete',
   requireAuth,
   requireStudentType(STUDENT_TYPES.NORMAL),
   validate(completeSwapParamsSchema, 'params'),
-  swapController.confirm,
-);
-// either student cancels the pending swap
-router.post(
-  '/:id/decline',
-  requireAuth,
-  requireStudentType(STUDENT_TYPES.NORMAL),
-  validate(completeSwapParamsSchema, 'params'),
-  swapController.decline,
+  swapController.complete,
 );
 // REQ-39
 router.post(

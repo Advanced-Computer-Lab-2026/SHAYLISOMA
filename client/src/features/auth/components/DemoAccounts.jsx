@@ -18,27 +18,27 @@ const ROLES = [
     accounts: [
       {
         name: 'Ali Hamdy',
-        note: 'Two classmates want his group: can ask to swap',
+        note: 'Classmates want his group: can swap schedules',
         email: student('normal.student'),
       },
       {
         name: 'Rana Hassan',
-        note: 'A classmate asked to swap: confirm or decline',
+        note: 'Has an open swap request (can withdraw it)',
         email: student('schedule.student1'),
       },
       {
         name: 'Yara Khaled',
-        note: 'Asked to swap, waiting for the other student',
+        note: 'Can complete Rana’s open request',
         email: student('schedule.student9'),
       },
       {
         name: 'Nada Adel',
-        note: 'Used both swaps this semester (limit reached)',
+        note: 'Completed a swap: now in the other tutorial',
         email: student('schedule.student4'),
       },
       {
         name: 'Mostafa Kamal',
-        note: 'Schedule assigned, no swaps yet',
+        note: 'Withdrew a swap request',
         email: student('schedule.student2'),
       },
       { name: 'Laila Mostafa', note: 'No schedule yet', email: student('laila.mostafa') },

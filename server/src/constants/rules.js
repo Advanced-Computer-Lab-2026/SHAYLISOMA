@@ -46,7 +46,6 @@ export function creditHourAllowance(currentSemester, isOnProbation = false) {
 export const PRICE_PER_REPEATED_HOUR = 1000; // EGP (Req 83)
 export const PRICE_PER_NEW_HOUR = 800; // EGP (Req 83)
 export const BACHELOR_MIN_COMPLETED_HOURS_FOR_DEFERRAL = 157; // Req 64
-export const MAX_SWAPS_PER_TERM = 2; // a student may complete at most 2 schedule swaps a term
 
 // --- password reset (Req 2) ---
 export const OTP_LENGTH = 6;
