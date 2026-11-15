@@ -180,7 +180,7 @@ async function duplicateOnce({ sourceTermId, targetTermId }) {
         capacity: slot.capacity,
         assignedCount: 0,
       }));
-      const createdSlots = newSlots.length ? await Slot.create(newSlots, { session }) : [];
+      const createdSlots = newSlots.length ? await Slot.create(newSlots, { session, ordered: true }) : [];
       copiedSlots.push(...createdSlots);
       copied.push({
         offeringId: String(created._id),

@@ -78,6 +78,8 @@ const courseName = (meeting) =>
   meeting.course?.name ?? meeting.course?.code ?? 'Course unavailable';
 const timeRoom = (meeting) =>
   `${meeting.startTime}–${meeting.endTime} · ${meeting.room || 'Room pending'}`;
+// On the block itself, so colour is never the only sign of the session type
+const SHORT_TYPE = { LECTURE: 'Lec', TUTORIAL: 'Tut', LAB: 'Lab' };
 const typeGroup = (meeting) => `${labelFor(meeting.type)} · Group ${meeting.groupNumber}`;
 
 // Everything about a meeting, for the hover tooltip
@@ -146,6 +148,7 @@ function MeetingBlock({ meeting }) {
             opacity: 0.9,
           }}
         >
+          {SHORT_TYPE[meeting.type] ? `${SHORT_TYPE[meeting.type]} · ` : ''}
           {meeting.course?.name ? `${meeting.course.code} · ` : ''}
           {meeting.room || 'Room pending'}
         </Box>
@@ -277,6 +280,7 @@ export default function WeeklySchedule({
   framed = true,
   summary = true,
   laneHeight: LANE_HEIGHT = DEFAULT_LANE_HEIGHT,
+  minWidth = 760, // a narrow column passes less so all five periods stay in view
 }) {
   const phone = useMediaQuery((theme) => theme.breakpoints.down('sm'));
   const meetings = weeklyMeetings(items);
@@ -333,7 +337,7 @@ export default function WeeklySchedule({
               display: 'grid',
               gridTemplateColumns: '106px minmax(0, 1fr)',
               rowGap: 1,
-              minWidth: 760,
+              minWidth,
               borderRadius: '12px',
               '&:focus-visible': { outline: '2px solid', outlineColor: 'accent.500' },
             }}

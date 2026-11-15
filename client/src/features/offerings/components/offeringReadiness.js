@@ -23,7 +23,7 @@ export function needsText(missing) {
   const names = missing.map((type) =>
     SESSION_TYPES.find(([value]) => value === type)[1].toLowerCase(),
   );
-  return `Needs a ${names.join(' and a ')} group`;
+  return `Needs ${names.join(', ')}`;
 }
 
 /** Seats a student takes one of: the lecture groups when there are any, otherwise the first type. */

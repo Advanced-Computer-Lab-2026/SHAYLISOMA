@@ -67,9 +67,6 @@ function groupTemplates(templates) {
   return [...groups.values()];
 }
 
-const groupName = (group) =>
-  `${labelFor(group.major)} · semester ${group.semester} · group ${group.groupNumber}`;
-
 function publishedChip(group) {
   const published = group.tutorials.filter((t) => t.isPublished).length;
   if (published === group.tutorials.length) return <StatusChip status="PUBLISHED" size="small" />;
@@ -291,8 +288,9 @@ export default function ScheduleTemplatesPage() {
                       }}
                     >
                       <Box sx={{ flex: 1, minWidth: 0 }}>
+                        {/* the heading above already says the major and semester */}
                         <Typography noWrap sx={{ fontSize: 15, fontWeight: 600 }}>
-                          {groupName(g)}
+                          Group {g.groupNumber}
                         </Typography>
                         <Typography noWrap sx={{ fontSize: 13, color: 'text.secondary' }}>
                           {g.tutorials.length} {g.tutorials.length === 1 ? 'tutorial' : 'tutorials'}{' '}
@@ -384,7 +382,12 @@ export default function ScheduleTemplatesPage() {
               ) : details.loading && !details.data ? (
                 <Skeleton variant="rounded" height={420} sx={{ borderRadius: '16px' }} />
               ) : (
-                <WeeklySchedule framed={false} items={itemsFrom(details.data)} laneHeight={80} />
+                <WeeklySchedule
+                  framed={false}
+                  items={itemsFrom(details.data)}
+                  laneHeight={80}
+                  minWidth={0}
+                />
               )}
             </>
           )}
