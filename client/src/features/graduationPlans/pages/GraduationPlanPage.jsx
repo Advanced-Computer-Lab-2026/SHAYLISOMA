@@ -3,14 +3,17 @@ import { useNavigate, useParams } from 'react-router';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
-import ButtonBase from '@mui/material/ButtonBase';
-import Menu from '@mui/material/Menu';
 import MenuItem from '@mui/material/MenuItem';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
+import MuiLink from '@mui/material/Link';
+import {
+  academicIssues,
+  passedCourses,
+} from '../../../../../server/src/services/graduationAcademic.service.js';
+import { formatDateTime } from '../../../utils/format';
 import PageLayout from '../../../components/layout/PageLayout';
-import { InkNumber, InkPanel, Panel } from '../../../components/layout/surfaces';
-import { rowRule } from '../../../components/layout/surfaceTokens';
+import { Facts, NameCode, Panel } from '../../../components/layout/surfaces';
 import ConfirmDialog from '../../../components/common/ConfirmDialog';
 import FormDialog from '../../../components/common/FormDialog';
 import LoadingState from '../../../components/common/LoadingState';
@@ -19,15 +22,11 @@ import StatusChip from '../../../components/common/StatusChip';
 import { useFetch } from '../../../hooks/useFetch';
 import { useToast } from '../../../hooks/useToast';
 import { labelFor } from '../../../constants/labels';
-import { monoFamily, palette } from '../../../theme/tokens';
+import { radius } from '../../../theme/tokens';
 import { graduationApi } from '../api';
 import { useShake } from '../../../motion';
 import { useAuth } from '../../../hooks/useAuth';
-import PlanReview, {
-  EarlierVersionsButton,
-  PlanCourse,
-  TermColumn,
-} from '../components/PlanReview';
+import PlanReview, { EarlierVersionsButton } from '../components/PlanReview';
 import { termName } from '../planLabels';
 
 // REQ-103
@@ -68,7 +67,7 @@ export default function GraduationPlanPage({ studentView = false }) {
       </PageLayout>
     );
 
-  if (studentView || user.role === 'COORDINATOR' || state.data.status !== 'DRAFT')
+  if (studentView || user.role === 'COORDINATOR')
     return (
       <PageLayout
         title={title}
@@ -86,6 +85,10 @@ export default function GraduationPlanPage({ studentView = false }) {
       </PageLayout>
     );
 
+  if (state.data.status !== 'DRAFT') {
+    return <AdvisorPlanView plan={state.data} title={title} breadcrumbs={breadcrumbs} />;
+  }
+
   return (
     <Editor
       key={`${id}-${state.data.version}`}
@@ -97,49 +100,7 @@ export default function GraduationPlanPage({ studentView = false }) {
   );
 }
 
-// `ok` true: green check; false: gold "!"; null: a plain fact (grey dot)
-function CheckLine({ ok, children, end }) {
-  return (
-    <Box
-      sx={{
-        display: 'flex',
-        alignItems: 'center',
-        gap: 1.25,
-        py: 1,
-        fontSize: 14,
-        borderTop: '1px solid rgba(255,255,255,.1)',
-      }}
-    >
-      <Box
-        aria-hidden
-        sx={{
-          width: 18,
-          height: 18,
-          flexShrink: 0,
-          borderRadius: '50%',
-          display: 'grid',
-          placeItems: 'center',
-          fontSize: 12,
-          fontWeight: 700,
-          bgcolor: ok === null ? 'rgba(255,255,255,.25)' : ok ? '#30D158' : palette.ember[500],
-          color: palette.ink[900],
-        }}
-      >
-        {ok === null ? '' : ok ? '✓' : '!'}
-      </Box>
-      <Box sx={{ flex: 1 }}>{children}</Box>
-      {end && (
-        <Box component="b" sx={{ fontWeight: 600 }}>
-          {end}
-        </Box>
-      )}
-    </Box>
-  );
-}
-
-// The Advisor's private draft: summary and unplaced courses on the left, the terms on the right.
-// Courses are added to a term from that term's column and removed from their chip; nothing is
-// stored until "Save draft".
+// REQ-103/106/107/108/113
 function Editor({ plan, reload, title, breadcrumbs }) {
   const [scope, shake] = useShake();
   const options = useFetch(() => graduationApi.options(plan.student), [plan.student]);
@@ -147,516 +108,708 @@ function Editor({ plan, reload, title, breadcrumbs }) {
   const [exitExamRequest, setExit] = useState(plan.exitExamRequest ?? '');
   const [reason, setReason] = useState('');
   const [exitCourse, setExitCourse] = useState('');
-  const [exitOpen, setExitOpen] = useState(false);
-  const [placing, setPlacing] = useState(null); // { anchor, courseId } for "Not placed yet"
+  const [dialog, setDialog] = useState(null);
   const [error, setError] = useState(null);
-  const [busy, setBusy] = useState(false);
-  const [confirm, setConfirm] = useState(null);
+  const [busy, setBusy] = useState(null);
   const toast = useToast();
   const navigate = useNavigate();
   const ctx = options.data;
-  const editable = plan.status === 'DRAFT';
   const dirty =
     JSON.stringify(items) !== JSON.stringify(plan.items) ||
     exitExamRequest !== (plan.exitExamRequest ?? '');
 
-  async function run(action, success) {
-    setBusy(true);
+  async function run(action, operation, success) {
+    setBusy(action);
     setError(null);
     try {
-      await action();
+      await operation();
       toast.success(success);
-      setConfirm(null);
+      setDialog(null);
       return true;
-    } catch (e) {
+    } catch (err) {
       shake();
-      setError(e);
-      toast.error(e);
+      setError(err);
+      if (action !== 'exit') setDialog(null);
+      toast.error(err);
       return false;
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   }
 
   const actions = (
-    <>
-      <StatusChip
-        status={plan.status}
-        label={`${labelFor(plan.status)} · version ${plan.version}`}
-      />
-      <EarlierVersionsButton plan={plan} />
-      {editable && ctx && (
-        <>
-          <Button
-            variant="outlined"
-            color="error"
-            disabled={busy}
-            onClick={() => setConfirm('delete')}
-          >
-            Delete draft
-          </Button>
-          <Button
-            variant={dirty ? 'contained' : 'outlined'}
-            disabled={busy}
-            loading={busy && !confirm}
-            onClick={() =>
-              run(async () => {
-                await graduationApi.save(plan._id, {
-                  items,
-                  terms: ctx.terms.map((t) => t._id),
-                  exitExamRequest: exitExamRequest || null,
-                  version: plan.version,
-                });
-                reload();
-              }, 'Private draft saved')
-            }
-          >
-            Save draft
-          </Button>
-          <Button
-            variant={dirty ? 'outlined' : 'contained'}
-            disabled={busy || dirty}
-            onClick={() => setConfirm('submit')}
-          >
-            Submit to the coordinator
-          </Button>
-        </>
-      )}
-    </>
+    <Button size="small" variant="outlined" href="#plan-review">
+      Go to review
+    </Button>
   );
 
-  if (options.loading || options.error)
+  if (!ctx || options.error) {
     return (
-      <PageLayout title={title} breadcrumbs={breadcrumbs} showSearch={false} actions={actions}>
-        {options.loading ? (
-          <LoadingState variant="details" />
-        ) : (
+      <PageLayout title={title} breadcrumbs={breadcrumbs} showSearch={false}>
+        {options.error ? (
           <ErrorState error={options.error} onRetry={options.reload} />
+        ) : (
+          <LoadingState variant="details" />
         )}
       </PageLayout>
     );
+  }
 
-  const passed = new Set(
-    (ctx?.results ?? []).filter((r) => r.status === 'PASSED').map((r) => r.course),
+  const terms = ctx.terms.map((term) => term._id);
+  const passed = passedCourses(ctx.results);
+  const unresolved = new Set(
+    ctx.results.filter((r) => ['FAILED', 'UNATTENDED'].includes(r.status)).map((r) => r.course),
   );
-  const failed = new Set(
-    (ctx?.results ?? []).filter((r) => r.status === 'FAILED').map((r) => r.course),
+  const failed = new Set(ctx.results.filter((r) => r.status === 'FAILED').map((r) => r.course));
+  const assignments = new Map(items.map((item) => [item.course, item.term]));
+  const courses = new Map(ctx.courses.map((course) => [course._id, course]));
+  const isRequired = (course) => ctx.requiredCodes.includes(course.code);
+  const isElective = (course) =>
+    course.type === 'ELECTIVE' && course.creditHours === 4 && !isRequired(course);
+  const candidates = ctx.courses.filter(
+    (course) => !passed.has(course._id) || assignments.has(course._id),
   );
-  const candidates = (ctx?.courses ?? []).filter((c) => !passed.has(c._id));
-  const courseOf = (courseId) => ctx.courses.find((c) => c._id === courseId);
-  const requiredLeft = candidates.filter((c) => ctx.requiredCodes.includes(c.code));
-  const unplaced = requiredLeft.filter((c) => !items.some((i) => i.course === c._id));
-  const failedCandidates = candidates.filter((c) =>
-    ctx.results.some((r) => r.course === c._id && r.status === 'FAILED'),
+  const required = candidates.filter((course) => isRequired(course) || unresolved.has(course._id));
+  const other = candidates.filter((course) => !required.includes(course));
+  const approved = ctx.exitRequests.find(
+    (request) => request._id === exitExamRequest && request.status === 'APPROVED',
   );
-  const hours = (list) => list.reduce((sum, i) => sum + (courseOf(i.course)?.creditHours ?? 0), 0);
-  const lastUsed = [...ctx.terms].reverse().find((t) => items.some((i) => i.term === t._id));
-  const electives = items.filter((i) => courseOf(i.course)?.type === 'ELECTIVE').length;
-  const offered = (courseId, termId) =>
-    ctx.offerings.some((o) => o.course === courseId && o.term === termId);
-  const add = (courseId, termId) =>
-    setItems((current) => [...current, { course: courseId, term: termId }]);
-  const approvedExits = ctx.exitRequests.filter(
-    (r) => r.status === 'APPROVED' || r._id === exitExamRequest,
-  );
+  const covered = approved?.course;
+  const accountedFor = (course) =>
+    passed.has(course._id) || assignments.has(course._id) || covered === course._id;
+  const requiredCovered = required.filter(accountedFor).length;
+  const electiveCovered = ctx.courses.filter(
+    (course) => isElective(course) && accountedFor(course),
+  ).length;
+  const issues = academicIssues(ctx, { items, terms }, covered);
+  if (exitExamRequest && !approved)
+    issues.push('Choose an approved exit-exam request or clear your selection');
+  if (ctx.terms.length) {
+    const earliest = Math.min(...ctx.terms.map((term) => Date.parse(term.startDate)));
+    const anniversary = new Date(earliest);
+    anniversary.setUTCFullYear(anniversary.getUTCFullYear() + 1);
+    if (ctx.terms.some((term) => new Date(term.endDate) > anniversary)) {
+      issues.push('The selected planning terms do not finish within one academic year');
+    }
+  }
+  const hours = (list) =>
+    list.reduce((sum, item) => sum + (courses.get(item.course)?.creditHours ?? 0), 0);
+  const lastUsed = [...ctx.terms]
+    .reverse()
+    .find((term) => items.some((item) => item.term === term._id));
+  const latest = plan.reviews?.at(-1);
+
+  function assign(course, term) {
+    setItems((current) => {
+      if (!term) return current.filter((item) => item.course !== course);
+      return current.some((item) => item.course === course)
+        ? current.map((item) => (item.course === course ? { course, term } : item))
+        : [...current, { course, term }];
+    });
+  }
+
+  function courseRow(course) {
+    const assigned = assignments.get(course._id) ?? '';
+    return (
+      <Box component="li" key={course._id} sx={courseRowSx}>
+        <Box sx={{ minWidth: 0, overflowWrap: 'anywhere' }}>
+          <NameCode name={course.name} code={course.code} />
+          <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+            {course.creditHours} credits
+            {failed.has(course._id)
+              ? ' · Failed'
+              : unresolved.has(course._id)
+                ? ' · Unattended'
+                : ''}
+            {covered === course._id ? ' · Approved exit exam' : ''}
+          </Typography>
+        </Box>
+        <TextField
+          id={`course-${course._id}`}
+          select
+          slotProps={{
+            inputLabel: { shrink: true },
+            select: { displayEmpty: true, SelectDisplayProps: { id: `term-${course._id}` } },
+          }}
+          size="small"
+          fullWidth
+          label={`Term for ${course.code}`}
+          value={assigned}
+          disabled={!!busy}
+          onChange={(event) => assign(course._id, event.target.value)}
+        >
+          <MenuItem value="">Unassigned</MenuItem>
+          {assigned && !terms.includes(assigned) && (
+            <MenuItem value={assigned} disabled>
+              Previously assigned term
+            </MenuItem>
+          )}
+          {ctx.terms.map((term) => {
+            const eligible = course.offeringSeasons.includes(term.season);
+            const published = ctx.offerings.some(
+              (o) => o.course === course._id && o.term === term._id,
+            );
+            return (
+              <MenuItem key={term._id} value={term._id} sx={{ whiteSpace: 'normal' }}>
+                {termName(term)}
+                {!eligible ? ' · Ineligible season' : !published ? ' · No published offering' : ''}
+              </MenuItem>
+            );
+          })}
+        </TextField>
+      </Box>
+    );
+  }
 
   return (
     <PageLayout title={title} breadcrumbs={breadcrumbs} showSearch={false} actions={actions}>
-      {error && (
-        <Alert severity="error" sx={{ mb: 2 }}>
-          {error.message}
-          {error.errors?.map((e, i) => (
-            <div key={i}>{e.message}</div>
-          ))}
-        </Alert>
-      )}
-      <Box
-        ref={scope}
-        className="page-fill"
-        sx={{
-          display: 'grid',
-          gap: 2,
-          gridTemplateColumns: { xs: '1fr', lg: '300px minmax(0, 1fr)' },
-          gridTemplateRows: { lg: 'minmax(0, 1fr)' },
-        }}
-      >
-        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0, minHeight: 0 }}>
-          <InkPanel aria-label="Plan summary">
-            <InkNumber
-              label="Graduates after"
-              value={
-                <Box component="span" sx={{ fontSize: 26 }}>
-                  {lastUsed ? termName(lastUsed) : 'Not planned yet'}
-                </Box>
-              }
-            />
-            <Typography sx={{ fontSize: 13, color: 'rgba(255,255,255,.72)', mb: 1 }}>
-              {ctx.student.fullName} · {ctx.student.studentProfile.studentId} · {items.length}{' '}
-              courses · {hours(items)} hours planned
-            </Typography>
-            <CheckLine
-              ok={!unplaced.length}
-              end={`${requiredLeft.length - unplaced.length} of ${requiredLeft.length}`}
-            >
-              Remaining required courses placed
-            </CheckLine>
-            <CheckLine ok={null} end={`${electives} · ${ctx.electiveSlots ?? 4} needed`}>
-              Electives in the plan
-            </CheckLine>
-            {ctx.terms.length !== 3 && (
-              <CheckLine ok={false}>
-                The next Winter, Spring and Summer terms are not all configured. Exit-exam
-                eligibility requires all three.
-              </CheckLine>
-            )}
-            {dirty && (
-              <CheckLine ok={false}>
-                Unsaved changes. Save before submitting; reloading discards them.
-              </CheckLine>
-            )}
-          </InkPanel>
+      <Box ref={scope} sx={{ display: 'grid', gap: 2, minWidth: 0 }}>
+        <Panel aria-label="Student and plan status">
+          <PlanIdentity student={ctx.student} plan={plan} />
+          <Facts
+            sx={{ mt: 2 }}
+            items={[
+              {
+                label: 'Required courses covered',
+                value: `${requiredCovered} of ${required.length}`,
+              },
+              { label: 'Electives covered', value: `${electiveCovered} of ${ctx.electiveSlots}` },
+              {
+                label: 'Graduates after',
+                value: lastUsed ? termName(lastUsed) : 'Awaiting assignments',
+              },
+            ]}
+          />
+          {latest?.decision === 'REJECTED' && (
+            <Alert severity="warning" sx={{ mt: 2 }}>
+              Returned for correction by the Coordinator. {latest.responseNote}
+            </Alert>
+          )}
+        </Panel>
 
-          <Panel sx={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
-            <Typography component="h2" sx={{ fontSize: 16, fontWeight: 600 }}>
-              Not placed yet
+        <Panel aria-labelledby="remaining-courses">
+          <SectionTitle id="remaining-courses">1. Review remaining courses</SectionTitle>
+          <Typography variant="body2" sx={secondary}>
+            Choose a term beside each course. Passed courses and qualifying four-credit electives
+            count toward coverage, along with applicable approved exit exams.
+          </Typography>
+          <Typography component="h3" variant="h6" sx={{ mt: 2 }}>
+            Required and unresolved courses
+          </Typography>
+          {required.length ? (
+            <Box component="ul" sx={courseListSx}>
+              {required.map(courseRow)}
+            </Box>
+          ) : (
+            <Typography variant="body2" sx={secondary}>
+              No remaining required or unresolved courses.
             </Typography>
-            <Typography sx={{ fontSize: 13, color: 'text.secondary', mb: 1 }}>
-              {unplaced.length
-                ? 'Required courses still to place. Pick one to put it in a term.'
-                : 'All named curriculum courses are passed or placed.'}
+          )}
+          <Box component="details" sx={{ mt: 2 }}>
+            <Typography component="summary" sx={disclosureSx}>
+              Electives and other courses
             </Typography>
-            <Box
-              sx={{
-                flex: 1,
-                minHeight: 0,
-                overflowY: 'auto',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 0.75,
+            <Typography variant="body2" sx={secondary}>
+              Choose distinct four-credit electives outside the named curriculum.
+            </Typography>
+            {other.length ? (
+              <Box component="ul" sx={courseListSx}>
+                {other.map(courseRow)}
+              </Box>
+            ) : (
+              <Typography variant="body2" sx={secondary}>
+                No additional courses available.
+              </Typography>
+            )}
+          </Box>
+        </Panel>
+
+        <Panel aria-labelledby="term-assignments">
+          <SectionTitle id="term-assignments">2. Assign courses to academic terms</SectionTitle>
+          <Typography variant="body2" sx={secondary}>
+            Review the distribution of credits. Select a planned course to return to its term
+            control.
+          </Typography>
+          <TermSummary
+            terms={ctx.terms}
+            items={items}
+            courses={courses}
+            onCourse={(id) => {
+              const field = document.getElementById(`term-${id}`);
+              const details = field?.closest('details');
+              if (details) details.open = true;
+              field?.focus();
+            }}
+          />
+          {ctx.terms.length !== 3 && (
+            <Alert severity="info" sx={{ mt: 2 }}>
+              Some upcoming terms are missing. Exit-exam requests require Winter, Spring and Summer.
+            </Alert>
+          )}
+        </Panel>
+
+        <Panel aria-labelledby="exit-exam-heading">
+          <Box sx={actionRowSx}>
+            <SectionTitle id="exit-exam-heading">Exit-exam requests</SectionTitle>
+            <Button
+              size="small"
+              variant="outlined"
+              disabled={!!busy}
+              onClick={() => {
+                setError(null);
+                setDialog('exit');
               }}
             >
-              {unplaced.map((c) => (
-                <ButtonBase
-                  key={c._id}
-                  disabled={!editable || busy}
-                  onClick={(event) => setPlacing({ anchor: event.currentTarget, courseId: c._id })}
-                  aria-haspopup="menu"
-                  sx={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    gap: 1,
-                    px: 1.25,
-                    py: 0.875,
-                    borderRadius: '12px',
-                    fontFamily: 'inherit',
-                    fontSize: 13.5,
-                    textAlign: 'left',
-                    bgcolor: '#FFFFFF',
-                    border: failed.has(c._id)
-                      ? `1.5px solid ${palette.accent[600]}`
-                      : '1.5px solid rgba(17,17,17,.08)',
-                    '&:hover': { borderColor: palette.ink[900] },
-                  }}
-                >
-                  <span>{c.name}</span>
-                  <Box component="span" sx={{ fontFamily: monoFamily, fontSize: 12 }}>
-                    {c.code}
-                  </Box>
-                </ButtonBase>
+              Request an exit exam
+            </Button>
+          </Box>
+          {ctx.exitRequests.length === 0 && (
+            <Typography variant="body2" sx={secondary}>
+              No requests for this student yet.
+            </Typography>
+          )}
+          {ctx.exitRequests.map((request) => (
+            <Box key={request._id} sx={{ ...actionRowSx, justifyContent: 'flex-start', mt: 1 }}>
+              <Typography variant="mono">
+                {courses.get(request.course)?.code ?? 'Course unavailable'}
+              </Typography>
+              <StatusChip status={request.status} size="small" />
+              <Typography variant="body2" sx={{ ...secondary, overflowWrap: 'anywhere' }}>
+                {request.responseNote ?? request.reason}
+              </Typography>
+            </Box>
+          ))}
+          <TextField
+            id="approved-exit-exam"
+            slotProps={{ inputLabel: { shrink: true }, select: { displayEmpty: true } }}
+            select
+            fullWidth
+            size="small"
+            disabled={!!busy}
+            label="Approved exit-exam request"
+            value={exitExamRequest}
+            onChange={(event) => setExit(event.target.value)}
+            sx={{ mt: 2, maxWidth: 380 }}
+          >
+            <MenuItem value="">None</MenuItem>
+            {exitExamRequest && !approved && (
+              <MenuItem value={exitExamRequest} disabled>
+                Previously selected request
+              </MenuItem>
+            )}
+            {ctx.exitRequests
+              .filter((request) => request.status === 'APPROVED')
+              .map((request) => (
+                <MenuItem key={request._id} value={request._id}>
+                  {courses.get(request.course)?.code ?? 'Course unavailable'} ·{' '}
+                  {labelFor(request.status)}
+                </MenuItem>
               ))}
+          </TextField>
+        </Panel>
 
-              <Box sx={{ mt: 'auto', pt: 1.25, borderTop: rowRule }}>
-                <Box
-                  sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}
-                >
-                  <Typography sx={{ fontSize: 14, fontWeight: 600 }}>Exit-exam requests</Typography>
-                  {editable && (
-                    <Button size="small" variant="outlined" onClick={() => setExitOpen(true)}>
-                      Request an exit exam
-                    </Button>
-                  )}
-                </Box>
-                {ctx.exitRequests.length === 0 && (
-                  <Typography sx={{ fontSize: 13, color: 'text.secondary', mt: 0.5 }}>
-                    None yet.
+        <Panel aria-labelledby="plan-review">
+          <SectionTitle id="plan-review">3. Review plan and submit</SectionTitle>
+          <Typography variant="body2" sx={secondary}>
+            {items.length} planned courses · {hours(items)} credits. Submitting sends the saved plan
+            to the Coordinator for review. Planning does not register courses.
+          </Typography>
+          {issues.length ? (
+            <Box component="details" sx={{ mt: 1.5 }}>
+              <Typography component="summary" sx={disclosureSx}>
+                Academic review · {issues.length} {issues.length === 1 ? 'issue' : 'issues'} to
+                resolve
+              </Typography>
+              <Box component="ul" sx={{ pl: 3, my: 1 }}>
+                {issues.map((issue) => (
+                  <Typography component="li" variant="body2" key={issue}>
+                    {issue}
                   </Typography>
-                )}
-                {ctx.exitRequests.map((r) => (
-                  <Box
-                    key={r._id}
-                    sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 0.75, fontSize: 13 }}
-                  >
-                    <Box component="span" sx={{ fontFamily: monoFamily }}>
-                      {courseOf(r.course)?.code}
-                    </Box>
-                    <StatusChip status={r.status} size="small" />
-                    <Box
-                      component="span"
-                      title={r.responseNote ?? r.reason}
-                      sx={{
-                        color: 'text.secondary',
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        whiteSpace: 'nowrap',
-                        minWidth: 0,
-                      }}
-                    >
-                      {r.responseNote ?? r.reason}
-                    </Box>
-                  </Box>
                 ))}
-                <TextField
-                  select
-                  fullWidth
-                  size="small"
-                  disabled={!editable || busy}
-                  label="Approved exit-exam request"
-                  value={exitExamRequest}
-                  onChange={(e) => setExit(e.target.value)}
-                  sx={{ mt: 1.5 }}
-                >
-                  <MenuItem value="">None</MenuItem>
-                  {approvedExits.map((r) => (
-                    <MenuItem key={r._id} value={r._id}>
-                      {courseOf(r.course)?.code} · {labelFor(r.status)}
-                    </MenuItem>
-                  ))}
-                </TextField>
               </Box>
             </Box>
-          </Panel>
-        </Box>
-
-        <Panel sx={{ display: 'flex', flexDirection: 'column', minHeight: 0, gap: 1.25 }}>
-          <Box
-            sx={{
-              display: 'flex',
-              alignItems: 'baseline',
-              justifyContent: 'space-between',
-              gap: 2,
-              flexWrap: 'wrap',
-            }}
-          >
-            <Typography component="h2" sx={{ fontSize: 17, fontWeight: 600 }}>
-              Remaining courses, term by term
-            </Typography>
-            <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
-              Red outline = repeating a failed course
-            </Typography>
-          </Box>
-          <Typography sx={{ fontSize: 13, color: 'text.secondary', mt: -0.75 }}>
-            Complete every required curriculum course and four distinct electives. Earlier planned
-            terms may satisfy prerequisite order; courses in progress do not count as passed.
-            Planning does not register courses.
+          ) : (
+            <Alert severity="success" sx={{ mt: 1.5 }}>
+              No issues found in the preview. Academic checks run again on submission.
+            </Alert>
+          )}
+          {error && dialog !== 'exit' && (
+            <Alert severity="error" sx={{ mt: 1.5 }}>
+              {error.message}
+              {error.errors?.length > 0 && (
+                <Box component="ul" sx={{ pl: 2, mb: 0 }}>
+                  {error.errors.map((issue, index) => (
+                    <li key={index}>{issue.message}</li>
+                  ))}
+                </Box>
+              )}
+              {/reload|locked/i.test(error.message) && (
+                <Button size="small" onClick={() => setDialog('reload')}>
+                  Reload latest version
+                </Button>
+              )}
+            </Alert>
+          )}
+          <Typography variant="body2" role="status" sx={{ ...secondary, mt: 1.5 }}>
+            {dirty ? 'Unsaved changes. Save your draft before submitting.' : 'All changes saved.'}
           </Typography>
-          <Box
-            sx={{
-              flex: 1,
-              minHeight: 0,
-              display: 'grid',
-              gap: 1.5,
-              gridTemplateColumns: {
-                xs: '1fr',
-                md: `repeat(${Math.max(1, ctx.terms.length)}, minmax(0, 1fr))`,
-              },
-              gridTemplateRows: { md: 'minmax(0, 1fr)' },
-            }}
-          >
-            {ctx.terms.map((t) => {
-              const termItems = items.filter((i) => i.term === t._id);
-              const last = lastUsed?._id === t._id;
-              // The current term is the ink column (as on the board); the last one is graduation
-              const now = Boolean(t.isCurrent);
-              return (
-                <TermColumn
-                  key={t._id}
-                  dark={now}
-                  title={termName(t)}
-                  chip={
-                    <>
-                      {now && (
-                        <Box
-                          component="span"
-                          sx={{
-                            px: 1.25,
-                            py: 0.25,
-                            borderRadius: 999,
-                            fontSize: 12,
-                            fontWeight: 600,
-                            bgcolor: palette.ember[500],
-                            color: palette.ink[900],
-                          }}
-                        >
-                          Now
-                        </Box>
-                      )}
-                      {last && <StatusChip status="APPROVED" label="Graduation" size="small" />}
-                    </>
-                  }
-                  sub={`${termItems.length} course${termItems.length === 1 ? '' : 's'} · ${hours(termItems)} hrs`}
-                  footer={
-                    editable && (
-                      <TextField
-                        select
-                        size="small"
-                        value=""
-                        disabled={busy}
-                        label="Add a course"
-                        onChange={(e) => e.target.value && add(e.target.value, t._id)}
-                        sx={
-                          now
-                            ? {
-                                '& .MuiInputBase-root': { bgcolor: '#FFFFFF' },
-                                '& .MuiInputLabel-root:not(.MuiInputLabel-shrink)': {
-                                  color: 'text.secondary',
-                                },
-                              }
-                            : undefined
-                        }
-                      >
-                        {candidates
-                          .filter((c) => !items.some((i) => i.course === c._id))
-                          .map((c) => (
-                            <MenuItem key={c._id} value={c._id}>
-                              {c.code} · {c.name} · {c.creditHours} hours · {labelFor(c.type)}
-                              {offered(c._id, t._id) ? ' · Published' : ' · No published offering'}
-                            </MenuItem>
-                          ))}
-                      </TextField>
-                    )
-                  }
-                >
-                  {termItems.length ? (
-                    termItems.map((item) => {
-                      const course = courseOf(item.course);
-                      return (
-                        <PlanCourse
-                          key={item.course}
-                          dark={now}
-                          name={course?.name}
-                          code={course?.code ?? item.course}
-                          repeat={failed.has(item.course)}
-                          onRemove={
-                            editable && !busy
-                              ? () => setItems(items.filter((i) => i.course !== item.course))
-                              : undefined
-                          }
-                          removeLabel={`Remove ${course?.code ?? 'course'} from ${termName(t)}`}
-                        />
-                      );
-                    })
-                  ) : (
-                    <Typography sx={{ fontSize: 13, opacity: 0.7 }}>
-                      No courses in this term yet.
-                    </Typography>
-                  )}
-                </TermColumn>
-              );
-            })}
+          <Box sx={{ ...actionRowSx, mt: 1.5, justifyContent: 'flex-end' }}>
+            <Button
+              variant="outlined"
+              disabled={!!busy}
+              loading={busy === 'save'}
+              onClick={() =>
+                run(
+                  'save',
+                  async () => {
+                    await graduationApi.save(plan._id, {
+                      items,
+                      terms,
+                      exitExamRequest: exitExamRequest || null,
+                      version: plan.version,
+                    });
+                    reload();
+                  },
+                  'Private draft saved',
+                )
+              }
+            >
+              Save draft
+            </Button>
+            <Button
+              variant="contained"
+              disabled={!!busy || dirty}
+              onClick={() => setDialog('submit')}
+            >
+              Submit to Coordinator
+            </Button>
+          </Box>
+          <Box sx={{ ...actionRowSx, mt: 2, pt: 1, borderTop: 1, borderColor: 'divider' }}>
+            <EarlierVersionsButton plan={plan} size="small" />
+            <Button
+              size="small"
+              color="error"
+              disabled={!!busy}
+              onClick={() => setDialog('delete')}
+            >
+              Delete draft
+            </Button>
           </Box>
         </Panel>
       </Box>
 
-      <Menu anchorEl={placing?.anchor} open={Boolean(placing)} onClose={() => setPlacing(null)}>
-        {ctx.terms.map((t) => (
-          <MenuItem
-            key={t._id}
-            onClick={() => {
-              add(placing.courseId, t._id);
-              setPlacing(null);
-            }}
-          >
-            Add to {termName(t)}
-            {placing && offered(placing.courseId, t._id)
-              ? ' · Published'
-              : ' · No published offering'}
-          </MenuItem>
-        ))}
-      </Menu>
-
       <FormDialog
-        open={exitOpen}
+        open={dialog === 'exit'}
         title="Request an exit exam"
+        description="For a failed course that cannot be repeated before graduation."
         submitLabel="Request exit exam"
-        loading={busy}
-        onClose={() => setExitOpen(false)}
+        loading={busy === 'exit'}
+        onClose={() => {
+          setDialog(null);
+          setError(null);
+        }}
         onSubmit={async () => {
           if (!exitCourse || !reason.trim()) {
             setError({
               message: 'Choose a failed course and say why it cannot be repeated.',
-              fieldErrors: reason.trim() ? {} : { reason: 'Enter a reason' },
+              fieldErrors: {
+                ...(exitCourse ? {} : { course: 'Choose a failed course' }),
+                ...(reason.trim() ? {} : { reason: 'Enter a reason' }),
+              },
             });
             return;
           }
-          const ok = await run(async () => {
-            await graduationApi.requestExit({
-              student: plan.student,
-              course: exitCourse,
-              terms: ctx.terms.map((t) => t._id),
-              reason,
-            });
-            options.reload();
-          }, 'Exit-exam request sent');
+          const ok = await run(
+            'exit',
+            async () => {
+              await graduationApi.requestExit({
+                student: plan.student,
+                course: exitCourse,
+                terms,
+                reason,
+              });
+              options.reload();
+            },
+            'Exit-exam request sent',
+          );
           if (ok) {
-            setExitOpen(false);
             setExitCourse('');
             setReason('');
           }
         }}
-        description="For a failed course that cannot be repeated before graduation."
       >
         <TextField
+          id="exit-exam-course"
           select
+          required
           label="Failed course"
           value={exitCourse}
-          onChange={(e) => setExitCourse(e.target.value)}
-          helperText={failedCandidates.length ? undefined : 'No failed courses to choose from.'}
+          onChange={(event) => setExitCourse(event.target.value)}
+          error={!!error?.fieldErrors?.course}
+          helperText={
+            error?.fieldErrors?.course ??
+            (candidates.some((c) => failed.has(c._id) && !passed.has(c._id))
+              ? undefined
+              : 'No failed courses to choose from.')
+          }
         >
-          {failedCandidates.map((c) => (
-            <MenuItem key={c._id} value={c._id}>
-              {c.code} · {c.name}
-            </MenuItem>
-          ))}
+          {candidates
+            .filter((course) => failed.has(course._id) && !passed.has(course._id))
+            .map((course) => (
+              <MenuItem key={course._id} value={course._id}>
+                {course.code} · {course.name}
+              </MenuItem>
+            ))}
         </TextField>
         <TextField
+          id="exit-exam-reason"
           label="Why can this course not be repeated before graduation?"
           multiline
+          required
           minRows={2}
           value={reason}
-          onChange={(e) => setReason(e.target.value)}
+          onChange={(event) => setReason(event.target.value)}
           error={!!error?.fieldErrors?.reason}
           helperText={error?.fieldErrors?.reason}
         />
-        {error?.message && exitOpen && <Alert severity="error">{error.message}</Alert>}
+        {dialog === 'exit' && error && <Alert severity="error">{error.message}</Alert>}
       </FormDialog>
 
       <ConfirmDialog
-        open={!!confirm}
-        title={confirm === 'delete' ? 'Delete private draft?' : 'Submit graduation plan?'}
-        message={
-          confirm === 'delete'
-            ? 'This draft will be permanently deleted.'
-            : 'The saved plan will become read-only pending Coordinator review.'
-        }
-        confirmLabel={confirm === 'delete' ? 'Delete' : 'Submit'}
-        destructive={confirm === 'delete'}
-        loading={busy}
-        onClose={() => setConfirm(null)}
+        open={dialog === 'delete'}
+        title="Delete private draft?"
+        message="This draft will be permanently deleted."
+        confirmLabel="Delete draft"
+        destructive
+        loading={busy === 'delete'}
+        onClose={() => setDialog(null)}
         onConfirm={() =>
           run(
+            'delete',
             async () => {
-              if (confirm === 'delete') {
-                await graduationApi.remove(plan._id, plan.version);
-                navigate('/graduation-plans');
-              } else {
-                await graduationApi.submit(plan._id, plan.version);
-                reload();
-              }
+              await graduationApi.remove(plan._id, plan.version);
+              navigate('/graduation-plans');
             },
-            confirm === 'delete' ? 'Draft deleted' : 'Plan submitted',
+            'Draft deleted',
           )
         }
       />
+      <ConfirmDialog
+        open={dialog === 'submit'}
+        title="Submit graduation plan?"
+        message={`Send ${ctx.student.fullName}’s saved plan with ${items.length} courses and ${hours(items)} credits. The plan becomes read-only while the Coordinator reviews it.`}
+        confirmLabel="Submit to Coordinator"
+        loading={busy === 'submit'}
+        onClose={() => setDialog(null)}
+        onConfirm={() =>
+          run(
+            'submit',
+            async () => {
+              await graduationApi.submit(plan._id, plan.version);
+              reload();
+            },
+            'Plan submitted',
+          )
+        }
+      />
+      <ConfirmDialog
+        open={dialog === 'reload'}
+        title="Reload the latest plan?"
+        message="Reloading discards any unsaved changes in this editor."
+        confirmLabel="Reload plan"
+        onClose={() => setDialog(null)}
+        onConfirm={reload}
+      />
+    </PageLayout>
+  );
+}
+
+const secondary = { color: 'text.secondary' };
+const actionRowSx = {
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'space-between',
+  flexWrap: 'wrap',
+  gap: 1,
+};
+const courseListSx = { m: 0, p: 0, listStyle: 'none' };
+const courseRowSx = {
+  display: 'grid',
+  gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: 'minmax(0, 1fr) minmax(0, 260px)' },
+  alignItems: 'center',
+  gap: 1,
+  py: 1.25,
+  '& + &': { borderTop: 1, borderColor: 'divider' },
+};
+const disclosureSx = { cursor: 'pointer', fontWeight: 600, py: 0.75 };
+
+function SectionTitle({ id, children }) {
+  return (
+    <Typography component="h2" variant="h5" id={id}>
+      {children}
+    </Typography>
+  );
+}
+
+function PlanIdentity({ student, plan }) {
+  return (
+    <Box sx={actionRowSx}>
+      <NameCode
+        name={student?.fullName ?? 'Student unavailable'}
+        code={student?.studentProfile?.studentId}
+      />
+      <StatusChip
+        status={plan.status}
+        label={`${labelFor(plan.status)} · Version ${plan.version}`}
+      />
+    </Box>
+  );
+}
+
+function TermSummary({ terms, items, courses, onCourse }) {
+  return (
+    <Box
+      sx={{
+        display: 'grid',
+        gridTemplateColumns: { xs: 'minmax(0, 1fr)', lg: 'repeat(3, minmax(0, 1fr))' },
+        gap: 2,
+        mt: 2,
+        alignItems: 'start',
+      }}
+    >
+      {['WINTER', 'SPRING', 'SUMMER'].map((season) => {
+        const term = terms.find((entry) => entry.season === season);
+        const assigned = term ? items.filter((item) => item.term === term._id) : [];
+        const hours = assigned.reduce(
+          (sum, item) => sum + (courses.get(item.course)?.creditHours ?? 0),
+          0,
+        );
+        return (
+          <Box
+            key={season}
+            sx={{
+              p: 1.5,
+              border: 1,
+              borderColor: 'divider',
+              borderRadius: `${radius.tile}px`,
+              minWidth: 0,
+            }}
+          >
+            <Typography component="h3" variant="h6">
+              {term ? termName(term) : labelFor(season)}
+            </Typography>
+            {term ? (
+              <>
+                <Typography variant="body2" sx={secondary}>
+                  {assigned.length} {assigned.length === 1 ? 'course' : 'courses'} · {hours} credits
+                </Typography>
+                {assigned.length > 0 && (
+                  <Box component="ul" sx={{ ...courseListSx, mt: 1 }}>
+                    {assigned.map((item) => {
+                      const course = courses.get(item.course);
+                      const name = course
+                        ? `${course.code} · ${course.name}`
+                        : 'Course unavailable';
+                      return (
+                        <Box
+                          component="li"
+                          key={item.course}
+                          sx={{ py: 0.5, overflowWrap: 'anywhere' }}
+                        >
+                          {onCourse && course ? (
+                            <MuiLink
+                              component="button"
+                              type="button"
+                              variant="body2"
+                              sx={{ textAlign: 'left' }}
+                              onClick={() => onCourse(item.course)}
+                            >
+                              {name}
+                            </MuiLink>
+                          ) : (
+                            <Typography variant="body2">{name}</Typography>
+                          )}
+                        </Box>
+                      );
+                    })}
+                  </Box>
+                )}
+              </>
+            ) : (
+              <Typography variant="body2" sx={secondary}>
+                Term unavailable in this plan.
+              </Typography>
+            )}
+          </Box>
+        );
+      })}
+    </Box>
+  );
+}
+
+function AdvisorPlanView({ plan, title, breadcrumbs }) {
+  const courses = new Map(plan.courseDetails.map((course) => [course._id, course]));
+  const terms = plan.termDetails.filter((term) => plan.terms.includes(term._id));
+  const lastTerm = [...plan.terms]
+    .reverse()
+    .find((id) => plan.items.some((item) => item.term === id));
+  const graduation = terms.find((term) => term._id === lastTerm);
+  const latest = plan.reviews?.at(-1);
+  const exit = plan.exitExamDetails.find((request) => request._id === plan.exitExamRequest);
+  return (
+    <PageLayout
+      title={title}
+      breadcrumbs={breadcrumbs}
+      showSearch={false}
+      actions={<EarlierVersionsButton plan={plan} />}
+    >
+      <Box sx={{ display: 'grid', gap: 2 }}>
+        <Panel aria-label="Student and plan status">
+          <PlanIdentity student={plan.studentDetails} plan={plan} />
+          <Facts
+            sx={{ mt: 2 }}
+            items={[
+              { label: 'Submitted', value: formatDateTime(plan.submittedAt) },
+              { label: 'Graduates after', value: graduation ? termName(graduation) : undefined },
+              {
+                label: 'Review status',
+                value:
+                  plan.status === 'ACCEPTED'
+                    ? 'Confirmed by Coordinator'
+                    : 'Awaiting Coordinator review',
+              },
+            ]}
+          />
+        </Panel>
+        <Panel aria-labelledby="planned-courses">
+          <SectionTitle id="planned-courses">Planned courses</SectionTitle>
+          <TermSummary terms={terms} items={plan.items} courses={courses} />
+        </Panel>
+        {latest?.responseNote && (
+          <Panel aria-labelledby="decision">
+            <SectionTitle id="decision">Coordinator response</SectionTitle>
+            <Typography
+              variant="body2"
+              sx={{ ...secondary, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}
+            >
+              {formatDateTime(latest.decidedAt)} · {latest.responseNote}
+            </Typography>
+          </Panel>
+        )}
+        <Panel aria-labelledby="review-exit">
+          <SectionTitle id="review-exit">Exit exam</SectionTitle>
+          <Typography variant="body2" sx={secondary}>
+            {exit
+              ? `${exit.course?.code ?? 'Course unavailable'} · ${labelFor(exit.status)}`
+              : 'No exit-exam exception on this plan.'}
+          </Typography>
+          {exit?.responseNote && (
+            <Typography variant="body2" sx={secondary}>
+              {exit.responseNote}
+            </Typography>
+          )}
+        </Panel>
+      </Box>
     </PageLayout>
   );
 }

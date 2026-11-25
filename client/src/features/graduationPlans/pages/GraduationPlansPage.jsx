@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
+import Pagination from '@mui/material/Pagination';
 import MenuItem from '@mui/material/MenuItem';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
@@ -14,10 +15,12 @@ import {
   NameCode,
   Panel,
   PanelBar,
-  PanelTitle,
+  Facts,
   PillTabs,
 } from '../../../components/layout/surfaces';
 import StatusChip from '../../../components/common/StatusChip';
+import EmptyState from '../../../components/common/EmptyState';
+import FormDialog from '../../../components/common/FormDialog';
 import ErrorState from '../../../components/common/ErrorState';
 import LoadingState from '../../../components/common/LoadingState';
 import { useFetch } from '../../../hooks/useFetch';
@@ -262,140 +265,215 @@ function SubmittedPlans() {
   );
 }
 
-// REQ-103/106/110: preserve the creating Advisor's private draft workspace.
-function AdvisorPlans() {
-  const [page, setPage] = useState(1);
-  const [studentPage, setStudentPage] = useState(1);
-  const [student, setStudent] = useState('');
-  const [busy, setBusy] = useState(false);
-  const toast = useToast();
-  const plans = useFetch(() => graduationApi.list(page), [page]);
-  const students = useFetch(() => advisorStudentsApi.list({ page: studentPage }), [studentPage]);
-  const [selectedId, select] = useSelectedPlan(plans.data ?? []);
-  async function create() {
-    setBusy(true);
-    try {
-      await graduationApi.create({ student, terms: [], items: [] });
-      plans.reload();
-      toast.success('Private draft created');
-    } catch (error) {
-      toast.error(error);
-    } finally {
-      setBusy(false);
+// REQ-103/106/110
+const advisorStatuses = ['DRAFT', 'SUBMITTED', 'ACCEPTED'];
+
+async function loadPlanCounts() {
+  const counts = Object.fromEntries(advisorStatuses.map((status) => [status, 0]));
+  let page = 1;
+  let meta;
+  do {
+    const result = await graduationApi.list({ page, limit: 100 });
+    for (const plan of result.data) {
+      if (Object.hasOwn(counts, plan.status)) counts[plan.status]++;
     }
-  }
+    meta = result.meta;
+    page++;
+  } while (meta.page * meta.limit < meta.total);
+  return { data: counts };
+}
+
+function AdvisorPlans() {
+  const navigate = useNavigate();
+  const [page, setPage] = useState(1);
+  const [creating, setCreating] = useState(false);
+  const plans = useFetch(() => graduationApi.list(page), [page]);
+  const counts = useFetch(loadPlanCounts, []);
+
   return (
     <PageLayout
       title="Graduation plans"
       breadcrumbs={[{ label: 'Home', to: '/' }, { label: 'Graduation plans' }]}
+      showSearch={false}
+      actions={
+        <Button variant="contained" onClick={() => setCreating(true)}>
+          New graduation plan
+        </Button>
+      }
     >
-      <Box className="page-fill" sx={twoColumns(430)}>
-        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0, minHeight: 0 }}>
-          <Panel aria-label="New draft">
-            <PanelTitle>New private draft</PanelTitle>
-            <Typography sx={{ fontSize: 13, color: 'text.secondary', mt: -0.75, mb: 1.25 }}>
-              Drafts are private. Save your work, then submit when all academic checks pass.
-            </Typography>
-            {students.error && (
-              <Alert severity="error" sx={{ mb: 1 }}>
-                {students.error.message}
-              </Alert>
-            )}
-            <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
-              <TextField
-                select
-                size="small"
-                label="Advising student"
-                value={student}
-                onChange={(e) => setStudent(e.target.value)}
-                sx={{ flex: 1, minWidth: 0 }}
-              >
-                {(students.data ?? []).map((s) => (
-                  <MenuItem key={s._id} value={s._id}>
-                    {s.studentProfile.studentId} · {s.fullName}
-                  </MenuItem>
-                ))}
-              </TextField>
-              <Button
-                variant="contained"
-                disabled={!student || busy}
-                loading={busy}
-                onClick={create}
-              >
-                Create draft
-              </Button>
-            </Box>
-            <Box sx={{ display: 'flex', justifyContent: 'space-between', mt: 0.75 }}>
-              <Button
-                size="small"
-                variant="text"
-                disabled={studentPage === 1}
-                onClick={() => setStudentPage(studentPage - 1)}
-              >
-                Previous students
-              </Button>
-              <Button
-                size="small"
-                variant="text"
-                disabled={
-                  !students.meta || studentPage * students.meta.limit >= students.meta.total
-                }
-                onClick={() => setStudentPage(studentPage + 1)}
-              >
-                More students
-              </Button>
-            </Box>
-          </Panel>
-          <Panel flush aria-label="My graduation plans" sx={{ flex: 1, minHeight: 0 }}>
-            <DenseTable
-              rows={plans.data ?? []}
-              loading={plans.loading}
-              error={plans.error}
-              onRetry={plans.reload}
-              total={plans.meta?.total}
-              page={page}
-              onPageChange={setPage}
-              serverPageSize={plans.meta?.limit ?? 20}
-              onRowClick={(r) => select(r._id)}
-              selectedId={selectedId}
-              emptyTitle="No graduation plans yet"
-              emptyDescription="Pick an advising student above and create a private draft."
-              columns={[
-                { field: 'student', headerName: 'Student', render: (r) => studentCell(r, false) },
-                {
-                  field: 'updatedAt',
-                  headerName: 'Updated',
-                  render: (r) => (
-                    <Typography variant="mono" sx={{ fontSize: 13, color: 'text.secondary' }}>
-                      {formatDate(r.updatedAt)}
+      <Panel aria-label="Plan counts" sx={{ mb: 2 }}>
+        {counts.error ? (
+          <ErrorState error={counts.error} onRetry={counts.reload} />
+        ) : counts.loading ? (
+          <LoadingState variant="details" rows={1} />
+        ) : (
+          <Facts
+            items={[
+              { label: 'Drafts', value: counts.data.DRAFT },
+              { label: 'Submitted', value: counts.data.SUBMITTED },
+              { label: 'Accepted', value: counts.data.ACCEPTED },
+            ]}
+            sx={{ gridTemplateColumns: 'repeat(3, minmax(0, 1fr))' }}
+          />
+        )}
+      </Panel>
+
+      <Panel aria-label="My graduation plans">
+        {plans.error ? (
+          <ErrorState error={plans.error} onRetry={plans.reload} />
+        ) : plans.loading ? (
+          <LoadingState variant="table" rows={5} />
+        ) : plans.data.length ? (
+          <>
+            <Box component="ul" sx={{ m: 0, p: 0, listStyle: 'none' }}>
+              {plans.data.map((plan) => {
+                const draft = plan.status === 'DRAFT';
+                const name = plan.student?.fullName ?? 'Unavailable student';
+                const dateLabel = draft || !plan.submittedAt ? 'Updated' : 'Submitted';
+                return (
+                  <Box
+                    component="li"
+                    key={plan._id}
+                    sx={{
+                      display: 'grid',
+                      gridTemplateColumns: {
+                        xs: 'minmax(0, 1fr) auto',
+                        md: 'minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) 96px',
+                      },
+                      alignItems: 'center',
+                      gap: 1,
+                      py: 1.5,
+                      '& + &': { borderTop: 1, borderColor: 'divider' },
+                    }}
+                  >
+                    <NameCode name={name} code={plan.student?.studentProfile?.studentId} />
+                    <Box sx={{ justifySelf: { xs: 'end', md: 'start' } }}>
+                      <StatusChip status={plan.status} size="small" />
+                    </Box>
+                    <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+                      {dateLabel}{' '}
+                      {formatDate(dateLabel === 'Updated' ? plan.updatedAt : plan.submittedAt)}
                     </Typography>
-                  ),
-                },
-                {
-                  field: 'status',
-                  headerName: 'Status',
-                  align: 'right',
-                  render: (r) => <StatusChip status={r.status} size="small" />,
-                },
-              ]}
-            />
-          </Panel>
-        </Box>
-        <PlanPreview
-          planId={selectedId}
-          isCoordinator={false}
-          action={(plan) => (
-            <Button
-              size="small"
-              variant={plan.status === 'DRAFT' ? 'contained' : 'outlined'}
-              component={Link}
-              to={`/graduation-plans/${plan._id}`}
-            >
-              {plan.status === 'DRAFT' ? 'Edit draft' : 'Open plan'}
-            </Button>
-          )}
+                    <Button
+                      component={Link}
+                      to={`/graduation-plans/${plan._id}`}
+                      size="small"
+                      variant="outlined"
+                      sx={{ justifySelf: 'end' }}
+                      aria-label={` graduation plan for `}
+                    >
+                      {draft ? 'Continue' : 'View'}
+                    </Button>
+                  </Box>
+                );
+              })}
+            </Box>
+            {plans.meta.total > plans.meta.limit && (
+              <Pagination
+                aria-label="Graduation plan pages"
+                sx={{ mt: 2 }}
+                count={Math.ceil(plans.meta.total / plans.meta.limit)}
+                page={page}
+                onChange={(_, value) => setPage(value)}
+              />
+            )}
+          </>
+        ) : (
+          <EmptyState
+            title="No graduation plans yet"
+            description="Choose New graduation plan to start a private draft for an advising student."
+          />
+        )}
+      </Panel>
+
+      {creating && (
+        <CreatePlanDialog
+          onClose={() => setCreating(false)}
+          onCreated={(id) => navigate(`/graduation-plans/${id}`)}
         />
-      </Box>
+      )}
     </PageLayout>
+  );
+}
+
+function CreatePlanDialog({ onClose, onCreated }) {
+  const [page, setPage] = useState(1);
+  const [student, setStudent] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+  const students = useFetch(() => advisorStudentsApi.list({ page }), [page]);
+  const toast = useToast();
+
+  async function create() {
+    if (students.loading || students.error) return;
+    if (!student) {
+      setError({ fieldErrors: { student: 'Choose an advising student' } });
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      const { data } = await graduationApi.create({ student, terms: [], items: [] });
+      toast.success('Private draft created');
+      onCreated(data._id);
+    } catch (err) {
+      setError(err);
+      toast.error(err);
+      setBusy(false);
+    }
+  }
+
+  function changePage(next) {
+    setStudent('');
+    setPage(next);
+  }
+
+  return (
+    <FormDialog
+      open
+      title="New graduation plan"
+      description="Choose the advising student for this private draft."
+      submitLabel="Create draft"
+      loading={busy}
+      onSubmit={create}
+      onClose={onClose}
+    >
+      {students.error ? (
+        <ErrorState error={students.error} onRetry={students.reload} />
+      ) : students.loading ? (
+        <LoadingState variant="details" rows={1} />
+      ) : students.data.length ? (
+        <TextField
+          id="graduation-plan-student"
+          select
+          required
+          fullWidth
+          label="Advising student"
+          value={student}
+          disabled={busy}
+          error={!!error?.fieldErrors?.student}
+          helperText={error?.fieldErrors?.student ?? 'Select a student to create the draft.'}
+          onChange={(event) => setStudent(event.target.value)}
+        >
+          {students.data.map((s) => (
+            <MenuItem key={s._id} value={s._id}>
+              {s.studentProfile.studentId} · {s.fullName}
+            </MenuItem>
+          ))}
+        </TextField>
+      ) : (
+        <EmptyState title="No advising students available" />
+      )}
+      {students.meta?.total > students.meta?.limit && (
+        <Pagination
+          aria-label="Advising student pages"
+          count={Math.ceil(students.meta.total / students.meta.limit)}
+          page={page}
+          disabled={busy || students.loading}
+          onChange={(_, value) => changePage(value)}
+        />
+      )}
+      {error?.message && <Alert severity="error">{error.message}</Alert>}
+    </FormDialog>
   );
 }
