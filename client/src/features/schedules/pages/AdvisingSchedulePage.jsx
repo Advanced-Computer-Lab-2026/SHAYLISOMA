@@ -1,12 +1,11 @@
 // REQ-58
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Alert,
   Box,
   Button,
   Card,
   CardContent,
-  Chip,
   CircularProgress,
   Stack,
   Typography,
@@ -16,63 +15,37 @@ import { useParams } from 'react-router-dom';
 
 import { schedulesApi } from '../api.js';
 
-import WeeklySchedule from '../components/WeeklySchedule.jsx';
-import MandatoryCoursesCard from '../components/advising/MandatoryCoursesCard.jsx';
-import EligibleCoursesCard from '../components/advising/EligibleCoursesCard.jsx';
-import CreditHoursSummary from '../components/advising/CreditHoursSummary.jsx';
 import ScheduleBuilder from '../components/advising/ScheduleBuilder';
-import BachelorProjectCard from '../components/advising/BachelorProjectCard.jsx';
-import { companionCounts } from '../components/advising/bachelorLimits.js';
-import DetailsCard from '../../../components/common/DetailsCard.jsx';
+import StudentPreferences from '../components/advising/StudentPreferences.jsx';
 import EmptyState from '../../../components/common/EmptyState.jsx';
 import ErrorState from '../../../components/common/ErrorState.jsx';
 import LoadingState from '../../../components/common/LoadingState.jsx';
 import StatusChip from '../../../components/common/StatusChip.jsx';
 import PageLayout from '../../../components/layout/PageLayout.jsx';
-import { PillTabs } from '../../../components/layout/surfaces.jsx';
 import { ROLES } from '../../../constants/enums.js';
 import { labelFor } from '../../../constants/labels.js';
 import { useAuth } from '../../../hooks/useAuth.js';
 import { useToast } from '../../../hooks/useToast.js';
-import { formatDateTime } from '../../../utils/format.js';
-import { preferenceLabel } from '../../preferences/preferenceLabels.js';
+import { formatDateTime, formatShortDateTime } from '../../../utils/format.js';
 
-function sortPreferences(items = []) {
-  return [...items].sort((a, b) => a.priority - b.priority);
-}
-
-function getSlotScheduleItem(slot) {
-  return {
-    course: slot.course,
-    slots: [slot],
-  };
-}
-
+// One screen: the builder (REQ-60, 62, 63, 70, 71–82). Every change in it is saved the moment it
+// is made, so there is no second tab of edits waiting for a save.
 export default function AdvisingSchedulePage() {
   const { id } = useParams();
   const toast = useToast();
   const { user } = useAuth();
 
   const [data, setData] = useState(null);
-  const [options, setOptions] = useState([]);
   const [mandatoryCourses, setMandatoryCourses] = useState([]);
   const [allowance, setAllowance] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState(null);
-  const [selectedSlotIds, setSelectedSlotIds] = useState([]);
-  // REQ-63: the mandatory courses ticked for the draft (they may not have groups yet)
-  const [includedMandatoryIds, setIncludedMandatoryIds] = useState([]);
-  // REQ-60: '' (no project), 'WINTER' or 'SPRING', and the student's eligibility (REQ-59)
-  const [bachelorSeason, setBachelorSeason] = useState('');
+  // REQ-60: the student's bachelor-project eligibility (REQ-59's rule)
   const [bachelorEligibility, setBachelorEligibility] = useState(null);
-  const [version, setVersion] = useState(undefined);
   // REQ-79 (Person 8): the draft's validation issues, refreshed after every change
   const [validation, setValidation] = useState(null);
-  // The builder is the page; the student's details, preferences and the bachelor project sit
-  // one tab away
-  const [view, setView] = useState('builder');
 
   // Each load gets a ticket; answers for an older load (another student, or a reload that was
   // overtaken) are ignored so one student's data can never show on another's page
@@ -100,25 +73,9 @@ export default function AdvisingSchedulePage() {
       loadedFor.current = id;
       setValidation(validationResponse?.data ?? null);
       setData(scheduleResponse.data);
-      setOptions(optionsResponse.data?.slots ?? []);
       setMandatoryCourses(optionsResponse.data?.mandatoryCourses ?? []);
       setAllowance(optionsResponse.data?.creditHourAllowance ?? null);
-
-      const existingItems = scheduleResponse.data?.schedule?.items ?? [];
-      setSelectedSlotIds(
-        existingItems.flatMap((item) => (item.slots ?? []).map((slot) => String(slot._id ?? slot))),
-      );
-      const mandatoryOnLoad = new Set(
-        (optionsResponse.data?.mandatoryCourses ?? []).map((entry) => String(entry.course?._id)),
-      );
-      setIncludedMandatoryIds(
-        existingItems
-          .map((item) => String(item.course?._id ?? item.course))
-          .filter((courseId) => mandatoryOnLoad.has(courseId)),
-      );
-      setVersion(scheduleResponse.data?.schedule?.version);
       setBachelorEligibility(summaryResponse.data?.bachelorProject ?? null);
-      setBachelorSeason(scheduleResponse.data?.schedule?.bachelorProject?.season ?? '');
     } catch (requestError) {
       // the http client rejects with an ApiError whose message is the server's reason
       if (ticket === latestLoad.current) setError(requestError);
@@ -142,168 +99,46 @@ export default function AdvisingSchedulePage() {
   const student = data?.student;
   const profile = student?.studentProfile;
   const term = data?.term;
-  const processedAt = data?.schedule?.processedAt;
+  const schedule = data?.schedule ?? null;
+  const processedAt = schedule?.processedAt;
   // The server says why the draft can't be edited right now (processed, in review, or past the
   // advising deadline): shown read-only with that reason, without Save
   const lock = data?.lock ?? null;
   const readOnly = Boolean(processedAt) || Boolean(lock);
   // REQ-62: nothing is built until a staff member opens a draft for this term
-  const hasDraft = Boolean(data?.schedule);
-
-  // The published groups, plus any group already in the saved schedule that isn't offered any
-  // more, so a saved (or processed) schedule always shows in full
-  // A saved draft holds its seats (REQ-58), so the student's own seat is shown as free for them:
-  // an un-picked held group can be picked again even when the group is otherwise full
-  const slotPool = useMemo(() => {
-    const held = new Set();
-    for (const item of data?.schedule?.items ?? [])
-      for (const slot of item.slots ?? []) if (slot?._id) held.add(String(slot._id));
-    const own = (slot) =>
-      held.has(String(slot._id))
-        ? { ...slot, assignedCount: Math.max(0, Number(slot.assignedCount ?? 0) - 1) }
-        : slot;
-    const pool = new Map(options.map((slot) => [String(slot._id), own(slot)]));
-    for (const item of data?.schedule?.items ?? []) {
-      for (const slot of item.slots ?? []) {
-        if (slot?._id && !pool.has(String(slot._id))) pool.set(String(slot._id), own(slot));
-      }
-    }
-    return [...pool.values()];
-  }, [options, data?.schedule?.items]);
-
-  // REQ-74: what the server has saved, so the page knows when there is something new to save
-  const savedSlotIds = useMemo(
-    () =>
-      (data?.schedule?.items ?? []).flatMap((item) =>
-        (item.slots ?? []).map((slot) => String(slot._id ?? slot)),
-      ),
-    [data?.schedule?.items],
-  );
-  const savedCourseIds = useMemo(
-    () => (data?.schedule?.items ?? []).map((item) => String(item.course?._id ?? item.course)),
-    [data?.schedule?.items],
-  );
-  const hasUnsavedChanges = useMemo(() => {
-    const differs = (current, savedList) => {
-      const saved = new Set(savedList);
-      return current.length !== saved.size || current.some((value) => !saved.has(value));
-    };
-    // REQ-63: a ticked mandatory course without groups yet is a change too
-    const savedMandatory = savedCourseIds.filter((courseId) =>
-      mandatoryCourses.some((entry) => String(entry.course?._id) === courseId),
-    );
-    const savedSeason = data?.schedule?.bachelorProject?.season ?? '';
-    return (
-      differs(selectedSlotIds, savedSlotIds) ||
-      differs(includedMandatoryIds, savedMandatory) ||
-      bachelorSeason !== savedSeason // REQ-60
-    );
-  }, [
-    savedSlotIds,
-    selectedSlotIds,
-    savedCourseIds,
-    includedMandatoryIds,
-    mandatoryCourses,
-    bachelorSeason,
-    data?.schedule?.bachelorProject,
-  ]);
-
-  // REQ-74: reloading or closing the tab would drop the unsaved picks, so the browser asks first
-  useEffect(() => {
-    if (!hasUnsavedChanges) return undefined;
-    const warn = (event) => event.preventDefault();
-    window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
-  }, [hasUnsavedChanges]);
-
-  const selectedSlots = useMemo(
-    () => slotPool.filter((slot) => selectedSlotIds.includes(String(slot._id))),
-    [slotPool, selectedSlotIds],
-  );
-
-  const mandatoryIds = useMemo(
-    () => new Set(mandatoryCourses.map((entry) => String(entry.course?._id))),
-    [mandatoryCourses],
-  );
-  const includedMandatory = useMemo(() => new Set(includedMandatoryIds), [includedMandatoryIds]);
-
-  // Every course in the draft: those with a picked group plus ticked mandatory ones (REQ-63)
-  const selectedCourses = useMemo(() => {
-    const courses = new Map(selectedSlots.map((slot) => [String(slot.course?._id), slot.course]));
-    for (const entry of mandatoryCourses) {
-      const courseId = String(entry.course?._id);
-      if (includedMandatory.has(courseId) && !courses.has(courseId))
-        courses.set(courseId, entry.course);
-    }
-    return courses;
-  }, [selectedSlots, mandatoryCourses, includedMandatory]);
-
-  const sumHours = (courses) =>
-    courses.reduce((total, course) => total + Number(course?.creditHours ?? 0), 0);
-  const totalCreditHours = sumHours([...selectedCourses.values()]);
-  const mandatoryHours = sumHours(
-    [...selectedCourses.entries()]
-      .filter(([courseId]) => mandatoryIds.has(courseId))
-      .map(([, course]) => course),
-  );
+  const hasDraft = Boolean(schedule);
 
   // REQ-73: the limit is the allowance plus any active extra hours
   const extraHours = data?.creditHours?.extra ?? 0;
   const hourLimit = allowance === null ? null : allowance + extraHours;
-  // REQ-60: with the project, at most 4 courses (2 core, 2 humanities)
-  const bachelorCounts = companionCounts([...selectedCourses.values()]);
 
-  function handleMandatoryToggle(courseId, include) {
-    setIncludedMandatoryIds((current) =>
-      include ? [...new Set([...current, courseId])] : current.filter((id) => id !== courseId),
-    );
-    // Leaving a mandatory course out also drops the groups picked for it
-    if (!include)
-      setSelectedSlotIds((current) =>
-        current.filter((slotId) => {
-          const slot = slotPool.find((candidate) => String(candidate._id) === slotId);
-          return String(slot?.course?._id) !== courseId;
-        }),
-      );
-  }
-
+  // REQ-74: every builder change is already saved. "Save draft" saves the draft as it stands
+  // again (so the saved time moves on) and confirms it can be continued later. The server keeps
+  // every course already in the draft, including other courses still waiting for groups.
   async function handleSave() {
     setSaving(true);
-
     try {
-      const response = await schedulesApi.saveAdvising(id, {
-        slotIds: selectedSlotIds,
-        courseIds: includedMandatoryIds,
-        bachelorProject: bachelorSeason ? { season: bachelorSeason } : null, // REQ-60
-        ...(version !== undefined ? { version } : {}),
+      const items = (schedule?.items ?? []).filter((item) => item.course);
+      const mandatoryIds = new Set(mandatoryCourses.map((entry) => String(entry.course?._id)));
+      await schedulesApi.saveAdvising(id, {
+        slotIds: items.flatMap((item) => (item.slots ?? []).map((slot) => String(slot._id))),
+        courseIds: items
+          .map((item) => String(item.course._id))
+          .filter((courseId) => mandatoryIds.has(courseId)),
+        bachelorProject: schedule?.bachelorProject?.season
+          ? { season: schedule.bachelorProject.season }
+          : null,
+        version: schedule?.version,
       });
-
-      setVersion(response.data?.schedule?.version);
-      toast.success('Draft saved. You can continue editing it later');
-      // Reload so seat counts, the saved groups and the lock state match the server
       await loadPage();
+      toast.success('Draft saved. You can continue editing it later');
     } catch (requestError) {
       // the http client rejects with an ApiError whose message is the server's reason
       toast.error(requestError?.message ?? 'Failed to save the advising schedule');
+      await loadPage();
     } finally {
       setSaving(false);
     }
-  }
-
-  // REQ-62
-  // REQ-71 (Person 8): add an eligible course to the draft; its groups are chosen next
-  async function handleAddCourse(course) {
-    try {
-      const response = await schedulesApi.addAdvisingCourse(
-        id,
-        course._id,
-        data?.schedule?.version,
-      );
-      toast.success(response.message ?? `${course.code} added`);
-    } catch (requestError) {
-      toast.error(requestError?.message ?? 'Failed to add the course');
-    }
-    await loadPage();
   }
 
   async function handleCreateDraft() {
@@ -331,14 +166,21 @@ export default function AdvisingSchedulePage() {
     { label: 'Advising schedule' },
   ];
 
-  // REQ-74: an unfinished draft can be saved; the button wakes up once something changed
-  const saveButton = hasDraft && !readOnly && !loading && !error && (
+  // REQ-74: always say that the draft is saved and when; Save draft is secondary (outlined)
+  // because "Send to …" in the builder is the page's main action
+  const saveActions = hasDraft && !readOnly && (
     <>
-      {hasUnsavedChanges && <StatusChip status="PENDING" label="Unsaved changes" size="small" />}
+      {schedule?.updatedAt && (
+        <StatusChip
+          status="COMPLETED"
+          label={`All changes saved · ${formatShortDateTime(schedule.updatedAt)}`}
+          size="small"
+        />
+      )}
       <Button
-        variant="contained"
+        variant="outlined"
         onClick={handleSave}
-        disabled={saving || !hasUnsavedChanges}
+        disabled={saving}
         startIcon={saving ? <CircularProgress size={16} color="inherit" /> : null}
       >
         Save draft
@@ -385,24 +227,9 @@ export default function AdvisingSchedulePage() {
         .filter(Boolean)
         .join(' · ')}
       breadcrumbs={breadcrumbs}
-      actions={
-        <>
-          {hasDraft && (
-            <PillTabs
-              label="View"
-              value={view}
-              onChange={setView}
-              items={[
-                { value: 'builder', label: 'Builder' },
-                { value: 'details', label: 'Student and preferences' },
-              ]}
-            />
-          )}
-          {view === 'details' && saveButton}
-        </>
-      }
+      actions={saveActions}
     >
-      {hasDraft && view === 'builder' ? (
+      {hasDraft ? (
         <Stack spacing={2}>
           {processedAt ? (
             <Alert severity="success">
@@ -420,163 +247,54 @@ export default function AdvisingSchedulePage() {
             hourLimit={hourLimit}
             readOnly={readOnly}
             onChanged={loadPage}
+            bachelorEligibility={bachelorEligibility} // REQ-60
           />
         </Stack>
       ) : (
-        <Stack spacing={2.5}>
-          {term && (
-            <Alert severity="info">
-              {labelFor(term.season)} {term.academicYear}
-              {term.advisingDeadline
-                ? ` · Advising deadline: ${formatDateTime(term.advisingDeadline)}`
-                : ''}
-            </Alert>
-          )}
-
-          {processedAt ? (
-            <Alert severity="success">
-              This schedule was processed on {formatDateTime(processedAt)}. It can no longer be
-              edited.
-            </Alert>
-          ) : (
-            lock && <Alert severity="warning">{lock}</Alert>
-          )}
-
-          <DetailsCard
-            title="Student"
-            columns={2}
-            items={[
-              { label: 'Name', value: student?.fullName },
-              { label: 'Student ID', value: profile?.studentId },
-              { label: 'Major', value: labelFor(profile?.major) },
-              { label: 'Semester', value: profile?.currentSemester },
-              {
-                label: 'Academic standing',
-                value: profile?.academicStanding ? (
-                  <StatusChip status={profile.academicStanding} size="small" />
-                ) : (
-                  '—'
-                ),
-              },
-            ]}
-          />
-
-          <MandatoryCoursesCard
-            courses={mandatoryCourses}
-            includedIds={includedMandatory}
-            onToggle={handleMandatoryToggle}
-            mandatoryHours={mandatoryHours}
-            allowance={hourLimit}
-            readOnly={readOnly || !hasDraft}
-          />
-
-          {/* REQ-70: what else this student may take; "In draft" follows the picks live */}
-          <EligibleCoursesCard
-            studentId={id}
-            draftCourseIds={selectedCourses}
-            onAdd={hasDraft && !readOnly ? handleAddCourse : undefined}
-          />
-
-          {hasDraft && (
-            // REQ-60
-            <BachelorProjectCard
-              eligibility={bachelorEligibility}
-              season={bachelorSeason}
-              onChange={setBachelorSeason}
-              counts={bachelorCounts}
-              readOnly={readOnly}
+        // REQ-62: no draft yet, so the page's one job is creating it. The term and deadline are
+        // in the subtitle; the preferences sit beside the button and stay in the builder after
+        <Box
+          sx={{
+            display: 'grid',
+            gap: 2,
+            alignItems: 'stretch',
+            gridTemplateColumns: { xs: '1fr', md: 'repeat(2, minmax(0, 1fr))' },
+          }}
+        >
+          <Card>
+            <EmptyState
+              icon={EditCalendarRounded}
+              title="No draft schedule yet"
+              description={
+                lock ??
+                `Create an open draft for ${labelFor(term?.season)} ${term?.academicYear ?? ''}. Then add the must-take courses first.`
+              }
+              action={
+                !lock && (
+                  <Button
+                    variant="contained"
+                    onClick={handleCreateDraft}
+                    disabled={creating}
+                    startIcon={creating ? <CircularProgress size={16} color="inherit" /> : null}
+                  >
+                    Create draft
+                  </Button>
+                )
+              }
             />
-          )}
-
+          </Card>
           <Card>
             <CardContent>
-              <Stack spacing={2}>
-                <Typography variant="h6">Latest scheduling preferences</Typography>
-
-                {!preference ? (
-                  <Alert severity="info">
-                    This student has not submitted any scheduling preferences. You can still create
-                    a schedule.
-                  </Alert>
-                ) : (
-                  <>
-                    <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-                      Last updated: {formatDateTime(preference.updatedAt)}
-                    </Typography>
-
-                    {preference.note && (
-                      <Alert severity="info">
-                        <strong>Student note:</strong> {preference.note}
-                      </Alert>
-                    )}
-
-                    <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap' }} useFlexGap>
-                      {sortPreferences(preference.items).map((item) => (
-                        <Chip
-                          key={`${item.kind}-${item.value}-${item.priority}`}
-                          label={`#${item.priority} ${preferenceLabel(item)}`}
-                        />
-                      ))}
-                    </Stack>
-
-                    <Alert severity="warning">
-                      Student preferences are preferences only. They do not override mandatory
-                      courses, prerequisites, offerings, capacity, clashes, credit-hour limits, or
-                      approved extra-hour rules.
-                    </Alert>
-                  </>
-                )}
-              </Stack>
+              <Typography variant="h6" component="h2">
+                Scheduling preferences
+              </Typography>
+              <Typography variant="body2" sx={{ color: 'text.secondary', mt: 0.5, mb: 1.5 }}>
+                Optional. They stay in view in the builder while you place the groups.
+              </Typography>
+              <StudentPreferences preference={preference} />
             </CardContent>
           </Card>
-
-          {hasDraft && (
-            // REQ-73: selected follows the picks live; allowed and extra come from the server
-            <CreditHoursSummary
-              selected={totalCreditHours}
-              allowed={allowance}
-              extra={extraHours}
-              isOnProbation={data?.creditHours?.isOnProbation}
-              semester={profile?.currentSemester}
-            />
-          )}
-
-          {!hasDraft ? (
-            // REQ-62: open an empty draft first; the preferences above stay in view while it's built
-            <Card>
-              <EmptyState
-                icon={EditCalendarRounded}
-                title="No draft schedule yet"
-                description={
-                  lock
-                    ? lock
-                    : `Create an open draft for ${labelFor(term?.season)} ${term?.academicYear ?? ''}, then add the mandatory courses first. Preferences are optional.`
-                }
-                action={
-                  !lock && (
-                    <Button
-                      variant="contained"
-                      onClick={handleCreateDraft}
-                      disabled={creating}
-                      startIcon={creating ? <CircularProgress size={16} color="inherit" /> : null}
-                    >
-                      Create draft
-                    </Button>
-                  )
-                }
-              />
-            </Card>
-          ) : null}
-
-          {selectedSlots.length > 0 && (
-            <Box>
-              <Typography variant="h6" sx={{ mb: 1.5 }}>
-                Schedule preview
-              </Typography>
-              <WeeklySchedule items={selectedSlots.map(getSlotScheduleItem)} />
-            </Box>
-          )}
-        </Stack>
+        </Box>
       )}
     </PageLayout>
   );

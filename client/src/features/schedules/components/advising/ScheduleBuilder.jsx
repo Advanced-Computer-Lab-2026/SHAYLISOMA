@@ -7,20 +7,21 @@
 import AddRounded from '@mui/icons-material/AddRounded';
 import CheckRounded from '@mui/icons-material/CheckRounded';
 import CloseRounded from '@mui/icons-material/CloseRounded';
+import EventAvailableRounded from '@mui/icons-material/EventAvailableRounded';
+import EventBusyRounded from '@mui/icons-material/EventBusyRounded';
+import ScheduleRounded from '@mui/icons-material/ScheduleRounded';
+import TimerOffRounded from '@mui/icons-material/TimerOffRounded';
 import PriorityHighRounded from '@mui/icons-material/PriorityHighRounded';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import ButtonBase from '@mui/material/ButtonBase';
-import Dialog from '@mui/material/Dialog';
-import DialogActions from '@mui/material/DialogActions';
-import DialogContent from '@mui/material/DialogContent';
-import DialogTitle from '@mui/material/DialogTitle';
+import Drawer from '@mui/material/Drawer';
 import IconButton from '@mui/material/IconButton';
 import TextField from '@mui/material/TextField';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import { alpha } from '@mui/material/styles';
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import ConfirmDialog from '../../../../components/common/ConfirmDialog';
 import FormDialog from '../../../../components/common/FormDialog';
@@ -33,10 +34,20 @@ import { useAuth } from '../../../../hooks/useAuth';
 import { useFetch } from '../../../../hooks/useFetch';
 import { useToast } from '../../../../hooks/useToast';
 import { MotionBox, spring } from '../../../../motion';
-import { displayFamily, layout, monoFamily, palette, sessionTone } from '../../../../theme/tokens';
+import {
+  displayFamily,
+  layout,
+  monoFamily,
+  palette,
+  sessionTone,
+  tones,
+} from '../../../../theme/tokens';
 import { schedulesApi } from '../../api';
 import { minutesFromTime, scheduleDays } from '../../scheduleCalendar';
+import BachelorProjectCard from './BachelorProjectCard';
+import { companionCounts } from './bachelorLimits';
 import EligibleCoursesCard from './EligibleCoursesCard';
+import StudentPreferences from './StudentPreferences';
 
 const COMPONENTS = [
   ['LECTURE', 'lectureHours'],
@@ -186,6 +197,7 @@ export default function ScheduleBuilder({
   hourLimit,
   readOnly,
   onChanged,
+  bachelorEligibility = null, // REQ-59/60
 }) {
   const toast = useToast();
   const { user } = useAuth();
@@ -218,6 +230,19 @@ export default function ScheduleBuilder({
     (entry) => entry.offered !== false && !inDraft.has(String(entry.course._id)),
   );
   const otherItems = items.filter((item) => !mandatoryIds.has(String(item.course._id)));
+  // REQ-63: must-take courses consume the allowance first; once they use all of it, nothing else
+  // fits without approved extra hours (hourLimit already includes active extra hours)
+  const mustTakeHours = items
+    .filter((item) => mandatoryIds.has(String(item.course._id)))
+    .reduce((total, item) => total + Number(item.course.creditHours ?? 0), 0);
+  const mustTakeFillsAllowance =
+    typeof hourLimit === 'number' && hourLimit > 0 && mustTakeHours >= hourLimit;
+  // REQ-70/71: why eligible courses can be viewed but not added right now
+  const addBlockedReason = readOnly
+    ? 'This schedule is read-only, so courses can’t be added now.'
+    : missingMustTake.length
+      ? `Add the must-take courses first (${missingMustTake.map((entry) => entry.course.code).join(', ')}).`
+      : null;
   const toPlace = (item) =>
     requiredTypes(item.course).filter((type) => !item.slots.some((slot) => slot?.type === type));
   const groupsLeft = items.reduce((total, item) => total + toPlace(item).length, 0);
@@ -264,14 +289,39 @@ export default function ScheduleBuilder({
       ),
     [preferenceItems],
   );
+  // REQ-62: the periods (columns) that overlap a preferred or avoided time range ("HH:mm-HH:mm"),
+  // each with the ranges that caused it, for the column marks and their tooltips
+  const timePeriods = useCallback(
+    (kind) => {
+      const periods = new Map();
+      for (const item of preferenceItems.filter((entry) => entry.kind === kind)) {
+        const [start, end] = String(item.value).split('-');
+        if (!start || !end) continue;
+        DAY_SLOTS.forEach((slot, index) => {
+          if (slot.startTime < end && start < slot.endTime)
+            periods.set(index, [...(periods.get(index) ?? []), item.value.replace('-', '–')]);
+        });
+      }
+      return periods;
+    },
+    [preferenceItems],
+  );
+  const avoidedPeriods = useMemo(() => timePeriods(PREFERENCE_KINDS.AVOIDED_TIME), [timePeriods]);
+  const preferredPeriods = useMemo(
+    () => timePeriods(PREFERENCE_KINDS.PREFERRED_TIME),
+    [timePeriods],
+  );
   const open = (group) => !group.full && !group.clashesWith && !group.held;
-  // Lower is better: not on a day off, on a preferred day, earlier in the day, more seats
+  // Lower is better: not on a day off or at an avoided time, on a preferred day or time,
+  // earlier in the day, more seats
   const fitScore = (group) =>
     (group.meetings ?? []).reduce(
       (score, meeting) =>
         score +
-        (daysOff.has(meeting.day) ? 100 : 0) -
-        (preferredDays.has(meeting.day) ? 10 : 0) +
+        (daysOff.has(meeting.day) ? 100 : 0) +
+        (avoidedPeriods.has(periodOf(meeting)) ? 50 : 0) -
+        (preferredDays.has(meeting.day) ? 10 : 0) -
+        (preferredPeriods.has(periodOf(meeting)) ? 5 : 0) +
         periodOf(meeting),
       0,
     ) -
@@ -360,6 +410,28 @@ export default function ScheduleBuilder({
       `${course.code} added`,
     );
 
+  // REQ-60: the project's season is saved straight away through the draft save, like a
+  // must-take course (the save keeps every course already in the draft, REQ-74)
+  const bachelorSeason = schedule?.bachelorProject?.season ?? '';
+  const bachelorCounts = companionCounts(items.map((item) => item.course));
+  const setBachelorSeason = (season) => {
+    const done = season
+      ? `Bachelor project set for ${labelFor(season)}`
+      : 'Bachelor project removed';
+    return run(async () => {
+      const response = await schedulesApi.saveAdvising(studentId, {
+        slotIds: items.flatMap((item) => item.slots.map((slot) => String(slot._id))),
+        courseIds: items
+          .map((item) => String(item.course._id))
+          .filter((id) => mandatoryIds.has(id)),
+        bachelorProject: season ? { season } : null,
+        ...(version !== undefined ? { version } : {}),
+      });
+      // The draft save always answers "Advising schedule saved"; say what actually changed
+      return { ...response, message: done };
+    }, done);
+  };
+
   // REQ-80–82
   async function act(request, success) {
     const done = await run(request, success);
@@ -379,10 +451,14 @@ export default function ScheduleBuilder({
       ),
   );
   const hours = items.reduce((total, item) => total + Number(item.course.creditHours ?? 0), 0);
+  // REQ-73: the allowance and active extra hours come from the server's credit-hour summary
+  const allowedHours = data?.creditHours?.allowed ?? null;
+  const extraHours = data?.creditHours?.extra ?? 0;
+  const isOnProbation = Boolean(data?.creditHours?.isOnProbation);
   const deadlineLock = data?.lock && EDITABLE.includes(status) ? data.lock : null;
   const canSend = Boolean(validation?.canMarkReady) && !deadlineLock;
 
-  const courseRow = (item, { removable }) => {
+  const courseRow = (item, { removable, mandatory = false }) => {
     const id = String(item.course._id);
     const active = id === activeId;
     const left = toPlace(item).length;
@@ -564,6 +640,14 @@ export default function ScheduleBuilder({
                 )}
               </Box>
             )}
+            {/* REQ-61/64: a must-take course has no Remove; only an approved removal request
+                takes it out, so say so instead of leaving the advisor looking for the button */}
+            {mandatory && (
+              <Typography sx={{ fontSize: 12.5, color: 'text.secondary', mt: 1 }}>
+                Must-take course: it stays in the draft unless a mandatory-course removal request is
+                approved.
+              </Typography>
+            )}
           </Box>
         )}
       </Box>
@@ -621,12 +705,20 @@ export default function ScheduleBuilder({
                 sx={{ color: missingMustTake.length ? 'warning.main' : 'success.main' }}
               >
                 {mustTake.length - missingMustTake.length} of {mustTake.length} added
+                {/* REQ-63: must-take courses use the allowed hours first */}
+                {typeof hourLimit === 'number' && ` · ${mustTakeHours} of ${hourLimit} hours`}
               </Box>,
+            )}
+            {mustTakeFillsAllowance && (
+              <Typography sx={{ fontSize: 12.5, color: 'warning.main', mb: 0.5 }}>
+                The must-take courses use all {hourLimit} allowed hours. Other courses need approved
+                extra hours.
+              </Typography>
             )}
             {mustTake.map((entry) => {
               const id = String(entry.course._id);
               const item = items.find((candidate) => String(candidate.course._id) === id);
-              if (item) return courseRow(item, { removable: false });
+              if (item) return courseRow(item, { removable: false, mandatory: true });
               return (
                 <Box
                   key={id}
@@ -652,16 +744,17 @@ export default function ScheduleBuilder({
                     </Typography>
                   </Box>
                   {entry.offered === false ? (
-                    <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>
-                      Not offered
-                    </Typography>
+                    // REQ-61: no published group this term, so it can't be added yet
+                    <StatusChip status="NOT_STARTED" label="No group this term" size="small" />
                   ) : (
                     !readOnly && (
+                      // Outlined: "Send to …" stays the one filled action on the page
                       <Button
                         size="small"
-                        variant="contained"
+                        variant="outlined"
                         disabled={busy}
                         onClick={() => addMustTake(entry.course)}
+                        aria-label={`Add ${entry.course.code}`}
                       >
                         Add
                       </Button>
@@ -676,7 +769,7 @@ export default function ScheduleBuilder({
         {groupTitle(
           mustTake.length ? 'Other courses' : 'Courses',
           missingMustTake.length > 0 && (
-            <Box component="span" sx={{ fontWeight: 400 }}>
+            <Box component="span" sx={{ fontWeight: 400, color: 'warning.main' }}>
               unlock after the must-take ones
             </Box>
           ),
@@ -691,23 +784,24 @@ export default function ScheduleBuilder({
         {otherItems.map((item) => courseRow(item, { removable: true }))}
 
         <Box sx={{ flex: 1, minHeight: 12 }} />
-        {!readOnly && (
-          <Tooltip title={missingMustTake.length ? 'Add the must-take courses first' : ''}>
-            <span>
-              <Button
-                fullWidth
-                variant="outlined"
-                startIcon={<AddRounded />}
-                disabled={busy || missingMustTake.length > 0}
-                onClick={() => setAdding(true)}
-              >
-                Add a course
-                {typeof hourLimit === 'number'
-                  ? ` · ${Math.max(0, hourLimit - hours)} hours left`
-                  : ''}
-              </Button>
-            </span>
-          </Tooltip>
+        {/* REQ-70: viewing the eligible courses is always possible, read-only included; only
+            adding them waits (the reason is shown under the button and in the drawer) */}
+        <Button
+          fullWidth
+          variant="outlined"
+          startIcon={<AddRounded />}
+          onClick={() => setAdding(true)}
+        >
+          View eligible courses
+          {typeof hourLimit === 'number' ? ` · ${Math.max(0, hourLimit - hours)} hours left` : ''}
+        </Button>
+        {/* Why adding waits, as text: a tooltip never reaches touch or keyboard users */}
+        {addBlockedReason && (
+          <Typography
+            sx={{ fontSize: 12.5, color: 'text.secondary', mt: 0.75, textAlign: 'center' }}
+          >
+            {addBlockedReason}
+          </Typography>
         )}
       </Panel>
 
@@ -745,6 +839,14 @@ export default function ScheduleBuilder({
           )}
         </StepTitle>
 
+        {/* REQ-62: everything the student asked for stays in view while the groups are placed */}
+        <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1 }}>
+          <Typography variant="body2" sx={{ fontWeight: 600 }}>
+            {firstName} asked for
+          </Typography>
+          <StudentPreferences preference={data?.preference} />
+        </Box>
+
         <Box
           role="grid"
           aria-label="Week"
@@ -753,33 +855,92 @@ export default function ScheduleBuilder({
             minHeight: 400,
             display: 'grid',
             gap: '5px',
-            gridTemplateColumns: `40px repeat(${DAY_SLOTS.length}, minmax(0, 1fr))`,
+            gridTemplateColumns: `44px repeat(${DAY_SLOTS.length}, minmax(0, 1fr))`,
             gridTemplateRows: `30px repeat(${scheduleDays.length}, minmax(60px, 1fr))`,
           }}
         >
           <span />
-          {DAY_SLOTS.map((slot, index) => (
-            <Box
-              key={slot.startTime}
-              sx={{ textAlign: 'center', fontSize: 11.5, color: 'text.secondary', lineHeight: 1.2 }}
-            >
-              <b>{ORDINALS[index]}</b>
-              <br />
-              {slot.startTime}
-            </Box>
-          ))}
+          {DAY_SLOTS.map((slot, index) => {
+            // REQ-62: a period the student asked to avoid (or prefers) is marked on its header
+            const avoided = avoidedPeriods.get(index);
+            const preferred = !avoided && preferredPeriods.get(index);
+            const note = avoided
+              ? `${firstName} asked to avoid ${avoided.join(', ')}`
+              : preferred
+                ? `${firstName} prefers ${preferred.join(', ')}`
+                : null;
+            return (
+              <Box
+                key={slot.startTime}
+                sx={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 0.5,
+                  fontSize: 11.5,
+                  color: 'text.secondary',
+                  lineHeight: 1.2,
+                }}
+              >
+                <Box sx={{ textAlign: 'center' }}>
+                  <b>{ORDINALS[index]}</b>
+                  <br />
+                  {slot.startTime}
+                </Box>
+                {note && (
+                  <Tooltip title={note}>
+                    {avoided ? (
+                      <TimerOffRounded
+                        role="img"
+                        aria-label={note}
+                        sx={{ fontSize: 16, color: 'warning.main' }}
+                      />
+                    ) : (
+                      <ScheduleRounded
+                        role="img"
+                        aria-label={note}
+                        sx={{ fontSize: 16, color: 'success.main' }}
+                      />
+                    )}
+                  </Tooltip>
+                )}
+              </Box>
+            );
+          })}
           {scheduleDays.map((day) => [
+            // REQ-62: a day the student asked to keep free (or prefers) is marked on its name with
+            // an icon that has a spoken label and a tooltip, not by a pattern alone
             <Box
               key={day}
               sx={{
                 display: 'flex',
-                alignItems: 'center',
+                flexDirection: 'column',
+                justifyContent: 'center',
+                gap: 0.25,
                 fontSize: 12.5,
                 fontWeight: 600,
-                color: daysOff.has(day) ? 'text.disabled' : 'text.primary',
               }}
             >
               {shortDay(day)}
+              {daysOff.has(day) ? (
+                <Tooltip title={`${firstName} asked to keep ${labelFor(day)} free`}>
+                  <EventBusyRounded
+                    role="img"
+                    aria-label={`${firstName} asked to keep ${labelFor(day)} free`}
+                    sx={{ fontSize: 16, color: 'warning.main' }}
+                  />
+                </Tooltip>
+              ) : (
+                preferredDays.has(day) && (
+                  <Tooltip title={`${firstName} prefers ${labelFor(day)}`}>
+                    <EventAvailableRounded
+                      role="img"
+                      aria-label={`${firstName} prefers ${labelFor(day)}`}
+                      sx={{ fontSize: 16, color: 'success.main' }}
+                    />
+                  </Tooltip>
+                )
+              )}
             </Box>,
             ...DAY_SLOTS.map((slot, period) => {
               const key = cellKey(day, period);
@@ -807,12 +968,10 @@ export default function ScheduleBuilder({
                     gap: '3px',
                     minWidth: 0,
                     borderRadius: '10px',
-                    bgcolor: 'rgba(17,17,17,.035)',
-                    // A day the student asked to keep free
-                    ...(daysOff.has(day) && {
-                      backgroundImage:
-                        'repeating-linear-gradient(135deg, rgba(17,17,17,.05) 0 1px, transparent 1px 7px)',
-                    }),
+                    // A day the student asked to keep free: a light warning tint on its row
+                    bgcolor: daysOff.has(day)
+                      ? alpha(tones.warning.solid, 0.08)
+                      : 'rgba(17,17,17,.035)',
                   }}
                 >
                   {placed.map(({ item, slot: placedSlot }) => {
@@ -978,11 +1137,6 @@ export default function ScheduleBuilder({
               Open group: click it, or drag it from the list
             </Box>
           )}
-          {daysOff.size > 0 && (
-            <Box component="span" sx={{ ml: 'auto' }}>
-              Hatched days: {firstName} asked to keep them free
-            </Box>
-          )}
         </Box>
       </Panel>
 
@@ -1017,6 +1171,70 @@ export default function ScheduleBuilder({
             </Box>
           </Box>
           <Progress dark value={hourLimit ? hours / hourLimit : 0} sx={{ height: 6, my: 1 }} />
+          {/* REQ-73: selected, allowed, extra and remaining hours while the draft is built.
+              Over the limit says so in words, not only in colour */}
+          <Box
+            component="dl"
+            aria-label="Credit hours"
+            sx={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
+              gap: 1,
+              m: 0,
+              mb: 1,
+            }}
+          >
+            {[
+              { label: 'Selected', value: hours },
+              {
+                label: 'Allowed',
+                value: allowedHours ?? '—',
+                help: isOnProbation
+                  ? 'Probation: 25% fewer hours than the standard, rounded up.'
+                  : 'The standard allowance for this semester.',
+              },
+              {
+                label: 'Extra',
+                value: extraHours,
+                help: isOnProbation
+                  ? 'Probation students cannot get extra hours.'
+                  : 'Approved extra hours, once paid or deferred.',
+              },
+              {
+                label: 'Remaining',
+                value:
+                  typeof hourLimit !== 'number'
+                    ? '—'
+                    : hourLimit - hours < 0
+                      ? `Over by ${hours - hourLimit}`
+                      : hourLimit - hours,
+                over: typeof hourLimit === 'number' && hourLimit - hours < 0,
+              },
+            ].map((fact) => (
+              <Tooltip key={fact.label} title={fact.help ?? ''} arrow>
+                <Box sx={{ minWidth: 0 }} tabIndex={fact.help ? 0 : undefined}>
+                  <Box
+                    component="dt"
+                    sx={{ fontSize: 11.5, color: 'rgba(255,255,255,.6)', whiteSpace: 'nowrap' }}
+                  >
+                    {fact.label}
+                  </Box>
+                  <Box
+                    component="dd"
+                    sx={{
+                      m: 0,
+                      fontSize: fact.over ? 13 : 16,
+                      fontWeight: 600,
+                      lineHeight: 1.3,
+                      color: fact.over ? tones.red.solid : 'inherit',
+                    }}
+                  >
+                    {fact.value}
+                  </Box>
+                </Box>
+              </Tooltip>
+            ))}
+          </Box>
 
           <CheckRow ok={!has('MISSING_MANDATORY')}>Must-take courses in</CheckRow>
           <CheckRow ok={!has('CREDIT_HOURS')}>Within allowed hours</CheckRow>
@@ -1103,6 +1321,22 @@ export default function ScheduleBuilder({
           </Box>
         </InkPanel>
 
+        {/* REQ-60: next to the checks, so the companion limits are seen while building */}
+        {(bachelorEligibility || bachelorSeason) && (
+          <BachelorProjectCard
+            eligibility={bachelorEligibility}
+            season={bachelorSeason}
+            counts={bachelorCounts}
+            onChange={setBachelorSeason}
+            readOnly={readOnly}
+            busy={busy}
+            // REQ-60: the courses with the project count as extra hours
+            companionHours={hours}
+            extraHours={extraHours}
+            isOnProbation={isOnProbation}
+          />
+        )}
+
         {user?.role === ROLES.ADVISOR && !readOnly && (
           <Panel sx={{ p: '16px 18px' }}>
             <Typography sx={{ fontSize: 13, fontWeight: 600 }}>Need more room?</Typography>
@@ -1122,21 +1356,43 @@ export default function ScheduleBuilder({
         )}
       </Box>
 
-      {/* REQ-70 / REQ-71: the other courses the student may take */}
-      <Dialog open={adding} onClose={() => setAdding(false)} fullWidth maxWidth="md">
-        <DialogTitle sx={{ display: 'flex', alignItems: 'center' }}>
-          Add a course
+      {/* REQ-70 / REQ-71: the other courses the student may take, in a side drawer so the
+          draft and its hours stay in view while courses are added. X or Esc closes it. */}
+      <Drawer
+        anchor="right"
+        open={adding}
+        onClose={() => setAdding(false)}
+        slotProps={{
+          paper: {
+            'aria-labelledby': 'eligible-courses-title',
+            sx: { width: { xs: '100%', md: 760 }, p: { xs: 2, md: 3 } },
+          },
+        }}
+      >
+        <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1, mb: 1.5 }}>
+          <Box sx={{ minWidth: 0 }}>
+            <Typography id="eligible-courses-title" variant="h5" component="h2">
+              Eligible courses
+            </Typography>
+            <Typography variant="body2" sx={{ color: 'text.secondary', mt: 0.25 }}>
+              {firstName}
+              {typeof hourLimit === 'number'
+                ? ` · ${hours} of ${hourLimit} hours used · ${Math.max(0, hourLimit - hours)} left`
+                : ''}
+            </Typography>
+          </Box>
           <IconButton onClick={() => setAdding(false)} aria-label="Close" sx={{ ml: 'auto' }}>
             <CloseRounded />
           </IconButton>
-        </DialogTitle>
-        <DialogContent>
-          <EligibleCoursesCard studentId={studentId} draftCourseIds={inDraft} onAdd={addCourse} />
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setAdding(false)}>Done</Button>
-        </DialogActions>
-      </Dialog>
+        </Box>
+        <EligibleCoursesCard
+          studentId={studentId}
+          draftCourseIds={inDraft}
+          onAdd={addBlockedReason ? undefined : addCourse}
+          blockedReason={addBlockedReason}
+          showHeading={false}
+        />
+      </Drawer>
 
       <ConfirmDialog
         open={Boolean(removing)}
