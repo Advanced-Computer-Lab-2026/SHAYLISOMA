@@ -1,5 +1,3 @@
-import CheckCircleRounded from '@mui/icons-material/CheckCircleRounded';
-import RadioButtonUncheckedRounded from '@mui/icons-material/RadioButtonUncheckedRounded';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Typography from '@mui/material/Typography';
@@ -20,6 +18,7 @@ import { advisorStudentsApi } from '../api';
 import { getStudentSchedulingPreferences } from '../../preferences/api.js';
 import { preferenceValueLabel } from '../../preferences/preferenceLabels.js';
 import { schedulesApi } from '../../schedules/api';
+import AdvisingFacts from '../../schedules/components/advising/AdvisingFacts';
 
 const rowRule = '1px solid rgba(17,17,17,.06)';
 const inkRule = '1px solid rgba(255,255,255,.1)';
@@ -44,14 +43,6 @@ const scheduleAction = (status) =>
       : status === S.READY_TO_PROCESS
         ? { title: 'Process the schedule', button: 'Open schedule' }
         : { title: 'Open the schedule', button: 'Open schedule' };
-
-function semestersLabel({ fromSemester, toSemester }) {
-  if (fromSemester === null) return '';
-  if (toSemester === null) return `semesters ${fromSemester} and above`;
-  return fromSemester === toSemester
-    ? `semester ${fromSemester}`
-    : `semesters ${fromSemester}–${toSemester}`;
-}
 
 function CardHead({ title, end }) {
   return (
@@ -153,7 +144,6 @@ export default function AdvisorStudentDetailsPage() {
   const notFound = error?.status === 404 || error?.status === 400;
 
   const allowance = summary.data?.creditHourAllowance;
-  const bachelor = summary.data?.bachelorProject;
   const gpa = summary.data?.student?.gpa;
   const mandatory = options.data?.mandatoryCourses ?? [];
   const deadline = options.data?.term?.advisingDeadline;
@@ -610,76 +600,10 @@ export default function AdvisorStudentDetailsPage() {
                   </Button>
                 </Box>
               ) : (
-                <Box
-                  sx={{
-                    display: 'grid',
-                    columnGap: 3,
-                    rowGap: 1.5,
-                    gridTemplateColumns: { xs: '1fr', md: 'minmax(0, 1fr) minmax(0, 1.4fr)' },
-                  }}
-                >
-                  <Box>
-                    <CardHead title="Credit-hour allowance" />
-                    <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
-                      {allowance.allowed === null
-                        ? 'No allowance before semester 3.'
-                        : allowance.isOnProbation
-                          ? `${allowance.allowed} credit hours. Probation: 25% fewer than the standard ${allowance.standard} for ${semestersLabel(allowance)}, rounded up. No extra hours can be added.`
-                          : `${allowance.allowed} credit hours. Standard for ${semestersLabel(allowance)}. More needs approved extra hours (never above 34 in total).`}{' '}
-                      GPA {gpa ?? '—'} on the GUC scale (probation is 3.70 or above).
-                    </Typography>
-                  </Box>
-                  <Box>
-                    <CardHead
-                      title="Bachelor project"
-                      end={
-                        <StatusChip
-                          status={bachelor.isEligible ? 'APPROVED' : 'REJECTED'}
-                          label={bachelor.isEligible ? 'Eligible' : 'Not eligible'}
-                          size="small"
-                        />
-                      }
-                    />
-                    <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
-                      {bachelor.explanation} Semester 1–6 courses completed:{' '}
-                      {bachelor.completedCount} of {bachelor.requiredCount}.
-                    </Typography>
-                    {bachelor.english?.length > 0 && (
-                      <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5, mt: 0.75 }}>
-                        {bachelor.english.map((course) => (
-                          <Box
-                            key={course.code}
-                            title={`${course.name}: ${course.isComplete ? 'complete' : 'not complete'}`}
-                            sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5 }}
-                          >
-                            {course.isComplete ? (
-                              <CheckCircleRounded sx={{ fontSize: 16, color: 'success.main' }} />
-                            ) : (
-                              <RadioButtonUncheckedRounded
-                                sx={{ fontSize: 16, color: 'error.main' }}
-                              />
-                            )}
-                            <Typography variant="mono" sx={{ fontSize: 13 }}>
-                              {course.code}
-                            </Typography>
-                            <Box
-                              component="span"
-                              sx={{
-                                position: 'absolute',
-                                width: '1px',
-                                height: '1px',
-                                overflow: 'hidden',
-                                clipPath: 'inset(50%)',
-                              }}
-                            >
-                              {course.isComplete ? 'complete' : 'not complete'}
-                            </Box>
-                          </Box>
-                        ))}
-                      </Box>
-                    )}
-                  </Box>
-                </Box>
+                <>
+                  <CardHead title="Advising summary" />
+                  <AdvisingFacts summary={summary.data} />
+                </>
               )}
             </Panel>
           </Box>
