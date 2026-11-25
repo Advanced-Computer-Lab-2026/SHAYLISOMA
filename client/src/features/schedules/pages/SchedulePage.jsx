@@ -127,6 +127,10 @@ export default function SchedulePage() {
                 : []),
               { label: 'Term', value: data.term.name },
               { label: 'Courses', value: schedule.items.length },
+              // REQ-60: the bachelor project and the season it is taken in
+              ...(schedule.bachelorProject?.season
+                ? [{ label: 'Bachelor project', value: labelFor(schedule.bachelorProject.season) }]
+                : []),
               { label: 'Sessions a week', value: meetings.length },
               {
                 label: 'Days off',
