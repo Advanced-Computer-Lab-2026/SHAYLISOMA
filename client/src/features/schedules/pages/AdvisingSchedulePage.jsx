@@ -497,18 +497,18 @@ export default function AdvisingSchedulePage() {
             gridTemplateColumns: { xs: '1fr', lg: 'minmax(0, 1fr) minmax(0, 1fr)' },
           }}
         >
+          {(processedAt || lock) && (
+            <Alert sx={{ gridColumn: '1 / -1' }} severity={processedAt ? 'success' : 'warning'}>
+              {processedAt
+                ? `This schedule was processed on ${formatDateTime(processedAt)}. It can no longer be edited.`
+                : lock}
+            </Alert>
+          )}
           <Stack spacing={2} sx={{ minWidth: 0 }}>
-            {(processedAt || lock) && (
-              <Alert severity={processedAt ? 'success' : 'warning'}>
-                {processedAt
-                  ? `This schedule was processed on ${formatDateTime(processedAt)}. It can no longer be edited.`
-                  : lock}
-              </Alert>
-            )}
             <Panel>
               <PanelTitle>Student</PanelTitle>
               <Facts
-                columns={3}
+                columns={4}
                 items={[
                   { label: 'Name', value: student?.fullName },
                   { label: 'Student ID', value: profile?.studentId },
