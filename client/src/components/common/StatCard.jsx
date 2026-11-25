@@ -5,9 +5,9 @@ import { displayFamily, gradient, liquid, palette, tones } from '../../theme/tok
 
 // [bead fill, glow behind the glass]
 const ICON_TONES = {
-  ink: ['#111111', 'rgba(17,17,17,.18)'],
+  ink: ['#1D1D1F', 'rgba(17,17,17,.18)'],
   neutral: ['#6E6E76', 'rgba(118,118,128,.22)'],
-  live: ['linear-gradient(135deg, #E2001A, #FF7A00 60%, #FFC20E)', 'rgba(255,120,0,.30)'],
+  live: ['linear-gradient(135deg, #0A84FF, #FF7A00 60%, #A78BFA)', 'rgba(255,120,0,.30)'],
   ...Object.fromEntries(
     Object.entries(tones).map(([name, tone]) => [name, [tone.solid, tone.glow]]),
   ),

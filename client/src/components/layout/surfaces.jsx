@@ -468,7 +468,7 @@ export function Chip({ children, active = false, onClick, tone, sx, ref }) {
         whiteSpace: 'nowrap',
         flexShrink: 0,
         cursor: onClick ? 'pointer' : 'default',
-        border: active ? '1px solid rgba(226,0,26,.2)' : hairline,
+        border: active ? '1px solid rgba(10,132,255,.2)' : hairline,
         bgcolor: active ? palette.accent[50] : t ? t.bg : 'rgba(255,255,255,.7)',
         color: active ? palette.accent[700] : t ? t.fg : 'text.primary',
         fontWeight: active ? 600 : 500,

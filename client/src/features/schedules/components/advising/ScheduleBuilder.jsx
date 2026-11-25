@@ -847,7 +847,7 @@ export default function ScheduleBuilder({
                             ? { bgcolor: tone.bg, color: tone.fg }
                             : {
                                 bgcolor: alpha(tone.bg, placedSlot.type === 'LECTURE' ? 0.1 : 0.28),
-                                color: placedSlot.type === 'LAB' ? tone.fg : '#7D0011',
+                                color: placedSlot.type === 'LAB' ? tone.fg : '#004499',
                                 boxShadow: `inset 4px 0 0 ${tone.bg}`,
                               }),
                           ...(collides && {

@@ -398,7 +398,7 @@ function courseSummary(rows, label) {
 }
 
 const failedRow = (row) =>
-  row.status === 'FAILED' || row.status === 'UNATTENDED' ? { bgcolor: 'rgba(226,0,26,.04)' } : null;
+  row.status === 'FAILED' || row.status === 'UNATTENDED' ? { bgcolor: 'rgba(10,132,255,.04)' } : null;
 
 // REQ-55: results one term at a time, Winter → Spring → Summer → makeups, latest term picked first
 function TermView({ results }) {

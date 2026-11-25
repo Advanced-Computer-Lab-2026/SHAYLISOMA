@@ -187,9 +187,9 @@ function PageRow({ notification, onOpen, onMarkAsRead, onGo, busy }) {
         gap: 1.5,
         px: { xs: 1.5, sm: '22px' },
         py: 1.25,
-        bgcolor: isRead ? 'transparent' : 'rgba(226,0,26,.05)',
+        bgcolor: isRead ? 'transparent' : 'rgba(10,132,255,.05)',
         transition: 'background-color 200ms',
-        '&:hover': { bgcolor: isRead ? 'rgba(255,255,255,.55)' : 'rgba(226,0,26,.08)' },
+        '&:hover': { bgcolor: isRead ? 'rgba(255,255,255,.55)' : 'rgba(10,132,255,.08)' },
       }}
     >
       {/* A div, not a <button>: a button may not contain paragraphs */}

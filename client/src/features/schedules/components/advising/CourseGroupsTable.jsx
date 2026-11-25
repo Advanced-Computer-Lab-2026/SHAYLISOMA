@@ -97,7 +97,7 @@ export default function CourseGroupsTable({
                 minHeight: 62,
                 borderTop: '1px solid',
                 borderColor: 'divider',
-                bgcolor: mandatory ? 'rgba(255,194,14,.08)' : 'transparent',
+                bgcolor: mandatory ? 'rgba(125,92,246,.08)' : 'transparent',
               }}
             >
               <Box sx={{ minWidth: 0, gridColumn: { sm: '1 / -1', md: 'auto' } }}>

@@ -16,7 +16,6 @@ export default function PasswordField(props) {
       slotProps={{
         ...props.slotProps,
         input: {
-          ...props.slotProps?.input,
           endAdornment: (
             <InputAdornment position="end">
               <IconButton

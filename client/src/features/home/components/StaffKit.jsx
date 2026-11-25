@@ -147,7 +147,7 @@ export function RedHero({ eyebrow, title, detail, actions, note, end, loading, c
         borderRadius: '24px',
         p: '24px 26px',
         color: '#FFFFFF',
-        background: `linear-gradient(135deg, ${palette.accent[600]} 0%, #8A0014 60%, #3A0008 100%)`,
+        background: `linear-gradient(135deg, ${palette.accent[600]} 0%, #5B5BE6 60%, #5B2FB8 100%)`,
         display: 'flex',
         flexDirection: 'column',
       }}

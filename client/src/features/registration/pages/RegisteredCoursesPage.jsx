@@ -210,7 +210,7 @@ export default function RegisteredCoursesPage() {
                             cursor: 'pointer',
                             '& td': { borderTop: rowRule, px: 1.25, py: 1.25, height: 52 },
                             ...(on
-                              ? { '& td': { bgcolor: 'rgba(226,0,26,.05)' } }
+                              ? { '& td': { bgcolor: 'rgba(10,132,255,.05)' } }
                               : { '&:hover td': { bgcolor: 'rgba(255,255,255,.55)' } }),
                             '&:focus-visible': {
                               outline: `2px solid ${palette.accent[600]}`,

@@ -17,7 +17,7 @@ const clear = (core) => ({
   },
 });
 const DOT = {
-  ink: solid('#111111'),
+  ink: solid('#1D1D1F'),
   live: solid(gradient.progress),
   success: solid(tones.success.solid),
   warning: clear(tones.warning.solid),

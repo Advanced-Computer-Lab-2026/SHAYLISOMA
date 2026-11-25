@@ -1,18 +1,16 @@
 import { createTheme } from '@mui/material/styles';
 import {
-  displayFamily,
   focusRing,
   fontFamily,
   glass,
   gradient,
-  liquid,
   monoFamily,
   palette,
   radius,
   shadows,
 } from './tokens';
 
-// MUI needs 25 shadow levels; surfaces rely on hairline borders, so these stay faint.
+// MUI needs 25 shadow levels; glass surfaces bring their own, so these stay soft.
 const muiShadows = [
   'none',
   shadows.xs,
@@ -22,56 +20,22 @@ const muiShadows = [
   ...Array(20).fill(shadows.lg),
 ];
 
-// Buttons are flat liquid glass (2D): a see-through tint over a blur with a hairline edge.
-// No gloss, bevel, drop shadow or lift. Hover deepens the tint; press dips to 0.98.
+// Hover lifts 1px, press sinks to 0.97: the app's signature micro-interaction
 const press = {
   transition:
-    'background-color 200ms, border-color 200ms, color 200ms, opacity 200ms, transform 150ms',
-  '&:active': { transform: 'scale(0.98)' },
-  '@media (prefers-reduced-motion: reduce)': { '&:active': { transform: 'none' } },
-};
-const glassBlur = 'blur(16px) saturate(180%)';
-const flatGlass = (tint, hoverTint, edge = 'rgba(255,255,255,.16)') => ({
-  color: '#FFFFFF',
-  backgroundColor: tint,
-  backgroundImage: 'none',
-  backdropFilter: glassBlur,
-  WebkitBackdropFilter: glassBlur,
-  border: `1px solid ${edge}`,
-  boxShadow: 'none',
-  '&:hover': { backgroundColor: hoverTint, boxShadow: 'none' },
-  '&.Mui-disabled': { color: '#FFFFFF', opacity: 0.42 },
-});
-// Clear glass: white tint, ink text
-const clearGlass = {
-  color: palette.text.primary,
-  backgroundColor: 'rgba(255,255,255,.55)',
-  backgroundImage: 'none',
-  backdropFilter: glassBlur,
-  WebkitBackdropFilter: glassBlur,
-  border: '1px solid rgba(17,17,17,.10)',
-  boxShadow: 'none',
-  '&:hover': {
-    backgroundColor: 'rgba(255,255,255,.85)',
-    borderColor: 'rgba(17,17,17,.16)',
-    boxShadow: 'none',
+    'transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1), background-color 200ms, border-color 200ms, box-shadow 200ms, color 200ms, opacity 200ms',
+  '&:hover': { transform: 'translateY(-1px)' },
+  '&:active': { transform: 'scale(0.97)' },
+  '@media (prefers-reduced-motion: reduce)': {
+    '&:hover, &:active': { transform: 'none' },
   },
 };
-
-// Display headings: Sora, tight tracking that tightens with size
-const display = (size, lineHeight, tracking) => ({
-  fontFamily: displayFamily,
-  fontSize: size,
-  lineHeight,
-  fontWeight: 600,
-  letterSpacing: tracking,
-});
 
 export const theme = createTheme({
   palette: {
     mode: 'light',
-    // Ink: filled buttons are near-black pills; GUC red (accent) marks links, focus and state
     primary: {
+      ...palette.ink,
       main: palette.ink[900],
       light: palette.ink[700],
       dark: '#000000',
@@ -84,6 +48,7 @@ export const theme = createTheme({
       contrastText: '#FFFFFF',
     },
     accent: { ...palette.accent, main: palette.accent[500] },
+    // the violet highlight pages use on dark cards ('ember.500' in sx)
     ember: { ...palette.ember, main: palette.ember[500] },
     next: { main: palette.next.main, contrastText: palette.next.text },
     success: { main: palette.success, contrastText: '#FFFFFF' },
@@ -103,17 +68,17 @@ export const theme = createTheme({
   typography: {
     fontFamily,
     fontSize: 14,
-    h1: display('3rem', 1.0, '-0.05em'), // 48 hero
-    h2: display('2.25rem', 1.05, '-0.045em'), // 36 numbers
-    h3: display('1.875rem', 1.1, '-0.04em'), // 30 hero card
-    h4: display('1.75rem', 1.15, '-0.035em'), // 28 page title
+    h1: { fontSize: '2.75rem', lineHeight: 1.05, fontWeight: 600, letterSpacing: '-0.04em' }, // 44
+    h2: { fontSize: '2.125rem', lineHeight: 1.1, fontWeight: 600, letterSpacing: '-0.035em' }, // 34 numbers
+    h3: { fontSize: '1.75rem', lineHeight: 1.15, fontWeight: 600, letterSpacing: '-0.03em' }, // 28 hero
+    h4: { fontSize: '1.625rem', lineHeight: 1.2, fontWeight: 600, letterSpacing: '-0.03em' }, // 26 page title
     h5: { fontSize: '1.25rem', lineHeight: 1.3, fontWeight: 600, letterSpacing: '-0.02em' }, // 20
     h6: { fontSize: '0.9375rem', lineHeight: 1.4, fontWeight: 600, letterSpacing: '-0.01em' }, // 15 card title
     subtitle1: { fontSize: '0.9375rem', lineHeight: 1.5, fontWeight: 500 },
     subtitle2: { fontSize: '0.8125rem', lineHeight: 1.45, fontWeight: 600 },
-    body1: { fontSize: '0.875rem', lineHeight: 1.5, letterSpacing: '-0.01em' }, // 14
-    body2: { fontSize: '0.8125rem', lineHeight: 1.5 }, // 13
-    caption: { fontSize: '0.75rem', lineHeight: 1.38, fontWeight: 400 },
+    body1: { fontSize: '0.875rem', lineHeight: 1.45, letterSpacing: '-0.01em' }, // 14
+    body2: { fontSize: '0.8125rem', lineHeight: 1.45 }, // 13
+    caption: { fontSize: '0.75rem', lineHeight: 1.35, fontWeight: 400 },
     // Labels and eyebrows: 12/500 grey, sentence case
     overline: {
       fontSize: '0.75rem',
@@ -124,7 +89,7 @@ export const theme = createTheme({
     },
     // IDs, emails, times, money: <Typography variant="mono">49-8812</Typography>
     mono: { fontFamily: monoFamily, fontSize: '0.75rem', fontWeight: 400, letterSpacing: 0 },
-    button: { textTransform: 'none', fontWeight: 500, letterSpacing: '-0.01em' },
+    button: { textTransform: 'none', fontWeight: 500, letterSpacing: '-0.005em' },
   },
 
   shape: { borderRadius: radius.control },
@@ -157,7 +122,7 @@ export const theme = createTheme({
           backgroundImage: gradient.page,
           backgroundAttachment: 'fixed',
           color: palette.text.primary,
-          fontFeatureSettings: '"ss01", "cv11"', // Geist stylistic set
+          fontFeatureSettings: '"ss01", "cv11"',
         },
         a: { color: palette.accent.link },
         '::selection': { backgroundColor: palette.accent[100] },
@@ -165,7 +130,7 @@ export const theme = createTheme({
           { outline: 'none', boxShadow: focusRing },
         '*::-webkit-scrollbar': { width: 10, height: 10 },
         '*::-webkit-scrollbar-thumb': {
-          backgroundColor: 'rgba(17,17,17,.14)',
+          backgroundColor: 'rgba(0,0,0,.14)',
           borderRadius: 999,
           border: '2px solid transparent',
           backgroundClip: 'padding-box',
@@ -176,7 +141,7 @@ export const theme = createTheme({
             animationDuration: '0.01ms !important',
             animationIterationCount: '1 !important',
             transitionDuration: '0.01ms !important',
-            // Entrances blur in; for reduce-motion users they only fade
+            // Entrances blur in; for reduce-motion users they only fade (glass uses backdrop-filter)
             filter: 'none !important',
           },
         },
@@ -185,7 +150,6 @@ export const theme = createTheme({
     MuiTypography: { defaultProps: { variantMapping: { mono: 'span' } } },
     MuiButtonBase: { defaultProps: { disableRipple: true } },
 
-    // Pill-first: every button is a pill; the filled one is ink with a soft drop
     MuiButton: {
       defaultProps: { disableElevation: true },
       styleOverrides: {
@@ -194,81 +158,61 @@ export const theme = createTheme({
           borderRadius: radius.pill,
           paddingInline: 18,
           whiteSpace: 'nowrap',
-          fontSize: '0.875rem',
+          fontSize: '0.8125rem',
         },
-        sizeSmall: { minHeight: 34, paddingInline: 15, fontSize: '0.8125rem' },
-        sizeMedium: { minHeight: 42, fontWeight: 600 },
-        sizeLarge: { minHeight: 50, paddingInline: 26, fontSize: '0.9375rem', fontWeight: 600 },
-        // MUI 9 only applies per-variant keys (contained / outlined / text), so colours are
-        // `variants` inside them. Contained: ink glass.
-        contained: {
-          ...flatGlass('rgba(17,17,17,.86)', 'rgba(17,17,17,.94)'),
-          variants: [
-            {
-              props: { color: 'secondary' },
-              style: flatGlass('rgba(226,0,26,.86)', 'rgba(226,0,26,.95)'),
-            },
-            {
-              props: { color: 'error' },
-              style: flatGlass('rgba(196,20,11,.86)', 'rgba(196,20,11,.95)'),
-            },
-            {
-              props: { color: 'success' },
-              style: flatGlass('rgba(31,122,58,.86)', 'rgba(31,122,58,.95)'),
-            },
-          ],
+        sizeSmall: { minHeight: 32, paddingInline: 14, fontSize: '0.8125rem' },
+        sizeMedium: { minHeight: 40 },
+        sizeLarge: { minHeight: 46, paddingInline: 22, fontSize: '0.9375rem' },
+        containedPrimary: {
+          boxShadow: shadows.ink,
+          '&:hover': { backgroundColor: '#000000', boxShadow: '0 12px 26px rgba(0,0,0,.22)' },
+          '&.Mui-disabled': { backgroundColor: palette.ink[900], color: '#FFFFFF', opacity: 0.35 },
         },
-        // Outlined: clear glass
+        containedSuccess: { backgroundColor: palette.successSolid },
         outlined: {
-          ...clearGlass,
-          variants: [
-            {
-              props: { color: 'error' },
-              style: {
-                color: palette.error,
-                '&:hover': { borderColor: 'rgba(196,20,11,.35)' },
-              },
-            },
-          ],
+          ...glass.tile,
+          background: 'rgba(255,255,255,.65)',
+          border: '1px solid rgba(255,255,255,.95)',
+          color: palette.text.primary,
+          '&:hover': { background: '#FFFFFF', border: '1px solid rgba(255,255,255,.95)' },
         },
-        // Text: red, a faint glass tint behind it on hover
         text: {
           color: palette.accent.link,
-          '&:hover': { backgroundColor: 'rgba(255,255,255,.55)', boxShadow: 'none' },
-          variants: [{ props: { color: 'inherit' }, style: { color: 'inherit' } }],
+          '&:hover': { backgroundColor: 'rgba(10,132,255,.08)' },
         },
+        textInherit: { color: 'inherit' },
       },
     },
     MuiIconButton: {
       styleOverrides: {
         root: {
-          transition: 'transform 150ms, background-color 200ms',
-          '&:hover': { backgroundColor: 'rgba(255,255,255,.6)' },
-          '&:active': { transform: 'scale(0.96)' },
+          transition: 'transform 200ms, background-color 200ms',
+          '&:hover': { backgroundColor: 'rgba(255,255,255,.7)' },
+          '&:active': { transform: 'scale(0.94)' },
         },
       },
     },
 
-    // Surfaces: Paper = frosted floating sheet (menus, dialogs, drawers); Card = glass card
+    // Glass everywhere: Paper = sheet (menus, dialogs, drawers); Card = card glass
     MuiPaper: {
       defaultProps: { elevation: 0 },
       styleOverrides: {
-        root: { ...glass.sheet, color: palette.text.primary },
+        root: { ...glass.sheet, backgroundColor: 'transparent', color: palette.text.primary },
         rounded: { borderRadius: radius.sheet },
       },
     },
     MuiCard: {
       defaultProps: { variant: 'outlined' },
       styleOverrides: {
-        root: { ...liquid.card, borderRadius: radius.card },
+        root: { ...glass.card, backgroundColor: 'transparent', borderRadius: radius.card },
       },
     },
     MuiCardContent: {
-      styleOverrides: { root: { padding: 24, '&:last-child': { paddingBottom: 24 } } },
+      styleOverrides: { root: { padding: 20, '&:last-child': { paddingBottom: 20 } } },
     },
     MuiMenu: {
       styleOverrides: {
-        paper: { borderRadius: 14, marginTop: 6 },
+        paper: { borderRadius: 16, marginTop: 6 },
         // The menu itself is placed unzoomed (theme/uiZoom.js); its items match the zoomed page
         list: { padding: 6, zoom: 'var(--ui-zoom, 1)' },
       },
@@ -276,13 +220,13 @@ export const theme = createTheme({
     MuiMenuItem: {
       styleOverrides: {
         root: {
-          borderRadius: 8,
+          borderRadius: radius.nav,
           minHeight: 38,
           fontSize: '0.875rem',
-          '&:hover': { backgroundColor: palette.ink[50] },
+          '&:hover': { backgroundColor: 'rgba(10,132,255,.08)' },
           '&.Mui-selected, &.Mui-selected:hover': {
-            backgroundColor: 'rgba(226,0,26,.08)',
-            color: palette.accent[700],
+            backgroundColor: 'rgba(10,132,255,.12)',
+            color: palette.accent[600],
           },
         },
       },
@@ -296,54 +240,44 @@ export const theme = createTheme({
     },
     MuiBackdrop: {
       styleOverrides: {
-        root: {
-          '&:not(.MuiBackdrop-invisible)': {
-            backgroundColor: glass.scrim,
-            backdropFilter: 'blur(2px)',
-          },
-        },
+        root: { '&:not(.MuiBackdrop-invisible)': { backgroundColor: glass.scrim } },
       },
     },
     MuiDialogTitle: {
       styleOverrides: {
         root: {
-          fontFamily: displayFamily,
           fontSize: '1.25rem',
           fontWeight: 600,
-          letterSpacing: '-0.03em',
-          padding: '24px 24px 8px',
+          letterSpacing: '-0.02em',
+          padding: '22px 24px 8px',
         },
       },
     },
     MuiDialogContent: { styleOverrides: { root: { padding: '8px 24px' } } },
-    MuiDialogActions: { styleOverrides: { root: { padding: '16px 24px 24px', gap: 8 } } },
+    MuiDialogActions: { styleOverrides: { root: { padding: '16px 24px 22px', gap: 8 } } },
     MuiDrawer: {
       styleOverrides: { paper: { borderRadius: 0, borderLeft: 'none', borderTop: 'none' } },
     },
 
-    // Inputs: 42px tall, white, hairline border, red focus ring. Labels sit ABOVE the box.
+    // Inputs: 42px tall, radius 12, translucent white, blue focus ring. Labels sit ABOVE the box.
     MuiOutlinedInput: {
       styleOverrides: {
         root: {
           borderRadius: radius.control,
-          backgroundColor: '#FFFFFF',
+          backgroundColor: 'rgba(255,255,255,.75)',
           transition: 'box-shadow 200ms, background-color 200ms',
-          '&:hover .MuiOutlinedInput-notchedOutline': { borderColor: palette.ink[400] },
-          '&.Mui-focused': { boxShadow: focusRing },
+          '&:hover .MuiOutlinedInput-notchedOutline': { borderColor: 'rgba(0,0,0,.16)' },
+          '&.Mui-focused': { boxShadow: focusRing, backgroundColor: '#FFFFFF' },
           '&.Mui-focused .MuiOutlinedInput-notchedOutline': {
             borderColor: palette.accent[500],
             borderWidth: 1,
           },
           '&.Mui-error .MuiOutlinedInput-notchedOutline': { borderColor: palette.errorBorder },
-          '&.Mui-error.Mui-focused': { boxShadow: '0 0 0 4px rgba(255,59,48,.14)' },
+          '&.Mui-error.Mui-focused': { boxShadow: '0 0 0 4px rgba(255,69,58,.12)' },
         },
-        input: { paddingBlock: 11.5, fontSize: '0.875rem' },
+        input: { paddingBlock: 11.5, fontSize: '0.9375rem' },
         inputSizeSmall: { paddingBlock: 8, fontSize: '0.875rem' },
-        notchedOutline: {
-          borderColor: palette.ink[300],
-          top: 0,
-          '& legend': { display: 'none' },
-        },
+        notchedOutline: { borderColor: 'rgba(0,0,0,.08)', top: 0, '& legend': { display: 'none' } },
       },
     },
     MuiInputLabel: {
@@ -371,15 +305,14 @@ export const theme = createTheme({
     },
     MuiFormLabel: { styleOverrides: { asterisk: { color: palette.error } } },
 
-    // Segmented control (All / Unread …): a pill track with a white pill for the choice
+    // Segmented control (All / Unread …)
     MuiToggleButtonGroup: {
       styleOverrides: {
         root: {
           padding: 3,
           gap: 0,
           borderRadius: radius.pill,
-          backgroundColor: 'rgba(17,17,17,.05)',
-          border: '1px solid rgba(17,17,17,.06)',
+          backgroundColor: 'rgba(118,118,128,.12)',
         },
       },
     },
@@ -392,35 +325,28 @@ export const theme = createTheme({
           paddingInline: 14,
           textTransform: 'none',
           fontSize: '0.8125rem',
-          fontWeight: 500,
-          color: palette.text.secondary,
-          transition: 'background-color 200ms, box-shadow 200ms, color 200ms',
-          '&:hover': { backgroundColor: 'rgba(255,255,255,.7)', color: palette.text.primary },
+          fontWeight: 400,
+          color: palette.text.primary,
+          transition: 'background-color 200ms, box-shadow 200ms',
+          '&:hover': { backgroundColor: 'rgba(255,255,255,.5)' },
           '&.Mui-selected, &.Mui-selected:hover': {
-            backgroundColor: 'rgba(255,255,255,.9)',
+            backgroundColor: '#FFFFFF',
             color: palette.text.primary,
             fontWeight: 600,
-            boxShadow: 'none',
+            boxShadow: '0 1px 3px rgba(0,0,0,.1)',
           },
         },
       },
     },
 
-    // Tables: sentence-case grey headers, hairline rows, white hover, red wash when selected
+    // Tables: sentence-case grey headers, hairline rows, white hover, blue wash when selected
     MuiTableCell: {
       styleOverrides: {
-        root: {
-          borderColor: 'rgba(17,17,17,.06)',
-          padding: '15px 22px',
-          fontSize: '0.9375rem',
-          // Pages render cells with body2 / mono; lists read larger everywhere
-          '& .MuiTypography-body2': { fontSize: '0.9375rem' },
-          '& .MuiTypography-mono': { fontSize: '0.8125rem' },
-        },
+        root: { borderColor: 'rgba(0,0,0,.05)', padding: '11px 20px', fontSize: '0.875rem' },
         head: {
-          fontSize: '0.8125rem',
-          fontWeight: 600,
-          color: palette.text.secondary,
+          fontSize: '0.75rem',
+          fontWeight: 500,
+          color: palette.text.muted,
           backgroundColor: 'transparent',
           whiteSpace: 'nowrap',
           paddingBlock: 12,
@@ -431,11 +357,8 @@ export const theme = createTheme({
       styleOverrides: {
         root: {
           transition: 'background-color 200ms',
-          '&.MuiTableRow-hover:hover': {
-            backgroundColor: 'rgba(255,255,255,.55)',
-            boxShadow: 'inset 3px 0 0 #E2001A',
-          },
-          '&.Mui-selected, &.Mui-selected:hover': { backgroundColor: 'rgba(226,0,26,.08)' },
+          '&.MuiTableRow-hover:hover': { backgroundColor: 'rgba(255,255,255,.7)' },
+          '&.Mui-selected, &.Mui-selected:hover': { backgroundColor: 'rgba(10,132,255,.08)' },
           '&:last-child td': { borderBottom: 0 },
         },
       },
@@ -447,19 +370,18 @@ export const theme = createTheme({
       styleOverrides: { root: { color: palette.text.secondary, fontSize: '0.8125rem' } },
     },
 
-    // Tags: 11–12px medium text on a soft tint
     MuiChip: {
       styleOverrides: {
         root: { borderRadius: radius.pill, height: 26, fontSize: '0.75rem', fontWeight: 500 },
-        filled: { backgroundColor: palette.ink[100], color: palette.text.secondary },
-        outlined: { background: '#FFFFFF', border: `1px solid ${palette.ink[200]}` },
+        outlined: { ...glass.tile, background: 'rgba(255,255,255,.6)' },
       },
     },
     MuiTooltip: {
       defaultProps: { arrow: false },
       styleOverrides: {
         tooltip: {
-          backgroundColor: palette.ink[800],
+          backgroundColor: 'rgba(29,29,31,.86)',
+          backdropFilter: 'blur(20px)',
           fontSize: '0.75rem',
           fontWeight: 500,
           borderRadius: 8,
@@ -468,95 +390,43 @@ export const theme = createTheme({
         },
       },
     },
-    MuiListItemButton: { styleOverrides: { root: { borderRadius: 8 } } },
+    MuiListItemButton: { styleOverrides: { root: { borderRadius: radius.nav } } },
     MuiLink: {
       defaultProps: { underline: 'hover' },
       styleOverrides: {
         root: {
           color: palette.accent.link,
-          fontWeight: 500,
+          fontWeight: 400,
           '&:hover': { color: palette.accent.linkHover },
         },
       },
     },
-    // Alerts: a tinted glass strip (MUI 9 only applies the `standard` key, so severities are variants)
     MuiAlert: {
       styleOverrides: {
-        root: {
-          borderRadius: radius.tile,
-          alignItems: 'center',
-          fontSize: '0.875rem',
-          border: '1px solid transparent',
-        },
-        standard: {
-          variants: [
-            ['error', 'rgba(255,59,48,.10)', 'rgba(255,59,48,.22)', palette.error],
-            ['success', 'rgba(52,199,89,.10)', 'rgba(52,199,89,.24)', palette.success],
-            ['info', 'rgba(226,0,26,.07)', 'rgba(226,0,26,.18)', palette.accent[700]],
-            ['warning', 'rgba(255,149,0,.12)', 'rgba(255,149,0,.30)', palette.warning],
-          ].map(([severity, backgroundColor, borderColor, color]) => ({
-            props: { severity },
-            style: { backgroundColor, borderColor, color },
-          })),
-        },
+        root: { borderRadius: radius.tile, alignItems: 'center', fontSize: '0.8125rem' },
+        standardError: { backgroundColor: 'rgba(255,59,48,.10)', color: '#C4140B' },
+        standardSuccess: { backgroundColor: 'rgba(52,199,89,.12)', color: palette.success },
+        standardInfo: { backgroundColor: 'rgba(10,132,255,.10)', color: palette.accent[700] },
+        standardWarning: { backgroundColor: 'rgba(255,149,0,.12)', color: palette.warning },
       },
     },
     MuiSkeleton: {
       defaultProps: { animation: 'wave' },
-      styleOverrides: {
-        root: {
-          borderRadius: 8,
-          backgroundColor: 'rgba(17,17,17,.07)',
-          boxShadow: 'none',
-        },
-        wave: {
-          '&::after': {
-            background:
-              'linear-gradient(90deg, transparent, rgba(255,255,255,.85), rgba(255,194,14,.10), transparent)',
-          },
-        },
-      },
+      styleOverrides: { root: { borderRadius: 6, backgroundColor: 'rgba(0,0,0,.06)' } },
     },
     MuiAppBar: { defaultProps: { elevation: 0, color: 'transparent' } },
     MuiBadge: {
       styleOverrides: {
-        badge: { fontWeight: 600, backgroundColor: palette.accent[600], color: '#FFFFFF' },
+        badge: { fontWeight: 600, backgroundColor: palette.accent[500], color: '#FFFFFF' },
       },
     },
     MuiLinearProgress: {
       styleOverrides: {
-        root: { borderRadius: 999, height: 10, ...liquid.groove },
-        bar: {
-          borderRadius: 999,
-          background: gradient.progress,
-        },
+        root: { borderRadius: 4, height: 8, backgroundColor: 'rgba(0,0,0,.06)' },
+        bar: { borderRadius: 4, background: gradient.progress },
       },
     },
-    MuiDivider: { styleOverrides: { root: { borderColor: palette.ink[100] } } },
+    MuiDivider: { styleOverrides: { root: { borderColor: 'rgba(0,0,0,.05)' } } },
     MuiPagination: { defaultProps: { shape: 'circular' } },
-    MuiPaginationItem: {
-      styleOverrides: {
-        root: {
-          fontWeight: 500,
-          fontSize: '0.875rem',
-          minWidth: 36,
-          height: 36,
-          transition: 'background-color 200ms, color 200ms',
-        },
-        page: {
-          '&:hover': { backgroundColor: 'rgba(255,255,255,.7)' },
-          '&.Mui-selected, &.Mui-selected:hover': {
-            color: '#FFFFFF',
-            backgroundColor: 'rgba(17,17,17,.86)',
-            backdropFilter: glassBlur,
-          },
-        },
-      },
-    },
-    MuiFab: {
-      styleOverrides: {
-        root: { ...flatGlass('rgba(17,17,17,.86)', 'rgba(17,17,17,.94)') },
-      },
-    },
   },
 });

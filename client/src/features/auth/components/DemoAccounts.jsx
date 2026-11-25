@@ -172,7 +172,7 @@ export default function DemoAccounts({ onPick }) {
               overflow: 'hidden',
               textOverflow: 'ellipsis',
               transition: 'background-color 200ms, border-color 200ms, transform 200ms',
-              '&:hover': { background: '#FFFFFF', borderColor: 'rgba(226,0,26,.28)' },
+              '&:hover': { background: '#FFFFFF', borderColor: 'rgba(10,132,255,.28)' },
               '&:active': { transform: 'scale(.98)' },
               '&:focus-visible': {
                 outline: '2px solid',

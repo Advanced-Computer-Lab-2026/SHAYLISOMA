@@ -234,14 +234,14 @@ export default function DenseTable({
                       transition: 'background-color 120ms',
                       ...(selected
                         ? {
-                            bgcolor: 'rgba(226,0,26,.06)',
+                            bgcolor: 'rgba(10,132,255,.06)',
                             boxShadow: `inset 3px 0 0 ${palette.accent[600]}`,
                           }
                         : null),
                       ...(onRowClick
                         ? {
                             '&:hover': {
-                              bgcolor: selected ? 'rgba(226,0,26,.08)' : 'rgba(255,255,255,.55)',
+                              bgcolor: selected ? 'rgba(10,132,255,.08)' : 'rgba(255,255,255,.55)',
                             },
                           }
                         : null),

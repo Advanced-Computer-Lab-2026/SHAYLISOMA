@@ -20,7 +20,7 @@ import { notificationsApi } from '../../notifications/api';
 const CELLS = [
   palette.accent[600],
   null,
-  '#F5A3AD',
+  '#CDBEFC',
   null,
   null,
   palette.ember[500],

@@ -36,7 +36,7 @@ export default function HoverLift({ children, sx, tilt, onMouseMove, ...props })
           background:
             'radial-gradient(260px circle at var(--spot-x, 50%) var(--spot-y, 50%), rgba(255,255,255,.7), rgba(255,255,255,0) 65%)',
         },
-        '&:hover': { backgroundColor: 'rgba(255,255,255,.72)', borderColor: 'rgba(226,0,26,.28)' },
+        '&:hover': { backgroundColor: 'rgba(255,255,255,.72)', borderColor: 'rgba(10,132,255,.28)' },
         '&:hover::before': { opacity: 1 },
         '@media (hover: none)': { '&::before': { display: 'none' } },
         ...sx,
