@@ -74,6 +74,8 @@ export default function AdvisingSchedulePage() {
   const [version, setVersion] = useState(undefined);
   // REQ-79 (Person 8): the draft's validation issues, refreshed after every change
   const [validation, setValidation] = useState(null);
+  // the draft version those checks were worked out for: a newer draft means they are not in yet
+  const [validatedVersion, setValidatedVersion] = useState(undefined);
   // The builder is the page; the student's details, preferences and the bachelor project sit
   // one tab away
   const [view, setView] = useState('builder');
@@ -91,19 +93,20 @@ export default function AdvisingSchedulePage() {
     if (loadedFor.current !== id) setLoading(true);
     setError(null);
     try {
-      const [scheduleResponse, optionsResponse, summaryResponse] = await Promise.all([
+      // Everything the page needs is asked for at once. The checks are asked for too, before
+      // knowing whether there is a draft: without one they are simply not used
+      const [scheduleResponse, optionsResponse, summaryResponse, checks] = await Promise.all([
         schedulesApi.advising(id),
         schedulesApi.advisingOptions(id),
         schedulesApi.advisingSummary(id),
+        schedulesApi.advisingValidation(id).catch(() => null),
       ]);
       if (ticket !== latestLoad.current) return;
-      const validationResponse = scheduleResponse.data?.schedule
-        ? await schedulesApi.advisingValidation(id)
-        : null;
-      if (ticket !== latestLoad.current) return;
+      const validationResponse = scheduleResponse.data?.schedule ? checks : null;
 
       loadedFor.current = id;
       setValidation(validationResponse?.data ?? null);
+      setValidatedVersion(scheduleResponse.data?.schedule?.version);
       setData(scheduleResponse.data);
       setOptions(optionsResponse.data?.slots ?? []);
       setMandatoryCourses(optionsResponse.data?.mandatoryCourses ?? []);
@@ -145,15 +148,52 @@ export default function AdvisingSchedulePage() {
       if (ticket !== latestLoad.current) return;
       setData(scheduleResponse.data);
       setValidation(validationResponse?.data ?? null);
+      setValidatedVersion(scheduleResponse.data?.schedule?.version);
       setVersion(scheduleResponse.data?.schedule?.version);
       const existingItems = scheduleResponse.data?.schedule?.items ?? [];
       setSelectedSlotIds(
         existingItems.flatMap((item) => (item.slots ?? []).map((slot) => String(slot._id ?? slot))),
       );
+      return scheduleResponse.data;
     } catch (requestError) {
       if (ticket === latestLoad.current) setError(requestError);
     }
+    return null;
   }, [id]);
+
+  // The builder shows a change the moment it is clicked and saves it behind the scenes.
+  // `patchDraft` puts that expected draft on screen; `applyDraft` swaps in the server's answer to
+  // the save (every save answers with the whole draft, so nothing is loaded a second time) and
+  // fetches the checks without holding the page up.
+  const currentId = useRef(id);
+  useEffect(() => {
+    currentId.current = id;
+  }, [id]);
+  const latestCheck = useRef(0);
+  const patchDraft = useCallback((next) => setData(next), []);
+  const applyDraft = useCallback(
+    (fresh) => {
+      // an answer that arrives after the advisor moved to another student is dropped
+      if (currentId.current !== id || !fresh?.schedule) return;
+      setData(fresh);
+      setVersion(fresh.schedule.version);
+      setSelectedSlotIds(
+        (fresh.schedule.items ?? []).flatMap((item) =>
+          (item.slots ?? []).map((slot) => String(slot._id ?? slot)),
+        ),
+      );
+      const ticket = ++latestCheck.current;
+      schedulesApi
+        .advisingValidation(id)
+        .then((response) => {
+          if (ticket !== latestCheck.current || currentId.current !== id) return;
+          setValidation(response.data ?? null);
+          setValidatedVersion(fresh.schedule.version);
+        })
+        .catch(() => {});
+    },
+    [id],
+  );
 
   useEffect(() => {
     const timeoutId = setTimeout(() => {
@@ -302,9 +342,11 @@ export default function AdvisingSchedulePage() {
   async function handleCreateDraft() {
     setCreating(true);
     try {
-      await schedulesApi.createAdvisingDraft(id);
+      // the answer is the new draft itself: the page is not loaded a second time
+      const response = await schedulesApi.createAdvisingDraft(id);
       toast.success('Draft schedule created');
-      await loadPage();
+      if (response.data?.schedule) applyDraft(response.data);
+      else await loadPage();
     } catch (requestError) {
       toast.error(requestError?.message ?? 'Failed to create the draft schedule');
     } finally {
@@ -399,6 +441,8 @@ export default function AdvisingSchedulePage() {
         .filter(Boolean)
         .join(' · ')}
       breadcrumbs={breadcrumbs}
+      // the header already carries the student picker and the view switch; search stays on Ctrl K
+      showSearch={false}
       actions={
         <>
           {(myStudents.data ?? []).length > 1 && (
@@ -477,10 +521,14 @@ export default function AdvisingSchedulePage() {
             lock && <Alert severity="warning">{lock}</Alert>
           )}
           <ScheduleBuilder
+            key={id}
             studentId={id}
             data={data}
             mandatoryCourses={mandatoryCourses}
             validation={validation}
+            validationFresh={validatedVersion === data?.schedule?.version}
+            onLocal={patchDraft}
+            onSynced={applyDraft}
             hourLimit={hourLimit}
             readOnly={readOnly}
             onChanged={refreshDraft}
@@ -497,18 +545,18 @@ export default function AdvisingSchedulePage() {
             gridTemplateColumns: { xs: '1fr', lg: 'minmax(0, 1fr) minmax(0, 1fr)' },
           }}
         >
+          {(processedAt || lock) && (
+            <Alert sx={{ gridColumn: '1 / -1' }} severity={processedAt ? 'success' : 'warning'}>
+              {processedAt
+                ? `This schedule was processed on ${formatDateTime(processedAt)}. It can no longer be edited.`
+                : lock}
+            </Alert>
+          )}
           <Stack spacing={2} sx={{ minWidth: 0 }}>
-            {(processedAt || lock) && (
-              <Alert severity={processedAt ? 'success' : 'warning'}>
-                {processedAt
-                  ? `This schedule was processed on ${formatDateTime(processedAt)}. It can no longer be edited.`
-                  : lock}
-              </Alert>
-            )}
             <Panel>
               <PanelTitle>Student</PanelTitle>
               <Facts
-                columns={3}
+                columns={4}
                 items={[
                   { label: 'Name', value: student?.fullName },
                   { label: 'Student ID', value: profile?.studentId },

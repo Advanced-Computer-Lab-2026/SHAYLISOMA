@@ -1,7 +1,9 @@
 import AddRounded from '@mui/icons-material/AddRounded';
+import KeyboardArrowDownRounded from '@mui/icons-material/KeyboardArrowDownRounded';
 import KeyboardDoubleArrowLeftRounded from '@mui/icons-material/KeyboardDoubleArrowLeftRounded';
 import KeyboardDoubleArrowRightRounded from '@mui/icons-material/KeyboardDoubleArrowRightRounded';
 import Box from '@mui/material/Box';
+import ButtonBase from '@mui/material/ButtonBase';
 import IconButton from '@mui/material/IconButton';
 import Menu from '@mui/material/Menu';
 import MenuItem from '@mui/material/MenuItem';
@@ -11,7 +13,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { useState } from 'react';
 import { Link as RouterLink, useLocation, useNavigate } from 'react-router-dom';
 import { ROLES } from '../../constants/enums';
-import { getNavigation, isInAdvisingSystem } from '../../constants/navigation';
+import { getNavigationSections, isInAdvisingSystem } from '../../constants/navigation';
 import { advisorStudentsApi } from '../../features/advisorStudents/api';
 import { useUnreadCount } from '../../features/notifications/useUnreadCount';
 import { useAuth } from '../../hooks/useAuth';
@@ -65,7 +67,148 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggle }) {
     navigate(`/advising-schedules/${student._id}${needsBuilding ? '?start=1' : ''}`);
   };
   const unread = useUnreadCount();
-  const items = getNavigation(user);
+  const sections = getNavigationSections(user);
+  // Groups fold like an accordion. Until you touch one, the group holding the current page is
+  // open (or the first group, on a page outside every group) and the rest are folded. Once you
+  // open or close a group yourself, your choice wins and is remembered on this device; a closed
+  // group that holds the current page shows its heading in ink with a dot, so your place is
+  // still visible.
+  const [choice, setChoice] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem('advisa.railGroups') ?? '{}') ?? {};
+    } catch {
+      return {};
+    }
+  });
+  const grouped = sections.filter((section) => section.label !== null);
+  const holdsCurrent = (section) => section.items.some((item) => isActivePath(pathname, item.path));
+  const isOpen = (section) =>
+    choice[section.label] ??
+    (holdsCurrent(section) || (!grouped.some(holdsCurrent) && section === grouped[0]));
+  const toggleSection = (section) =>
+    setChoice((current) => {
+      const next = { ...current, [section.label]: !isOpen(section) };
+      try {
+        localStorage.setItem('advisa.railGroups', JSON.stringify(next));
+      } catch {
+        // private window: the choice simply lasts for this visit
+      }
+      return next;
+    });
+
+  const renderItem = (item) => {
+    const active = isActivePath(pathname, item.path);
+    const Icon = item.icon;
+    const badge = item.badge === 'unread' ? unread : 0;
+    return (
+      <Tooltip key={item.path} title={collapsed ? item.label : ''} placement="right">
+        <Box
+          component={RouterLink}
+          to={item.path}
+          onClick={onNavigate}
+          aria-current={active ? 'page' : undefined}
+          aria-label={collapsed ? item.label : undefined}
+          sx={{
+            position: 'relative',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 1.25,
+            height: 38,
+            px: collapsed ? 0 : 1.25,
+            justifyContent: collapsed ? 'center' : 'flex-start',
+            borderRadius: 999,
+            textDecoration: 'none',
+            fontSize: 14,
+            fontWeight: active ? 600 : 400,
+            letterSpacing: '-0.01em',
+            color: active ? '#FFFFFF' : 'grey.700',
+            transition: 'color 150ms',
+            // Hover: a clear glass tile fades in under the row
+            '&::before': navHoverTile,
+            '&:hover': {
+              textDecoration: 'none',
+              color: active ? '#FFFFFF' : 'grey.900',
+            },
+            '&:hover::before': { opacity: active ? 0 : 1 },
+            '&:active .nav-icon': { transform: 'scale(0.9)' },
+          }}
+        >
+          {active && (
+            <Box
+              component={motion.span}
+              layoutId="rail-active"
+              transition={spring.snappy}
+              sx={navBead}
+            />
+          )}
+          <Icon
+            className="nav-icon"
+            sx={{ position: 'relative', fontSize: 18, transition: 'transform 150ms' }}
+          />
+          {!collapsed && (
+            <Box
+              component="span"
+              title={item.label}
+              sx={{
+                position: 'relative',
+                flex: 1,
+                minWidth: 0,
+                whiteSpace: 'nowrap',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+              }}
+            >
+              {item.label}
+            </Box>
+          )}
+          <AnimatePresence>
+            {badge > 0 && (
+              <Box
+                component={motion.span}
+                key="badge"
+                initial={{ scale: 0.4, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                exit={{ scale: 0.4, opacity: 0 }}
+                transition={spring.snappy}
+                aria-label={`${badge} unread`}
+                sx={{
+                  // closed rail: the count sits on the icon's corner
+                  position: collapsed ? 'absolute' : 'relative',
+                  ...(collapsed && { top: 0, right: 6, transform: 'scale(.8)' }),
+                  minWidth: 20,
+                  height: 20,
+                  px: '6px',
+                  boxSizing: 'border-box',
+                  borderRadius: 999,
+                  bgcolor: palette.accent[600],
+                  color: '#FFFFFF',
+                  fontSize: 12,
+                  fontWeight: 600,
+                  fontVariantNumeric: 'tabular-nums',
+                  display: 'grid',
+                  placeItems: 'center',
+                }}
+              >
+                {badge > 99 ? '99+' : badge}
+              </Box>
+            )}
+          </AnimatePresence>
+          {item.dev && !collapsed && (
+            <Typography
+              component="span"
+              sx={{
+                position: 'relative',
+                fontSize: 12,
+                color: active ? 'rgba(255,255,255,.6)' : 'text.disabled',
+              }}
+            >
+              dev
+            </Typography>
+          )}
+        </Box>
+      </Tooltip>
+    );
+  };
 
   return (
     <Box
@@ -202,110 +345,86 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggle }) {
         </Menu>
       )}
 
-      {items.map((item) => {
-        const active = isActivePath(pathname, item.path);
-        const Icon = item.icon;
-        const badge = item.badge === 'unread' ? unread : 0;
-        return (
-          <Tooltip key={item.path} title={collapsed ? item.label : ''} placement="right">
-            <Box
-              component={RouterLink}
-              to={item.path}
-              onClick={onNavigate}
-              aria-current={active ? 'page' : undefined}
-              aria-label={collapsed ? item.label : undefined}
-              sx={{
-                position: 'relative',
-                display: 'flex',
-                alignItems: 'center',
-                gap: 1.25,
-                height: 38,
-                px: collapsed ? 0 : 1.25,
-                justifyContent: collapsed ? 'center' : 'flex-start',
-                borderRadius: 999,
-                textDecoration: 'none',
-                fontSize: 14,
-                fontWeight: active ? 600 : 400,
-                letterSpacing: '-0.01em',
-                color: active ? '#FFFFFF' : 'grey.700',
-                transition: 'color 150ms',
-                // Hover: a clear glass tile fades in under the row
-                '&::before': navHoverTile,
-                '&:hover': {
-                  textDecoration: 'none',
-                  color: active ? '#FFFFFF' : 'grey.900',
-                },
-                '&:hover::before': { opacity: active ? 0 : 1 },
-                '&:active .nav-icon': { transform: 'scale(0.9)' },
-              }}
-            >
-              {active && (
+      <Box
+        sx={{
+          flex: '1 1 auto',
+          minHeight: 0,
+          overflowY: 'auto',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 0.5,
+          mx: -0.5,
+          px: 0.5,
+          '& > *': { flexShrink: 0 },
+        }}
+      >
+        {sections.map((section) =>
+          section.label === null || collapsed ? (
+            // a page on its own, or (rail collapsed to icons) every page as a plain icon
+            section.items.map(renderItem)
+          ) : (
+            <Box key={section.label} sx={{ display: 'flex', flexDirection: 'column' }}>
+              <ButtonBase
+                onClick={() => toggleSection(section)}
+                aria-expanded={isOpen(section)}
+                sx={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  height: 34,
+                  mt: 0.5,
+                  px: 1.25,
+                  borderRadius: 999,
+                  fontFamily: 'inherit',
+                  fontSize: 12.5,
+                  fontWeight: 600,
+                  // closed with the current page inside: the heading itself marks your place
+                  color: !isOpen(section) && holdsCurrent(section) ? 'grey.900' : 'grey.600',
+                  '&:hover': { color: 'grey.900' },
+                  '&:focus-visible': { outline: '2px solid', outlineColor: 'accent.500' },
+                }}
+              >
                 <Box
-                  component={motion.span}
-                  layoutId="rail-active"
-                  transition={spring.snappy}
-                  sx={navBead}
-                />
-              )}
-              <Icon
-                className="nav-icon"
-                sx={{ position: 'relative', fontSize: 18, transition: 'transform 150ms' }}
-              />
-              {!collapsed && (
-                <Box component="span" sx={{ position: 'relative', flex: 1, minWidth: 0 }}>
-                  {item.label}
-                </Box>
-              )}
-              <AnimatePresence>
-                {badge > 0 && (
-                  <Box
-                    component={motion.span}
-                    key="badge"
-                    initial={{ scale: 0.4, opacity: 0 }}
-                    animate={{ scale: 1, opacity: 1 }}
-                    exit={{ scale: 0.4, opacity: 0 }}
-                    transition={spring.snappy}
-                    aria-label={`${badge} unread`}
-                    sx={{
-                      // closed rail: the count sits on the icon's corner
-                      position: collapsed ? 'absolute' : 'relative',
-                      ...(collapsed && { top: 0, right: 6, transform: 'scale(.8)' }),
-                      minWidth: 20,
-                      height: 20,
-                      px: '6px',
-                      boxSizing: 'border-box',
-                      borderRadius: 999,
-                      bgcolor: palette.accent[600],
-                      color: '#FFFFFF',
-                      fontSize: 12,
-                      fontWeight: 600,
-                      fontVariantNumeric: 'tabular-nums',
-                      display: 'grid',
-                      placeItems: 'center',
-                    }}
-                  >
-                    {badge > 99 ? '99+' : badge}
-                  </Box>
-                )}
-              </AnimatePresence>
-              {item.dev && !collapsed && (
-                <Typography
                   component="span"
+                  sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75 }}
+                >
+                  {section.label}
+                  {!isOpen(section) && holdsCurrent(section) && (
+                    <Box
+                      component="span"
+                      aria-label="current page is in this group"
+                      sx={{ width: 6, height: 6, borderRadius: '50%', bgcolor: 'accent.500' }}
+                    />
+                  )}
+                </Box>
+                <KeyboardArrowDownRounded
                   sx={{
-                    position: 'relative',
-                    fontSize: 12,
-                    color: active ? 'rgba(255,255,255,.6)' : 'text.disabled',
+                    fontSize: 18,
+                    transition: 'transform 200ms',
+                    transform: isOpen(section) ? 'none' : 'rotate(-90deg)',
+                  }}
+                />
+              </ButtonBase>
+              {isOpen(section) && (
+                // the pages of a group hang off one thin line, so they read as belonging together
+                <Box
+                  sx={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    ml: 1.5,
+                    pl: 0.5,
+                    borderLeft: '1px solid',
+                    borderColor: 'divider',
                   }}
                 >
-                  dev
-                </Typography>
+                  {section.items.map(renderItem)}
+                </Box>
               )}
             </Box>
-          </Tooltip>
-        );
-      })}
+          ),
+        )}
+      </Box>
 
-      <Box sx={{ flex: 1 }} />
       <RailUser onNavigate={onNavigate} collapsed={collapsed} />
     </Box>
   );

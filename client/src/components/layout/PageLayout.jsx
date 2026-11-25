@@ -5,7 +5,7 @@ import Link from '@mui/material/Link';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import { Fragment } from 'react';
-import { Link as RouterLink } from 'react-router-dom';
+import { Link as RouterLink, useNavigate } from 'react-router-dom';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
 import { RevealText } from '../../motion';
 import { layout } from '../../theme/tokens';
@@ -25,7 +25,7 @@ const SCREEN = `calc(${layout.screenHeight} - ${layout.shellGap * 2 + 16}px)`;
  *     actions={<Button variant="contained">Edit course</Button>}
  *   >…</PageLayout>
  *
- * The Back button appears automatically with 2+ breadcrumbs (it goes to the previous one), or
+ * The Back button appears automatically with 2+ breadcrumbs, or
  * when you pass `backTo`. Never rely on the browser's back button. `subtitle` sits under the
  * title; `maxWidth` narrows the page (lists of text read better at ~760px). `showSearch={false}`
  * drops the ⌘K pill on pages whose own search box would sit next to it.
@@ -41,6 +41,7 @@ export default function PageLayout({
   children,
 }) {
   useDocumentTitle(title);
+  const navigate = useNavigate();
   const back = backTo ?? (breadcrumbs.length > 1 ? breadcrumbs.at(-2).to : undefined);
 
   // Breadcrumbs and subtitle line up with the title, not with the Back button
@@ -127,6 +128,14 @@ export default function PageLayout({
               <IconButton
                 component={RouterLink}
                 to={back}
+                onClick={(event) => {
+                  // React Router numbers the entries it has pushed in this tab: above 0 means
+                  // there is a page in the app to go back to
+                  if ((window.history.state?.idx ?? 0) > 0) {
+                    event.preventDefault();
+                    navigate(-1);
+                  }
+                }}
                 aria-label="Back"
                 sx={{
                   ...glassBead,

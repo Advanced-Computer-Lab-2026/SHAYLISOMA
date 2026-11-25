@@ -427,8 +427,7 @@ function serializeSchedule(schedule) {
 export async function getAdvisingScheduleOptions(studentId, viewer) {
   assertStaffViewer(viewer);
 
-  const student = await getAdvisingStudent(studentId);
-  const term = await getCurrentTerm();
+  const [student, term] = await Promise.all([getAdvisingStudent(studentId), getCurrentTerm()]);
 
   const mandatory = await mandatoryCourseResults(student._id);
   const retakeIds = mandatory.map((result) => result.course._id);
@@ -501,10 +500,11 @@ export async function getAdvisingScheduleOptions(studentId, viewer) {
 export async function getAdvisingSchedule(studentId, viewer) {
   assertStaffViewer(viewer);
 
-  const student = await getAdvisingStudent(studentId);
-  const term = await getCurrentTerm();
+  // Independent lookups run together: this answer is behind every page load and every save of
+  // the schedule builder, so it should cost as few trips to the database as possible
+  const [student, term] = await Promise.all([getAdvisingStudent(studentId), getCurrentTerm()]);
 
-  const schedule = await StudentSchedule.findOne({
+  const scheduleQuery = StudentSchedule.findOne({
     student: student._id,
     term: term._id,
   })
@@ -520,18 +520,21 @@ export async function getAdvisingSchedule(studentId, viewer) {
       },
     })
     .lean();
+  const [schedule, preference, extraHours] = await Promise.all([
+    scheduleQuery,
+    getPreferences(student._id, term._id),
+    activeExtraHours(student._id, term._id),
+  ]);
 
   if (schedule && schedule.source !== SCHEDULE_SOURCES.ADVISING) {
     throw new AppError(409, 'The existing schedule is not an advising schedule');
   }
 
-  const preference = await getPreferences(student._id, term._id);
-
   // REQ-73: every course in the draft counts, including mandatory ones without groups yet
   const creditHours = creditHourSummary(
     student,
     (schedule?.items ?? []).map((item) => item.course),
-    await activeExtraHours(student._id, term._id),
+    extraHours,
   );
 
   return {
