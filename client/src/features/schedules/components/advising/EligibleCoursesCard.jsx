@@ -1,8 +1,11 @@
 import ExpandMoreRounded from '@mui/icons-material/ExpandMoreRounded';
+import InfoOutlined from '@mui/icons-material/InfoOutlined';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import CircularProgress from '@mui/material/CircularProgress';
 import Collapse from '@mui/material/Collapse';
+import IconButton from '@mui/material/IconButton';
+import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import { useState } from 'react';
 import DataTable from '../../../../components/common/DataTable';
@@ -22,6 +25,9 @@ const REASONS = {
   LATER_SEMESTER: 'A later semester',
   MISSING_PREREQUISITES: 'Missing prerequisites',
 };
+
+const EXCLUSION_RULE =
+  'Left out: completed courses, courses with unmet prerequisites, courses not offered this season and courses from a later semester.';
 
 const courseColumn = {
   field: 'code',
@@ -51,9 +57,17 @@ const prerequisitesText = (codes) => (codes?.length ? codes.join(', ') : 'None')
 /**
  * REQ-70: the other courses (not the mandatory ones) the advising student may take in the
  * draft's term, plus the courses left out and why. With `onAdd` (REQ-71, Person 8) each course not
- * in the draft gets an Add button.
+ * in the draft gets an Add button. Without it the list is still shown (viewing is REQ-70 on its
+ * own), and `blockedReason` says above the table why courses can't be added right now.
+ * `showHeading={false}` when the surrounding drawer already has the title.
  */
-export default function EligibleCoursesCard({ studentId, draftCourseIds = new Set(), onAdd }) {
+export default function EligibleCoursesCard({
+  studentId,
+  draftCourseIds = new Set(),
+  onAdd,
+  blockedReason = null,
+  showHeading = true,
+}) {
   const [showExcluded, setShowExcluded] = useState(false);
   const [adding, setAdding] = useState(null);
   const { data, loading, error, reload } = useFetch(
@@ -118,14 +132,25 @@ export default function EligibleCoursesCard({ studentId, draftCourseIds = new Se
   return (
     // A section, not a Card: the tables are glass cards themselves (never nest two, §7.1)
     <Box component="section">
-      <Typography variant="h6">Other eligible courses</Typography>
-      <Typography variant="body2" sx={{ color: 'text.secondary', mt: 0.5, mb: 2 }}>
-        {data?.term
-          ? `Courses this student may take in ${labelFor(data.term.season)} ${data.term.academicYear}, besides the mandatory ones. `
-          : ''}
-        Completed courses, unmet prerequisites, courses not offered this season and later semesters
-        are left out.
-      </Typography>
+      {showHeading && <Typography variant="h6">Other eligible courses</Typography>}
+      {/* One line; the full rule for what is left out sits behind the info button */}
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mt: showHeading ? 0.5 : 0 }}>
+        <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+          Besides the must-take courses
+          {data?.term ? ` · ${labelFor(data.term.season)} ${data.term.academicYear}` : ''}
+        </Typography>
+        <Tooltip title={EXCLUSION_RULE} arrow>
+          <IconButton size="small" aria-label={EXCLUSION_RULE}>
+            <InfoOutlined sx={{ fontSize: 16, color: 'text.secondary' }} />
+          </IconButton>
+        </Tooltip>
+      </Box>
+      {blockedReason && (
+        <Typography variant="body2" sx={{ color: 'warning.main', mt: 0.5 }}>
+          {blockedReason}
+        </Typography>
+      )}
+      <Box sx={{ mb: 2 }} />
 
       {loading && !data ? (
         <LoadingState variant="table" columns={4} />
@@ -139,6 +164,10 @@ export default function EligibleCoursesCard({ studentId, draftCourseIds = new Se
             emptyTitle="No other eligible courses"
             emptyDescription="Every course this student could take this term is completed, mandatory or not open to them yet."
             pageSize={10}
+            // This table sits inside a scrolling page (and a dialog), so it must keep its own
+            // height. With fill on, PageLayout squeezes the whole page to one screen and the
+            // cards around it overlap.
+            fill={false}
           />
           {data?.excluded?.length > 0 && (
             <Box sx={{ mt: 2 }}>
@@ -160,7 +189,12 @@ export default function EligibleCoursesCard({ studentId, draftCourseIds = new Se
               </Button>
               <Collapse in={showExcluded} unmountOnExit>
                 <Box sx={{ mt: 1.5 }}>
-                  <DataTable columns={excludedColumns} rows={data.excluded} pageSize={10} />
+                  <DataTable
+                    columns={excludedColumns}
+                    rows={data.excluded}
+                    pageSize={10}
+                    fill={false}
+                  />
                 </Box>
               </Collapse>
             </Box>
