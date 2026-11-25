@@ -1004,9 +1004,15 @@ export default function ScheduleBuilder({
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
         {/* sized by its checks: never stretched with gaps between them */}
         <InkPanel sx={{ display: 'flex', flexDirection: 'column', p: '18px' }}>
-          <StepTitle step={3} dark end={status && <StatusChip status={status} size="small" />}>
+          <StepTitle step={3} dark>
             Check
           </StepTitle>
+          {/* on its own line: a long status ("Ready for Student Review") does not fit beside the title */}
+          {status && (
+            <Box sx={{ mt: 0.75 }}>
+              <StatusChip status={status} size="small" />
+            </Box>
+          )}
           <Box
             sx={{
               mt: 1.5,

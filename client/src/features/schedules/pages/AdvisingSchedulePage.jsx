@@ -468,6 +468,14 @@ export default function AdvisingSchedulePage() {
                 { value: 'builder', label: 'Builder' },
                 { value: 'details', label: 'Student and preferences' },
               ]}
+              // drawn inside one track, so it reads as a switch between two views and the
+              // selected one is not mistaken for a button
+              sx={{
+                p: '3px',
+                borderRadius: 999,
+                bgcolor: 'rgba(255,255,255,.6)',
+                border: '1px solid rgba(255,255,255,.85)',
+              }}
             />
           )}
           {view === 'details' && saveButton}
