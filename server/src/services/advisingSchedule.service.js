@@ -1,12 +1,12 @@
 // REQ-58
 import { AcademicTerm } from '../models/AcademicTerm.js';
+import { Course } from '../models/Course.js';
 import { User } from '../models/User.js';
 import { CourseResult } from '../models/CourseResult.js';
 import { SchedulingPreference } from '../models/SchedulingPreference.js';
 import { Slot } from '../models/Slot.js';
 import { StudentSchedule } from '../models/StudentSchedule.js';
 import {
-  ACADEMIC_STANDING,
   ADVISING_WORKFLOW_STATUSES,
   COURSE_TYPES,
   RESULT_STATUSES,
@@ -23,7 +23,10 @@ import { CourseOffering } from '../models/CourseOffering.js';
 import { Payment } from '../models/Payment.js';
 import { DeferredCharge } from '../models/DeferredCharge.js';
 // Used inside functions only, so the two services may import each other
-import { getBachelorEligibility } from './advisingEligibility.service.js';
+import {
+  getBachelorEligibility,
+  isOnProbation as isStudentOnProbation,
+} from './advisingEligibility.service.js';
 
 const S = ADVISING_WORKFLOW_STATUSES;
 // The advisor builds or reworks the draft only in these statuses (REQ-6, REQ-58)
@@ -78,7 +81,7 @@ export async function getAdvisingStudent(studentId) {
     role: ROLES.STUDENT,
     'studentProfile.studentType': STUDENT_TYPES.ADVISING,
   }).select(
-    'fullName email isActive studentProfile.studentId studentProfile.studentType studentProfile.major studentProfile.currentSemester studentProfile.academicStanding studentProfile.workflowStatus',
+    'fullName email isActive studentProfile.studentId studentProfile.studentType studentProfile.major studentProfile.currentSemester studentProfile.academicStanding studentProfile.gpa studentProfile.workflowStatus',
   );
 
   if (!student) {
@@ -312,7 +315,8 @@ export async function activeExtraHours(studentId, termId, session = null) {
 
 /** REQ-59/73: the selected, allowed, extra and remaining credit hours of a draft. */
 export function creditHourSummary(student, courses, extra = 0) {
-  const isOnProbation = student.studentProfile.academicStanding === ACADEMIC_STANDING.PROBATION;
+  // REQ-59: probation follows the GPA (3.70 or above)
+  const isOnProbation = isStudentOnProbation(student.studentProfile);
   const allowed = creditHourAllowance(student.studentProfile.currentSemester, isOnProbation);
   const selected = courses.reduce((total, course) => total + (course?.creditHours ?? 0), 0);
   return {
@@ -485,7 +489,7 @@ export async function getAdvisingScheduleOptions(studentId, viewer) {
     // REQ-59: the credit-hour limit the draft must stay within (null before semester 3)
     creditHourAllowance: creditHourAllowance(
       student.studentProfile.currentSemester,
-      student.studentProfile.academicStanding === ACADEMIC_STANDING.PROBATION,
+      isStudentOnProbation(student.studentProfile), // REQ-59
     ),
   };
 }
@@ -648,6 +652,31 @@ export async function saveAdvisingSchedule(studentId, viewer, input) {
     [...new Set((input.courseIds ?? []).map(String))],
   );
 
+  // A save never removes a course already in the draft; removing has its own rules.
+  // REQ-63/61/64: a mandatory course leaves only through an approved removal request.
+  // REQ-74/72: an other course waiting for its groups stays (Remove course is REQ-72's action),
+  // so "Save draft" can't silently delete courses that have no group yet.
+  const selectedIds = new Set(selectedCourses.map((course) => String(course._id)));
+  const keptIds = [];
+  for (const item of existingSchedule.items ?? []) {
+    const courseId = String(item.course?._id ?? item.course);
+    if (selectedIds.has(courseId)) continue;
+    if (mandatoryIds.has(courseId)) {
+      const mandatory = await Course.findById(courseId).select('code').lean();
+      throw new AppError(
+        409,
+        `${mandatory?.code ?? 'This course'} is a mandatory course. It can only be removed through an approved mandatory-course removal request`,
+      );
+    }
+    keptIds.push(courseId);
+  }
+  if (keptIds.length) {
+    const kept = await Course.find({ _id: { $in: keptIds } })
+      .select('code name type creditHours prerequisites')
+      .lean();
+    selectedCourses.push(...kept);
+  }
+
   await validatePrerequisites(student._id, selectedCourses);
 
   // REQ-60: undefined keeps the saved choice, null removes the project, { season } adds or
@@ -795,7 +824,7 @@ export async function proposeAdvisingSlots(studentId) {
   );
   const allowance = creditHourAllowance(
     student.studentProfile.currentSemester,
-    student.studentProfile.academicStanding === ACADEMIC_STANDING.PROBATION,
+    isStudentOnProbation(student.studentProfile), // REQ-59
   );
 
   const byCourse = new Map();
