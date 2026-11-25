@@ -4,7 +4,7 @@ import { liquid } from '../../theme/tokens';
 
 const TINTS = {
   // [orb tint, ring colour, the two orbiting beads]
-  neutral: ['rgba(255,255,255,.0)', 'rgba(17,17,17,.08)', ['#E2001A', '#FFC20E']],
+  neutral: ['rgba(255,255,255,.0)', 'rgba(17,17,17,.08)', ['#0A84FF', '#A78BFA']],
   error: ['rgba(255,59,48,.16)', 'rgba(255,59,48,.22)', ['#FF453A', '#FF9F0A']],
 };
 

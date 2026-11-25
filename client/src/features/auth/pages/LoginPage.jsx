@@ -14,8 +14,9 @@ import { useAuth } from '../../../hooks/useAuth';
 import { useDocumentTitle } from '../../../hooks/useDocumentTitle';
 import { useToast } from '../../../hooks/useToast';
 import { duration, ease, useShake } from '../../../motion';
-import AuthHeading from '../components/AuthHeading';
+import { palette } from '../../../theme/tokens';
 import DemoAccounts from '../components/DemoAccounts';
+import LoginShowcase from '../components/LoginShowcase';
 import PasswordField from '../components/PasswordField';
 
 function validate({ email, password }) {
@@ -27,13 +28,38 @@ function validate({ email, password }) {
   return errors;
 }
 
-// A field's label above it (docs/approved-designs/Login)
-const labelSx = {
-  display: 'block',
-  fontSize: 12.5,
-  color: 'text.secondary',
-  mb: 0.625,
-};
+const word = (delay) => ({
+  initial: { opacity: 0, y: 18, filter: 'blur(8px)' },
+  animate: { opacity: 1, y: 0, filter: 'blur(0px)', transitionEnd: { filter: 'none' } },
+  transition: { duration: 0.8, ease: ease.standard, delay },
+});
+
+// "Advising," then "simplified." rising out of a blur, one after the other
+const headline = (
+  <Typography
+    component="h1"
+    sx={{
+      fontSize: 28,
+      fontWeight: 600,
+      letterSpacing: '-0.03em',
+      lineHeight: 1.1,
+      display: 'flex',
+      gap: 1,
+      justifyContent: 'center',
+    }}
+  >
+    <Box component={motion.span} {...word(0.2)} sx={{ display: 'inline-block' }}>
+      Advising,
+    </Box>
+    <Box
+      component={motion.span}
+      {...word(0.35)}
+      sx={{ display: 'inline-block', color: palette.text.muted }}
+    >
+      simplified.
+    </Box>
+  </Typography>
+);
 
 // REQ-1: log in with GUC email and password (no sign-up; inactive accounts are refused)
 export default function LoginPage() {
@@ -103,14 +129,14 @@ export default function LoginPage() {
 
   return (
     <AuthLayout
-      backTo="/"
-      backAriaLabel="Back to the Advisa home page"
+      headline={headline}
       exiting={exiting}
       // The logo reacts: a cell lights per keystroke, it turns while logging in and fills on success
       mark={{
         pulse: typed,
         state: phase === 'success' ? 'done' : phase === 'submitting' ? 'busy' : 'idle',
       }}
+      aside={<LoginShowcase typed={typed} solved={busy} />}
       below={
         import.meta.env.DEV && (
           <DemoAccounts
@@ -129,39 +155,62 @@ export default function LoginPage() {
         component="form"
         onSubmit={handleSubmit}
         noValidate
-        sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}
+        sx={{ display: 'flex', flexDirection: 'column', gap: 1.75 }}
       >
-        <Box sx={{ mb: 0.25 }}>
-          <AuthHeading title="Log in with your GUC email">
-            Your schedule, your advisor and every step until the semester is confirmed.
-          </AuthHeading>
+        <Box sx={{ mb: 0.75 }}>
+          <Typography sx={{ fontSize: 20, fontWeight: 600, letterSpacing: '-0.02em' }}>
+            Log in
+          </Typography>
+          <Typography sx={{ color: 'text.secondary', mt: 0.5 }}>
+            Use your GUC email. Accounts come from the university.
+          </Typography>
         </Box>
+
+        <TextField
+          label="GUC email"
+          type="email"
+          name="email"
+          autoComplete="username"
+          autoFocus={!values.email}
+          fullWidth
+          value={values.email}
+          onChange={handleChange('email')}
+          error={Boolean(fieldErrors.email)}
+          helperText={fieldErrors.email}
+          disabled={busy}
+          placeholder="name@student.guc.edu.eg"
+          slotProps={{ formHelperText: { sx: { minHeight: 0 } } }}
+        />
 
         <Box>
-          <Box component="label" htmlFor="login-email" sx={labelSx}>
-            GUC email
-          </Box>
-          <TextField
-            id="login-email"
-            type="email"
-            name="email"
-            autoComplete="username"
-            autoFocus={!values.email}
-            fullWidth
-            value={values.email}
-            onChange={handleChange('email')}
-            error={Boolean(fieldErrors.email)}
-            helperText={fieldErrors.email}
-            disabled={busy}
-            placeholder="name@student.guc.edu.eg"
-            spellCheck={false}
-            slotProps={{ formHelperText: { sx: { minHeight: 0 } } }}
-          />
-        </Box>
-
-        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-          <Box component="label" htmlFor="login-password" sx={{ ...labelSx, mb: -0.375 }}>
-            Password
+          <Box
+            sx={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'baseline',
+              mb: 0.75,
+            }}
+          >
+            <Typography
+              component="label"
+              htmlFor="login-password"
+              sx={{
+                fontSize: 12,
+                fontWeight: 500,
+                color: fieldErrors.password ? 'error.main' : 'text.secondary',
+              }}
+            >
+              Password
+            </Typography>
+            {/* REQ-2 */}
+            <Link
+              component={RouterLink}
+              to="/forgot-password"
+              state={{ email: values.email.trim() }}
+              sx={{ fontSize: 12 }}
+            >
+              Forgot?
+            </Link>
           </Box>
           <PasswordField
             id="login-password"
@@ -174,18 +223,8 @@ export default function LoginPage() {
             error={Boolean(fieldErrors.password)}
             helperText={fieldErrors.password}
             disabled={busy}
-            placeholder="Your password"
             slotProps={{ formHelperText: { sx: { minHeight: 0 } } }}
           />
-          {/* REQ-2 */}
-          <Link
-            component={RouterLink}
-            to="/forgot-password"
-            state={{ email: values.email.trim() }}
-            sx={{ alignSelf: 'flex-end', fontSize: 13, fontWeight: 500 }}
-          >
-            Forgot password?
-          </Link>
         </Box>
 
         <AnimatePresence initial={false}>
@@ -212,9 +251,13 @@ export default function LoginPage() {
           fullWidth
           color={phase === 'success' ? 'success' : 'primary'}
           aria-busy={phase === 'submitting'}
-          // The theme's contained button (12px corners from authTheme, 50px large size); on
-          // success it turns green (color="success")
-          sx={{ mt: 0.5, pointerEvents: busy ? 'none' : 'auto' }}
+          sx={{
+            mt: 0.5,
+            minHeight: 46,
+            fontSize: 15,
+            pointerEvents: busy ? 'none' : 'auto',
+            transition: 'transform .15s, background-color .35s, box-shadow .35s',
+          }}
         >
           <AnimatePresence mode="wait" initial={false}>
             <Box

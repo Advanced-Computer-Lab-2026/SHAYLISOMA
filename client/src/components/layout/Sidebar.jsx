@@ -108,7 +108,7 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggle }) {
               fontSize: 14,
               fontWeight: 600,
               color: '#FFFFFF',
-              background: `linear-gradient(135deg, ${palette.accent[500]}, #7D0011)`,
+              background: `linear-gradient(135deg, ${palette.accent[500]}, #004499)`,
               transition: 'filter 150ms, transform 150ms',
               '&:hover': { textDecoration: 'none', color: '#FFFFFF', filter: 'brightness(1.08)' },
               '&:active': { transform: 'scale(.98)' },

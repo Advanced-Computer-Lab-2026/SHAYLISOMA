@@ -232,7 +232,7 @@ function PaletteBody({ onClose }) {
                   ...liquid.tile,
                   color: 'accent.700',
                   fontWeight: 500,
-                  background: 'rgba(253,236,238,.85)',
+                  background: 'rgba(235,244,255,.85)',
                 }),
               }}
             >

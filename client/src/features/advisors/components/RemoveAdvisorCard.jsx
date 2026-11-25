@@ -70,7 +70,7 @@ export default function RemoveAdvisorCard({ advisor, statusById, onCancel, onRem
           role="alert"
           sx={{
             borderRadius: '14px',
-            bgcolor: 'rgba(226,0,26,.3)',
+            bgcolor: 'rgba(10,132,255,.3)',
             color: '#FFB3BC',
             p: '10px 12px',
             fontSize: 13,
@@ -88,7 +88,7 @@ export default function RemoveAdvisorCard({ advisor, statusById, onCancel, onRem
           <Box
             sx={{
               borderRadius: '14px',
-              bgcolor: 'rgba(255,194,14,.16)',
+              bgcolor: 'rgba(125,92,246,.16)',
               color: palette.ember[300],
               p: '10px 12px',
               fontSize: 13,

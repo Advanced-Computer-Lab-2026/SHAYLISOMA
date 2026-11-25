@@ -8,7 +8,7 @@ export const navBead = {
   position: 'absolute',
   inset: 0,
   borderRadius: 999,
-  background: '#111111',
+  background: '#1D1D1F',
 };
 
 // A rail row's hover: a clear glass tile that fades in (use as the row's `&::before`)

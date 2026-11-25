@@ -50,11 +50,11 @@ export default function SlotBlock({
         minWidth: 0,
         overflow: 'hidden',
         cursor: onClick ? 'pointer' : 'default',
-        bgcolor: next ? '#111111' : tone.bg,
+        bgcolor: next ? '#1D1D1F' : tone.bg,
         color: next ? '#FFFFFF' : tone.fg,
         opacity: state === 'past' ? 0.5 : 1,
         border: '1px solid rgba(255,255,255,.35)',
-        boxShadow: next ? '0 0 0 2px #FFFFFF, 0 0 0 4px #E2001A' : 'none',
+        boxShadow: next ? '0 0 0 2px #FFFFFF, 0 0 0 4px #0A84FF' : 'none',
         ...sx,
       }}
     >
@@ -95,7 +95,7 @@ export default function SlotBlock({
               height: 5,
               borderRadius: '50%',
               flexShrink: 0,
-              bgcolor: next ? '#FFC20E' : tone.dot,
+              bgcolor: next ? '#A78BFA' : tone.dot,
             }}
           />
           {code}

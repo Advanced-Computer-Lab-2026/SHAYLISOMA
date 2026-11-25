@@ -19,7 +19,7 @@ import { useToast } from '../../../hooks/useToast';
 import { FadeIn, useShake } from '../../../motion';
 import { labelAbove } from '../../../theme/fieldProps';
 import { authApi } from '../api';
-import AuthHeading from '../components/AuthHeading';
+import BackToLogin from '../components/BackToLogin';
 import OtpInput from '../components/OtpInput';
 import PasswordChecklist from '../components/PasswordChecklist';
 import PasswordField from '../components/PasswordField';
@@ -112,18 +112,19 @@ export default function ResetPasswordPage() {
   };
 
   return (
-    // The longest auth form: AuthLayout hides the icon tile on short laptop screens so it fits
-    <AuthLayout
-      icon={MarkEmailReadRounded}
-      backTo="/login"
-      backLabel="Back to log in"
-      backState={email.trim() ? { email: email.trim() } : undefined}
-    >
+    // The longest auth form: no logo in the card so it fits a laptop screen at 100% zoom
+    <AuthLayout showMark={false}>
       <FadeIn>
-        <AuthHeading title="Choose a new password">
-          {emailFromPreviousStep ? (
-            <>
-              We sent a 6‑digit code to{' '}
+        <BackToLogin email={email.trim()} />
+        <Typography variant="h4" component="h1">
+          Choose a new password
+        </Typography>
+        {emailFromPreviousStep ? (
+          <Box sx={{ display: 'flex', gap: 1.25, alignItems: 'flex-start', mt: 1.25, mb: 2.5 }}>
+            <MarkEmailReadRounded sx={{ color: 'secondary.main', mt: '2px' }} />
+            {/* minWidth + overflowWrap: a long email breaks inside the card instead of overflowing */}
+            <Typography sx={{ color: 'text.secondary', minWidth: 0, overflowWrap: 'anywhere' }}>
+              We sent a 6-digit code to{' '}
               <Box component="strong" sx={{ color: 'text.primary' }}>
                 {/* Prefer breaking a long email after the "@" */}
                 {emailFromPreviousStep.split('@')[0]}
@@ -137,11 +138,13 @@ export default function ResetPasswordPage() {
               >
                 Change email
               </Link>
-            </>
-          ) : (
-            'Enter your GUC email, the 6‑digit code we emailed you and a new password.'
-          )}
-        </AuthHeading>
+            </Typography>
+          </Box>
+        ) : (
+          <Typography sx={{ color: 'text.secondary', mt: 1, mb: 3 }}>
+            Enter your GUC email, the 6-digit code we emailed you, and a new password.
+          </Typography>
+        )}
       </FadeIn>
 
       <FadeIn delay={0.08}>
@@ -167,7 +170,6 @@ export default function ResetPasswordPage() {
               error={Boolean(errors.email)}
               helperText={errors.email}
               disabled={busy}
-              spellCheck={false}
               sx={{ mb: 2.25 }}
             />
           )}
@@ -180,12 +182,7 @@ export default function ResetPasswordPage() {
               mb: 0.5,
             }}
           >
-            {/* Matches the other fields' labels above the box */}
-            <Typography
-              component="span"
-              id="otp-label"
-              sx={{ fontSize: '0.75rem', fontWeight: 500, color: 'text.secondary' }}
-            >
+            <Typography variant="subtitle2" component="label" sx={{ fontSize: '0.8125rem' }}>
               6-digit code
             </Typography>
             <Button

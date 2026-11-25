@@ -265,7 +265,7 @@ function TermCard({ term, now, selected, onSelect, onMakeCurrent, switching }) {
         ...(dark
           ? { bgcolor: palette.ink[900], color: '#FFFFFF', border: '1px solid transparent' }
           : liquid.card),
-        ...(selected && !dark ? { borderColor: 'rgba(226,0,26,.35)' } : null),
+        ...(selected && !dark ? { borderColor: 'rgba(10,132,255,.35)' } : null),
       }}
     >
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 1 }}>

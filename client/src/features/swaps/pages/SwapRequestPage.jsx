@@ -169,7 +169,7 @@ export default function SwapRequestPage() {
                 borderRadius: '24px',
                 p: '20px 24px',
                 color: '#FFFFFF',
-                background: `linear-gradient(135deg, ${palette.accent[500]} 0%, #8A0014 60%, #3A0008 100%)`,
+                background: `linear-gradient(135deg, ${palette.accent[500]} 0%, #5B5BE6 60%, #5B2FB8 100%)`,
               }}
             >
               <Typography sx={{ fontSize: 12.5, opacity: 0.8 }}>Post a swap request</Typography>

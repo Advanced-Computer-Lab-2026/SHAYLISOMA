@@ -1,378 +1,320 @@
 import Box from '@mui/material/Box';
 import ButtonBase from '@mui/material/ButtonBase';
-import useMediaQuery from '@mui/material/useMediaQuery';
-import { useEffect, useRef, useState } from 'react';
-import { displayFamily, glass, glassInset, monoFamily } from '../../../theme/tokens';
-import { DAYS, FLOW, ICON, PREVIEW_BLOCKS, QUIZ, SLOT_TIMES, TONE } from '../welcomeData';
-import { MOVE, OVERSHOOT, pop, pulse, rise, spotlight, word } from '../welcomeMotion';
-import { Eyebrow, Headline, Icon, WeekGrid } from './landingParts';
+import Typography from '@mui/material/Typography';
+import CheckRounded from '@mui/icons-material/CheckRounded';
+import { useEffect, useState } from 'react';
+import { glass, liveGradient, monoFamily, palette } from '../../../theme/tokens';
+import { FLOW, QUIZ, TYPE_NOTES } from '../welcomeData';
+import { enter, grow, loop, pulse } from '../welcomeMotion';
+import StepPreview from './StepPreview';
 
-const clamp = (v) => Math.max(0, Math.min(1, v));
-const GLOW = { gray: 'rgba(17,17,17,.08)', blue: 'rgba(226,0,26,.25)', amber: 'rgba(255,194,14,.3)', green: 'rgba(31,191,117,.25)' };
+const STEP_MS = 5000;
 
-/** A two-option pill switch whose white highlight slides to the chosen option */
-function Segmented({ options, value, onPick, width, height = 30, pad = 3, label }) {
-  const index = options.findIndex(([v]) => v === value);
+/** iOS-style segmented control */
+function Segmented({ options, value, onChange, height = 30, label }) {
   return (
     <Box
       role="radiogroup"
       aria-label={label}
-      sx={{ position: 'relative', display: 'flex', p: `${pad}px`, borderRadius: 999, bgcolor: 'rgba(17,17,17,.06)', width, maxWidth: '100%', boxSizing: 'border-box' }}
-    >
-      <Box
-        aria-hidden
-        sx={{
-          position: 'absolute',
-          top: pad,
-          bottom: pad,
-          left: index === 1 ? `calc(${pad}px + (100% - ${pad * 2}px) / 2)` : `${pad}px`,
-          width: `calc((100% - ${pad * 2}px) / 2)`,
-          borderRadius: 999,
-          bgcolor: '#FFFFFF',
-          boxShadow: '0 1px 4px rgba(20,20,20,.15)',
-          opacity: index < 0 ? 0 : 1,
-          transition: `left .4s ${MOVE}, opacity .2s`,
-        }}
-      />
-      {options.map(([v, text]) => (
-        <ButtonBase
-          key={String(v)}
-          role="radio"
-          aria-checked={value === v}
-          onClick={() => onPick(v)}
-          sx={{ position: 'relative', flex: 1, height, borderRadius: 999, fontSize: 'inherit', color: '#111111', fontWeight: value === v ? 600 : 400 }}
-        >
-          {text}
-        </ButtonBase>
-      ))}
-    </Box>
-  );
-}
-
-/** The current step's preview: a mini schedule card that changes with the step */
-function StepPreview({ pv, index, narrow }) {
-  const tone = TONE[pv.tone];
-  return (
-    <Box
-      data-spot
       sx={{
-        position: 'relative',
-        overflow: 'hidden',
-        ...glass.card,
-        boxShadow: `${glassInset}, 0 30px 70px rgba(20,20,20,.14)`,
-        borderRadius: '30px',
-        p: 3,
         display: 'flex',
-        flexDirection: 'column',
-        gap: 2,
-        minHeight: narrow ? 0 : 460,
+        p: height > 32 ? '4px' : '3px',
+        borderRadius: 999,
+        bgcolor: 'rgba(118,118,128,.12)',
       }}
     >
-      <Box sx={spotlight('rgba(226,0,26,.12)', 380)} />
-      <Box sx={{ position: 'absolute', right: -90, top: -90, width: 260, height: 260, borderRadius: '50%', background: `radial-gradient(circle, ${GLOW[pv.tone]}, transparent 65%)`, pointerEvents: 'none' }} />
-      <Box sx={{ position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1.25 }}>
-        <Box component="span" sx={{ fontSize: 12, fontWeight: 500, color: '#8A8A8A' }}>
-          {pv.eyebrow}
-        </Box>
-        <Box component="span" sx={{ fontFamily: monoFamily, fontSize: 11, color: '#A6A6A6' }}>
-          {String(index + 1).padStart(2, '0')} / 04
-        </Box>
-      </Box>
-      <Box sx={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 1.25, flexWrap: 'wrap', animation: `${word} .6s cubic-bezier(.2,.8,.2,1) both` }}>
-        <Box component="span" sx={{ fontFamily: displayFamily, fontSize: 28, fontWeight: 600, letterSpacing: '-0.045em' }}>
-          {pv.title}
-        </Box>
-        <Box component="span" sx={{ fontSize: 12, fontWeight: 500, p: '3px 10px', borderRadius: 999, bgcolor: tone[0], color: tone[1] }}>
-          {pv.chip}
-        </Box>
-      </Box>
-      {pv.grid > 0 && (
-        <Box sx={{ position: 'relative' }}>
-          <WeekGrid
-            days={DAYS}
-            times={SLOT_TIMES}
-            cellHeight={40}
-            delay={120}
-            blocks={PREVIEW_BLOCKS.slice(0, pv.grid).map(([code, kind, day, slot]) => ({ code, kind, day, slot }))}
-          />
-        </Box>
-      )}
-      <Box sx={{ position: 'relative', display: 'flex', flexDirection: 'column' }}>
-        {pv.rows.map(([label, meta, dot], i) => (
-          <Box
-            key={label}
+      {options.map(([optionValue, text]) => {
+        const on = value === optionValue;
+        return (
+          <ButtonBase
+            key={String(optionValue)}
+            role="radio"
+            aria-checked={on}
+            onClick={() => onChange(optionValue)}
             sx={{
-              display: 'grid',
-              gridTemplateColumns: '8px minmax(0,1fr) auto',
-              gap: 1.5,
-              alignItems: 'center',
-              p: '10px 2px',
-              borderTop: '1px solid rgba(17,17,17,.06)',
-              animation: `${rise} .5s ease ${250 + i * 90}ms both`,
-            }}
-          >
-            <Box component="span" sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: dot }} />
-            <Box component="span" sx={{ fontSize: 13, fontWeight: 500 }}>
-              {label}
-            </Box>
-            <Box component="span" sx={{ fontFamily: monoFamily, fontSize: 12, color: '#8A8A8A' }}>
-              {meta}
-            </Box>
-          </Box>
-        ))}
-      </Box>
-      <Box sx={{ flex: 1 }} />
-      <Box sx={{ position: 'relative', display: 'flex', gap: 1, flexWrap: 'wrap' }}>
-        {pv.actions.map(([label, primary], i) => (
-          <Box
-            key={label}
-            component="span"
-            sx={{
-              height: 38,
-              px: 2,
-              display: 'inline-flex',
-              alignItems: 'center',
+              height,
+              minWidth: 56,
+              px: height > 32 ? 2.5 : '14px',
               borderRadius: 999,
-              fontSize: 13,
-              fontWeight: 500,
-              bgcolor: primary ? '#E2001A' : '#FFFFFF',
-              color: primary ? '#FFFFFF' : '#111111',
-              border: primary ? 'none' : '1px solid rgba(17,17,17,.08)',
-              animation: `${pop} .5s ${OVERSHOOT} ${400 + i * 80}ms both`,
+              fontSize: height > 32 ? 14 : 13,
+              color: palette.ink[900],
+              fontWeight: on ? 600 : 400,
+              bgcolor: on ? '#fff' : 'transparent',
+              boxShadow: on ? '0 1px 4px rgba(0,0,0,.1)' : 'none',
+              transition: 'all .25s',
             }}
           >
-            {label}
-          </Box>
-        ))}
-      </Box>
+            {text}
+          </ButtonBase>
+        );
+      })}
     </Box>
   );
 }
 
-/**
- * How it works: a two-question quiz (or a switch) picks the student type, then a pinned track
- * walks through that type's four steps as the page scrolls, with a preview card per step.
- */
-export default function HowItWorks() {
-  const narrow = useMediaQuery('(max-width: 899.95px)');
-  const [answers, setAnswers] = useState({ q1: null, q2: null });
-  const [type, setType] = useState('advising');
-  const [pin, setPin] = useState(0);
-  const pinRef = useRef(null);
+function StepButton({ step, index, active, done, order, cycle, onPick }) {
+  return (
+    <ButtonBase
+      onClick={onPick}
+      aria-current={active ? 'step' : undefined}
+      sx={{
+        order,
+        position: 'relative',
+        overflow: 'hidden',
+        display: 'grid',
+        gridTemplateColumns: '40px minmax(0, 1fr)',
+        gap: '14px',
+        alignItems: 'start',
+        justifyItems: 'start',
+        p: '18px 20px',
+        borderRadius: '22px',
+        textAlign: 'left',
+        color: palette.ink[900],
+        border: `1px solid ${active ? 'rgba(255,255,255,.95)' : 'rgba(255,255,255,.6)'}`,
+        bgcolor: active ? 'rgba(255,255,255,.78)' : 'rgba(255,255,255,.32)',
+        boxShadow: active ? 'inset 0 1.5px 1px #fff, 0 12px 30px rgba(30,40,80,.10)' : 'none',
+        transition: 'background .3s, box-shadow .3s, border-color .3s, transform .25s',
+        '&:hover': { transform: 'translateX(3px)' },
+      }}
+    >
+      <Box
+        component="span"
+        sx={{
+          width: 40,
+          height: 40,
+          borderRadius: '50%',
+          display: 'grid',
+          placeItems: 'center',
+          fontFamily: monoFamily,
+          fontSize: 13,
+          fontWeight: 600,
+          background:
+            active || done ? 'linear-gradient(140deg, #0a84ff, #7d5cf6)' : 'rgba(118,118,128,.12)',
+          color: active || done ? '#fff' : palette.ink[600],
+          transition: 'background .3s, color .3s',
+          ...(active && loop(`${pulse} 2s ease-out infinite`)),
+        }}
+      >
+        {done ? <CheckRounded sx={{ fontSize: 18 }} /> : String(index + 1).padStart(2, '0')}
+      </Box>
+      <Box component="span" sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
+        <Box component="span" sx={{ fontSize: 16, fontWeight: 600, letterSpacing: '-0.015em' }}>
+          {step.title}
+        </Box>
+        <Box component="span" sx={{ fontSize: 13, color: palette.ink[600] }}>
+          {step.body}
+        </Box>
+      </Box>
+      {active && (
+        <Box
+          key={cycle}
+          component="span"
+          aria-hidden
+          sx={{
+            position: 'absolute',
+            left: 0,
+            bottom: 0,
+            height: 2,
+            width: '100%',
+            background: liveGradient,
+            transformOrigin: 'left',
+            ...loop(`${grow} ${STEP_MS}ms linear both`),
+          }}
+        />
+      )}
+    </ButtonBase>
+  );
+}
 
-  const flow = FLOW[type];
-  const step = Math.min(3, Math.floor(pin * 4 * 0.999));
+/** Quiz → student type → four steps that advance every 5s, with a live preview of each. */
+export default function HowItWorks({ narrow }) {
+  const [type, setType] = useState('advising');
+  const [step, setStep] = useState(0);
+  const [cycle, setCycle] = useState(0); // bumps on every step change: restarts the timer and the preview
+  const [answers, setAnswers] = useState({ q1: null, q2: null });
 
   useEffect(() => {
-    const el = pinRef.current;
-    if (!el) return undefined;
-    const update = () => {
-      const box = el.getBoundingClientRect();
-      setPin(clamp(-box.top / Math.max(1, box.height - window.innerHeight + 100)));
-    };
-    update();
-    window.addEventListener('scroll', update, { passive: true });
-    window.addEventListener('resize', update);
-    return () => {
-      window.removeEventListener('scroll', update);
-      window.removeEventListener('resize', update);
-    };
-  }, []);
+    const timer = setTimeout(() => {
+      setStep((s) => (s + 1) % 4);
+      setCycle((c) => c + 1);
+    }, STEP_MS);
+    return () => clearTimeout(timer);
+  }, [cycle]);
 
+  const pick = (index) => {
+    setStep(index);
+    setCycle((c) => c + 1);
+  };
+  const chooseType = (nextType) => {
+    setType(nextType);
+    pick(0);
+  };
   const answer = (key, value) => {
     const next = { ...answers, [key]: value };
     setAnswers(next);
-    if (next.q1 !== null && next.q2 !== null) setType(next.q1 || next.q2 ? 'advising' : 'normal');
+    if (next.q1 !== null && next.q2 !== null)
+      chooseType(next.q1 || next.q2 ? 'advising' : 'normal');
   };
-  const quizDone = answers.q1 !== null && answers.q2 !== null;
 
-  // Scroll the pinned track to the middle of step i
-  const goStep = (i) => {
-    const el = pinRef.current;
-    if (!el) return;
-    const top = el.getBoundingClientRect().top + window.scrollY;
-    const span = el.offsetHeight - window.innerHeight + 100;
-    window.scrollTo({ top: top + span * ((i + 0.5) / 4), behavior: 'smooth' });
-  };
+  const flow = FLOW[type];
+  const quizDone = answers.q1 !== null && answers.q2 !== null;
+  const advisingResult = answers.q1 || answers.q2;
 
   return (
-    <>
+    <Box
+      component="section"
+      id="how"
+      sx={{
+        maxWidth: 1120,
+        mx: 'auto',
+        px: 2,
+        pt: 1, // shown in the Welcome dialog, under its title
+        pb: 4,
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '28px',
+        scrollMarginTop: '80px',
+      }}
+    >
       <Box
-        component="section"
-        id="how"
-        sx={{ maxWidth: 1200, mx: 'auto', p: '0 16px 40px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1.75, textAlign: 'center', scrollMarginTop: '90px' }}
+        sx={{
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          gap: 1.5,
+          textAlign: 'center',
+        }}
       >
-        <Eyebrow>How it works</Eyebrow>
-        <Headline size="clamp(34px, 4.6vw, 58px)" sx={{ letterSpacing: '-0.05em', lineHeight: 1 }}>
-          Four steps to a
-          <br />
-          confirmed schedule
-        </Headline>
-        <Box component="p" sx={{ m: 0, color: '#5E5E5E', fontSize: 16, maxWidth: 520 }}>
-          Not sure which student type you are? Answer two questions, or pick a type below.
-        </Box>
+        {/* No "How it works" eyebrow: the Welcome dialog's title already says it */}
+        <Typography
+          component="h2"
+          sx={{
+            m: 0,
+            fontSize: 'clamp(32px, 4.5vw, 48px)',
+            fontWeight: 600,
+            letterSpacing: '-0.04em',
+            lineHeight: 1.05,
+          }}
+        >
+          Four steps to a confirmed schedule
+        </Typography>
+        <Typography sx={{ m: 0, color: palette.ink[600], fontSize: 15, maxWidth: 560 }}>
+          How it works depends on your student type. Not sure which you are? Answer two questions.
+        </Typography>
+
         <Box
           sx={{
-            width: '100%',
-            maxWidth: 640,
-            boxSizing: 'border-box',
-            textAlign: 'left',
             ...glass.card,
-            borderRadius: '24px',
+            borderRadius: '22px',
             p: '14px 16px',
             display: 'flex',
             flexDirection: 'column',
             gap: 1.25,
+            width: '100%',
+            maxWidth: 620,
+            boxSizing: 'border-box',
+            textAlign: 'left',
+            mt: 0.5,
           }}
         >
-          {QUIZ.map(({ key, text }) => (
-            <Box key={key} sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1.5, flexWrap: 'wrap' }}>
-              <Box component="span" sx={{ fontSize: 14, fontWeight: 500, flex: '1 1 240px' }}>
-                {text}
-              </Box>
-              <Box sx={{ fontSize: 13 }}>
-                <Segmented
-                  label={text}
-                  width={132}
-                  options={[
-                    [true, 'Yes'],
-                    [false, 'No'],
-                  ]}
-                  value={answers[key]}
-                  onPick={(v) => answer(key, v)}
-                />
-              </Box>
+          {QUIZ.map((q) => (
+            <Box
+              key={q.key}
+              sx={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 1.5,
+                flexWrap: 'wrap',
+              }}
+            >
+              <Typography sx={{ fontSize: 14, fontWeight: 500, flex: '1 1 260px' }}>
+                {q.text}
+              </Typography>
+              <Segmented
+                label={q.text}
+                options={[
+                  [true, 'Yes'],
+                  [false, 'No'],
+                ]}
+                value={answers[q.key]}
+                onChange={(value) => answer(q.key, value)}
+              />
             </Box>
           ))}
           {quizDone && (
             <Box
               role="status"
-              sx={{ display: 'flex', alignItems: 'center', gap: 1.25, p: '10px 12px', borderRadius: '14px', bgcolor: 'rgba(226,0,26,.08)', animation: `${pop} .45s ${OVERSHOOT} both` }}
+              sx={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 1.25,
+                p: '10px 12px',
+                borderRadius: '14px',
+                bgcolor: 'rgba(10,132,255,.08)',
+                ...enter('pop', 0),
+              }}
             >
-              <Icon d={ICON.check} color="#B8001A" width={2.4} />
-              <Box component="span" sx={{ fontSize: 13, color: '#B8001A' }}>
-                {answers.q1 || answers.q2
-                  ? 'You are most likely an Advising student. Scroll to see your steps.'
-                  : 'You are most likely a Normal student. Scroll to see your steps.'}
-              </Box>
+              <CheckRounded sx={{ fontSize: 16, color: '#0a6fd8' }} />
+              <Typography sx={{ fontSize: 13, color: '#0058b8' }}>
+                You are most likely {advisingResult ? 'an Advising' : 'a Normal'} student. Showing
+                your steps below.
+              </Typography>
             </Box>
           )}
         </Box>
-        <Box sx={{ mt: 0.75, fontSize: 14, width: 340, maxWidth: '100%' }}>
+
+        <Box sx={{ mt: 0.75 }}>
           <Segmented
             label="Student type"
-            width="100%"
-            height={40}
-            pad={4}
+            height={38}
             options={[
               ['advising', 'Advising student'],
               ['normal', 'Normal student'],
             ]}
             value={type}
-            onPick={setType}
+            onChange={chooseType}
           />
         </Box>
+        <Typography sx={{ fontSize: 13, color: palette.ink[600], maxWidth: 520 }}>
+          {TYPE_NOTES[type]}
+        </Typography>
       </Box>
 
-      <Box ref={pinRef} component="section" aria-label={`Steps for ${type} students`} sx={{ position: 'relative', height: narrow ? '240vh' : '250vh', maxWidth: 1200, mx: 'auto', px: 2 }}>
-        <Box
-          sx={{
-            position: 'sticky',
-            top: 90,
-            boxSizing: 'border-box',
-            pt: 3.5,
-            display: 'grid',
-            gridTemplateColumns: narrow ? 'minmax(0,1fr)' : 'minmax(0,1fr) minmax(0,1.1fr)',
-            gap: 3.5,
-            alignItems: 'start',
-          }}
-        >
-          <Box sx={{ position: 'relative', display: 'flex', flexDirection: 'column', gap: narrow ? 0.75 : 2.25, pl: '34px' }}>
-            <Box sx={{ position: 'absolute', left: 11, top: 14, bottom: 14, width: 2, borderRadius: 2, bgcolor: 'rgba(17,17,17,.08)' }} />
-            <Box
-              sx={{
-                position: 'absolute',
-                left: 11,
-                top: 14,
-                width: 2,
-                height: `calc((100% - 28px) * ${pin.toFixed(4)})`,
-                borderRadius: 2,
-                background: 'linear-gradient(180deg, #E2001A, #FFB000, #FFD76A)',
-                boxShadow: '0 0 12px rgba(226,0,26,.6)',
-              }}
+      <Box
+        sx={
+          narrow
+            ? { display: 'flex', flexDirection: 'column', gap: 1.25 }
+            : {
+                display: 'grid',
+                gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1.1fr)',
+                gap: 2.5,
+                alignItems: 'stretch',
+              }
+        }
+      >
+        {/* On phones the steps wrapper disappears (display: contents) so the preview can sit under the active step */}
+        <Box sx={{ display: narrow ? 'contents' : 'flex', flexDirection: 'column', gap: 1.25 }}>
+          {flow.map((s, i) => (
+            <StepButton
+              key={s.title}
+              step={s}
+              index={i}
+              active={i === step}
+              done={i < step}
+              order={narrow ? i * 2 : 0}
+              cycle={cycle}
+              onPick={() => pick(i)}
             />
-            {flow.map((s, i) => {
-              const active = i === step;
-              const done = i < step;
-              return (
-                <ButtonBase
-                  key={s.title}
-                  onClick={() => goStep(i)}
-                  aria-current={active ? 'step' : undefined}
-                  sx={{
-                    position: 'relative',
-                    textAlign: 'left',
-                    justifyContent: 'flex-start',
-                    p: '6px 0',
-                    color: '#111111',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    alignItems: 'flex-start',
-                    gap: 0.5,
-                    opacity: active ? 1 : done ? 0.55 : 0.35,
-                    transform: active ? 'translateX(6px)' : 'none',
-                    transition: 'opacity .4s, transform .4s cubic-bezier(.2,.8,.2,1)',
-                  }}
-                >
-                  <Box
-                    component="span"
-                    sx={{
-                      position: 'absolute',
-                      left: -34,
-                      top: 8,
-                      width: 24,
-                      height: 24,
-                      boxSizing: 'border-box',
-                      borderRadius: '50%',
-                      display: 'grid',
-                      placeItems: 'center',
-                      fontFamily: monoFamily,
-                      fontSize: 10,
-                      fontWeight: 600,
-                      background: active || done ? 'linear-gradient(140deg, #E2001A, #B8001A)' : '#FFFFFF',
-                      color: active || done ? '#FFFFFF' : '#8A8A8A',
-                      border: active || done ? 'none' : '2px solid rgba(17,17,17,.12)',
-                      animation: active ? `${pulse} 2s ease-out infinite` : 'none',
-                      transition: 'background .3s',
-                    }}
-                  >
-                    {done ? '✓' : i + 1}
-                  </Box>
-                  <Box
-                    component="span"
-                    sx={{
-                      fontFamily: displayFamily,
-                      fontSize: active ? (narrow ? 22 : 34) : narrow ? 16 : 22,
-                      fontWeight: 600,
-                      letterSpacing: '-0.04em',
-                      lineHeight: 1.1,
-                      transition: 'font-size .4s',
-                    }}
-                  >
-                    {s.title}
-                  </Box>
-                  {active && !narrow && (
-                    <Box component="span" sx={{ fontSize: 15, color: '#5E5E5E', maxWidth: 420, animation: `${rise} .4s ease both` }}>
-                      {s.body}
-                    </Box>
-                  )}
-                </ButtonBase>
-              );
-            })}
-          </Box>
-          <StepPreview key={type + step} pv={flow[step].pv} index={step} narrow={narrow} />
+          ))}
         </Box>
+        <StepPreview
+          key={`${type}-${step}-${cycle}`}
+          pv={flow[step].pv}
+          minHeight={narrow ? 0 : 440}
+          order={narrow ? step * 2 + 1 : 0}
+        />
       </Box>
-    </>
+    </Box>
   );
 }

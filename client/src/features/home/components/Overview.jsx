@@ -140,10 +140,10 @@ export function PillLink({ to, href, onClick, tone = 'white', size = 13, childre
 const TAGS = {
   grey: ['#F1F1F2', '#5E5E5E'],
   green: ['rgba(52,199,89,.14)', '#1F7A3A'],
-  red: ['rgba(226,0,26,.1)', palette.accent[700]],
-  gold: ['rgba(255,194,14,.2)', '#7A5300'],
+  red: ['rgba(10,132,255,.1)', palette.accent[700]],
+  gold: ['rgba(125,92,246,.2)', '#5B2FB8'],
   onRed: ['rgba(255,255,255,.2)', '#FFFFFF'],
-  onInk: ['#7A5300', palette.ember[500]],
+  onInk: ['#5B2FB8', palette.ember[500]],
 };
 
 export function Tag({ tone = 'grey', children, sx }) {
@@ -282,7 +282,7 @@ export function HeroCard({ badge, line, title, actions, loading }) {
         minHeight: 124,
         color: '#FFFFFF',
         border: 'none',
-        background: `radial-gradient(160px 120px at 30% 20%, ${palette.ember[500]}, transparent 70%), radial-gradient(200px 160px at 90% 10%, #FF5A00, transparent 70%), linear-gradient(160deg, ${palette.accent[600]}, #3A0008 85%)`,
+        background: `radial-gradient(160px 120px at 30% 20%, ${palette.ember[500]}, transparent 70%), radial-gradient(200px 160px at 90% 10%, #FF5A00, transparent 70%), linear-gradient(160deg, ${palette.accent[600]}, #5B2FB8 85%)`,
         backdropFilter: 'none',
       }}
     >

@@ -1,55 +1,41 @@
 import Box from '@mui/material/Box';
-import GlobalStyles from '@mui/material/GlobalStyles';
-import { useRef } from 'react';
+import Button from '@mui/material/Button';
+import Dialog from '@mui/material/Dialog';
+import DialogActions from '@mui/material/DialogActions';
+import DialogContent from '@mui/material/DialogContent';
+import DialogTitle from '@mui/material/DialogTitle';
+import Typography from '@mui/material/Typography';
+import useMediaQuery from '@mui/material/useMediaQuery';
+import { useState } from 'react';
+import GlassBackdrop from '../../../components/layout/GlassBackdrop';
 import { useFetch } from '../../../hooks/useFetch';
+import { layout } from '../../../theme/tokens';
 import { welcomeApi } from '../api';
-import CampusTour from '../components/CampusTour';
-import ConnectsBento from '../components/ConnectsBento';
-import FeatureMosaic from '../components/FeatureMosaic';
+import FeatureGrid from '../components/FeatureGrid';
 import HelpSection from '../components/HelpSection';
-import HeroBeam from '../components/HeroBeam';
 import HowItWorks from '../components/HowItWorks';
-import KeyDatesBand from '../components/KeyDatesBand';
-import LandingFooter from '../components/LandingFooter';
-import LandingHeader from '../components/LandingHeader';
-import LandingHero from '../components/LandingHero';
-import ScrollStatement from '../components/ScrollStatement';
-import StaffBand from '../components/StaffBand';
-import { useLandingFx } from '../useLandingFx';
-import { keyDateTiles } from '../welcomeData';
-import { drift } from '../welcomeMotion';
-
-// Slow colour glows fixed behind the light sections
-const BLOBS = [
-  [{ left: '-10%', top: '40%' }, 620, 'rgba(226,0,26,.24)', `${drift} 22s ease-in-out infinite`],
-  [{ right: '-8%', top: '10%' }, 700, 'rgba(255,194,14,.28)', `${drift} 28s ease-in-out -8s infinite reverse`],
-  [{ left: '35%', bottom: '-20%' }, 640, 'rgba(17,17,17,.12)', `${drift} 32s ease-in-out -4s infinite`],
-];
-
-/** The next key date for the round date tile, or today when the term is unknown */
-function nextKeyDate(term) {
-  const next = keyDateTiles(term).find((tile) => tile.highlight);
-  const date = next ? new Date(next.value) : new Date();
-  return {
-    day: String(date.getDate()).padStart(2, '0'),
-    month: date.toLocaleDateString('en-GB', { month: 'long' }),
-    label: next ? next.label : 'Today',
-  };
-}
+import KeyDates from '../components/KeyDates';
+import WelcomeHero from '../components/WelcomeHero';
+import WelcomeTopBar from '../components/WelcomeTopBar';
 
 /**
- * The public page at "/" for visitors who aren't logged in (Claude Design handoff "Advisa
- * Welcome v7"): a dark hero lit by a WebGL beam that lands on a preview of the app, the term's
- * key dates, live feature scenes, how it works per student type, a section for staff, help and a
- * closing call to action. Every "Log in" goes to /login.
+ * The public page at "/" for visitors who aren't logged in: how scheduling works for each student
+ * type, what students can do, the current term's key dates and help. Every "Log in" goes to /login.
  */
 export default function WelcomePage() {
-  const rootRef = useRef(null);
-  const frameRef = useRef(null);
-  const pointer = useLandingFx(rootRef);
-  // The current term's real dates; the dates band and the status pill hide if they can't load
+  const [section, setSection] = useState(null);
+  const narrow = !useMediaQuery('(min-width:820px)');
+  const wide = useMediaQuery('(min-width:1100px)');
+  // The current term's real dates; the strip and the status pill simply hide if they can't load
   const { data: term } = useFetch(() => welcomeApi.keyDates(), []);
 
+  const jump = (id) => setSection(id);
+  const sectionTitles = {
+    how: 'How it works',
+    can: 'What you can do',
+    help: 'Help',
+    dates: 'Key dates',
+  };
   const advisingOpen = term && new Date() <= new Date(term.advisingDeadline);
   const status = term && {
     open: advisingOpen,
@@ -58,49 +44,75 @@ export default function WelcomePage() {
 
   return (
     <Box
-      ref={rootRef}
-      sx={{ position: 'relative', display: 'flow-root', overflowX: 'clip', fontSize: 14, lineHeight: 1.5, letterSpacing: '-0.01em', bgcolor: '#F6F6F6' }}
+      sx={{
+        position: 'relative',
+        minHeight: layout.screenHeight,
+        fontSize: 14,
+        lineHeight: 1.45,
+        letterSpacing: '-0.01em',
+      }}
     >
-      <GlobalStyles
-        styles={{
-          '@keyframes landing-ripple': {
-            from: { transform: 'translate(-50%, -50%) scale(0)', opacity: 0.55 },
-            to: { transform: 'translate(-50%, -50%) scale(1)', opacity: 0 },
-          },
+      <GlassBackdrop variant="login" />
+      <Box
+        sx={{
+          position: 'relative',
+          zIndex: 1,
+          minHeight: layout.screenHeight, // zoom-aware full height (theme/uiZoom.js)
+          display: 'flex',
+          flexDirection: 'column',
         }}
-      />
-      <Box aria-hidden sx={{ position: 'fixed', inset: 0, zIndex: 0, pointerEvents: 'none', overflow: 'hidden' }}>
-        {BLOBS.map(([position, size, color, animation]) => (
-          <Box
-            key={color}
-            sx={{
-              position: 'absolute',
-              ...position,
-              width: size,
-              height: size,
-              borderRadius: '50%',
-              background: `radial-gradient(circle, ${color}, transparent 65%)`,
-              animation,
-            }}
-          />
-        ))}
+      >
+        <WelcomeTopBar narrow={narrow} onJump={jump} current={section} />
+        <Box component="main" sx={{ flex: 1, display: 'flex' }}>
+          <WelcomeHero wide={wide} status={status} onJump={jump} />
+        </Box>
+        <Box
+          component="footer"
+          sx={{
+            px: 2,
+            pb: 2,
+            display: 'flex',
+            flexWrap: 'wrap',
+            gap: 1,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+            Advisa · German University in Cairo
+          </Typography>
+          {narrow &&
+            ['how', 'can', 'help'].map((id) => (
+              <Button key={id} size="small" onClick={() => jump(id)}>
+                {sectionTitles[id]}
+              </Button>
+            ))}
+          {term && (
+            <Button size="small" onClick={() => jump('dates')}>
+              Key dates
+            </Button>
+          )}
+        </Box>
       </Box>
-      <HeroBeam frameRef={frameRef} pointer={pointer} />
-      <LandingHeader />
-      <Box component="main" sx={{ position: 'relative', zIndex: 1 }}>
-        <LandingHero status={status} frameRef={frameRef} />
-        {term && <KeyDatesBand term={term} />}
-        <FeatureMosaic />
-        <ScrollStatement />
-        <ConnectsBento nextDate={nextKeyDate(term)} />
-        <HowItWorks />
-        <CampusTour />
-        <StaffBand />
-        <HelpSection />
-      </Box>
-      <Box sx={{ position: 'relative', zIndex: 1 }}>
-        <LandingFooter />
-      </Box>
+      <Dialog
+        open={Boolean(section)}
+        onClose={() => setSection(null)}
+        maxWidth="lg"
+        fullWidth
+        scroll="paper"
+        aria-labelledby="welcome-section-title"
+      >
+        <DialogTitle id="welcome-section-title">{sectionTitles[section]}</DialogTitle>
+        <DialogContent>
+          {section === 'how' && <HowItWorks narrow={narrow} />}
+          {section === 'can' && <FeatureGrid />}
+          {section === 'help' && <HelpSection />}
+          {section === 'dates' && <KeyDates term={term} />}
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setSection(null)}>Back to welcome</Button>
+        </DialogActions>
+      </Dialog>
     </Box>
   );
 }

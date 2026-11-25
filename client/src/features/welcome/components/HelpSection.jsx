@@ -1,13 +1,13 @@
 import Box from '@mui/material/Box';
 import ButtonBase from '@mui/material/ButtonBase';
+import Typography from '@mui/material/Typography';
 import MailOutlineRounded from '@mui/icons-material/MailOutlineRounded';
 import { useState } from 'react';
-import { glass } from '../../../theme/tokens';
-import { CONTACT_URL } from '../landingNav';
-import { FAQS } from '../welcomeData';
-import { Eyebrow, Headline } from './landingParts';
+import { glass, palette } from '../../../theme/tokens';
+import { gucMailComposeUrl } from '../../../utils/gucMail';
+import { FAQS, SUPPORT_EMAIL } from '../welcomeData';
 
-/** "Good to know before you log in": a contact pill and a one-open-at-a-time accordion. */
+/** "Good to know before you log in": contact pill and a one-open-at-a-time accordion. */
 export default function HelpSection() {
   const [open, setOpen] = useState(0);
 
@@ -16,50 +16,56 @@ export default function HelpSection() {
       component="section"
       id="help"
       sx={{
-        maxWidth: 1200,
+        maxWidth: 1120,
         mx: 'auto',
-        p: '120px 16px 40px',
+        px: 2,
+        py: 5,
         boxSizing: 'border-box',
         display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 360px), 1fr))',
-        gap: 3,
-        scrollMarginTop: '90px',
+        gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 340px), 1fr))',
+        gap: 2.5,
+        scrollMarginTop: '80px',
       }}
     >
-      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.75, p: '8px 4px' }}>
-        <Eyebrow>Help</Eyebrow>
-        <Headline size="clamp(30px, 3.6vw, 46px)" sx={{ letterSpacing: '-0.05em', lineHeight: 1.02 }}>
+      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, p: '8px 4px' }}>
+        {/* No "Help" eyebrow: the Welcome dialog's title already says it */}
+        <Typography
+          component="h2"
+          sx={{
+            m: 0,
+            fontSize: 'clamp(28px, 3.5vw, 40px)',
+            fontWeight: 600,
+            letterSpacing: '-0.04em',
+            lineHeight: 1.05,
+          }}
+        >
           Good to know before you log in
-        </Headline>
-        <Box component="p" sx={{ m: 0, color: '#5E5E5E', fontSize: 15 }}>
+        </Typography>
+        <Typography sx={{ m: 0, color: palette.ink[600] }}>
           Still stuck? Contact us and we will get back to you.
-        </Box>
+        </Typography>
         <Box
           component="a"
-          href={CONTACT_URL}
+          href={gucMailComposeUrl({ to: SUPPORT_EMAIL, subject: 'Advisa: help with my account' })}
           target="_blank"
           rel="noopener noreferrer"
-          data-ripple="dark"
           sx={{
-            position: 'relative',
-            overflow: 'hidden',
             alignSelf: 'flex-start',
             mt: 0.75,
-            height: 44,
-            px: 2.5,
+            height: 40,
+            px: '18px',
             display: 'inline-flex',
             alignItems: 'center',
             gap: 1,
             borderRadius: 999,
-            bgcolor: '#FFFFFF',
-            border: '1px solid rgba(17,17,17,.08)',
-            color: '#111111',
-            fontSize: 14,
+            bgcolor: 'rgba(255,255,255,.65)',
+            border: '1px solid rgba(255,255,255,.95)',
+            color: palette.ink[900],
+            fontSize: 13,
             fontWeight: 500,
             textDecoration: 'none',
-            transition: 'transform .2s, box-shadow .2s',
-            '&:hover': { textDecoration: 'none', color: '#111111', boxShadow: '0 0 0 4px rgba(226,0,26,.12)' },
-            '&:active': { transform: 'scale(.96)' },
+            transition: 'background .2s',
+            '&:hover': { bgcolor: '#fff' },
           }}
         >
           <MailOutlineRounded sx={{ fontSize: 16 }} />
@@ -67,12 +73,19 @@ export default function HelpSection() {
         </Box>
       </Box>
 
-      <Box sx={{ ...glass.card, borderRadius: '24px', p: 1, alignSelf: 'start' }}>
-        {FAQS.map(([question, answer], i) => {
+      <Box sx={{ ...glass.card, borderRadius: '24px', p: 1 }}>
+        {FAQS.map(([question, answerText], i) => {
           const isOpen = open === i;
           const panelId = `faq-${i}`;
           return (
-            <Box key={question} sx={{ borderRadius: '16px', bgcolor: isOpen ? 'rgba(255,255,255,.8)' : 'transparent', transition: 'background .25s' }}>
+            <Box
+              key={question}
+              sx={{
+                borderRadius: '16px',
+                bgcolor: isOpen ? 'rgba(255,255,255,.6)' : 'transparent',
+                transition: 'background .25s',
+              }}
+            >
               <ButtonBase
                 onClick={() => setOpen(isOpen ? -1 : i)}
                 aria-expanded={isOpen}
@@ -86,7 +99,7 @@ export default function HelpSection() {
                   p: '16px 18px',
                   borderRadius: '16px',
                   textAlign: 'left',
-                  color: '#111111',
+                  color: palette.ink[900],
                   fontSize: 15,
                   fontWeight: 500,
                 }}
@@ -96,17 +109,16 @@ export default function HelpSection() {
                   component="span"
                   aria-hidden
                   sx={{
-                    width: 28,
-                    height: 28,
+                    width: 26,
+                    height: 26,
                     flex: 'none',
                     borderRadius: '50%',
-                    bgcolor: isOpen ? '#E2001A' : 'rgba(17,17,17,.06)',
-                    color: isOpen ? '#FFFFFF' : '#111111',
+                    bgcolor: 'rgba(118,118,128,.12)',
                     display: 'grid',
                     placeItems: 'center',
-                    fontSize: 17,
+                    fontSize: 16,
                     transform: isOpen ? 'rotate(45deg)' : 'none',
-                    transition: 'transform .35s cubic-bezier(.3,1.4,.5,1), background .25s, color .25s',
+                    transition: 'transform .3s cubic-bezier(.3,1.4,.5,1)',
                   }}
                 >
                   +
@@ -114,12 +126,25 @@ export default function HelpSection() {
               </ButtonBase>
               <Box
                 id={panelId}
-                sx={{ display: 'grid', gridTemplateRows: isOpen ? '1fr' : '0fr', transition: 'grid-template-rows .4s cubic-bezier(.2,.8,.2,1)' }}
+                sx={{
+                  display: 'grid',
+                  gridTemplateRows: isOpen ? '1fr' : '0fr',
+                  transition: 'grid-template-rows .35s cubic-bezier(.2,.8,.2,1)',
+                }}
               >
                 <Box sx={{ overflow: 'hidden' }}>
-                  <Box component="p" sx={{ m: 0, p: '0 18px 16px', color: '#5E5E5E', fontSize: 14, textWrap: 'pretty' }}>
-                    {answer}
-                  </Box>
+                  <Typography
+                    sx={{
+                      m: 0,
+                      px: '18px',
+                      pb: 2,
+                      color: palette.ink[600],
+                      fontSize: 14,
+                      textWrap: 'pretty',
+                    }}
+                  >
+                    {answerText}
+                  </Typography>
                 </Box>
               </Box>
             </Box>

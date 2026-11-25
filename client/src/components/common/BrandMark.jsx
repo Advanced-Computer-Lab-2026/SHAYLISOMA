@@ -6,7 +6,7 @@ import { ease } from '../../motion/tokens';
 import { palette } from '../../theme/tokens';
 
 // The GUC-coloured cells, the same as the Welcome page's logo
-const CELL_COLORS = ['#FFFFFF', '#FFC20E', '#E2001A', '#FFFFFF'];
+const CELL_COLORS = ['#FFFFFF', '#A78BFA', '#0A84FF', '#FFFFFF'];
 
 /**
  * The Advisa mark: an ink tile with a 2×2 grid of white, gold, red and white cells.

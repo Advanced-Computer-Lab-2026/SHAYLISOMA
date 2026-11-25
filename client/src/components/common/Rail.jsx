@@ -72,7 +72,7 @@ export default function Rail({ steps, sx }) {
             borderRadius: 999,
             transformOrigin: 'left center',
             backgroundImage:
-              'repeating-linear-gradient(90deg, #111111 0px, #E2001A 70px, #FFB000 130px, #E2001A 170px, #111111 200px)',
+              'repeating-linear-gradient(90deg, #1D1D1F 0px, #0A84FF 70px, #7D5CF6 130px, #0A84FF 170px, #1D1D1F 200px)',
             animation: `${flow} 6s linear infinite`,
             '@media (prefers-reduced-motion: reduce)': { animation: 'none' },
           }}
@@ -186,7 +186,7 @@ function Node({ state, delay }) {
                 position: 'absolute',
                 inset: 0,
                 borderRadius: '50%',
-                border: '2px solid rgba(226,0,26,.55)',
+                border: '2px solid rgba(10,132,255,.55)',
               }}
             />
           ))}
@@ -195,7 +195,7 @@ function Node({ state, delay }) {
             position: 'absolute',
             inset: 0,
             borderRadius: '50%',
-            background: 'linear-gradient(135deg, #E2001A, #FF7A00 60%, #FFC20E)',
+            background: 'linear-gradient(135deg, #0A84FF, #FF7A00 60%, #A78BFA)',
           }}
         />
         <Box
