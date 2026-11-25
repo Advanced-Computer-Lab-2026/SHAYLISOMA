@@ -15,12 +15,20 @@ import {
 import {
   markReadyForReview,
   processSchedule,
+  reopenSchedule,
 } from '../../services/advisingScheduleActions.service.js';
 import {
   createExtraHoursRequest,
   getExtraHoursOptions,
 } from '../../services/extraHours.service.js';
-import { decideExtraHoursRequest } from '../../services/extraHoursReview.service.js';
+import {
+  decideExtraHoursRequest,
+  selectSettlementOption,
+} from '../../services/extraHoursReview.service.js';
+import { deferredChargeService } from '../../services/deferredCharge.service.js';
+import { paymentService } from '../../services/payment.service.js';
+import { moveAdvisingWorkflow } from '../../services/workflow.service.js';
+import { UniversityInstallment } from '../../models/UniversityInstallment.js';
 import {
   createSlotChangeRequest,
   getSubmissionOptions,
@@ -57,7 +65,7 @@ export const demoScenariosSeeder = {
       fresh((await fresh(student._id)).studentProfile.assignedAdvisor);
 
     // An advisor builds a student's schedule from the proposal and sends it for review
-    const buildAndSend = async (student) => {
+    const buildAndSend = async (student, send = true) => {
       const advisor = await advisorOf(student);
       await createAdvisingDraft(student._id, advisor);
       const proposal = await proposeAdvisingSlots(student._id);
@@ -72,6 +80,7 @@ export const demoScenariosSeeder = {
         bachelorProject: null,
         version: draft.version,
       });
+      if (!send) return; // left as a draft: the state in which extra hours can still be paid
       const saved = await scheduleOf(student._id, term._id);
       await markReadyForReview(student._id, advisor, { version: saved.version });
     };
@@ -121,9 +130,11 @@ export const demoScenariosSeeder = {
       );
     }
 
-    // 3. Extra-hours requests: one waiting for the coordinator, one approved and waiting for the
-    //    student to choose how to pay
-    const extraHours = async (student, approve) => {
+    // 3. Extra hours, one demo login per state (REQ-83 to REQ-101): waiting for the coordinator,
+    //    approved and waiting for a payment choice, paid from the wallet, and deferred to the
+    //    next installment. Probation students cannot get extra hours, so these are all students
+    //    in good standing; paying needs a draft that is not yet with the student.
+    const extraHours = async (student, approve, hours = 2) => {
       const advisor = await advisorOf(student);
       // this service looks the student up by university ID, not by record id
       const universityId = student.studentProfile.studentId;
@@ -133,39 +144,85 @@ export const demoScenariosSeeder = {
       const request = await createExtraHoursRequest(advisor, {
         studentId: universityId,
         isGraduatingWithinOneYear: true,
-        courses: [{ course: String(course._id), requestedHours: Math.min(2, course.creditHours) }],
+        courses: [
+          { course: String(course._id), requestedHours: Math.min(hours, course.creditHours) },
+        ],
       });
       if (approve)
         await decideExtraHoursRequest(await fresh(coordinator._id), request._id, {
           decision: 'APPROVED',
           responseNote: 'Approved: the student graduates within one year.',
         });
+      return request;
     };
-    // Probation students can't get extra hours, so the two requests go to the first advising
-    // students in good standing whose draft the rules accept
-    const candidates = await User.find({
+
+    // REQ-92: the university installment each advising student's deferred charges go on.
+    // Reference data only an administrator supplies; here it is supplied for the demo.
+    const advisingStudents = await User.find({
       role: ROLES.STUDENT,
-      isActive: true,
       'studentProfile.studentType': STUDENT_TYPES.ADVISING,
-      'studentProfile.academicStanding': 'GOOD_STANDING',
-      'studentProfile.assignedAdvisor': { $ne: null },
     });
-    const wanted = [
-      ['extra-hours request waiting for the coordinator', false],
-      ['extra hours approved, waiting for a payment choice', true],
-    ];
-    for (const candidate of candidates) {
-      if (!wanted.length) break;
-      const [label, approve] = wanted[0];
-      try {
-        await extraHours(candidate, approve);
-        done.push(`${candidate.fullName}: ${label}`);
-        wanted.shift();
-      } catch {
-        // no draft yet, already processed, or nothing to request: try the next student
-      }
+    await scenario('an upcoming installment for every advising student', async () => {
+      const dueAt = new Date(Date.now() + 75 * 24 * 60 * 60 * 1000);
+      for (const student of advisingStudents)
+        await UniversityInstallment.create({
+          student: student._id,
+          reference: 'Spring 2026/2027 · first installment',
+          dueAt,
+          isEligibleForDeferral: true,
+        });
+    });
+
+    const reemForHours = named('Reem Sami');
+    if (reemForHours)
+      await scenario('Reem: extra-hours request waiting for the coordinator', () =>
+        extraHours(reemForHours, false),
+      );
+
+    // Mariam's processed schedule is reopened to add hours: one request paid from her wallet,
+    // a second approved and still waiting for her choice
+    const mariam = named('Mariam Tarek');
+    if (mariam) {
+      await scenario('Mariam: processed schedule reopened by her advisor', async () => {
+        const schedule = await scheduleOf(mariam._id, term._id);
+        await reopenSchedule(mariam._id, await advisorOf(mariam), {
+          version: schedule.version,
+          reason: 'Adding a course the student needs to graduate this year.',
+        });
+      });
+      await scenario('Mariam: extra hours approved and paid from the wallet', async () => {
+        const request = await extraHours(mariam, true, 1);
+        await selectSettlementOption(await fresh(mariam._id), request._id, {
+          settlementOption: 'PAY_NOW',
+        });
+        await paymentService.start(await fresh(mariam._id), request._id, { method: 'WALLET' });
+      });
+      await scenario('Mariam: extra hours approved, waiting for a payment choice', () =>
+        extraHours(mariam, true, 1),
+      );
     }
-    for (const [label] of wanted) skipped.push(`${label} (no eligible student)`);
+
+    // Dina's draft is still with her advisor; her approved hours go on the next installment
+    const dina = named('Dina Ashraf');
+    if (dina) {
+      await scenario('Dina: extra hours deferred to the next installment', async () => {
+        // her seeded status is a label only; the draft itself has not gone anywhere yet
+        await moveAdvisingWorkflow(dina._id, {
+          from: ['DEFERRED_TO_NEXT_INSTALLMENT'],
+          to: 'DRAFT',
+          blockingStep: 'Advisor draft',
+        });
+        const request = await extraHours(dina, true);
+        await selectSettlementOption(await fresh(dina._id), request._id, {
+          settlementOption: 'NEXT_INSTALLMENT',
+        });
+        const preview = await deferredChargeService.preview(await fresh(dina._id), request._id);
+        await deferredChargeService.confirm(await fresh(dina._id), request._id, {
+          installmentId: String(preview.installment._id),
+          previewVersion: preview.previewVersion,
+        });
+      });
+    }
 
     // 4. A schedule processed by its advisor (schedule history, processed schedule download)
     const ready = await User.findOne({

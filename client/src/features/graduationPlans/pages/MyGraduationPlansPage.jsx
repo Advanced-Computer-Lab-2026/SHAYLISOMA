@@ -227,10 +227,11 @@ export default function MyGraduationPlansPage() {
                 title="No accepted graduation plans"
                 description="Your graduation plan becomes visible after the Coordinator accepts it."
               />
-            ) : details.loading ? (
-              <LoadingState variant="cards" count={4} />
             ) : details.error ? (
               <ErrorState error={details.error} onRetry={details.reload} />
+            ) : !plan ? (
+              // also covers the first render after the plan is picked, before the request starts
+              <LoadingState variant="cards" count={4} />
             ) : !plan.items.length ? (
               <Typography sx={{ fontSize: 14, color: 'text.secondary', py: 1 }}>
                 No courses assigned in this plan.

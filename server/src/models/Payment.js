@@ -32,7 +32,14 @@ const schema = new mongoose.Schema(
     activatedAt: { type: Date, default: null },
     activatedHours: { type: Number, default: 0 },
     addedCourses: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Course' }],
-    events: [{ _id: false, type: String, at: Date, providerEventId: String }],
+    // A field called `type` must be declared as { type: String }: written bare, Mongoose reads
+    // it as the type of the array element and refuses the event objects (REQ-91)
+    events: [
+      new mongoose.Schema(
+        { type: { type: String }, at: Date, providerEventId: String },
+        { _id: false },
+      ),
+    ],
   },
   schemaOptions(),
 );
