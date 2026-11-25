@@ -6,9 +6,10 @@ import IconButton from '@mui/material/IconButton';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import { AnimatePresence, motion } from 'motion/react';
-import { Link as RouterLink, useLocation } from 'react-router-dom';
+import { Link as RouterLink, useLocation, useNavigate } from 'react-router-dom';
 import { ROLES } from '../../constants/enums';
 import { getNavigation, isInAdvisingSystem } from '../../constants/navigation';
+import { advisorStudentsApi } from '../../features/advisorStudents/api';
 import { useUnreadCount } from '../../features/notifications/useUnreadCount';
 import { useAuth } from '../../hooks/useAuth';
 import { spring } from '../../motion';
@@ -31,6 +32,23 @@ const isActivePath = (pathname, path) =>
 export default function Sidebar({ onNavigate, collapsed = false, onToggle }) {
   const { user } = useAuth();
   const { pathname } = useLocation();
+  const navigate = useNavigate();
+  // REQ-58: one click from anywhere to the builder itself. Opens the advisor's next student who
+  // still needs a schedule (not started, then reopened, then an unfinished draft); the list
+  // only when nobody is waiting, or if the lookup fails.
+  const buildNext = async (event) => {
+    event.preventDefault();
+    onNavigate?.();
+    try {
+      const { data } = await advisorStudentsApi.list({ advisor: user._id, limit: 100 });
+      const next = ['NOT_STARTED', 'REOPENED', 'DRAFT']
+        .map((status) => (data ?? []).find((s) => s.studentProfile?.workflowStatus === status))
+        .find(Boolean);
+      navigate(next ? `/advising-schedules/${next._id}?start=1` : '/advising-students');
+    } catch {
+      navigate('/advising-students');
+    }
+  };
   const unread = useUnreadCount();
   const items = getNavigation(user);
 
@@ -93,8 +111,8 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggle }) {
         <Tooltip title={collapsed ? 'Build a schedule' : ''} placement="right">
           <Box
             component={RouterLink}
-            to="/advising-students?scheduleStatus=NOT_STARTED"
-            onClick={onNavigate}
+            to="/advising-students"
+            onClick={buildNext}
             aria-label="Build a schedule"
             sx={{
               display: 'flex',

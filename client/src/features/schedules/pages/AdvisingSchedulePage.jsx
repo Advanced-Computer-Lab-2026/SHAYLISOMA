@@ -8,13 +8,17 @@ import {
   CardContent,
   Chip,
   CircularProgress,
+  MenuItem,
+  TextField,
   Stack,
   Typography,
 } from '@mui/material';
 import EditCalendarRounded from '@mui/icons-material/EditCalendarRounded';
-import { useParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 
 import { schedulesApi } from '../api.js';
+import { advisorStudentsApi } from '../../advisorStudents/api.js';
+import { useFetch } from '../../../hooks/useFetch.js';
 
 import WeeklySchedule from '../components/WeeklySchedule.jsx';
 import MandatoryCoursesCard from '../components/advising/MandatoryCoursesCard.jsx';
@@ -52,6 +56,16 @@ export default function AdvisingSchedulePage() {
   const { id } = useParams();
   const toast = useToast();
   const { user } = useAuth();
+  const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  // An advisor's own students, to jump from one builder to the next without going back to a list
+  const myStudents = useFetch(
+    () =>
+      user?.role === ROLES.ADVISOR
+        ? advisorStudentsApi.list({ advisor: user._id, limit: 100 })
+        : { data: [] },
+    [user?._id, user?.role],
+  );
 
   const [data, setData] = useState(null);
   const [options, setOptions] = useState([]);
@@ -342,6 +356,19 @@ export default function AdvisingSchedulePage() {
     }
   }
 
+  // Arriving from "Build a schedule" (?start=1): the draft is created straight away, so the
+  // advisor lands in the builder and not on a page that asks for one more click
+  const wantsStart = searchParams.get('start') === '1';
+  useEffect(() => {
+    if (!wantsStart || loading || error) return;
+    setSearchParams({}, { replace: true });
+    if (data?.schedule || data?.lock) return;
+    const timeoutId = setTimeout(() => void handleCreateDraft(), 0);
+    return () => clearTimeout(timeoutId);
+    // runs once per arrival: the parameter is removed above
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wantsStart, loading, error]);
+
   // Back to the student: Advisors come from the advising list, Coordinators from the directory
   const [listLabel, listPath] =
     user?.role === ROLES.ADVISOR
@@ -410,6 +437,28 @@ export default function AdvisingSchedulePage() {
       breadcrumbs={breadcrumbs}
       actions={
         <>
+          {(myStudents.data ?? []).length > 1 && (
+            <TextField
+              select
+              size="small"
+              value={(myStudents.data ?? []).some((s) => s._id === id) ? id : ''}
+              onChange={(event) => navigate(`/advising-schedules/${event.target.value}?start=1`)}
+              slotProps={{
+                htmlInput: { 'aria-label': 'Switch student' },
+                select: { displayEmpty: true },
+              }}
+              sx={{ minWidth: 190 }}
+            >
+              <MenuItem value="" disabled>
+                Switch student
+              </MenuItem>
+              {(myStudents.data ?? []).map((s) => (
+                <MenuItem key={s._id} value={s._id}>
+                  {s.fullName} · {labelFor(s.studentProfile?.workflowStatus)}
+                </MenuItem>
+              ))}
+            </TextField>
+          )}
           {hasDraft && (
             <PillTabs
               label="View"

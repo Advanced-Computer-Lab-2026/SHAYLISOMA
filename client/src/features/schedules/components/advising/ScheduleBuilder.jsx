@@ -178,6 +178,10 @@ function CheckRow({ ok, children, value }) {
   );
 }
 
+// The builder's cards share one height: the screen under the page header, but never taller than
+// 660px, so a big monitor does not stretch the week into tall empty rows
+const BUILDER_HEIGHT = `clamp(480px, calc(${layout.screenHeight} - 236px), 660px)`;
+
 export default function ScheduleBuilder({
   studentId,
   data,
@@ -590,14 +594,20 @@ export default function ScheduleBuilder({
       sx={{
         display: 'grid',
         gap: 2,
-        alignItems: 'stretch',
+        alignItems: 'start',
         gridTemplateColumns: { xs: '1fr', lg: '320px minmax(0, 1fr) 264px' },
-        // Fills the screen under the page header; the week grid takes the leftover height
-        minHeight: { lg: `calc(${layout.screenHeight} - 236px)` },
       }}
     >
-      {/* 1 · courses */}
-      <Panel sx={{ display: 'flex', flexDirection: 'column', p: '18px' }}>
+      {/* 1 · courses: as tall as the week beside it, and a long course list scrolls inside */}
+      <Panel
+        sx={{
+          display: 'flex',
+          flexDirection: 'column',
+          p: '18px',
+          height: { lg: BUILDER_HEIGHT },
+          overflowY: { lg: 'auto' },
+        }}
+      >
         <StepTitle
           step={1}
           end={
@@ -709,7 +719,15 @@ export default function ScheduleBuilder({
       </Panel>
 
       {/* 2 · the week */}
-      <Panel sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, p: '18px' }}>
+      <Panel
+        sx={{
+          height: { lg: BUILDER_HEIGHT },
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 1.5,
+          p: '18px',
+        }}
+      >
         <StepTitle
           step={2}
           end={
@@ -747,11 +765,11 @@ export default function ScheduleBuilder({
           aria-label="Week"
           sx={{
             flex: 1,
-            minHeight: 400,
+            minHeight: 0,
             display: 'grid',
             gap: '5px',
             gridTemplateColumns: `40px repeat(${DAY_SLOTS.length}, minmax(0, 1fr))`,
-            gridTemplateRows: `30px repeat(${scheduleDays.length}, minmax(60px, 1fr))`,
+            gridTemplateRows: `30px repeat(${scheduleDays.length}, minmax(0, 1fr))`,
           }}
         >
           <span />
@@ -985,7 +1003,8 @@ export default function ScheduleBuilder({
 
       {/* 3 · check and send */}
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
-        <InkPanel sx={{ flex: 1, display: 'flex', flexDirection: 'column', p: '18px' }}>
+        {/* sized by its checks: never stretched with gaps between them */}
+        <InkPanel sx={{ display: 'flex', flexDirection: 'column', p: '18px' }}>
           <StepTitle step={3} dark end={status && <StatusChip status={status} size="small" />}>
             Check
           </StepTitle>
