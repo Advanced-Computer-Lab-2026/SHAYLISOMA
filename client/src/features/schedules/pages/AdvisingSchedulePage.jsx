@@ -29,7 +29,7 @@ import ErrorState from '../../../components/common/ErrorState.jsx';
 import LoadingState from '../../../components/common/LoadingState.jsx';
 import StatusChip from '../../../components/common/StatusChip.jsx';
 import PageLayout from '../../../components/layout/PageLayout.jsx';
-import { PillTabs } from '../../../components/layout/surfaces.jsx';
+import { Panel, PillTabs } from '../../../components/layout/surfaces.jsx';
 import { ROLES } from '../../../constants/enums.js';
 import { labelFor } from '../../../constants/labels.js';
 import { useAuth } from '../../../hooks/useAuth.js';
@@ -124,6 +124,29 @@ export default function AdvisingSchedulePage() {
       if (ticket === latestLoad.current) setError(requestError);
     } finally {
       if (ticket === latestLoad.current) setLoading(false);
+    }
+  }, [id]);
+
+  // After a change in the builder only the draft and its checks can differ. The course list,
+  // the published groups and the allowance stay as loaded, so those slower requests are not
+  // repeated on every click
+  const refreshDraft = useCallback(async () => {
+    const ticket = ++latestLoad.current;
+    try {
+      const [scheduleResponse, validationResponse] = await Promise.all([
+        schedulesApi.advising(id),
+        schedulesApi.advisingValidation(id).catch(() => null),
+      ]);
+      if (ticket !== latestLoad.current) return;
+      setData(scheduleResponse.data);
+      setValidation(validationResponse?.data ?? null);
+      setVersion(scheduleResponse.data?.schedule?.version);
+      const existingItems = scheduleResponse.data?.schedule?.items ?? [];
+      setSelectedSlotIds(
+        existingItems.flatMap((item) => (item.slots ?? []).map((slot) => String(slot._id ?? slot))),
+      );
+    } catch (requestError) {
+      if (ticket === latestLoad.current) setError(requestError);
     }
   }, [id]);
 
@@ -402,7 +425,28 @@ export default function AdvisingSchedulePage() {
         </>
       }
     >
-      {hasDraft && view === 'builder' ? (
+      {!hasDraft ? (
+        // REQ-62: nothing to show yet, so the page is one card with the one action
+        <Panel sx={{ maxWidth: 640 }}>
+          <Typography sx={{ fontSize: 18, fontWeight: 600 }}>
+            {student?.fullName ?? 'This student'} has no schedule yet
+          </Typography>
+          <Typography sx={{ color: 'text.secondary', mt: 0.5, mb: 2 }}>
+            {lock ??
+              `Start a draft for ${labelFor(term?.season)} ${term?.academicYear ?? ''}. The must-take courses come first; you then place each course's groups on the week.`}
+          </Typography>
+          {!lock && (
+            <Button
+              variant="contained"
+              onClick={handleCreateDraft}
+              disabled={creating}
+              startIcon={creating ? <CircularProgress size={16} color="inherit" /> : null}
+            >
+              Create draft
+            </Button>
+          )}
+        </Panel>
+      ) : view === 'builder' ? (
         <Stack spacing={2}>
           {processedAt ? (
             <Alert severity="success">
@@ -419,7 +463,7 @@ export default function AdvisingSchedulePage() {
             validation={validation}
             hourLimit={hourLimit}
             readOnly={readOnly}
-            onChanged={loadPage}
+            onChanged={refreshDraft}
           />
         </Stack>
       ) : (

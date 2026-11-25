@@ -302,11 +302,13 @@ export default function ScheduleBuilder({
     return cells;
   }, [groups, readOnly]);
 
+  // Small steps (add, place, move, remove) show their result on the page itself, so they stay
+  // quiet; only the big ones (send, process, reopen) confirm with a toast. Errors always show.
   async function run(action, success) {
     setBusy(true);
     try {
       const response = await action();
-      toast.success(response.message ?? success);
+      if (success) toast.success(response.message ?? success);
       await onChanged();
       return true;
     } catch (requestError) {
@@ -323,41 +325,32 @@ export default function ScheduleBuilder({
   const place = (group) => {
     if (!activeItem || busy || readOnly || !open(group)) return;
     setPicked(null); // move on to the next course that still needs a group
-    return run(
-      () => schedulesApi.assignAdvisingSlot(studentId, activeId, activeType, group._id, version),
-      `${labelFor(activeType)} ${group.groupNumber} placed`,
+    return run(() =>
+      schedulesApi.assignAdvisingSlot(studentId, activeId, activeType, group._id, version),
     );
   };
   // REQ-78
   const unplace = () =>
-    run(
-      () => schedulesApi.removeAdvisingSlot(studentId, activeId, activeType, version),
-      'Group removed',
-    );
+    run(() => schedulesApi.removeAdvisingSlot(studentId, activeId, activeType, version));
   // REQ-71
   const addCourse = (course) =>
-    run(
-      () => schedulesApi.addAdvisingCourse(studentId, course._id, version),
-      `${course.code} added`,
-    );
+    run(() => schedulesApi.addAdvisingCourse(studentId, course._id, version));
 
   // REQ-63: a must-take course joins the draft through the draft save (the add-course action is
   // for the other courses), keeping every group already placed
   const addMustTake = (course) =>
-    run(
-      () =>
-        schedulesApi.saveAdvising(studentId, {
-          slotIds: items.flatMap((item) => item.slots.map((slot) => String(slot._id))),
-          courseIds: [
-            ...items.map((item) => String(item.course._id)).filter((id) => mandatoryIds.has(id)),
-            String(course._id),
-          ],
-          bachelorProject: schedule?.bachelorProject?.season
-            ? { season: schedule.bachelorProject.season }
-            : null,
-          ...(version !== undefined ? { version } : {}),
-        }),
-      `${course.code} added`,
+    run(() =>
+      schedulesApi.saveAdvising(studentId, {
+        slotIds: items.flatMap((item) => item.slots.map((slot) => String(slot._id))),
+        courseIds: [
+          ...items.map((item) => String(item.course._id)).filter((id) => mandatoryIds.has(id)),
+          String(course._id),
+        ],
+        bachelorProject: schedule?.bachelorProject?.season
+          ? { season: schedule.bachelorProject.season }
+          : null,
+        ...(version !== undefined ? { version } : {}),
+      }),
     );
 
   // REQ-80–82
@@ -459,89 +452,93 @@ export default function ScheduleBuilder({
                 No published {labelFor(activeType).toLowerCase()} groups this term.
               </Typography>
             ) : (
-              groups.map((group) => {
-                const usable = open(group) && !readOnly;
-                const best = bestFit?._id === group._id;
-                const note = group.held
-                  ? 'Placed'
-                  : group.full
-                    ? 'Full'
-                    : group.clashesWith
-                      ? 'Clashes'
-                      : `${group.remainingCapacity} seat${group.remainingCapacity === 1 ? '' : 's'}`;
-                return (
-                  <ButtonBase
-                    key={group._id}
-                    disabled={!usable || busy}
-                    title={group.clashesWith ? `Clashes with ${group.clashesWith}` : undefined}
-                    draggable={usable}
-                    onDragStart={(event) => {
-                      event.dataTransfer.setData('text/plain', String(group._id));
-                      event.dataTransfer.effectAllowed = 'move';
-                      setDragging(String(group._id));
-                    }}
-                    onDragEnd={() => setDragging(null)}
-                    onClick={() => place(group)}
-                    sx={{
-                      display: 'flex',
-                      width: '100%',
-                      alignItems: 'center',
-                      gap: 1.25,
-                      mt: 0.5,
-                      px: 1.25,
-                      py: 0.9,
-                      borderRadius: '10px',
-                      fontSize: 13,
-                      textAlign: 'left',
-                      cursor: usable ? 'grab' : 'default',
-                      bgcolor: group.held ? alpha(sessionTone(activeType).bg, 0.16) : 'grey.50',
-                      ...(best && {
-                        bgcolor: '#FFFFFF',
-                        boxShadow: `inset 0 0 0 1.5px ${palette.ink[900]}`,
-                      }),
-                      '&.Mui-disabled': { color: group.held ? 'text.primary' : 'text.disabled' },
-                      '&:hover': usable ? { bgcolor: '#FFFFFF' } : undefined,
-                    }}
-                  >
-                    <Box component="b" sx={{ fontWeight: 600, width: 28 }}>
-                      {labelFor(activeType)[0]}
-                      {group.groupNumber}
-                    </Box>
-                    <Box component="span" sx={{ flex: 1, minWidth: 0 }}>
-                      {(group.meetings ?? [])
-                        .map(
-                          (meeting) => `${shortDay(meeting.day)} · ${ORDINALS[periodOf(meeting)]}`,
-                        )
-                        .join(', ') || 'Time pending'}
-                    </Box>
-                    <Box
-                      component="span"
+              // A long list scrolls inside its own box, so the page keeps its height
+              <Box sx={{ maxHeight: 232, overflowY: 'auto', mx: -0.5, px: 0.5 }}>
+                {groups.map((group) => {
+                  const usable = open(group) && !readOnly;
+                  const best = bestFit?._id === group._id;
+                  const note = group.held
+                    ? 'Placed'
+                    : group.full
+                      ? 'Full'
+                      : group.clashesWith
+                        ? 'Clashes'
+                        : `${group.remainingCapacity} seat${group.remainingCapacity === 1 ? '' : 's'}`;
+                  return (
+                    <ButtonBase
+                      key={group._id}
+                      disabled={!usable || busy}
+                      title={group.clashesWith ? `Clashes with ${group.clashesWith}` : undefined}
+                      draggable={usable}
+                      onDragStart={(event) => {
+                        event.dataTransfer.setData('text/plain', String(group._id));
+                        event.dataTransfer.effectAllowed = 'move';
+                        setDragging(String(group._id));
+                      }}
+                      onDragEnd={() => setDragging(null)}
+                      onClick={() => place(group)}
                       sx={{
-                        fontSize: 12,
-                        color: group.full || group.clashesWith ? 'error.main' : 'text.secondary',
+                        display: 'flex',
+                        width: '100%',
+                        alignItems: 'center',
+                        gap: 1.25,
+                        mt: 0.5,
+                        px: 1.25,
+                        py: 0.9,
+                        borderRadius: '10px',
+                        fontSize: 13,
+                        textAlign: 'left',
+                        cursor: usable ? 'grab' : 'default',
+                        bgcolor: group.held ? alpha(sessionTone(activeType).bg, 0.16) : 'grey.50',
+                        ...(best && {
+                          bgcolor: '#FFFFFF',
+                          boxShadow: `inset 0 0 0 1.5px ${palette.ink[900]}`,
+                        }),
+                        '&.Mui-disabled': { color: group.held ? 'text.primary' : 'text.disabled' },
+                        '&:hover': usable ? { bgcolor: '#FFFFFF' } : undefined,
                       }}
                     >
-                      {note}
-                    </Box>
-                    {best && (
+                      <Box component="b" sx={{ fontWeight: 600, width: 28 }}>
+                        {labelFor(activeType)[0]}
+                        {group.groupNumber}
+                      </Box>
+                      <Box component="span" sx={{ flex: 1, minWidth: 0 }}>
+                        {(group.meetings ?? [])
+                          .map(
+                            (meeting) =>
+                              `${shortDay(meeting.day)} · ${ORDINALS[periodOf(meeting)]}`,
+                          )
+                          .join(', ') || 'Time pending'}
+                      </Box>
                       <Box
                         component="span"
                         sx={{
-                          borderRadius: 999,
-                          px: 1,
-                          py: '2px',
-                          fontSize: 11,
-                          fontWeight: 600,
-                          bgcolor: palette.ember[500],
-                          color: palette.ink[900],
+                          fontSize: 12,
+                          color: group.full || group.clashesWith ? 'error.main' : 'text.secondary',
                         }}
                       >
-                        Best fit
+                        {note}
                       </Box>
-                    )}
-                  </ButtonBase>
-                );
-              })
+                      {best && (
+                        <Box
+                          component="span"
+                          sx={{
+                            borderRadius: 999,
+                            px: 1,
+                            py: '2px',
+                            fontSize: 11,
+                            fontWeight: 600,
+                            bgcolor: palette.ember[500],
+                            color: palette.ink[900],
+                          }}
+                        >
+                          Best fit
+                        </Box>
+                      )}
+                    </ButtonBase>
+                  );
+                })}
+              </Box>
             )}
             {!readOnly && (assigned || removable) && (
               <Box sx={{ display: 'flex', gap: 1, mt: 1 }}>
@@ -1146,10 +1143,7 @@ export default function ScheduleBuilder({
         destructive
         loading={busy}
         onConfirm={async () => {
-          await run(
-            () => schedulesApi.removeAdvisingCourse(studentId, removing._id, version),
-            'Course removed',
-          );
+          await run(() => schedulesApi.removeAdvisingCourse(studentId, removing._id, version));
           setRemoving(null);
           setPicked(null);
         }}
