@@ -21,7 +21,7 @@ import { ADVISING_REASONS, ADVISING_WORKFLOW_STATUSES, MAJORS } from '../../../c
 import { labelFor, optionsFor } from '../../../constants/labels';
 import { useFetch } from '../../../hooks/useFetch';
 import { displayFamily, palette } from '../../../theme/tokens';
-import { formatDateTime } from '../../../utils/format';
+import { formatDate, formatDateTime } from '../../../utils/format';
 import { welcomeApi } from '../../welcome/api';
 import { advisorStudentsApi } from '../api';
 import { EMPTY_FILTERS, PENDING_REQUEST_OPTIONS } from '../filters';
@@ -95,7 +95,11 @@ export default function AdvisorStudentsPage() {
   const advisorList = advisors.data ?? [];
   const me = advisorList.find((a) => a.isMe);
   // Mine by default (the board's first tab), once we know who "me" is
-  const listAdvisor = filters.advisor || (filters.scope === 'all' ? '' : (me?._id ?? ''));
+  // REQ-51: a search always covers every advising student, so a student assigned to another
+  // advisor is found from either tab
+  const searching = Boolean(filters.search);
+  const listAdvisor =
+    filters.advisor || (filters.scope === 'all' || searching ? '' : (me?._id ?? ''));
   const waitingForMe = advisors.loading && !advisors.data;
   const { data, meta, loading, error, reload } = useFetch(() => {
     if (waitingForMe) return new Promise(() => {}); // stays loading until the advisors arrive
@@ -131,6 +135,7 @@ export default function AdvisorStudentsPage() {
   const deadline = keyDates.data?.deadline;
   const daysLeft = keyDates.data?.daysLeft;
   const tabValue = me && listAdvisor === me._id ? 'mine' : listAdvisor ? 'other' : 'all';
+  const showAdvisor = tabValue !== 'mine';
   const advisorOptions = [
     ...advisorList.filter((a) => a.isMe),
     ...advisorList.filter((a) => !a.isMe),
@@ -270,30 +275,23 @@ export default function AdvisorStudentsPage() {
               },
               {
                 field: 'advisingReason',
-                headerName: 'Why advising',
+                // On "Mine" every row has the same advisor; otherwise the advisor's name sits
+                // under the reason, which keeps the row's action inside the card
+                headerName: showAdvisor ? 'Why advising · Advisor' : 'Why advising',
                 wrap: true,
-                render: (s) =>
-                  s.studentProfile.advisingReason ? labelFor(s.studentProfile.advisingReason) : '—',
+                render: (s) => (
+                  <Box>
+                    {s.studentProfile.advisingReason
+                      ? labelFor(s.studentProfile.advisingReason)
+                      : '—'}
+                    {showAdvisor && (
+                      <Typography sx={{ fontSize: 12.5, color: 'text.secondary' }}>
+                        {s.studentProfile.assignedAdvisor?.fullName ?? 'Unassigned'}
+                      </Typography>
+                    )}
+                  </Box>
+                ),
               },
-              // On "Mine" every row has the same advisor, so the column is dropped
-              ...(tabValue === 'mine'
-                ? []
-                : [
-                    {
-                      field: 'assignedAdvisor',
-                      headerName: 'Advisor',
-                      wrap: true,
-                      render: (s) =>
-                        s.studentProfile.assignedAdvisor?.fullName ?? (
-                          <Typography
-                            component="span"
-                            sx={{ color: 'text.secondary', fontSize: 'inherit' }}
-                          >
-                            Unassigned
-                          </Typography>
-                        ),
-                    },
-                  ]),
               {
                 field: 'workflowStatus',
                 headerName: 'Schedule',
@@ -304,20 +302,26 @@ export default function AdvisorStudentsPage() {
                 field: 'blockingStep',
                 headerName: 'Waiting on',
                 wrap: true,
-                render: (s) =>
-                  s.studentProfile.blockingStep ?? (
-                    <Box component="span" sx={{ color: 'text.secondary' }}>
-                      {s.studentProfile.workflowStatus === S.PROCESSED ? 'Nothing' : '—'}
-                    </Box>
-                  ),
-              },
-              {
-                field: 'lastUpdate',
-                headerName: 'Updated',
                 render: (s) => (
-                  <Typography variant="mono" sx={{ color: 'text.secondary', fontSize: 13 }}>
-                    {formatDateTime(s.studentProfile.workflowUpdatedAt)}
-                  </Typography>
+                  <Box>
+                    {s.studentProfile.blockingStep ?? (
+                      <Box component="span" sx={{ color: 'text.secondary' }}>
+                        {s.studentProfile.workflowStatus === S.PROCESSED ? 'Nothing' : '—'}
+                      </Box>
+                    )}
+                    <Typography
+                      variant="mono"
+                      title={`Updated ${formatDateTime(s.studentProfile.workflowUpdatedAt)}`}
+                      sx={{
+                        display: 'block',
+                        color: 'text.secondary',
+                        fontSize: 12,
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      {formatDate(s.studentProfile.workflowUpdatedAt)}
+                    </Typography>
+                  </Box>
                 ),
               },
               {

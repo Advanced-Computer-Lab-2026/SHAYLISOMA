@@ -142,7 +142,7 @@ export default function SchedulePage() {
               scheduleId={schedule._id}
             />
           )}
-          <WeeklySchedule items={schedule.items} summary={false} laneHeight={id ? 88 : 76} />
+          <WeeklySchedule items={schedule.items} laneHeight={id ? 82 : 70} />
         </Stack>
       )}
       {/* REQ-116: without a schedule the connection is still offered, under the message */}

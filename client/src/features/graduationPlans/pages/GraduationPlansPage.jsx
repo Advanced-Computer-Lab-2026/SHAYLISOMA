@@ -62,13 +62,15 @@ function PlanPreview({ planId, isCoordinator, onDecided, action }) {
         <Typography sx={{ color: 'text.secondary' }}>Pick a plan on the left to see it.</Typography>
       </Panel>
     );
-  if (plan.loading && !plan.data) return <LoadingState variant="details" rows={5} />;
   if (plan.error)
     return (
       <Panel>
         <ErrorState error={plan.error} onRetry={plan.reload} />
       </Panel>
     );
+  // No plan in hand yet: the first render after a plan is picked comes before the request
+  // starts, so `loading` alone cannot be trusted here
+  if (!plan.data) return <LoadingState variant="details" rows={5} />;
   return (
     <PlanReview
       key={`${planId}-${plan.data.version}`}

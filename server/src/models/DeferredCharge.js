@@ -30,7 +30,8 @@ const schema = new mongoose.Schema(
     activatedAt: { type: Date, required: true },
     activatedHours: { type: Number, required: true, min: 0 },
     addedCourses: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Course' }],
-    events: [{ _id: false, type: String, at: Date }],
+    // `type` as a field name must be declared as { type: String } (see Payment.events)
+    events: [new mongoose.Schema({ type: { type: String }, at: Date }, { _id: false })],
   },
   schemaOptions(),
 );
