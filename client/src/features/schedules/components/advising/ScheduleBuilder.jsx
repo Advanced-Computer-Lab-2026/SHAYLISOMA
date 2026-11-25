@@ -297,7 +297,9 @@ export default function ScheduleBuilder({
     const cells = new Map();
     if (readOnly) return cells;
     for (const group of groups) {
-      if (group.held) continue;
+      // Only groups that can be placed go on the week. Full and clashing ones stay in the list
+      // (with the reason), so a cell never fills up with boxes that cannot be clicked
+      if (group.held || group.full || group.clashesWith) continue;
       for (const meeting of group.meetings ?? []) {
         const key = cellKey(meeting.day, periodOf(meeting));
         cells.set(key, [...(cells.get(key) ?? []), { group, meeting }]);
@@ -821,6 +823,8 @@ export default function ScheduleBuilder({
                     flexDirection: 'column',
                     gap: '3px',
                     minWidth: 0,
+                    minHeight: 0,
+                    overflow: 'hidden',
                     borderRadius: '10px',
                     bgcolor: 'rgba(17,17,17,.035)',
                     // A day the student asked to keep free
@@ -853,7 +857,7 @@ export default function ScheduleBuilder({
                           flexDirection: 'column',
                           justifyContent: 'space-between',
                           borderRadius: '10px',
-                          p: '7px 8px 7px 11px',
+                          p: '5px 8px 5px 11px',
                           fontSize: 12,
                           fontWeight: 600,
                           lineHeight: 1.2,
@@ -870,7 +874,19 @@ export default function ScheduleBuilder({
                           }),
                         }}
                       >
-                        <span>{item.course.name}</span>
+                        <Box
+                          component="span"
+                          title={item.course.name}
+                          sx={{
+                            overflow: 'hidden',
+                            display: '-webkit-box',
+                            WebkitBoxOrient: 'vertical',
+                            // a cell shared with other blocks or open groups has room for one line
+                            WebkitLineClamp: placed.length + options.length > 1 ? 1 : 2,
+                          }}
+                        >
+                          {item.course.name}
+                        </Box>
                         <Box
                           component="span"
                           sx={{
@@ -878,6 +894,7 @@ export default function ScheduleBuilder({
                             fontSize: 10.5,
                             fontWeight: 500,
                             opacity: 0.85,
+                            whiteSpace: 'nowrap',
                           }}
                         >
                           {labelFor(placedSlot.type)} {placedSlot.groupNumber}
@@ -895,57 +912,39 @@ export default function ScheduleBuilder({
                         disabled={!usable || busy}
                         onClick={() => place(group)}
                         aria-label={`Place ${labelFor(activeType)} ${group.groupNumber} on ${labelFor(day)} ${ORDINALS[period]}`}
+                        title={best ? 'Best fit for this student' : undefined}
                         sx={{
                           flex: 1,
                           minHeight: 0,
+                          maxHeight: 40,
                           display: 'flex',
-                          flexDirection: 'column',
-                          alignItems: 'flex-start',
+                          alignItems: 'center',
                           justifyContent: 'space-between',
-                          borderRadius: '10px',
-                          p: '7px 8px',
+                          gap: 0.75,
+                          borderRadius: '9px',
+                          px: 1,
                           fontSize: 12,
                           fontWeight: best ? 600 : 500,
-                          textAlign: 'left',
-                          bgcolor: '#FFFFFF',
-                          boxShadow: `inset 0 0 0 ${best ? 2 : 1.5}px ${best ? palette.ink[900] : 'rgba(17,17,17,.3)'}`,
+                          whiteSpace: 'nowrap',
+                          overflow: 'hidden',
+                          bgcolor: best ? palette.ember[100] : '#FFFFFF',
+                          boxShadow: `inset 0 0 0 ${best ? 2 : 1.5}px ${best ? palette.ember[500] : 'rgba(29,29,31,.28)'}`,
                           transition: 'box-shadow 150ms',
                           ...(dragged && {
                             boxShadow: `inset 0 0 0 2px #30D158, 0 0 0 4px rgba(48,209,88,.22)`,
                           }),
-                          '&.Mui-disabled': {
-                            bgcolor: 'transparent',
-                            color: 'text.disabled',
-                            boxShadow: `inset 0 0 0 1px ${group.clashesWith ? alpha(palette.accent[500], 0.5) : 'rgba(17,17,17,.14)'}`,
-                          },
                         }}
                       >
                         <span>
                           {labelFor(activeType)[0]}
                           {group.groupNumber}
                         </span>
-                        <Box component="span" sx={{ fontFamily: monoFamily, fontSize: 10.5 }}>
-                          {group.full
-                            ? 'Full'
-                            : group.clashesWith
-                              ? 'Clashes'
-                              : `${group.remainingCapacity} seat${group.remainingCapacity === 1 ? '' : 's'}`}
+                        <Box
+                          component="span"
+                          sx={{ fontFamily: monoFamily, fontSize: 10.5, color: 'text.secondary' }}
+                        >
+                          {group.remainingCapacity} seat{group.remainingCapacity === 1 ? '' : 's'}
                         </Box>
-                        {best && (
-                          <Box
-                            component="span"
-                            sx={{
-                              borderRadius: 999,
-                              px: 1,
-                              fontSize: 10.5,
-                              fontWeight: 600,
-                              bgcolor: palette.ember[500],
-                              color: palette.ink[900],
-                            }}
-                          >
-                            Best fit
-                          </Box>
-                        )}
                       </ButtonBase>
                     );
                   })}
