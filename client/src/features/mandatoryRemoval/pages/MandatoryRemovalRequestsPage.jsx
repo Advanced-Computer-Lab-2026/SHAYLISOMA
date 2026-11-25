@@ -120,6 +120,7 @@ export default function MandatoryRemovalRequestsPage() {
     () => mandatoryRemovalApi.list({ page, ...filters }),
     [page, filters.search, filters.advisor, filters.status, filters.fromDate, filters.toDate],
   );
+  const hasActiveFilters = Object.values(filters).some(Boolean);
 
   function updateFilters(next) {
     setFilters(next);
@@ -203,11 +204,13 @@ export default function MandatoryRemovalRequestsPage() {
           onPageChange={setPage}
           pageSize={PAGE_SIZE}
           emptyIcon={AssignmentLateRounded}
-          emptyTitle={filters.search ? 'No matching requests' : 'No removal requests'}
+          emptyTitle={hasActiveFilters ? 'No matching requests' : 'No removal requests'}
           emptyDescription={
             filters.search
               ? `No requests match “${filters.search}”. Try another search.`
-              : 'Advisor submissions will appear here when they request a mandatory-course removal.'
+              : hasActiveFilters
+                ? 'No requests match the selected filters. Clear filters to see all requests.'
+                : 'Advisor submissions will appear here when they request a mandatory-course removal.'
           }
         />
       </Box>
