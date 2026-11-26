@@ -1,25 +1,26 @@
-import { useState } from 'react';
-import { Link as RouterLink, useSearchParams } from 'react-router-dom';
+﻿import { useState } from 'react';
+import { Link as RouterLink, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import ChevronRightRounded from '@mui/icons-material/ChevronRightRounded';
+import VisibilityOutlined from '@mui/icons-material/VisibilityOutlined';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
-import ButtonBase from '@mui/material/ButtonBase';
-import Skeleton from '@mui/material/Skeleton';
 import Typography from '@mui/material/Typography';
 import PageLayout from '../../../components/layout/PageLayout';
-import EmptyState from '../../../components/common/EmptyState';
 import FilterBar from '../../../components/common/FilterBar';
 import ErrorState from '../../../components/common/ErrorState';
-import { Pager } from '../../../components/layout/DenseTable';
-import { BarSlot, Chip, Panel, PillTabs } from '../../../components/layout/surfaces';
+import DenseTable from '../../../components/layout/DenseTable';
+import { BarSlot, NameCode, Panel } from '../../../components/layout/surfaces';
 import { rowRule } from '../../../components/layout/surfaceTokens';
-import { labelFor } from '../../../constants/labels';
+import { REQUEST_STATUSES } from '../../../constants/enums';
+import { labelFor, optionsFor } from '../../../constants/labels';
 import { useFetch } from '../../../hooks/useFetch';
-import { monoFamily, palette } from '../../../theme/tokens';
-import { formatMoney, formatRelative } from '../../../utils/format';
-import { extraHoursApi } from '../api';
+import { toneFor } from '../../../theme/statusTones';
+import { formatMoney, formatShortDateTime } from '../../../utils/format';
 import { extraHoursReviewApi } from '../../extraHoursReview/api';
+import { canRecordDecision } from '../../extraHoursReview/coordinatorDecision';
+import { extraHoursApi } from '../api';
+import RequestReview from '../components/RequestReview';
 import { listCoordinatorRequests } from '../coordinatorRequests';
-import { ApproveImpactCard, DecisionPanel, RequestSummary } from '../components/RequestReview';
 
 const PAGE_SIZE = 20;
 const settlementStatuses = [
@@ -31,51 +32,136 @@ const settlementStatuses = [
   'CANCELLED',
   'REFUNDED',
 ];
-// The Coordinator decision is the card's tab row (REQ-86 decision filter)
-const decisionTabs = [
-  { value: 'PENDING', label: 'Pending' },
-  { value: 'APPROVED', label: 'Approved' },
-  { value: 'REJECTED', label: 'Rejected' },
-  { value: 'WITHDRAWN', label: 'Withdrawn' },
-  { value: '', label: 'All' },
+const settlementOptions = [
+  { value: 'UNSELECTED', label: 'Not selected' },
+  ...['PAY_NOW', 'NEXT_INSTALLMENT'].map((value) => ({ value, label: labelFor(value) })),
 ];
-const DAY = 24 * 60 * 60 * 1000;
+const initialQuery = {
+  search: '',
+  advisor: '',
+  decision: '',
+  settlementOption: '',
+  settlementStatus: '',
+  page: 1,
+};
+const endpoints = { listRequests: extraHoursApi.list, filterRequests: extraHoursReviewApi.list };
 
-// REQ-84–87: one Coordinator screen: the request list, what approving means, the request and the decision.
+const columns = [
+  {
+    field: 'student',
+    headerName: 'Student',
+    wrap: true,
+    minWidth: 130,
+    render: (row) => (
+      <NameCode name={row.student?.fullName} code={row.student?.studentProfile?.studentId} />
+    ),
+  },
+  {
+    field: 'advisor',
+    headerName: 'Advisor',
+    wrap: true,
+    render: (row) => row.advisor?.fullName ?? '—',
+  },
+  { field: 'requestedHours', headerName: 'Hours', align: 'right', numeric: true },
+  {
+    field: 'totalCost',
+    headerName: 'Cost',
+    align: 'right',
+    numeric: true,
+    render: (row) => (
+      <Box component="span" sx={{ fontWeight: 600 }}>
+        {formatMoney(row.totalCost)}
+      </Box>
+    ),
+  },
+  {
+    field: 'createdAt',
+    headerName: 'Submitted',
+    numeric: true,
+    render: (row) => formatShortDateTime(row.createdAt),
+  },
+  {
+    field: 'decision',
+    headerName: 'Decision',
+    render: (row) => (
+      <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75 }}>
+        <Box
+          component="span"
+          aria-hidden="true"
+          sx={{
+            width: 7,
+            height: 7,
+            flexShrink: 0,
+            borderRadius: '50%',
+            bgcolor: toneFor(row.decision).solid,
+          }}
+        />
+        {labelFor(row.decision)}
+      </Box>
+    ),
+  },
+  {
+    field: 'settlementOption',
+    headerName: 'Pay option',
+    wrap: true,
+    render: (row) => (row.settlementOption ? labelFor(row.settlementOption) : 'Not selected'),
+  },
+  {
+    field: 'settlementStatus',
+    headerName: 'Settlement',
+    wrap: true,
+    render: (row) => labelFor(row.settlementStatus),
+  },
+];
+
+// REQ-84, REQ-85, REQ-86, REQ-87
 export default function ExtraHoursRequestsPage() {
-  const [query, setQuery] = useState({
-    search: '',
-    advisor: '',
-    decision: 'PENDING',
-    settlementOption: '',
-    settlementStatus: '',
-    page: 1,
-  });
+  const [query, setQuery] = useState(initialQuery);
+  const [reviewId, setReviewId] = useState(null);
+  const { id } = useParams();
+  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  // When the page opened: how long a request has waited
-  const [now] = useState(() => Date.now());
-  const { data, meta, loading, error, reload } = useFetch(
-    () =>
-      listCoordinatorRequests(
-        { ...query, limit: PAGE_SIZE },
-        { listRequests: extraHoursApi.list, filterRequests: extraHoursReviewApi.list },
-      ),
-    [query],
-  );
-  const advisors = useFetch(() => extraHoursReviewApi.advisors());
-  const selectedId = searchParams.get('selected') ?? data?.[0]?._id ?? null;
-  const fromList = data?.find((row) => row._id === selectedId);
-  const details = useFetch(
-    () => (selectedId ? extraHoursApi.get(selectedId) : Promise.resolve({ data: null })),
-    [selectedId],
-  );
-  const request = details.data?._id === selectedId ? details.data : fromList;
+  const linkedId = id ?? searchParams.get('selected');
+  const activeId = reviewId ?? linkedId;
+  const requests = useFetch(async () => {
+    const response = await listCoordinatorRequests({ ...query, limit: PAGE_SIZE }, endpoints);
+    const lastPage = Math.max(1, Math.ceil(response.meta.total / PAGE_SIZE));
+    return query.page > lastPage
+      ? listCoordinatorRequests({ ...query, page: lastPage, limit: PAGE_SIZE }, endpoints)
+      : response;
+  }, [query]);
+  const advisors = useFetch(() => extraHoursReviewApi.advisors(), []);
+  const hasFilters = Object.entries(query).some(([key, value]) => key !== 'page' && Boolean(value));
 
-  const select = (id) => setSearchParams({ selected: id }, { replace: true });
-  const total = meta?.total;
-  const allShown = (data?.length ?? 0) >= (total ?? 0);
-  const asked = (data ?? []).reduce((sum, row) => sum + (row.totalCost ?? 0), 0);
-  const pages = Math.max(1, Math.ceil((total ?? 0) / PAGE_SIZE));
+  function closeReview() {
+    setReviewId(null);
+    if (id) {
+      navigate('/extra-hours-requests', { replace: true });
+    } else if (linkedId) {
+      const next = new URLSearchParams(searchParams);
+      next.delete('selected');
+      setSearchParams(next, { replace: true });
+    }
+  }
+
+  const actions = {
+    field: 'actions',
+    headerName: 'Actions',
+    render: (row) => {
+      const actionable = canRecordDecision(row);
+      return (
+        <Button
+          size="small"
+          variant={actionable ? 'contained' : 'outlined'}
+          endIcon={actionable ? <ChevronRightRounded /> : <VisibilityOutlined />}
+          onClick={() => setReviewId(row._id)}
+          sx={{ minWidth: 136, whiteSpace: 'nowrap' }}
+        >
+          {actionable ? 'Review request' : 'View details'}
+        </Button>
+      );
+    },
+  };
 
   return (
     <PageLayout
@@ -84,197 +170,125 @@ export default function ExtraHoursRequestsPage() {
       breadcrumbs={[{ label: 'Home', to: '/' }, { label: 'Extra-hours requests' }]}
       showSearch={false}
       actions={
-        <>
-          <BarSlot>
-            <FilterBar
-              values={query}
-              onChange={(values) => setQuery({ ...values, page: 1 })}
-              searchPlaceholder="Search by student ID"
-              filters={[
-                {
-                  name: 'advisor',
-                  label: 'Requesting Advisor',
-                  minWidth: 150,
-                  options: (advisors.data ?? []).map((advisor) => ({
-                    value: advisor._id,
-                    label: advisor.fullName,
-                  })),
-                },
-                {
-                  name: 'settlementOption',
-                  label: 'Settlement option',
-                  minWidth: 150,
-                  options: [
-                    { value: 'UNSELECTED', label: 'Not selected' },
-                    { value: 'PAY_NOW', label: 'Pay now' },
-                    { value: 'NEXT_INSTALLMENT', label: 'Next installment' },
-                  ],
-                },
-                {
-                  name: 'settlementStatus',
-                  label: 'Settlement status',
-                  minWidth: 150,
-                  options: settlementStatuses.map((value) => ({ value, label: labelFor(value) })),
-                },
-              ]}
-              actionFilterNames={['decision']}
-            />
-          </BarSlot>
-          <Button component={RouterLink} to="/extra-hours-history" variant="outlined">
-            History
-          </Button>
-        </>
+        <Button component={RouterLink} to="/extra-hours-history" variant="outlined">
+          History
+        </Button>
       }
     >
-      {advisors.error && <ErrorState error={advisors.error} onRetry={advisors.reload} />}
-      <Box
-        className="page-fill"
+      <Panel
+        flush
+        aria-label="Extra-hours requests"
+        onScrollCapture={(event) => {
+          const scroller = event.target;
+          if (scroller.matches('.table-fill > div')) {
+            scroller.toggleAttribute('data-header-scrolled', scroller.scrollTop > 0);
+          }
+        }}
         sx={{
-          display: 'grid',
-          gap: 2,
-          gridTemplateColumns: { xs: '1fr', lg: '380px minmax(0, 1fr)' },
+          '& :is(th, td)': { px: 1.5, py: 1.75 },
+          '& thead': {
+            position: 'sticky',
+            top: 0,
+            zIndex: 1,
+          },
+          '& [data-header-scrolled] thead': {
+            backdropFilter: 'blur(24px)',
+          },
+          '& thead th': {
+            color: 'text.secondary',
+            fontSize: '0.875rem',
+            fontWeight: 600,
+            letterSpacing: '0.025em',
+            textTransform: 'uppercase',
+            whiteSpace: 'normal',
+          },
         }}
       >
-        {/* Left: the requests, then what approving the selected one means */}
-        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, minHeight: 0, minWidth: 0 }}>
-          <Panel
-            aria-label="Extra-hours requests"
-            sx={{
-              display: 'flex',
-              flexDirection: 'column',
-              minHeight: 0,
-              flex: '0 1 auto',
-              pb: 1.5,
-            }}
-          >
-            <PillTabs
-              label="Coordinator decision"
-              value={query.decision}
-              onChange={(decision) => setQuery({ ...query, decision, page: 1 })}
-              items={decisionTabs.map((tab) => ({
-                ...tab,
-                count: tab.value === query.decision ? total : undefined,
-              }))}
-              sx={{ mb: 1 }}
-            />
-            <Box sx={{ minHeight: 0, overflowY: 'auto', mx: -1, px: 1 }}>
-              {error ? (
-                <ErrorState error={error} onRetry={reload} />
-              ) : loading && !data ? (
-                [0, 1, 2].map((row) => <Skeleton key={row} height={60} />)
-              ) : !data?.length ? (
-                <EmptyState
-                  title="No extra-hours requests"
-                  description="Submitted requests matching the search and filters will appear here."
-                  sx={{ py: 3 }}
-                />
-              ) : (
-                data.map((row) => {
-                  const selected = row._id === selectedId;
-                  const age = now - new Date(row.createdAt).getTime();
-                  return (
-                    <ButtonBase
-                      key={row._id}
-                      onClick={() => select(row._id)}
-                      aria-pressed={selected}
-                      sx={{
-                        width: '100%',
-                        display: 'block',
-                        textAlign: 'left',
-                        fontFamily: 'inherit',
-                        px: 1.5,
-                        py: 1.25,
-                        borderRadius: '14px',
-                        borderTop: selected ? 0 : rowRule,
-                        ...(selected
-                          ? {
-                              bgcolor: '#FFFFFF',
-                              boxShadow: `inset 0 0 0 1.5px ${palette.ink[900]}`,
-                            }
-                          : { '&:hover': { bgcolor: 'rgba(255,255,255,.55)' } }),
-                      }}
-                    >
-                      <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 1 }}>
-                        <Typography noWrap sx={{ fontWeight: 600, fontSize: 15 }}>
-                          {row.student?.fullName ?? 'Student'}
-                        </Typography>
-                        <Chip tone={row.decision === 'PENDING' && age > 2 * DAY ? 'red' : 'gray'}>
-                          {formatRelative(row.createdAt)}
-                        </Chip>
-                      </Box>
-                      <Typography noWrap sx={{ fontSize: 13, color: 'text.secondary' }}>
-                        {row.requestedHours} {row.requestedHours === 1 ? 'hour' : 'hours'} ·{' '}
-                        {formatMoney(row.totalCost)} · {row.advisor?.fullName ?? '—'}
-                      </Typography>
-                    </ButtonBase>
-                  );
-                })
-              )}
-            </Box>
-            <Box
-              sx={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: 1,
-                pt: 1.25,
-                mt: 1,
-                borderTop: rowRule,
-                fontSize: 14,
-                color: 'text.secondary',
-              }}
-            >
-              <span>
-                {(total ?? 0).toLocaleString('en-US')}{' '}
-                {query.decision ? labelFor(query.decision).toLowerCase() : 'requests'}
-              </span>
-              {total > PAGE_SIZE ? (
-                <Pager
-                  page={query.page}
-                  pages={pages}
-                  onChange={(page) => setQuery({ ...query, page })}
-                />
-              ) : (
-                <span>
-                  {allShown ? 'Total asked: ' : 'This page: '}
-                  <Box component="b" sx={{ fontFamily: monoFamily, color: 'text.primary' }}>
-                    {formatMoney(asked)}
-                  </Box>
-                </span>
-              )}
-            </Box>
-          </Panel>
-          {request && (
-            <ApproveImpactCard request={request} sx={{ flex: '1 1 auto', minHeight: 0 }} />
+        <BarSlot
+          sx={{
+            p: 2,
+            borderBottom: rowRule,
+            '& .MuiTextField-root': { flex: { xs: '1 1 140px', sm: '0 1 auto' } },
+          }}
+        >
+          <FilterBar
+            values={query}
+            onChange={(values) => setQuery({ ...values, page: 1 })}
+            searchPlaceholder="Search by student ID"
+            filters={[
+              {
+                name: 'advisor',
+                label: 'Requesting Advisor',
+                minWidth: 145,
+                options: (advisors.data ?? []).map((advisor) => ({
+                  value: advisor._id,
+                  label: advisor.fullName,
+                })),
+              },
+              {
+                name: 'decision',
+                label: 'Coordinator decision',
+                minWidth: 155,
+                options: optionsFor(REQUEST_STATUSES),
+              },
+              {
+                name: 'settlementOption',
+                label: 'Settlement option',
+                minWidth: 145,
+                options: settlementOptions,
+              },
+              {
+                name: 'settlementStatus',
+                label: 'Settlement status',
+                minWidth: 145,
+                options: settlementStatuses.map((value) => ({ value, label: labelFor(value) })),
+              },
+            ]}
+          />
+          {advisors.error && <ErrorState error={advisors.error} onRetry={advisors.reload} />}
+          <Typography role="status" variant="body2" sx={{ color: 'text.secondary', mt: 1 }}>
+            {requests.loading
+              ? 'Loading requests…'
+              : requests.meta && !requests.error
+                ? `${requests.meta.total.toLocaleString()} matching ${requests.meta.total === 1 ? 'request' : 'requests'}`
+                : ''}
+          </Typography>
+          {requests.data?.length > 0 && (
+            <Typography variant="body2" sx={{ display: { xl: 'none' }, color: 'text.secondary' }}>
+              Scroll the table to view all columns and actions.
+            </Typography>
           )}
-        </Box>
-
-        {/* Right: the request and its costs, then the decision */}
-        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, minHeight: 0, minWidth: 0 }}>
-          {details.error && !fromList ? (
-            <ErrorState error={details.error} onRetry={details.reload} />
-          ) : !request ? (
-            <Panel>
-              <Typography sx={{ color: 'text.secondary', fontSize: 14 }}>
-                {loading ? 'Loading requests…' : 'Pick a request on the left to review it.'}
-              </Typography>
-            </Panel>
-          ) : (
-            <>
-              <RequestSummary request={request} />
-              <DecisionPanel
-                key={request._id}
-                request={request}
-                onDecided={() => {
-                  details.reload();
-                  reload();
-                }}
-                sx={{ flex: '1 1 auto', minHeight: 0 }}
-              />
-            </>
-          )}
-        </Box>
-      </Box>
+        </BarSlot>
+        <DenseTable
+          columns={[...columns, actions]}
+          rows={requests.data}
+          loading={requests.loading}
+          error={requests.error}
+          onRetry={requests.reload}
+          total={requests.meta?.total}
+          page={requests.meta?.page ?? query.page}
+          pageSize={PAGE_SIZE}
+          serverPageSize={PAGE_SIZE}
+          onPageChange={(page) => setQuery((current) => ({ ...current, page }))}
+          emptyTitle={hasFilters ? 'No matching requests' : 'No extra-hours requests'}
+          emptyDescription={
+            hasFilters
+              ? 'Try another student ID or clear the filters.'
+              : 'Requests will appear here when an Advisor submits them.'
+          }
+        />
+      </Panel>
+      {activeId && (
+        <RequestReview
+          key={activeId}
+          requestId={activeId}
+          onClose={closeReview}
+          onDecided={() => {
+            closeReview();
+            requests.reload();
+          }}
+        />
+      )}
     </PageLayout>
   );
 }

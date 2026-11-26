@@ -1,5 +1,4 @@
 import { useMemo, useState } from 'react';
-import { Link as RouterLink } from 'react-router-dom';
 import AddRounded from '@mui/icons-material/AddRounded';
 import Button from '@mui/material/Button';
 import Alert from '@mui/material/Alert';
@@ -14,9 +13,6 @@ import PageLayout from '../../../components/layout/PageLayout';
 import {
   BarSlot,
   Chip,
-  InkNumber,
-  InkPanel,
-  InkRow,
   NameCode,
   Panel,
   PanelTitle,
@@ -26,12 +22,10 @@ import { rowRule } from '../../../components/layout/surfaceTokens';
 import { STUDENT_TYPES } from '../../../constants/enums';
 import { monoFamily, palette, sessionTone } from '../../../theme/tokens';
 import { useFetch } from '../../../hooks/useFetch';
-import { useToast } from '../../../hooks/useToast';
 import { formatDate } from '../../../utils/format';
 import { studentsApi } from '../../students/api';
 import { advisorsApi } from '../api';
 import AddAdvisorDialog from '../components/AddAdvisorDialog';
-import RemoveAdvisorCard from '../components/RemoveAdvisorCard';
 import RemoveAdvisorDialog from '../components/RemoveAdvisorDialog';
 
 // Where each advising student's schedule stands, grouped the way the workload chart shows it
@@ -85,23 +79,17 @@ async function loadWorkload() {
 
 function summarize(students) {
   const byEmail = new Map();
-  const statusById = new Map();
-  let unassigned = 0;
   for (const student of students ?? []) {
     const status = student.studentProfile?.workflowStatus;
-    statusById.set(student._id, status);
     const email = student.studentProfile?.assignedAdvisor?.email;
-    if (!email) {
-      unassigned += 1;
-      continue;
-    }
+    if (!email) continue;
     const entry = byEmail.get(email) ?? { total: 0 };
     entry.total += 1;
     const stage = stageOf(status);
     if (stage) entry[stage] = (entry[stage] ?? 0) + 1;
     byEmail.set(email, entry);
   }
-  return { byEmail, statusById, unassigned, total: students?.length ?? 0 };
+  return { byEmail };
 }
 
 const waitingOn = (load) => ADVISOR_TURN.reduce((sum, key) => sum + (load?.[key] ?? 0), 0);
@@ -114,11 +102,7 @@ export default function AdvisorsPage() {
   const [isAdding, setIsAdding] = useState(false);
   // false = closed, null = find by email (dialog)
   const [removing, setRemoving] = useState(false);
-  // The row's advisor, looked up and waiting for confirmation in the black card
-  const [confirming, setConfirming] = useState(null);
-  const [lookingUp, setLookingUp] = useState('');
   const [filters, setFilters] = useState({ search: '' });
-  const toast = useToast();
   const [notificationMessage, setNotificationMessage] = useState('');
   const { data, meta, loading, error, reload } = useFetch(
     () => advisorsApi.list(page, filters.search),
@@ -129,23 +113,9 @@ export default function AdvisorsPage() {
   const loadFor = (advisor) => (workload.data ? summary.byEmail.get(advisor.email) : undefined);
   const allShown = (data?.length ?? 0) >= (meta?.total ?? 0);
 
-  // REQ-12: the row's Remove button loads who would become unassigned, then asks to confirm
-  async function removeFromRow(advisor) {
-    setLookingUp(advisor._id);
-    try {
-      const { data: found } = await advisorsApi.lookup(advisor.email);
-      setConfirming(found);
-    } catch (lookupError) {
-      toast.error(lookupError);
-    } finally {
-      setLookingUp('');
-    }
-  }
-
   function afterChange(message) {
     setNotificationMessage(message);
     setRemoving(false);
-    setConfirming(null);
     setPage(1);
     reload();
     workload.reload();
@@ -228,29 +198,6 @@ export default function AdvisorsPage() {
         <StatusChip status={advisor.isActive ? 'ACTIVE' : 'INACTIVE'} size="small" />
       ),
     },
-    {
-      field: 'actions',
-      headerName: '',
-      align: 'right',
-      render: (advisor) => (
-        <Box sx={{ display: 'inline-flex', gap: 0.75 }}>
-          <Button size="small" variant="outlined" href={`mailto:${advisor.email}`}>
-            Email
-          </Button>
-          <Button
-            size="small"
-            color="error"
-            variant="outlined"
-            loading={lookingUp === advisor._id}
-            disabled={Boolean(lookingUp)}
-            onClick={() => removeFromRow(advisor)}
-            aria-label={`Remove ${advisor.fullName}`}
-          >
-            Remove
-          </Button>
-        </Box>
-      ),
-    },
   ];
 
   const assignedHere = (data ?? []).reduce(
@@ -276,6 +223,9 @@ export default function AdvisorsPage() {
               searchPlaceholder="Search advisors by name or GUC email"
             />
           </BarSlot>
+          <Button variant="outlined" onClick={() => setRemoving(null)}>
+            Remove advisor by email
+          </Button>
           <Button variant="contained" startIcon={<AddRounded />} onClick={() => setIsAdding(true)}>
             Add advisor
           </Button>
@@ -289,106 +239,37 @@ export default function AdvisorsPage() {
       )}
       <Box
         className="page-fill"
-        sx={{
-          display: 'grid',
-          gap: 2,
-          gridTemplateColumns: { xs: '1fr', lg: 'minmax(0, 1fr) 380px' },
-        }}
+        sx={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0, minHeight: 0 }}
       >
-        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0, minHeight: 0 }}>
-          <Panel flush aria-label="Advisors" sx={{ flex: '0 1 auto', minHeight: 0 }}>
-            <DenseTable
-              columns={columns}
-              rows={data}
-              loading={loading}
-              error={error}
-              onRetry={reload}
-              page={page}
-              total={meta?.total}
-              onPageChange={setPage}
-              serverPageSize={meta?.limit ?? 20}
-              selectedId={confirming?._id}
-              summary={
-                typeof meta?.total === 'number'
-                  ? `${meta.total} ${meta.total === 1 ? 'advisor' : 'advisors'} in the advising system${
-                      workload.data && allShown ? ` · ${assignedHere} students` : ''
-                    }`
-                  : undefined
-              }
-              emptyTitle="No advisors in the advising system"
-              emptyDescription="Add an advisor using their existing GUC email account."
-            />
-          </Panel>
-          <WorkloadChart
-            advisors={data ?? []}
-            loadFor={loadFor}
-            loading={workload.loading && !workload.data}
-            error={workload.error}
-            onRetry={workload.reload}
+        <Panel flush aria-label="Advisors" sx={{ flex: '0 1 auto', minHeight: 0 }}>
+          <DenseTable
+            columns={columns}
+            rows={data}
+            loading={loading}
+            error={error}
+            onRetry={reload}
+            page={page}
+            total={meta?.total}
+            onPageChange={setPage}
+            serverPageSize={meta?.limit ?? 20}
+            summary={
+              typeof meta?.total === 'number'
+                ? `${meta.total} ${meta.total === 1 ? 'advisor' : 'advisors'} in the advising system${
+                    workload.data && allShown ? ` · ${assignedHere} students` : ''
+                  }`
+                : undefined
+            }
+            emptyTitle="No advisors in the advising system"
+            emptyDescription="Add an advisor using their existing GUC email account."
           />
-        </Box>
-
-        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
-          {confirming ? (
-            <RemoveAdvisorCard
-              key={confirming._id}
-              advisor={confirming}
-              statusById={summary.statusById}
-              onCancel={() => setConfirming(null)}
-              onRemoved={afterChange}
-              onGone={() => {
-                setConfirming(null);
-                reload();
-              }}
-            />
-          ) : (
-            // The focal card: how many advisors the system has, and who can log in
-            <InkPanel>
-              <InkNumber label="Advisors in the system" value={meta?.total ?? 0} />
-              <Box sx={{ mt: 1.5 }}>
-                <InkRow
-                  label={allShown ? 'Active accounts' : 'Active on this page'}
-                  value={(data ?? []).filter((advisor) => advisor.isActive).length}
-                  tone="green"
-                />
-                <InkRow
-                  label={allShown ? 'Inactive accounts' : 'Inactive on this page'}
-                  value={(data ?? []).filter((advisor) => !advisor.isActive).length}
-                  tone="gold"
-                />
-                {workload.data && (
-                  <>
-                    <InkRow label="Advising students" value={summary.total} />
-                    <InkRow
-                      label="Without an advisor"
-                      value={summary.unassigned}
-                      tone={summary.unassigned ? 'red' : 'green'}
-                    />
-                  </>
-                )}
-              </Box>
-            </InkPanel>
-          )}
-          <Panel>
-            <PanelTitle>{confirming ? 'After removing' : 'Adding and removing'}</PanelTitle>
-            <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
-              {confirming
-                ? `${confirming.fullName} gets an email and loses the advising pages. Their students become unassigned, with their history kept, until you assign a new advisor from Students.`
-                : 'Add an advisor with their existing GUC email. Removing one keeps their history and emails them the outcome.'}
-            </Typography>
-            <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', mt: 1.5 }}>
-              {confirming ? (
-                <Button size="small" variant="outlined" component={RouterLink} to="/students">
-                  Reassign students first
-                </Button>
-              ) : (
-                <Button size="small" variant="outlined" onClick={() => setRemoving(null)}>
-                  Remove advisor by email
-                </Button>
-              )}
-            </Box>
-          </Panel>
-        </Box>
+        </Panel>
+        <WorkloadChart
+          advisors={data ?? []}
+          loadFor={loadFor}
+          loading={workload.loading && !workload.data}
+          error={workload.error}
+          onRetry={workload.reload}
+        />
       </Box>
       {isAdding && (
         <AddAdvisorDialog

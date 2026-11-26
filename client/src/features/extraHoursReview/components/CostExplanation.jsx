@@ -14,7 +14,7 @@ const hours = (value) =>
 /**
  * "Why these hours cost …" (docs/approved-designs/ApprovedExtraHours): the allowance recorded at
  * submission, the hours asked for, each course's price, and the coordinator's note. The rows
- * share the card's height (and scroll when there are many).
+ * stay readable when course names or response notes wrap.
  */
 export default function CostExplanation({ request, sx }) {
   const eligibility = request.eligibility ?? {};
@@ -51,8 +51,8 @@ export default function CostExplanation({ request, sx }) {
 
   return (
     <Panel sx={{ display: 'flex', flexDirection: 'column', minHeight: 0, ...sx }}>
-      <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1 }}>
-        <Box sx={{ flex: 1, minWidth: 0 }}>
+      <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', gap: 1, mb: 1.5 }}>
+        <Box sx={{ flex: '1 1 200px', minWidth: 0 }}>
           <Typography component="h2" sx={{ fontSize: 16, fontWeight: 600 }}>
             Why these hours cost {formatMoney(request.totalCost)}
           </Typography>
@@ -71,31 +71,30 @@ export default function CostExplanation({ request, sx }) {
           Full details
         </Button>
       </Box>
-      <Box
-        sx={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column' }}
-      >
+      <Box component="dl" sx={{ m: 0 }}>
         {rows.map((row) => (
           <Box
             key={row.key ?? row.label}
             sx={{
-              flex: '1 0 auto',
-              maxHeight: 64,
-              minHeight: 38,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: 2,
+              display: 'grid',
+              gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: 'minmax(0, 3fr) minmax(0, 2fr)' },
+              alignItems: 'baseline',
+              columnGap: 2,
+              rowGap: 0.5,
+              py: 1,
               borderTop: rowRule,
               fontSize: 14,
             }}
           >
-            <Box component="span" sx={{ minWidth: 0 }}>
+            <Box component="dt" sx={{ minWidth: 0, overflowWrap: 'anywhere' }}>
               {row.label}
             </Box>
             <Box
-              component="b"
+              component="dd"
               sx={{
-                textAlign: 'right',
+                m: 0,
+                overflowWrap: 'anywhere',
+                textAlign: { sm: 'right' },
                 fontWeight: 600,
                 ...(row.mono && { fontFamily: monoFamily, fontSize: 13 }),
               }}

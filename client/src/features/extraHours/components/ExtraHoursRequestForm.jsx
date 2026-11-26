@@ -1,418 +1,389 @@
-import { useState } from 'react';
+﻿import { useRef, useState } from 'react';
+import { Link as RouterLink } from 'react-router-dom';
+import AddRounded from '@mui/icons-material/AddRounded';
+import RemoveRounded from '@mui/icons-material/RemoveRounded';
+import SendRounded from '@mui/icons-material/SendRounded';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
-import Checkbox from '@mui/material/Checkbox';
-import InputBase from '@mui/material/InputBase';
-import ToggleButton from '@mui/material/ToggleButton';
-import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
+import Chip from '@mui/material/Chip';
+import FormControl from '@mui/material/FormControl';
+import FormControlLabel from '@mui/material/FormControlLabel';
+import FormLabel from '@mui/material/FormLabel';
+import IconButton from '@mui/material/IconButton';
+import LinearProgress from '@mui/material/LinearProgress';
+import Radio from '@mui/material/Radio';
+import RadioGroup from '@mui/material/RadioGroup';
+import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
-import { InkNumber, InkPanel, Panel } from '../../../components/layout/surfaces';
-import { rowRule } from '../../../components/layout/surfaceTokens';
 import StatusChip from '../../../components/common/StatusChip';
+import { NameCode, PanelTitle } from '../../../components/layout/surfaces';
+import { rowRule } from '../../../components/layout/surfaceTokens';
 import { useToast } from '../../../hooks/useToast';
-import { useShake } from '../../../motion';
-import { monoFamily, palette } from '../../../theme/tokens';
+import { liquid, monoFamily, radius } from '../../../theme/tokens';
 import { formatMoney } from '../../../utils/format';
 import { extraHoursApi } from '../api';
+import { adjustRequestedHours, extraHoursLimit, requestSummary } from '../requestForm';
 
-const stepTitleSx = { fontSize: 16, fontWeight: 600 };
-const noteSx = { fontSize: 13, color: 'text.secondary' };
+const quantity = new Intl.NumberFormat('en', { maximumFractionDigits: 12 });
+const hoursLabel = (hours) => `${quantity.format(hours)} ${hours === 1 ? 'hour' : 'hours'}`;
+const processingWarning = 'The student’s schedule can’t be processed while the request is pending.';
+const valueSx = { fontFamily: monoFamily, whiteSpace: 'nowrap' };
+const sectionSx = { borderTop: rowRule, mt: 1.75, pt: 1.75 };
+const tileSx = { ...liquid.tile, borderRadius: `${radius.tile}px`, px: 1.5, py: 1 };
+const summaryRowSx = { display: 'flex', justifyContent: 'space-between', gap: 1, py: 0.5 };
+const emptyDraft = { items: [] };
 
-const NEXT_STEPS = [
-  'The Coordinator approves or rejects',
-  'The student chooses how to pay',
-  'The hours are added to the limit',
-  'You add the courses and process',
-];
-
-/**
- * REQ-83: the whole request page below the header. Left, three numbered steps: who it is for
- * (`who`, the page's student lookup), which courses and how many extra hours, and the Advisor's
- * graduating-within-one-year declaration. Right, the black cost card with the submit action and
- * what happens next. `options` is null until a student is loaded.
- */
-export default function ExtraHoursRequestForm({ options, who }) {
-  const [graduating, setGraduating] = useState('');
-  const [selected, setSelected] = useState({});
-  const [errors, setErrors] = useState({});
+// REQ-83
+export default function ExtraHoursRequestForm({
+  options,
+  draft,
+  graduation,
+  onGraduationChange,
+  graduationPlaceholder,
+  coursePlaceholder,
+  onReset,
+  onSavingChange,
+}) {
+  const [values, setValues] = useState({});
+  const [serverErrors, setServerErrors] = useState({});
   const [saving, setSaving] = useState(false);
   const [submitted, setSubmitted] = useState(false);
-  const [scope, shake] = useShake();
+  const inFlight = useRef(false);
   const toast = useToast();
+  const graduating = graduation === 'yes';
+  const maximum = extraHoursLimit(options?.standardAllowance, graduation ? graduating : true);
   const courses = options?.courses ?? [];
-  const lines = courses.filter((course) => selected[course._id] !== undefined);
-  const hoursOf = (course) => Number(selected[course._id] || 0);
-  const requestedHours = lines.reduce((sum, course) => sum + hoursOf(course), 0);
-  const total = lines.reduce((sum, course) => sum + hoursOf(course) * course.pricePerHour, 0);
-  // One cost line per price (new and repeated courses are priced differently)
-  const priceLines = [false, true]
-    .map((isRepeated) => {
-      const group = lines.filter((course) => course.isRepeated === isRepeated);
-      if (!group.length) return null;
-      const hours = group.reduce((sum, course) => sum + hoursOf(course), 0);
-      return {
-        key: isRepeated ? 'repeated' : 'new',
-        label: `${hours} ${isRepeated ? 'repeated' : 'new'} hour${hours === 1 ? '' : 's'} × ${formatMoney(group[0].pricePerHour)}`,
-        amount: group.reduce((sum, course) => sum + hoursOf(course) * course.pricePerHour, 0),
-      };
-    })
-    .filter(Boolean);
-  const disabled = !options || saving || submitted;
+  const summary = requestSummary(
+    courses,
+    values,
+    options?.standardAllowance ?? 0,
+    maximum,
+    draft ?? emptyDraft,
+  );
+  const remaining = Math.max(0, maximum - summary.requestedHours);
+  const canSubmit =
+    Boolean(options && graduation && summary.lines.length && !summary.limitError) &&
+    !Object.keys(summary.fieldErrors).length &&
+    !saving &&
+    !submitted;
 
-  async function submit() {
-    if (!options) return;
-    const nextErrors = {};
-    if (graduating === '') nextErrors.isGraduatingWithinOneYear = 'Select Yes or No';
-    if (!lines.length) nextErrors.courses = 'Select at least one course';
-    lines.forEach((course, index) => {
-      const hours = Number(selected[course._id]);
-      if (!Number.isFinite(hours) || hours <= 0 || hours > course.creditHours)
-        nextErrors[`courses.${index}.requestedHours`] =
-          `Enter more than 0 and at most ${course.creditHours} hours`;
-    });
-    setErrors(nextErrors);
-    if (Object.keys(nextErrors).length) {
-      shake();
-      return;
-    }
+  function updateHours(id, value) {
+    setValues((current) => ({ ...current, [id]: value }));
+    setServerErrors({});
+  }
+
+  async function submit(event) {
+    event.preventDefault();
+    if (!canSubmit || inFlight.current) return;
+    inFlight.current = true;
     setSaving(true);
+    onSavingChange(true);
+    setServerErrors({});
     try {
       await extraHoursApi.create({
         studentId: options.student.studentId,
-        isGraduatingWithinOneYear: graduating === 'YES',
-        courses: lines.map((course) => ({
+        isGraduatingWithinOneYear: graduating,
+        courses: summary.lines.map(({ course, hours }) => ({
           course: course._id,
-          requestedHours: Number(selected[course._id]),
+          requestedHours: hours,
         })),
       });
       setSubmitted(true);
       toast.success('Extra-hours request submitted');
     } catch (error) {
-      setErrors({ ...error.fieldErrors, form: error.message });
+      const fields = error.fieldErrors ?? {};
+      setServerErrors({
+        form: fields.courses || error.message,
+        courses: Object.fromEntries(
+          summary.lines.map(({ course }, index) => [
+            course._id,
+            fields[`courses.${index}.requestedHours`] || fields[`courses.${index}.course`],
+          ]),
+        ),
+      });
       toast.error(error);
-      shake();
+      inFlight.current = false;
     } finally {
       setSaving(false);
+      onSavingChange(false);
     }
   }
 
-  return (
-    // Not a <form>: step 1 holds the page's own student-lookup form
-    <Box
-      ref={scope}
-      className="page-fill"
-      sx={{
-        display: 'grid',
-        gap: 2,
-        gridTemplateColumns: { xs: '1fr', lg: 'minmax(0, 1fr) 360px' },
-        gridTemplateRows: { lg: 'minmax(0, 1fr)' },
-      }}
-    >
-      <Panel sx={{ display: 'flex', flexDirection: 'column', gap: 1, minHeight: 0, p: 3 }}>
-        <Typography component="h2" sx={stepTitleSx}>
-          1 · Who is it for
+  if (submitted && options) {
+    return (
+      <Box
+        component="section"
+        sx={{ ...sectionSx, display: 'grid', gap: 1.5, justifyItems: 'start' }}
+      >
+        <PanelTitle color="ink">Request submitted</PanelTitle>
+        <Alert severity="success">Extra-hours request submitted for Coordinator review.</Alert>
+        <StatusChip status="PENDING" label="Pending Coordinator review" />
+        <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+          {processingWarning}
         </Typography>
-        {who}
+        <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
+          <Button variant="contained" onClick={onReset}>
+            Create another request
+          </Button>
+          <Button component={RouterLink} to="/extra-hours-history" variant="outlined">
+            View request history
+          </Button>
+        </Box>
+      </Box>
+    );
+  }
 
-        <Typography component="h2" sx={{ ...stepTitleSx, mt: 1.5 }}>
-          2 · Which courses need the extra hours
-        </Typography>
-        <Typography sx={noteSx}>
-          Requests cannot exceed the standard allowance plus 3 hours unless graduating within one
-          year. The total limit is 34 hours. Probation students cannot receive extra hours.
-        </Typography>
-        {!options ? (
-          <Typography sx={{ ...noteSx, py: 1 }}>
-            Load a student to see the published courses they are eligible for.
+  return (
+    <Box>
+      <Box sx={sectionSx}>
+        {options ? (
+          <FormControl component="fieldset" disabled={saving} fullWidth>
+            <FormLabel component="legend" sx={{ typography: 'h6', color: 'text.primary' }}>
+              Is the student graduating within one year?
+            </FormLabel>
+            <RadioGroup
+              row
+              aria-label="Is the student graduating within one year?"
+              value={graduation}
+              sx={{
+                gap: 0.75,
+                my: 0.75,
+                '& .MuiFormControlLabel-root': {
+                  ...liquid.tile,
+                  borderRadius: radius.pill,
+                  m: 0,
+                  pl: 0.5,
+                  pr: 1.5,
+                  '&:has(.Mui-checked)': { borderColor: 'primary.main' },
+                },
+              }}
+              onChange={(event) => {
+                onGraduationChange(event.target.value);
+                setServerErrors({});
+              }}
+            >
+              <FormControlLabel value="yes" control={<Radio />} label="Yes" />
+              <FormControlLabel value="no" control={<Radio />} label="No" />
+            </RadioGroup>
+            <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+              This is the Advisor’s declaration.
+            </Typography>
+          </FormControl>
+        ) : (
+          <>
+            <PanelTitle color="ink">Graduation declaration</PanelTitle>
+            <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+              {graduationPlaceholder}
+            </Typography>
+          </>
+        )}
+        {options && graduation && (
+          <Alert severity={maximum ? 'info' : 'warning'} sx={{ mt: 1 }}>
+            {maximum
+              ? `This student can request up to ${hoursLabel(maximum)} of extra credit.`
+              : 'The standard allowance already reaches the total credit-hour limit.'}
+          </Alert>
+        )}
+      </Box>
+
+      <Box component="section" aria-label="Select extra hours" sx={sectionSx}>
+        <PanelTitle
+          color="ink"
+          action={
+            <Typography sx={valueSx}>
+              {options && graduation
+                ? `${quantity.format(summary.requestedHours)} / ${hoursLabel(maximum)}`
+                : hoursLabel(summary.requestedHours)}
+            </Typography>
+          }
+        >
+          Select extra hours
+        </PanelTitle>
+        {options && graduation && (
+          <LinearProgress
+            variant="determinate"
+            value={maximum ? Math.min(100, (summary.requestedHours / maximum) * 100) : 0}
+            aria-label="Extra hours selected"
+            aria-valuetext={`${hoursLabel(summary.requestedHours)} of ${hoursLabel(maximum)}`}
+            color={summary.limitError ? 'error' : 'primary'}
+            sx={{ height: 6, borderRadius: radius.pill }}
+          />
+        )}
+        {options && graduation && (
+          <Typography role="status" variant="body2" sx={{ my: 1, color: 'text.secondary' }}>
+            {hoursLabel(remaining)} remaining
           </Typography>
-        ) : !courses.length ? (
+        )}
+        {!options && (
+          <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+            {coursePlaceholder}
+          </Typography>
+        )}
+        {options && !graduation && courses.length > 0 && (
+          <Typography variant="body2" sx={{ mb: 1, color: 'text.secondary' }}>
+            Answer the graduation question to see the applicable hour limit.
+          </Typography>
+        )}
+        {graduation && summary.limitError && (
+          <Alert severity="error" sx={{ mb: 1 }}>
+            {summary.limitError}
+          </Alert>
+        )}
+        {options && !courses.length && (
           <Alert severity="info">
             No eligible published courses are available for this student.
           </Alert>
-        ) : (
-          <Box
-            role="group"
-            aria-label="Courses"
-            sx={{
-              flex: 1,
-              minHeight: 0,
-              overflowY: 'auto',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 1,
-            }}
-          >
-            {courses.map((course) => {
-              const picked = selected[course._id] !== undefined;
-              const index = lines.findIndex((line) => line._id === course._id);
-              const fieldError =
-                errors[`courses.${index}.requestedHours`] || errors[`courses.${index}.course`];
-              return (
-                <Box
-                  key={course._id}
-                  sx={{
-                    display: 'flex',
-                    flexWrap: 'wrap',
-                    alignItems: 'center',
-                    columnGap: 1.5,
-                    rowGap: 0.5,
-                    px: 1.5,
-                    py: 1,
-                    borderRadius: '16px',
-                    border: picked ? `1.5px solid ${palette.ink[900]}` : '1.5px solid transparent',
-                    bgcolor: picked ? '#FFFFFF' : 'rgba(255,255,255,.6)',
-                  }}
-                >
-                  <Checkbox
-                    disabled={disabled}
-                    checked={picked}
-                    slotProps={{
-                      input: { 'aria-label': `${course.code} · ${course.name}` },
-                    }}
-                    onChange={(event) =>
-                      setSelected((current) => {
-                        const next = { ...current };
-                        if (event.target.checked) next[course._id] = '';
-                        else delete next[course._id];
-                        return next;
-                      })
-                    }
-                    sx={{ p: 0.5 }}
-                  />
-                  <Box sx={{ flex: '1 1 200px', minWidth: 0 }}>
-                    <Box sx={{ fontWeight: 600 }}>{course.name}</Box>
-                    <Box sx={{ fontFamily: monoFamily, fontSize: 12.5, color: 'text.secondary' }}>
-                      {course.code} · {course.creditHours} credit hours
-                    </Box>
-                  </Box>
-                  <StatusChip
-                    status={course.isRepeated ? 'REJECTED' : 'INACTIVE'}
-                    label={course.isRepeated ? 'Repeated' : 'New course'}
-                    size="small"
-                  />
-                  <Box
-                    sx={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 0.75,
-                      fontFamily: monoFamily,
-                      fontSize: 13,
-                      color: picked ? 'text.primary' : 'text.secondary',
-                    }}
-                  >
-                    {formatMoney(course.pricePerHour)} ×
-                    {picked ? (
-                      <InputBase
-                        type="number"
-                        value={selected[course._id]}
-                        disabled={disabled}
-                        placeholder="hrs"
-                        error={Boolean(fieldError)}
-                        onChange={(event) =>
-                          setSelected({ ...selected, [course._id]: event.target.value })
-                        }
-                        inputProps={{
-                          min: 0,
-                          max: course.creditHours,
-                          step: 'any',
-                          'aria-label': `Extra hours for ${course.code}`,
-                          'aria-invalid': Boolean(fieldError),
-                        }}
-                        sx={{
-                          width: 64,
-                          height: 32,
-                          px: 1,
-                          borderRadius: '10px',
-                          fontFamily: monoFamily,
-                          fontSize: 13,
-                          border: '1px solid',
-                          borderColor: fieldError ? 'error.main' : 'rgba(17,17,17,.15)',
-                        }}
-                      />
-                    ) : (
-                      <span>{course.creditHours}</span>
-                    )}
-                  </Box>
-                  {picked && (
-                    <Typography
-                      sx={{
-                        flexBasis: '100%',
-                        pl: 5,
-                        fontSize: 12.5,
-                        color: fieldError ? 'error.main' : 'text.secondary',
-                      }}
-                    >
-                      {fieldError || `Up to ${course.creditHours} hours`}
-                    </Typography>
-                  )}
-                </Box>
-              );
-            })}
-          </Box>
         )}
-        {errors.courses && <Alert severity="error">{errors.courses}</Alert>}
-
-        <Typography component="h2" sx={{ ...stepTitleSx, mt: 1.5 }}>
-          3 · Graduating within one year?
-        </Typography>
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}>
-          <ToggleButtonGroup
-            exclusive
-            size="small"
-            value={graduating}
-            disabled={disabled}
-            onChange={(_event, next) => next !== null && setGraduating(next)}
-            aria-label="Graduating within one year?"
-          >
-            <ToggleButton value="YES">Yes</ToggleButton>
-            <ToggleButton value="NO">No</ToggleButton>
-          </ToggleButtonGroup>
-          <Typography
-            sx={{
-              ...noteSx,
-              color: errors.isGraduatingWithinOneYear ? 'error.main' : 'text.secondary',
-            }}
-          >
-            {errors.isGraduatingWithinOneYear ||
-              'Advisor declaration; this is not independently verified graduation status.'}
-          </Typography>
-        </Box>
-        {errors.form && <Alert severity="error">{errors.form}</Alert>}
-      </Panel>
-
-      <Box
-        component="aside"
-        sx={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0, minHeight: 0 }}
-      >
-        <InkPanel aria-label="Cost">
-          <InkNumber
-            label={
-              options ? `${options.student.fullName.split(' ')[0]} would pay` : 'Estimated cost'
-            }
-            value={formatMoney(total)}
-          />
-          <Typography sx={{ fontSize: 13, color: 'rgba(255,255,255,.72)', mb: 1 }}>
-            for {requestedHours} extra credit hour{requestedHours === 1 ? '' : 's'}
-            {options
-              ? ` · ${options.scheduledHours + requestedHours} in total with the saved draft`
-              : ''}
-          </Typography>
-          {priceLines.map((line) => (
+        {courses.map((course) => {
+          const id = course._id;
+          const value = values[id] ?? '0';
+          const error = summary.fieldErrors[id] || serverErrors.courses?.[id];
+          const more = adjustRequestedHours(value, 1, course.creditHours, remaining);
+          const less = adjustRequestedHours(value, -1, course.creditHours, remaining);
+          return (
             <Box
-              key={line.key}
+              key={id}
               sx={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                gap: 2,
-                py: 1,
-                fontSize: 14,
-                borderTop: '1px solid rgba(255,255,255,.1)',
+                ...tileSx,
+                display: 'grid',
+                gridTemplateColumns: {
+                  xs: 'minmax(0, 1fr)',
+                  sm: 'minmax(0, 2fr) minmax(0, 1fr) auto',
+                },
+                alignItems: 'start',
+                gap: 1,
+                mt: 0.75,
               }}
             >
-              <span>{line.label}</span>
-              <Box component="b" sx={{ fontFamily: monoFamily, fontWeight: 500 }}>
-                {formatMoney(line.amount)}
+              <NameCode name={course.code} code={course.name} />
+              <Box sx={{ display: 'grid', gap: 0.5, justifyItems: 'start' }}>
+                <Chip
+                  label={course.isRepeated ? 'Repeated course' : 'New course'}
+                  size="small"
+                  variant="outlined"
+                />
+                <Typography variant="body2" sx={{ color: 'text.secondary', ...valueSx }}>
+                  {formatMoney(course.pricePerHour)} / hour
+                </Typography>
+              </Box>
+              <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 0.75 }}>
+                <IconButton
+                  type="button"
+                  aria-label={`Decrease hours for ${course.code}`}
+                  disabled={saving || Number(value) === 0 || !Number.isFinite(Number(value))}
+                  onClick={() => updateHours(id, String(less))}
+                  sx={{ border: rowRule }}
+                >
+                  <RemoveRounded />
+                </IconButton>
+                <TextField
+                  type="number"
+                  size="small"
+                  value={value}
+                  error={Boolean(error)}
+                  helperText={error}
+                  disabled={saving || maximum === 0}
+                  onChange={(event) => updateHours(id, event.target.value)}
+                  slotProps={{
+                    htmlInput: {
+                      'aria-label': `Extra hours for ${course.code}`,
+                      min: 0,
+                      max: course.creditHours,
+                      step: 'any',
+                    },
+                  }}
+                  sx={{
+                    width: error ? { xs: 144, sm: 160 } : 80,
+                    '& input': {
+                      textAlign: 'center',
+                      fontFamily: monoFamily,
+                      appearance: 'textfield',
+                    },
+                    '& input::-webkit-inner-spin-button, & input::-webkit-outer-spin-button': {
+                      appearance: 'none',
+                    },
+                  }}
+                />
+                <IconButton
+                  type="button"
+                  aria-label={`Increase hours for ${course.code}`}
+                  disabled={saving || remaining <= 0 || more <= Number(value || 0)}
+                  onClick={() => updateHours(id, String(more))}
+                  sx={{ border: rowRule }}
+                >
+                  <AddRounded />
+                </IconButton>
+              </Box>
+            </Box>
+          );
+        })}
+      </Box>
+
+      <Box component="section" aria-label="Request summary" sx={sectionSx}>
+        <PanelTitle color="ink">Request summary</PanelTitle>
+        <Box sx={tileSx}>
+          {summary.lines.map(({ course, hours, subtotal }) => (
+            <Box key={course._id} sx={{ ...summaryRowSx, borderBottom: rowRule }}>
+              <span>
+                {course.code} × {hoursLabel(hours)}
+              </span>
+              <Box component="span" sx={valueSx}>
+                {formatMoney(subtotal)}
               </Box>
             </Box>
           ))}
-          {options && (
-            <Box
-              sx={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                gap: 2,
-                py: 1,
-                fontSize: 14,
-                borderTop: '1px solid rgba(255,255,255,.1)',
-              }}
-            >
-              <Box component="span" sx={{ color: 'rgba(255,255,255,.72)' }}>
-                Standard allowance · saved draft
-              </Box>
-              <Box component="b" sx={{ fontFamily: monoFamily, fontWeight: 500 }}>
-                {options.standardAllowance ?? 'Unavailable'} · {options.scheduledHours} hrs
-              </Box>
+          <Box component="dl" sx={{ my: 0.75, '& dd': { m: 0, ...valueSx } }}>
+            <Box sx={summaryRowSx}>
+              <dt>Total requested extra hours</dt>
+              <dd>{hoursLabel(summary.requestedHours)}</dd>
             </Box>
-          )}
-          {submitted ? (
-            <Alert severity="success" sx={{ mt: 1.5 }}>
-              Extra-hours request submitted for Coordinator review.
-            </Alert>
-          ) : (
-            <Button
-              fullWidth
-              onClick={submit}
-              variant="contained"
-              loading={saving}
-              disabled={!options || !courses.length}
-              sx={{
-                mt: 1.5,
-                bgcolor: palette.ember[500],
-                color: palette.ink[900],
-                '&:hover': { bgcolor: palette.ember[300] },
-              }}
-            >
-              Send to the coordinator
-            </Button>
-          )}
-        </InkPanel>
-
-        <Panel sx={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
-          <Typography component="h2" sx={{ fontSize: 16, fontWeight: 600, mb: 0.5 }}>
-            What happens next
-          </Typography>
+            <Box sx={summaryRowSx}>
+              <dt>Proposed credit-hour allowance</dt>
+              <dd>{options && graduation ? hoursLabel(summary.allowanceAfter) : '—'}</dd>
+            </Box>
+            <Box sx={{ ...summaryRowSx, color: 'text.secondary' }}>
+              <dt>Currently scheduled in saved draft</dt>
+              <dd>{options ? hoursLabel(options.scheduledHours) : '—'}</dd>
+            </Box>
+          </Box>
           <Box
-            component="ol"
+            role="status"
             sx={{
-              listStyle: 'none',
-              m: 0,
-              p: 0,
-              flex: 1,
-              display: 'flex',
-              flexDirection: 'column',
+              ...summaryRowSx,
+              alignItems: 'center',
+              pt: 1,
+              borderTop: rowRule,
+              flexWrap: 'wrap',
             }}
           >
-            {NEXT_STEPS.map((step, index) => (
-              <Box
-                component="li"
-                key={step}
-                sx={{
-                  flex: '1 1 auto',
-                  maxHeight: 72,
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 1.25,
-                  py: 1,
-                  fontSize: 14,
-                  borderTop: rowRule,
-                }}
-              >
-                <Box
-                  aria-hidden
-                  sx={{
-                    width: 24,
-                    height: 24,
-                    flexShrink: 0,
-                    borderRadius: '50%',
-                    display: 'grid',
-                    placeItems: 'center',
-                    fontSize: 12,
-                    fontWeight: 600,
-                    bgcolor: index === 0 ? palette.ink[900] : 'rgba(17,17,17,.07)',
-                    color: index === 0 ? '#FFFFFF' : 'text.primary',
-                  }}
-                >
-                  {index + 1}
-                </Box>
-                {step}
-              </Box>
-            ))}
+            <Typography variant="h6">Total estimated cost</Typography>
+            <Typography variant="h5" sx={{ ...valueSx, fontWeight: 600 }}>
+              {formatMoney(summary.total)}
+            </Typography>
           </Box>
-          <Typography sx={{ ...noteSx, mt: 1 }}>
-            The schedule can’t be processed while the request waits for the Coordinator.
-          </Typography>
-        </Panel>
+        </Box>
+        <Alert severity="info" sx={{ mt: 1 }}>
+          {processingWarning}
+        </Alert>
+        {serverErrors.form && (
+          <Alert severity="error" sx={{ mt: 1 }}>
+            {serverErrors.form}
+          </Alert>
+        )}
+        <Box sx={{ mt: 1.5, display: 'flex', justifyContent: 'flex-end' }}>
+          <Button
+            type="submit"
+            onClick={submit}
+            variant="contained"
+            endIcon={<SendRounded />}
+            loading={saving}
+            disabled={!canSubmit}
+            sx={{ width: { xs: '100%', sm: 'auto' } }}
+          >
+            Submit to Coordinator
+          </Button>
+        </Box>
       </Box>
     </Box>
   );

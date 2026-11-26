@@ -1,12 +1,15 @@
 import { useRef, useState } from 'react';
 import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import MenuItem from '@mui/material/MenuItem';
 import TextField from '@mui/material/TextField';
+import Typography from '@mui/material/Typography';
 import FormDialog from '../../../components/common/FormDialog';
 import LoadingState from '../../../components/common/LoadingState';
 import ErrorState from '../../../components/common/ErrorState';
 import { ROLES, STUDENT_TYPES } from '../../../constants/enums';
+import { labelFor } from '../../../constants/labels';
 import { useAuth } from '../../../hooks/useAuth';
 import { useFetch } from '../../../hooks/useFetch';
 import { useToast } from '../../../hooks/useToast';
@@ -34,6 +37,7 @@ function AssignAdvisorDialog({ student, onClose, onUpdated }) {
   const [fieldError, setFieldError] = useState('');
   const savingRef = useRef(false);
   const toast = useToast();
+  const { assignedAdvisor, studentId, major, currentSemester } = student.studentProfile;
   async function submit() {
     if (loading || error || savingRef.current) return;
     if (!advisorId) {
@@ -58,13 +62,28 @@ function AssignAdvisorDialog({ student, onClose, onUpdated }) {
   return (
     <FormDialog
       open
-      title="Assign Advisor"
-      description={`Choose an Advisor for ${student.fullName}. Current Advisor: ${student.studentProfile.assignedAdvisor?.fullName ?? 'Not assigned yet'}.`}
-      submitLabel="Assign Advisor"
+      title={assignedAdvisor ? 'Reassign Advisor' : 'Assign Advisor'}
+      submitLabel={assignedAdvisor ? 'Confirm reassignment' : 'Assign Advisor'}
       loading={loading || isSaving}
       onSubmit={submit}
       onClose={onClose}
     >
+      <Box
+        sx={{ mb: 1, pb: 1.5, borderBottom: 1, borderColor: 'divider', overflowWrap: 'anywhere' }}
+      >
+        <Typography variant="h6">{student.fullName}</Typography>
+        <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+          {studentId ?? '—'} · {labelFor(major)} · Semester {currentSemester ?? '—'}
+        </Typography>
+        <Typography variant="body2" sx={{ mt: 1 }}>
+          Current Advisor: {assignedAdvisor?.fullName ?? 'Unassigned'}
+        </Typography>
+        {assignedAdvisor && (
+          <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+            The previous assignment remains in Advisor history.
+          </Typography>
+        )}
+      </Box>
       {loading ? (
         <LoadingState />
       ) : error ? (
@@ -78,7 +97,7 @@ function AssignAdvisorDialog({ student, onClose, onUpdated }) {
             {...labelAbove}
             select
             required
-            label="Advisor"
+            label={assignedAdvisor ? 'New Advisor' : 'Advisor'}
             value={advisorId}
             disabled={isSaving || !data?.length}
             error={Boolean(fieldError)}
@@ -101,7 +120,7 @@ function AssignAdvisorDialog({ student, onClose, onUpdated }) {
 }
 
 // REQ-14: role restriction is also enforced by the API.
-export default function AssignAdvisorAction({ student, onUpdated }) {
+export default function AssignAdvisorAction({ student, onUpdated, tableAction = false }) {
   const { user } = useAuth();
   const [isOpen, setIsOpen] = useState(false);
   if (
@@ -109,10 +128,21 @@ export default function AssignAdvisorAction({ student, onUpdated }) {
     student?.studentProfile?.studentType !== STUDENT_TYPES.ADVISING
   )
     return null;
+  const isAssigned = Boolean(student.studentProfile.assignedAdvisor);
   return (
-    <>
-      <Button variant="contained" onClick={() => setIsOpen(true)}>
-        {student.studentProfile.assignedAdvisor ? 'Reassign Advisor' : 'Assign Advisor'}
+    <Box
+      component="span"
+      sx={{ display: 'inline-flex' }}
+      onClick={tableAction ? (event) => event.stopPropagation() : undefined}
+      onKeyDown={tableAction ? (event) => event.stopPropagation() : undefined}
+    >
+      <Button
+        size={tableAction ? 'small' : 'medium'}
+        variant={tableAction && isAssigned ? 'outlined' : 'contained'}
+        sx={tableAction ? { minWidth: 138, whiteSpace: 'nowrap' } : undefined}
+        onClick={() => setIsOpen(true)}
+      >
+        {isAssigned ? 'Reassign Advisor' : 'Assign Advisor'}
       </Button>
       {isOpen && (
         <AssignAdvisorDialog
@@ -121,6 +151,6 @@ export default function AssignAdvisorAction({ student, onUpdated }) {
           onClose={() => setIsOpen(false)}
         />
       )}
-    </>
+    </Box>
   );
 }
