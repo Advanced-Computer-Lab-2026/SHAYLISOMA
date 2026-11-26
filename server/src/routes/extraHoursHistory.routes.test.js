@@ -11,6 +11,7 @@ const { default: router } = await import('./extraHoursHistory.routes.js');
 const { ExtraHoursRequest } = await import('../models/ExtraHoursRequest.js');
 const { User } = await import('../models/User.js');
 const { AcademicTerm } = await import('../models/AcademicTerm.js');
+const { GraduationPlan } = await import('../models/GraduationPlan.js');
 const { StudentSchedule } = await import('../models/StudentSchedule.js');
 const { Course } = await import('../models/Course.js');
 const { CourseOffering } = await import('../models/CourseOffering.js');
@@ -242,12 +243,15 @@ test('REQ-95/96 isolated API, persistence and concurrency checks', async (t) => 
           select: () => chain,
           lean: () => chain,
           populate: () => chain,
+          sort: () => chain,
+          session: () => chain,
           async then(resolve) {
             resolve(structuredClone(value));
           },
         };
         return chain;
       }
+      st.mock.method(GraduationPlan, 'findOne', () => result(null));
       const course = {
         _id: id(20),
         code: 'CSEN 704',

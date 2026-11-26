@@ -10,6 +10,7 @@ const { createApp } = await import('../app.js');
 const { User, AcademicTerm, Course, CourseOffering, CourseResult, StudentSchedule, Slot } =
   await import('../models/index.js');
 const { ExtraHoursRequest } = await import('../models/ExtraHoursRequest.js');
+const { GraduationPlan } = await import('../models/GraduationPlan.js');
 const { signToken } = await import('../utils/token.js');
 
 const id = (n) => n.toString(16).padStart(24, '0');
@@ -134,6 +135,7 @@ test('REQ-83–85 real HTTP routes, stored request reload, search, authorization
       ),
     ),
   );
+  t.mock.method(GraduationPlan, 'findOne', () => query(() => null));
   t.mock.method(AcademicTerm, 'findOne', () => query(() => term));
   t.mock.method(StudentSchedule, 'findOne', () => query(() => schedule));
   t.mock.method(CourseResult, 'find', () => query(() => []));
@@ -214,7 +216,6 @@ test('REQ-83–85 real HTTP routes, stored request reload, search, authorization
   }
   const body = {
     studentId: '64-12345',
-    isGraduatingWithinOneYear: false,
     courses: [{ course: course._id, requestedHours: 3 }],
   };
   await t.test(
@@ -230,6 +231,40 @@ test('REQ-83–85 real HTTP routes, stored request reload, search, authorization
       assert.equal(String(response.data.advisor), advisor._id);
       assert.equal(response.data.eligibility.proposedHours, 27);
       assert.equal(snapshot(), before);
+    },
+  );
+  await t.test(
+    'REQ-59 and REQ-83 options distinguish allowed hours from the standard allowance',
+    async () => {
+      const originalProfile = student.studentProfile;
+      try {
+        for (const [currentSemester, standardAllowance, allowedHours] of [
+          [3, 34, 26],
+          [5, 30, 23],
+          [7, 28, 21],
+          [8, 24, 18],
+        ]) {
+          student.studentProfile = { ...originalProfile, currentSemester };
+          const regular = await request('/options?studentId=64-12345', advisor);
+          assert.equal(regular.status, 200);
+          assert.equal(regular.data.standardAllowance, standardAllowance);
+          assert.equal(regular.data.allowedHours, standardAllowance);
+          assert.equal(regular.data.maximumExtraHours, Math.min(3, 34 - standardAllowance));
+          assert.equal(regular.data.isGraduatingWithinOneYear, false);
+
+          student.studentProfile.gpa = 3.7;
+          const probation = await request('/options?studentId=64-12345', advisor);
+          assert.equal(probation.status, 200);
+          assert.equal(probation.data.standardAllowance, standardAllowance);
+          assert.equal(probation.data.allowedHours, allowedHours);
+          assert.equal(probation.data.maximumExtraHours, 0);
+          const response = await request('', advisor, 'POST', body);
+          assert.equal(response.status, 409);
+          assert.equal(response.message, 'Probation students cannot receive extra credit hours');
+        }
+      } finally {
+        student.studentProfile = originalProfile;
+      }
     },
   );
   await t.test(

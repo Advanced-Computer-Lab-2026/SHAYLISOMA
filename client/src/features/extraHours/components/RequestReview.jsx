@@ -104,7 +104,7 @@ function EligibilityChecks({ request }) {
                 : '—',
           },
           {
-            label: 'Graduating within one year (Advisor declaration)',
+            label: 'One-year graduation status recorded at submission',
             value:
               typeof request.isGraduatingWithinOneYear === 'boolean'
                 ? request.isGraduatingWithinOneYear

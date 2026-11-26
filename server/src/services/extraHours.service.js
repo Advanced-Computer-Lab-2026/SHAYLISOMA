@@ -4,6 +4,7 @@ import { AcademicTerm } from '../models/AcademicTerm.js';
 import { StudentSchedule } from '../models/StudentSchedule.js';
 import { CourseResult } from '../models/CourseResult.js';
 import { CourseOffering } from '../models/CourseOffering.js';
+import { GraduationPlan } from '../models/GraduationPlan.js';
 import {
   ACADEMIC_STANDING,
   RESULT_STATUSES,
@@ -20,8 +21,31 @@ import {
 } from '../constants/rules.js';
 import { AppError } from '../utils/AppError.js';
 import { paginate, searchFilter } from '../utils/query.js';
-import { getEligibleCourses } from './advisingEligibility.service.js';
+import { getEligibleCourses, isOnProbation } from './advisingEligibility.service.js';
 import { mandatoryCourseResults, validateBachelorCompanions } from './advisingSchedule.service.js';
+
+// REQ-83 uses the REQ-113 acceptance decision through the last selected term's end.
+export async function hasCurrentAcceptedGraduationPlan(studentId, session = null) {
+  const plan = await GraduationPlan.findOne({ student: studentId, status: 'ACCEPTED' })
+    .sort({ 'reviews.decidedAt': -1, _id: -1 })
+    .select('terms')
+    .session(session)
+    .lean();
+  if (!plan?.terms.length) return false;
+
+  const terms = await AcademicTerm.find({ _id: { $in: plan.terms } })
+    .select('endDate')
+    .session(session)
+    .lean();
+  const now = new Date();
+  return terms.length === plan.terms.length && terms.some((term) => term.endDate >= now);
+}
+
+function maximumTotalHoursFor(standardAllowance, isGraduationConfirmed) {
+  return isGraduationConfirmed
+    ? MAX_TOTAL_CREDIT_HOURS
+    : Math.min(MAX_TOTAL_CREDIT_HOURS, standardAllowance + 3);
+}
 
 const requestPopulate = [
   { path: 'student', select: 'fullName studentProfile.studentId' },
@@ -90,9 +114,10 @@ export function calculateExtraHours(
   const standardAllowance = creditHourAllowance(profile.currentSemester);
   if (standardAllowance === null)
     throw new AppError(409, 'There is no advising credit-hour allowance for this semester');
-  const maximumTotalHours = input.isGraduatingWithinOneYear
-    ? MAX_TOTAL_CREDIT_HOURS
-    : Math.min(MAX_TOTAL_CREDIT_HOURS, standardAllowance + 3);
+  const maximumTotalHours = maximumTotalHoursFor(
+    standardAllowance,
+    input.isGraduatingWithinOneYear,
+  );
   const requestedHours = input.courses.reduce((total, line) => total + line.requestedHours, 0);
   if (standardAllowance + activeHours + requestedHours > maximumTotalHours)
     throw new AppError(
@@ -180,14 +205,15 @@ export function calculateExtraHours(
 // REQ-83: new request only; no mutations to the saved schedule or existing student records.
 export async function createExtraHoursRequest(viewer, input) {
   const context = await loadContext(viewer, input.studentId);
-  const calculation = calculateExtraHours(context, input);
+  const isGraduatingWithinOneYear = await hasCurrentAcceptedGraduationPlan(context.student._id);
+  const calculation = calculateExtraHours(context, { ...input, isGraduatingWithinOneYear });
   const request = await ExtraHoursRequest.create({
     student: context.student._id,
     advisor: viewer._id,
     term: context.term._id,
     schedule: context.schedule._id,
     scheduleVersion: context.schedule.version,
-    isGraduatingWithinOneYear: input.isGraduatingWithinOneYear,
+    isGraduatingWithinOneYear,
     ...calculation,
   });
   return request;
@@ -196,15 +222,28 @@ export async function createExtraHoursRequest(viewer, input) {
 // REQ-83: choices and draft summary for the request form, sourced from P7's existing services.
 export async function getExtraHoursOptions(viewer, studentId) {
   const { student, term, schedule, courses, results } = await loadContext(viewer, studentId);
+  const profile = student.studentProfile;
+  const standardAllowance = creditHourAllowance(profile.currentSemester);
+  const isGraduatingWithinOneYear = await hasCurrentAcceptedGraduationPlan(student._id);
+  const maximumExtraHours =
+    standardAllowance === null ||
+    profile.academicStanding === ACADEMIC_STANDING.PROBATION ||
+    isOnProbation(profile)
+      ? 0
+      : maximumTotalHoursFor(standardAllowance, isGraduatingWithinOneYear) - standardAllowance;
   return {
     student: {
       _id: student._id,
       fullName: student.fullName,
-      studentId: student.studentProfile.studentId,
+      studentId: profile.studentId,
     },
     term: { _id: term._id, season: term.season, academicYear: term.academicYear },
     scheduleVersion: schedule.version,
-    standardAllowance: creditHourAllowance(student.studentProfile.currentSemester),
+    standardAllowance,
+    isGraduatingWithinOneYear,
+    maximumExtraHours,
+    // REQ-59: show the hours this student can actually use in the advising draft.
+    allowedHours: creditHourAllowance(profile.currentSemester, isOnProbation(profile)),
     scheduledHours: schedule.items.reduce((sum, item) => sum + (item.course?.creditHours ?? 0), 0),
     courses: courses
       .map((course) => {

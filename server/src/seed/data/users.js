@@ -15,6 +15,8 @@ import {
 } from '../../constants/enums.js';
 import { daysAgo, HISTORY } from './calendar.js';
 
+export const EXTRA_HOURS_GRADUATION_STUDENT_ID = '55-2013';
+
 const staff = [
   { fullName: 'Nadia El-Sayed', email: 'admin.demo@guc.edu.eg', role: ROLES.ADMIN },
   { fullName: 'Karim Mansour', email: 'coordinator.demo@guc.edu.eg', role: ROLES.COORDINATOR },
@@ -366,6 +368,21 @@ const demoStudents = (advisors) => [
       currentSemester: 6,
       academicStanding: ACADEMIC_STANDING.GOOD_STANDING,
       advisingReason: ADVISING_REASONS.MORE_THAN_TWO_FAILED,
+      assignedAdvisor: advisors[0]._id,
+      workflowStatus: ADVISING_WORKFLOW_STATUSES.NOT_STARTED,
+    },
+  },
+  {
+    fullName: 'Youssef Adel',
+    email: 'extra-hours.graduation.demo@student.guc.edu.eg',
+    role: ROLES.STUDENT,
+    studentProfile: {
+      studentId: EXTRA_HOURS_GRADUATION_STUDENT_ID,
+      studentType: STUDENT_TYPES.ADVISING,
+      major: MAJORS.CS,
+      currentSemester: 10,
+      academicStanding: ACADEMIC_STANDING.GOOD_STANDING,
+      advisingReason: ADVISING_REASONS.TRANSFER,
       assignedAdvisor: advisors[0]._id,
       workflowStatus: ADVISING_WORKFLOW_STATUSES.NOT_STARTED,
     },

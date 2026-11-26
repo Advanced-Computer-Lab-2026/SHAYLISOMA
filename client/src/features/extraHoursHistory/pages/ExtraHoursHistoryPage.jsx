@@ -119,18 +119,6 @@ export default function ExtraHoursHistoryPage() {
         <Box component="span" sx={{ ...mono, color: 'text.primary' }}>
           {formatShortDateTime(row.createdAt)}
         </Box>
-        <Button
-          size="small"
-          variant="text"
-          sx={{ minWidth: 0, px: 0.75, color: 'text.secondary' }}
-          onClick={(event) => {
-            event.stopPropagation();
-            openHistory(row);
-          }}
-          onKeyDown={(event) => event.stopPropagation()}
-        >
-          View history
-        </Button>
         {user?.role === 'ADVISOR' &&
           row.advisor?._id === user._id &&
           row.decision === 'PENDING' &&
