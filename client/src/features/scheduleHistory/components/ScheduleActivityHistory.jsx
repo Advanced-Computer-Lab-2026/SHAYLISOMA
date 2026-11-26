@@ -2,6 +2,7 @@ import { useState } from 'react';
 import DownloadRounded from '@mui/icons-material/DownloadRounded';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
+import Chip from '@mui/material/Chip';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
@@ -262,11 +263,48 @@ export default function ScheduleActivityHistory({ studentId }) {
       type="date"
       label={label}
       value={filters[name]}
-      onChange={(event) => updateFilters({ ...filters, [name]: event.target.value })}
+      onChange={(event) => {
+        const nextFilters = { ...filters, [name]: event.target.value };
+        if (
+          nextFilters.fromDate &&
+          nextFilters.toDate &&
+          nextFilters.toDate < nextFilters.fromDate
+        ) {
+          toast.warning(
+            name === 'toDate'
+              ? 'End date cannot be before the start date. Choose an end date on or after the selected start date.'
+              : 'Start date cannot be after the end date. Choose a start date on or before the selected end date.',
+          );
+          return;
+        }
+        updateFilters(nextFilters);
+      }}
       slotProps={{ inputLabel: { shrink: true }, htmlInput: { 'aria-label': `${label} date` } }}
       sx={{ ...pillFieldSx, width: 160 }}
     />
   );
+  const activeFilters = [
+    filters.search && {
+      key: 'search',
+      label: `Search: ${filters.search}`,
+      onDelete: () => updateFilters({ ...filters, search: '' }),
+    },
+    (filters.fromDate || filters.toDate) && {
+      key: 'dateRange',
+      label: `Date: ${filters.fromDate || 'Any'} – ${filters.toDate || 'Any'}`,
+      onDelete: () => updateFilters({ ...filters, fromDate: '', toDate: '' }),
+    },
+    filters.action && {
+      key: 'action',
+      label: `Action: ${ACTIONS.find((action) => action.value === filters.action)?.label ?? filters.action}`,
+      onDelete: () => updateFilters({ ...filters, action: '' }),
+    },
+  ].filter(Boolean);
+  const clearAllFilters = () => updateFilters({ search: '', action: '', fromDate: '', toDate: '' });
+  const filterDescription =
+    activeFilters.length > 0
+      ? `CSV includes all ${meta?.total ?? 0} history entries matching the current filters, across pages.`
+      : `CSV includes all ${meta?.total ?? 0} history entries, across pages.`;
 
   return (
     <PageLayout
@@ -281,6 +319,8 @@ export default function ScheduleActivityHistory({ studentId }) {
             onChange={updateFilters}
             actionFilterNames={['action', 'fromDate', 'toDate']}
             searchPlaceholder="Search student ID, staff name or GUC email"
+            resultCount={meta?.total}
+            resultLabel="history entries"
             actions={
               <>
                 {dateField('fromDate', 'From')}
@@ -291,6 +331,23 @@ export default function ScheduleActivityHistory({ studentId }) {
         </BarSlot>
       }
     >
+      {activeFilters.length > 0 && (
+        <Stack
+          direction="row"
+          spacing={1}
+          useFlexGap
+          sx={{ alignItems: 'center', flexWrap: 'wrap', mb: 1.5 }}
+          role="group"
+          aria-label="Active history filters"
+        >
+          {activeFilters.map((filter) => (
+            <Chip key={filter.key} label={filter.label} onDelete={filter.onDelete} size="small" />
+          ))}
+          <Button size="small" onClick={clearAllFilters}>
+            Clear all
+          </Button>
+        </Stack>
+      )}
       <Box
         className="page-fill"
         sx={{
@@ -321,20 +378,36 @@ export default function ScheduleActivityHistory({ studentId }) {
             page={meta?.page ?? page}
             serverPageSize={meta?.limit ?? PAGE_SIZE}
             onPageChange={setPage}
-            emptyTitle="No history entries"
-            emptyDescription="Processing and reopening actions will appear here when recorded."
+            emptyTitle={
+              activeFilters.length ? 'No history entries match these filters' : 'No history entries'
+            }
+            emptyDescription={
+              activeFilters.length
+                ? 'Clear the filters or adjust the search and date range to see more entries.'
+                : 'Processing and reopening actions will appear here when recorded.'
+            }
+            emptyAction={
+              activeFilters.length ? (
+                <Button variant="outlined" onClick={clearAllFilters}>
+                  Clear filters
+                </Button>
+              ) : undefined
+            }
           />
         </Panel>
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, minHeight: 0 }}>
           <ThisWeekCard week={week} />
           <MostActiveCard week={week} />
+          <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+            {filterDescription}
+          </Typography>
           <Button
             variant="outlined"
             startIcon={<DownloadRounded />}
             disabled={isExporting || !meta?.total}
             onClick={exportDisplayedHistory}
           >
-            {isExporting ? 'Exporting…' : 'Download as CSV'}
+            {isExporting ? 'Exporting…' : 'Export matching rows as CSV'}
           </Button>
         </Box>
       </Box>
