@@ -84,6 +84,42 @@ export default function CalendarConnectionCard({ processed, version, scheduleId 
           .filter(Boolean)
           .join(' ');
 
+  // Not configured: nothing can be done here, so it folds into one quiet row that says why when
+  // opened (progressive disclosure). Every other state keeps the full row and its actions.
+  if (!loading && !error && !result && data && !data.configured) {
+    return (
+      <Panel aria-label="Google Calendar" sx={{ p: '4px 14px', borderRadius: '18px' }}>
+        <Box component="details">
+          <Box
+            component="summary"
+            sx={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 1,
+              py: 1,
+              cursor: 'pointer',
+              fontSize: 13,
+              color: 'text.secondary',
+              '&:focus-visible': { outline: '2px solid', outlineColor: 'accent.500' },
+            }}
+          >
+            <EventAvailableRounded sx={{ fontSize: 18 }} />
+            <Box component="span" sx={{ fontWeight: 600, color: 'text.primary' }}>
+              Google Calendar
+            </Box>
+            · Not available yet
+          </Box>
+          <Typography variant="body2" sx={{ color: 'text.secondary', pb: 1.25 }}>
+            Google Calendar isn&rsquo;t configured for Advisa yet, so it can&rsquo;t be connected.
+            Contact the Administrator to enable it.
+            {!processed &&
+              ' Once it is available, syncing also needs your schedule to be processed.'}
+          </Typography>
+        </Box>
+      </Panel>
+    );
+  }
+
   return (
     <Panel
       aria-label="Google Calendar"

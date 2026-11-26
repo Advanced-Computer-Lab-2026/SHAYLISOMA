@@ -131,7 +131,11 @@ function studentActions(type, status, swapOpen) {
   );
   if (type === 'ADVISING') {
     if (status === 'READY_FOR_STUDENT_REVIEW') {
-      return [link('Accept', '/my-schedule'), link('Request a change', '/my-schedule', 'soft')];
+      // REQ-80: the student reviews the shared schedule; there is no accept step to take
+      return [
+        link('Review schedule', '/my-schedule'),
+        link('Request a change', '/my-schedule', 'soft'),
+      ];
     }
     if (status === 'AWAITING_PAYMENT_CHOICE') return link('Choose how to pay', '/my-schedule');
     if (['NOT_STARTED', 'DRAFT', 'REOPENED'].includes(status)) {
@@ -229,7 +233,7 @@ function StudentHome({ user, term, header }) {
     if (status === 'READY_FOR_STUDENT_REVIEW') {
       todo.push({
         key: 'review',
-        title: 'Accept or request a change',
+        title: 'Review your schedule',
         meta: 'Your advisor shared your schedule',
         action: { label: 'Review', to: '/my-schedule', primary: true },
       });
