@@ -10,9 +10,31 @@ import {
 const { seeders } = await import('../seed/seeders.js');
 const { loadTemplateSlots } = await import('../services/scheduleTemplate.service.js');
 
+async function seifProbationSnapshot(stage) {
+  const student = await models.User.findOne({ email: 'seif.nader.demo@student.guc.edu.eg' })
+    .select('isActive studentProfile.academicStanding')
+    .lean();
+  const notifications = student
+    ? await models.Notification.countDocuments({ user: student._id, type: 'ACADEMIC_STANDING' })
+    : null;
+  return {
+    stage,
+    isActive: student?.isActive ?? null,
+    standing: student?.studentProfile?.academicStanding ?? null,
+    notifications,
+  };
+}
+
 async function runSeeders() {
   const context = { password: 'TeamScheduleTests2026!' };
-  for (const seeder of seeders) await seeder.run(context);
+  const snapshots = [];
+  for (const seeder of seeders) {
+    await seeder.run(context);
+    if (['Users', 'Notifications', 'Demo scenarios'].includes(seeder.name)) {
+      snapshots.push(await seifProbationSnapshot(seeder.name));
+    }
+  }
+  return snapshots;
 }
 
 async function seedSummary() {
@@ -63,7 +85,7 @@ function notificationDifferences(first, second) {
 // AGENTS.md §11 / REQ-28–34: evaluation fixtures must work together on a fresh database.
 test('Seeded schedules are ready for the whole team', databaseOptions, async (t) => {
   const { request, resetDatabase } = await startTestEnvironment(t, { empty: true });
-  await runSeeders();
+  const firstSeedSnapshots = await runSeeders();
 
   await t.test(
     'Every published template has complete, published, clash-free components',
@@ -150,8 +172,9 @@ test('Seeded schedules are ready for the whole team', databaseOptions, async (t)
     async () => {
       const first = await seedSummary();
       const firstNotifications = await notificationCountsByIdentity();
+      firstSeedSnapshots.push(await seifProbationSnapshot('Before reset'));
       await resetDatabase();
-      await runSeeders();
+      const secondSeedSnapshots = await runSeeders();
       const second = await seedSummary();
       if (first.counts.Notification !== second.counts.Notification) {
         const differences = notificationDifferences(
@@ -159,6 +182,10 @@ test('Seeded schedules are ready for the whole team', databaseOptions, async (t)
           await notificationCountsByIdentity(),
         );
         console.info('Seed rebuild notification differences:', JSON.stringify(differences));
+        console.info(
+          'Seif probation after seed stages:',
+          JSON.stringify({ first: firstSeedSnapshots, second: secondSeedSnapshots }),
+        );
       }
       assert.deepEqual(second, first);
     },
