@@ -17,6 +17,7 @@ export const createSlotChangeRequestBody = z.strictObject({
 export const listSlotChangeRequestsQuery = z.strictObject({
   ...paginationQuery,
   sort: z.enum(['createdAt', '-createdAt', 'updatedAt', '-updatedAt']).optional(),
+  status: z.enum(Object.values(REQUEST_STATUSES)).optional(),
 });
 
 export const slotChangeRequestParams = z.strictObject({ id: objectId });

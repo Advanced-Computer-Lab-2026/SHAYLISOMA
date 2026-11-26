@@ -2,10 +2,13 @@ import Box from '@mui/material/Box';
 import ButtonBase from '@mui/material/ButtonBase';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
-import { useSearchParams } from 'react-router-dom';
+import Button from '@mui/material/Button';
+import useMediaQuery from '@mui/material/useMediaQuery';
+import ChevronRightRounded from '@mui/icons-material/ChevronRightRounded';
+import { Link as RouterLink, useSearchParams } from 'react-router-dom';
 import PageLayout from '../../../components/layout/PageLayout';
 import { Pager } from '../../../components/layout/DenseTable';
-import { BarSlot, Panel, PanelBar, PillTabs } from '../../../components/layout/surfaces';
+import { Panel, PanelBar } from '../../../components/layout/surfaces';
 import { rowRule } from '../../../components/layout/surfaceTokens';
 import EmptyState from '../../../components/common/EmptyState';
 import StatusChip from '../../../components/common/StatusChip';
@@ -19,6 +22,7 @@ import { palette } from '../../../theme/tokens';
 import { formatRelative, formatShortDateTime } from '../../../utils/format';
 import { slotChangeRequestsApi } from '../api';
 import StaffSlotChangeReview from '../components/StaffSlotChangeReview';
+import RequestStatusTabs from '../components/RequestStatusTabs';
 import { slotName } from '../slotLabels';
 
 const filterNames = ['search', 'status', 'advisor', 'course', 'submittedOn'];
@@ -30,11 +34,15 @@ const PAGE_SIZE = 20;
 // full details page keeps them.
 export default function StaffSlotChangeRequestsPage() {
   const [params, setParams] = useSearchParams();
+  const compact = useMediaQuery((theme) => theme.breakpoints.down('lg'));
   const filters = Object.fromEntries(filterNames.map((name) => [name, params.get(name) ?? '']));
-  const page = Math.max(1, Number(params.get('page')) || 1);
+  const pageParam = Number(params.get('page'));
+  const page = Number.isSafeInteger(pageParam) && pageParam > 0 ? pageParam : 1;
   const selectedParam = params.get('selected') ?? '';
   // The Pending tab is the default; `status=ALL` is the All tab (no status filter)
-  const statusTab = filters.status || REQUEST_STATUSES.PENDING;
+  const statusTab = ['ALL', ...Object.values(REQUEST_STATUSES)].includes(filters.status)
+    ? filters.status
+    : REQUEST_STATUSES.PENDING;
   const apiStatus = statusTab === 'ALL' ? '' : statusTab;
   // The list query ignores the selected request, so picking one does not reload the list
   const listQuery = new URLSearchParams(
@@ -79,62 +87,61 @@ export default function StaffSlotChangeRequestsPage() {
     rows.find((row) => row.status === REQUEST_STATUSES.PENDING)?._id ||
     rows[0]?._id ||
     '';
-  const detailsQuery = new URLSearchParams(params);
-  if (selectedId) detailsQuery.set('selected', selectedId);
+  function detailsPath(id) {
+    const query = new URLSearchParams(params);
+    query.set('selected', id);
+    return `/advising-slot-change-requests/${id}?${query.toString()}`;
+  }
   const total = meta?.total ?? 0;
   const pages = Math.max(1, Math.ceil(total / (meta?.limit ?? PAGE_SIZE)));
-  const filtered = Object.values(filters).some(Boolean);
+  const filtered = ['search', 'advisor', 'course', 'submittedOn'].some((name) => filters[name]);
 
   return (
     <PageLayout
       title="Slot-change requests"
       breadcrumbs={[{ label: 'Home', to: '/' }, { label: 'Slot-change requests' }]}
       showSearch={false}
-      actions={
-        choices.loading ? null : choices.error ? null : (
-          <BarSlot sx={{ maxWidth: { md: 860 } }}>
-            <FilterBar
-              values={filters}
-              onChange={changeFilters}
-              searchPlaceholder="Search by student ID, name or course code"
-              filters={[
-                {
-                  name: 'course',
-                  label: 'Course',
-                  minWidth: 120,
-                  options: choices.data.courses.map((course) => ({
-                    value: course._id,
-                    label: `${course.code} · ${course.name}`,
-                  })),
-                },
-                {
-                  name: 'advisor',
-                  label: 'Advisor',
-                  minWidth: 120,
-                  options: choices.data.advisors.map((advisor) => ({
-                    value: advisor._id,
-                    label: advisor.fullName,
-                  })),
-                },
-              ]}
-              actionFilterNames={['status', 'submittedOn']}
-              actions={
-                <TextField
-                  type="date"
-                  size="small"
-                  label="Submitted on (Cairo)"
-                  value={filters.submittedOn}
-                  onChange={(event) =>
-                    changeFilters({ ...filters, submittedOn: event.target.value })
-                  }
-                  slotProps={{ inputLabel: { shrink: true } }}
-                />
-              }
-            />
-          </BarSlot>
-        )
-      }
     >
+      <Box sx={{ mb: 2 }}>
+        <FilterBar
+          // FilterBar clears status to an empty value. Keep the reset distinct from the
+          // Pending default used when a URL has no explicit status.
+          values={{ ...filters, status: statusTab === 'ALL' ? '' : statusTab }}
+          onChange={(values) => changeFilters({ ...values, status: values.status || 'ALL' })}
+          searchPlaceholder="Search by student ID, name or course code"
+          filters={[
+            {
+              name: 'course',
+              label: 'Course',
+              minWidth: 120,
+              options: (choices.data?.courses ?? []).map((course) => ({
+                value: course._id,
+                label: `${course.code} · ${course.name}`,
+              })),
+            },
+            {
+              name: 'advisor',
+              label: 'Advisor',
+              minWidth: 120,
+              options: (choices.data?.advisors ?? []).map((advisor) => ({
+                value: advisor._id,
+                label: advisor.fullName,
+              })),
+            },
+          ]}
+          actionFilterNames={['status', 'submittedOn']}
+          actions={
+            <TextField
+              type="date"
+              size="small"
+              label="Submitted on (Cairo)"
+              value={filters.submittedOn}
+              onChange={(event) => changeFilters({ ...filters, submittedOn: event.target.value })}
+              slotProps={{ inputLabel: { shrink: true } }}
+            />
+          }
+        />
+      </Box>
       {choices.error && (
         <Panel sx={{ mb: 2 }}>
           <ErrorState
@@ -145,18 +152,16 @@ export default function StaffSlotChangeRequestsPage() {
         </Panel>
       )}
       <Box
-        className="page-fill"
         sx={{
           display: 'grid',
           gap: 2,
           gridTemplateColumns: { xs: '1fr', lg: '400px minmax(0, 1fr)' },
-          gridTemplateRows: { lg: 'minmax(0, 1fr)' },
+          alignItems: 'start',
         }}
       >
-        <Panel flush aria-label="Slot-change requests" sx={{ minHeight: { xs: 360, lg: 0 } }}>
+        <Panel flush aria-label="Slot-change requests" sx={{ minWidth: 0 }}>
           <PanelBar>
-            <PillTabs
-              label="Request status"
+            <RequestStatusTabs
               value={statusTab}
               onChange={(status) =>
                 changeFilters({
@@ -164,28 +169,38 @@ export default function StaffSlotChangeRequestsPage() {
                   status: status === REQUEST_STATUSES.PENDING ? '' : status,
                 })
               }
-              items={[
-                ...Object.values(REQUEST_STATUSES).map((status) => ({
-                  value: status,
-                  label: labelFor(status),
-                })),
-                { value: 'ALL', label: 'All' },
-              ].map((tab) => ({ ...tab, count: tab.value === statusTab ? total : undefined }))}
+              total={loading ? undefined : total}
             />
           </PanelBar>
 
           {error ? (
             <ErrorState error={error} onRetry={reload} sx={{ m: 2 }} />
-          ) : loading && !rows.length ? (
+          ) : loading ? (
             <Box sx={{ p: 2 }}>
               <LoadingState variant="details" rows={5} />
             </Box>
           ) : !rows.length ? (
             <EmptyState
               title={
-                filtered ? 'No matching slot-change requests' : 'No student slot-change requests'
+                page > pages
+                  ? 'This page has no results'
+                  : filtered
+                    ? 'No matching slot-change requests'
+                    : `No ${statusTab === 'ALL' ? '' : `${labelFor(statusTab).toLowerCase()} `}slot-change requests`
               }
-              description="Requests from Advising Students you are authorized to view will appear here."
+              action={
+                page > pages ? (
+                  <Button onClick={() => setPage(pages)}>Go to last page</Button>
+                ) : filtered ? (
+                  <Button onClick={() => changeFilters({ status: 'ALL' })}>
+                    Clear search and filters
+                  </Button>
+                ) : statusTab !== 'ALL' ? (
+                  <Button onClick={() => changeFilters({ status: 'ALL' })}>
+                    Show all requests
+                  </Button>
+                ) : null
+              }
               sx={{ py: 4 }}
             />
           ) : (
@@ -194,83 +209,93 @@ export default function StaffSlotChangeRequestsPage() {
               sx={{
                 flex: 1,
                 minHeight: 0,
-                overflowY: 'auto',
                 display: 'flex',
                 flexDirection: 'column',
                 gap: 0.5,
                 p: 1,
-                opacity: loading ? 0.6 : 1,
-                transition: 'opacity 150ms',
               }}
             >
               {rows.map((row) => {
-                const active = row._id === selectedId;
+                const active = !compact && row._id === selectedId;
                 const slot = row.originalSlot;
                 const pending = row.status === REQUEST_STATUSES.PENDING;
                 return (
-                  <ButtonBase
-                    key={row._id}
-                    role="listitem"
-                    aria-current={active ? 'true' : undefined}
-                    onClick={() => select(row._id)}
-                    sx={{
-                      flex: '1 0 auto',
-                      maxHeight: 92,
-                      display: 'block',
-                      textAlign: 'left',
-                      font: 'inherit',
-                      px: 1.5,
-                      py: 1.25,
-                      borderRadius: '16px',
-                      border: active
-                        ? `1.5px solid ${palette.ink[900]}`
-                        : '1.5px solid transparent',
-                      bgcolor: active ? '#FFFFFF' : 'transparent',
-                      borderBottom: active ? undefined : rowRule,
-                      '&:hover': { bgcolor: active ? '#FFFFFF' : 'rgba(255,255,255,.6)' },
-                      '&.Mui-focusVisible': {
-                        outline: `2px solid ${palette.accent[600]}`,
-                        outlineOffset: 2,
-                      },
-                    }}
-                  >
-                    <Box
+                  <Box key={row._id} role="listitem">
+                    <ButtonBase
+                      {...(compact
+                        ? { component: RouterLink, to: detailsPath(row._id) }
+                        : { onClick: () => select(row._id), 'aria-pressed': active })}
                       sx={{
+                        width: '100%',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'space-between',
-                        gap: 1,
+                        gap: 0.5,
+                        textAlign: 'left',
+                        font: 'inherit',
+                        px: 1.5,
+                        py: 1.25,
+                        borderRadius: '16px',
+                        border: active
+                          ? `1.5px solid ${palette.ink[900]}`
+                          : '1.5px solid transparent',
+                        bgcolor: active ? '#FFFFFF' : 'transparent',
+                        borderBottom: active ? undefined : rowRule,
+                        '&:hover': { bgcolor: active ? '#FFFFFF' : 'rgba(255,255,255,.6)' },
+                        '&.Mui-focusVisible': {
+                          outline: `2px solid ${palette.accent[600]}`,
+                          outlineOffset: 2,
+                        },
                       }}
                     >
-                      <Box sx={{ minWidth: 0 }}>
-                        <Typography sx={{ fontWeight: 600, fontSize: 15 }} noWrap>
-                          {row.student?.fullName ?? 'Student unavailable'}
+                      <Box sx={{ flex: 1, minWidth: 0 }}>
+                        <Box
+                          sx={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            gap: 1,
+                          }}
+                        >
+                          <Box sx={{ minWidth: 0 }}>
+                            <Typography
+                              sx={{ fontWeight: 600, fontSize: 15, overflowWrap: 'anywhere' }}
+                            >
+                              {row.student?.fullName ?? 'Student unavailable'}
+                            </Typography>
+                          </Box>
+                          <StatusChip
+                            status={row.status}
+                            label={
+                              pending ? `Pending · ${formatRelative(row.createdAt)}` : undefined
+                            }
+                            size="small"
+                            sx={{ flexShrink: 0 }}
+                          />
+                        </Box>
+                        <Typography
+                          sx={{
+                            fontSize: 13,
+                            color: 'text.secondary',
+                            mt: 0.25,
+                            overflowWrap: 'anywhere',
+                          }}
+                        >
+                          {slot
+                            ? `${slot.course?.name ?? slot.course?.code ?? 'Course unavailable'} · ${slotName(slot)}`
+                            : 'Slot information is unavailable.'}{' '}
+                          · {formatShortDateTime(row.createdAt)}
                         </Typography>
                       </Box>
-                      <StatusChip
-                        status={row.status}
-                        label={
-                          pending
-                            ? `Waiting ${formatRelative(row.createdAt).replace(/ ago$/, '')}`
-                            : undefined
-                        }
-                        size="small"
-                        sx={{ flexShrink: 0 }}
-                      />
-                    </Box>
-                    <Typography sx={{ fontSize: 13, color: 'text.secondary', mt: 0.25 }} noWrap>
-                      {slot
-                        ? `${slot.course?.name ?? slot.course?.code ?? 'Course unavailable'} · ${slotName(slot)}`
-                        : 'Slot information is unavailable.'}{' '}
-                      · {formatShortDateTime(row.createdAt)}
-                    </Typography>
-                  </ButtonBase>
+                      <ChevronRightRounded sx={{ flexShrink: 0, color: 'text.secondary' }} />
+                    </ButtonBase>
+                  </Box>
                 );
               })}
             </Box>
           )}
 
-          {!error && rows.length > 0 && (
+          {!error && !loading && rows.length > 0 && (
             <Box
               sx={{
                 mt: 'auto',
@@ -293,22 +318,13 @@ export default function StaffSlotChangeRequestsPage() {
           )}
         </Panel>
 
-        {selectedId ? (
+        {!compact && !loading && !error && selectedId && (
           <StaffSlotChangeReview
             key={selectedId}
             requestId={selectedId}
             onChanged={reload}
-            detailsPath={`/advising-slot-change-requests/${selectedId}?${detailsQuery.toString()}`}
+            detailsPath={detailsPath(selectedId)}
           />
-        ) : (
-          !loading &&
-          !error && (
-            <Panel sx={{ alignSelf: 'start' }}>
-              <Typography sx={{ fontSize: 15, color: 'text.secondary' }}>
-                Pick a request on the left to compare groups and decide.
-              </Typography>
-            </Panel>
-          )
         )}
       </Box>
     </PageLayout>
