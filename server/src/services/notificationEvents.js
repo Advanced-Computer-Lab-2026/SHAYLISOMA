@@ -14,7 +14,6 @@ export const notificationEvents = Object.freeze({
   PAYMENT_FAILED: { audience: 'ADVISING', title: 'Payment unsuccessful' },
   DEFERRED_CHARGE_CREATED: { audience: 'ADVISING', title: 'Charge deferred' },
   DEFERRED_CHARGE_SETTLED: { audience: 'ADVISING', title: 'Deferred charge settled' },
-  DEFERRED_CHARGE_CANCELLED: { audience: 'ADVISING', title: 'Deferred charge cancelled' },
   REFUND_COMPLETED: { audience: 'ADVISING', title: 'Refund completed' },
   GRADUATION_PLAN_ACCEPTED: { audience: 'ADVISING', title: 'Graduation plan accepted' },
   GRADUATION_PLAN_REJECTED: { audience: 'ADVISING', title: 'Graduation plan rejected' },

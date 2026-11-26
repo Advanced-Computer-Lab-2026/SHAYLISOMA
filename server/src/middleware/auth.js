@@ -12,37 +12,6 @@ const tabToken = (req) => {
   return header.startsWith('Bearer ') ? header.slice(7) : null;
 };
 
-const AUTH_TTL_MS = 1_500;
-const authCache = new Map();
-const authInFlight = new Map();
-
-export function clearAuthCache() {
-  authCache.clear();
-  authInFlight.clear();
-}
-
-async function loadUserForRequest(req, userId) {
-  if (req.method !== 'GET') clearAuthCache();
-  if (process.env.NODE_ENV === 'test' || req.method !== 'GET') {
-    return User.findById(userId);
-  }
-  const key = String(userId);
-  const cached = authCache.get(key);
-  if (cached && Date.now() - cached.at < AUTH_TTL_MS) {
-    return cached.user;
-  }
-  if (!authInFlight.has(key)) {
-    const pending = Promise.resolve(User.findById(userId))
-      .then((user) => {
-        if (user) authCache.set(key, { user, at: Date.now() });
-        return user;
-      })
-      .finally(() => authInFlight.delete(key));
-    authInFlight.set(key, pending);
-  }
-  return authInFlight.get(key);
-}
-
 /** The session token this request carries: the tab's token, else the cookie. */
 export const readSessionToken = (req) => tabToken(req) ?? req.cookies?.[AUTH_COOKIE_NAME] ?? null;
 
@@ -65,7 +34,7 @@ export async function requireAuth(req, res, next) {
     throw new AppError(401, 'Your session has expired. Please log in again');
   }
 
-  const user = await loadUserForRequest(req, payload.sub);
+  const user = await User.findById(payload.sub);
   if (!user || !user.isActive) {
     endSession();
     throw new AppError(401, 'Your account is no longer active');

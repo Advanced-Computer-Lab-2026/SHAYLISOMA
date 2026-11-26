@@ -84,15 +84,12 @@ export const scheduleTemplatesSeeder = {
             t.major === student.studentProfile.major &&
             t.semester === student.studentProfile.currentSemester,
         )
-        .sort((a, b) => a.groupNumber - b.groupNumber || a.tutorialNumber - b.tutorialNumber);
+        .sort((a, b) => a.groupNumber - b.groupNumber);
       if (student.isActive && matching.length) {
-        // Alternate Group 1 · Tutorial 1 and Group 2 · Tutorial 1, so the demo students sit in both
-        // groups; the other tutorials stay free for swaps and reassignments.
-        const firstTutorials = matching.filter((t) => t.tutorialNumber === 1);
-        const pool = firstTutorials.length ? firstTutorials : matching;
+        // Alternate groups 1 and 2; group 3 remains available for reassignments.
         await assignTemplate({
           studentId: String(student._id),
-          templateId: String(pool[assigned % Math.min(2, pool.length)]._id),
+          templateId: String(matching[assigned % Math.min(2, matching.length)]._id),
         });
         assigned += 1;
       } else await recomputeWorkflowStatus(student._id);

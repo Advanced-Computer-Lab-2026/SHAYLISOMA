@@ -48,8 +48,6 @@ export const theme = createTheme({
       contrastText: '#FFFFFF',
     },
     accent: { ...palette.accent, main: palette.accent[500] },
-    // the violet highlight pages use on dark cards ('ember.500' in sx)
-    ember: { ...palette.ember, main: palette.ember[500] },
     next: { main: palette.next.main, contrastText: palette.next.text },
     success: { main: palette.success, contrastText: '#FFFFFF' },
     warning: { main: palette.warning },
@@ -119,17 +117,10 @@ export const theme = createTheme({
         html: { WebkitFontSmoothing: 'antialiased', MozOsxFontSmoothing: 'grayscale' },
         body: {
           backgroundColor: palette.background,
+          backgroundImage: gradient.page,
+          backgroundAttachment: 'fixed',
           color: palette.text.primary,
           fontFeatureSettings: '"ss01", "cv11"',
-        },
-        'body::before': {
-          content: '""',
-          position: 'fixed',
-          inset: 0,
-          zIndex: -1,
-          pointerEvents: 'none',
-          backgroundImage: gradient.page,
-          transform: 'translateZ(0)',
         },
         a: { color: palette.accent.link },
         '::selection': { backgroundColor: palette.accent[100] },

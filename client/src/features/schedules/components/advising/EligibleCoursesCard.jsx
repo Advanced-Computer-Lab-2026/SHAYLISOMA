@@ -1,23 +1,18 @@
+import ExpandMoreRounded from '@mui/icons-material/ExpandMoreRounded';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
-import Dialog from '@mui/material/Dialog';
-import DialogActions from '@mui/material/DialogActions';
-import DialogContent from '@mui/material/DialogContent';
-import DialogTitle from '@mui/material/DialogTitle';
-import MenuItem from '@mui/material/MenuItem';
-import TextField from '@mui/material/TextField';
+import Collapse from '@mui/material/Collapse';
 import Typography from '@mui/material/Typography';
-import { useTheme } from '@mui/material/styles';
-import useMediaQuery from '@mui/material/useMediaQuery';
-import { useId, useRef, useState } from 'react';
+import { useState } from 'react';
+import DataTable from '../../../../components/common/DataTable';
 import ErrorState from '../../../../components/common/ErrorState';
 import LoadingState from '../../../../components/common/LoadingState';
 import StatusChip from '../../../../components/common/StatusChip';
-import { rowRule } from '../../../../components/layout/surfaceTokens';
 import { labelFor } from '../../../../constants/labels';
 import { useFetch } from '../../../../hooks/useFetch';
 import { schedulesApi } from '../../api';
 
+// REQ-70: why a course is not eligible (the server sends the first rule that applies)
 const REASONS = {
   COMPLETED: 'Already completed',
   IN_PROGRESS: 'Being taken this term',
@@ -27,273 +22,131 @@ const REASONS = {
   MISSING_PREREQUISITES: 'Missing prerequisites',
 };
 
-const rowLayout = {
-  display: 'grid',
-  gridTemplateColumns: {
-    xs: 'minmax(0, 1fr)',
-    md: 'minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1.15fr) auto',
-  },
-  alignItems: 'center',
-  px: { xs: 2, sm: 3 },
-  py: 1.25,
-  gap: { xs: 0.75, md: 1.5 },
+const courseColumn = {
+  field: 'code',
+  headerName: 'Course',
+  sortable: true,
+  wrap: true,
+  render: (row) => (
+    <Box sx={{ minWidth: 0 }}>
+      <Typography variant="mono" component="p">
+        {row.code}
+      </Typography>
+      <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+        {row.name}
+      </Typography>
+    </Box>
+  ),
 };
+const semesterColumn = {
+  field: 'semester',
+  headerName: 'Semester',
+  sortable: true,
+  numeric: true,
+  render: (row) => row.semester ?? row.recommendedSemester ?? '—',
+};
+const prerequisitesText = (codes) => (codes?.length ? codes.join(', ') : 'None');
 
-function eligibilityText(course, excluded) {
-  if (excluded) {
-    const reason = REASONS[course.reason] ?? labelFor(course.reason);
-    return [reason, ...(course.missingPrerequisites ?? [])].filter(Boolean).join(' · ');
-  }
-  return course.prerequisites?.length
-    ? 'Prerequisites: ' + course.prerequisites.join(', ')
-    : 'No prerequisites';
-}
-
-// REQ-70 / REQ-71: the server supplies eligibility. The draft still adds and places groups separately.
-export default function EligibleCoursesCard({
-  studentId,
-  studentName,
-  remainingHours,
-  draftCourseIds,
-  onAdd,
-  blockedReason,
-  onClose,
-}) {
-  const [search, setSearch] = useState('');
-  const [type, setType] = useState('');
+/**
+ * REQ-70: the other courses (not the mandatory ones) the advising student may take in the
+ * draft's term, plus the courses left out and why. Read only: adding a course is REQ-71.
+ */
+export default function EligibleCoursesCard({ studentId, draftCourseIds = new Set() }) {
   const [showExcluded, setShowExcluded] = useState(false);
-  const [adding, setAdding] = useState(null);
-  const [lastAdded, setLastAdded] = useState(null);
-  const titleId = useId();
-  const results = useRef(null);
-  const addPending = useRef(false);
-  const fullScreen = useMediaQuery(useTheme().breakpoints.down('sm'));
   const { data, loading, error, reload } = useFetch(
     () => schedulesApi.eligibleCourses(studentId),
     [studentId],
   );
 
-  const eligible = data?.eligible ?? [];
-  const excluded = data?.excluded ?? [];
-  const types = [
-    ...new Set([...eligible, ...excluded].map((course) => course.type).filter(Boolean)),
+  const eligibleColumns = [
+    courseColumn,
+    { field: 'creditHours', headerName: 'Credit hours', sortable: true, numeric: true },
+    { field: 'type', headerName: 'Type', render: (row) => labelFor(row.type) },
+    semesterColumn,
+    {
+      field: 'prerequisites',
+      headerName: 'Prerequisites',
+      wrap: true,
+      render: (row) => prerequisitesText(row.prerequisites),
+    },
+    {
+      field: 'inDraft',
+      headerName: 'Draft',
+      render: (row) =>
+        draftCourseIds.has(String(row._id)) ? (
+          <StatusChip status="APPROVED" label="In draft" size="small" />
+        ) : (
+          '—'
+        ),
+    },
   ];
-  const query = search.trim().toLowerCase();
-  const matches = (course) =>
-    (!type || course.type === type) &&
-    (!query || [course.name, course.code].some((value) => value?.toLowerCase().includes(query)));
-  const eligibleRows = eligible.filter(matches);
-  const excludedRows = excluded.filter(matches);
-  const rows = showExcluded ? [...eligibleRows, ...excludedRows] : eligibleRows;
-  const scrollToTop = () => results.current?.scrollTo(0, 0);
 
-  async function add(course) {
-    if (addPending.current) return;
-    addPending.current = true;
-    setAdding(course._id);
-    setLastAdded(null);
-    try {
-      await onAdd(course);
-      setLastAdded(course);
-    } finally {
-      addPending.current = false;
-      setAdding(null);
-    }
-  }
+  const excludedColumns = [
+    courseColumn,
+    semesterColumn,
+    {
+      field: 'reason',
+      headerName: 'Why not eligible',
+      wrap: true,
+      render: (row) =>
+        row.reason === 'MISSING_PREREQUISITES'
+          ? `${REASONS[row.reason]}: ${row.missingPrerequisites.join(', ')}`
+          : (REASONS[row.reason] ?? labelFor(row.reason)),
+    },
+  ];
 
   return (
-    <Dialog
-      open
-      onClose={onClose}
-      fullScreen={fullScreen}
-      maxWidth={false}
-      aria-labelledby={titleId}
-      slotProps={{
-        paper: {
-          sx: {
-            width: { xs: '100%', sm: '86vw' },
-            maxWidth: { sm: 1180 },
-            height: { sm: 'min(74vh, 720px)' },
-          },
-        },
-      }}
-    >
-      <DialogTitle id={titleId}>Add eligible courses</DialogTitle>
-      <Box sx={{ px: { xs: 2, sm: 3 }, pb: 1.25, borderBottom: rowRule }}>
-        <Typography variant="body2" sx={{ color: 'text.secondary', mb: 1.25 }} aria-live="polite">
-          {[
-            studentName,
-            typeof remainingHours === 'number' &&
-              (remainingHours < 0
-                ? `${-remainingHours} credit hours over the limit`
-                : `${remainingHours} credit hours remaining`),
-          ]
-            .filter(Boolean)
-            .join(' · ')}
-        </Typography>
-        <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1 }}>
-          <TextField
-            label="Search courses"
-            placeholder="Search by course name or code"
-            size="small"
-            value={search}
-            onChange={(event) => {
-              setSearch(event.target.value);
-              scrollToTop();
-            }}
-            sx={{ flex: '1 1 230px', minWidth: 0, maxWidth: { sm: 430 } }}
+    // A section, not a Card: the tables are glass cards themselves (never nest two, §7.1)
+    <Box component="section">
+      <Typography variant="h6">Other eligible courses</Typography>
+      <Typography variant="body2" sx={{ color: 'text.secondary', mt: 0.5, mb: 2 }}>
+        {data?.term
+          ? `Courses this student may take in ${labelFor(data.term.season)} ${data.term.academicYear}, besides the mandatory ones. `
+          : ''}
+        Completed courses, unmet prerequisites, courses not offered this season and later semesters
+        are left out.
+      </Typography>
+
+      {loading && !data ? (
+        <LoadingState variant="table" columns={4} />
+      ) : error ? (
+        <ErrorState error={error} onRetry={reload} />
+      ) : (
+        <>
+          <DataTable
+            columns={eligibleColumns}
+            rows={data?.eligible ?? []}
+            emptyTitle="No other eligible courses"
+            emptyDescription="Every course this student could take this term is completed, mandatory or not open to them yet."
+            pageSize={10}
           />
-          {types.length > 1 && (
-            <TextField
-              select
-              size="small"
-              label="Course type"
-              value={type}
-              slotProps={{ select: { displayEmpty: true } }}
-              onChange={(event) => {
-                setType(event.target.value);
-                scrollToTop();
-              }}
-              sx={{ minWidth: 135 }}
-            >
-              <MenuItem value="">All types</MenuItem>
-              {types.map((value) => (
-                <MenuItem key={value} value={value}>
-                  {labelFor(value)}
-                </MenuItem>
-              ))}
-            </TextField>
+          {data?.excluded?.length > 0 && (
+            <Box sx={{ mt: 2 }}>
+              <Button
+                variant="text"
+                color="inherit"
+                onClick={() => setShowExcluded((open) => !open)}
+                aria-expanded={showExcluded}
+                endIcon={
+                  <ExpandMoreRounded
+                    sx={{
+                      transform: showExcluded ? 'rotate(180deg)' : 'none',
+                      transition: 'transform 200ms',
+                    }}
+                  />
+                }
+              >
+                {showExcluded ? 'Hide' : 'Show'} courses not eligible ({data.excluded.length})
+              </Button>
+              <Collapse in={showExcluded} unmountOnExit>
+                <Box sx={{ mt: 1.5 }}>
+                  <DataTable columns={excludedColumns} rows={data.excluded} pageSize={10} />
+                </Box>
+              </Collapse>
+            </Box>
           )}
-          {(search || type) && (
-            <Button
-              size="small"
-              onClick={() => {
-                setSearch('');
-                setType('');
-                scrollToTop();
-              }}
-            >
-              Clear filters
-            </Button>
-          )}
-        </Box>
-        {blockedReason ? (
-          <Typography variant="body2" sx={{ mt: 1, color: 'warning.main' }}>
-            {blockedReason}
-          </Typography>
-        ) : (
-          <Typography variant="body2" sx={{ mt: 1, color: 'text.secondary' }} aria-live="polite">
-            {lastAdded && draftCourseIds.has(String(lastAdded._id))
-              ? `${lastAdded.code} added to the draft. Choose its groups in the builder.`
-              : 'After adding a course, choose its groups in the builder.'}
-          </Typography>
-        )}
-      </Box>
-      <DialogContent ref={results} sx={{ px: 0, py: 0, minHeight: 0 }}>
-        {loading ? (
-          <Box sx={{ p: 2 }}>
-            <LoadingState variant="table" columns={3} />
-          </Box>
-        ) : error ? (
-          <ErrorState error={error} onRetry={reload} />
-        ) : (
-          <>
-            {rows.length ? (
-              <Box component="ul" aria-label="Courses" sx={{ m: 0, p: 0, listStyle: 'none' }}>
-                {rows.map((course) => {
-                  const inDraft = draftCourseIds.has(String(course._id));
-                  const unavailable = Boolean(course.reason);
-                  const status = inDraft ? 'In draft' : unavailable ? 'Unavailable' : 'Eligible';
-                  return (
-                    <Box
-                      component="li"
-                      key={course._id}
-                      sx={{
-                        ...rowLayout,
-                        borderBottom: rowRule,
-                        overflowWrap: 'anywhere',
-                        '&:hover, &:focus-within': { bgcolor: 'action.hover' },
-                      }}
-                    >
-                      <Box sx={{ minWidth: 0 }}>
-                        <Typography sx={{ fontWeight: 600 }}>{course.name}</Typography>
-                        <Typography variant="mono" sx={{ color: 'text.secondary' }}>
-                          {course.code}
-                        </Typography>
-                      </Box>
-                      <Typography variant="body2">
-                        {[
-                          typeof course.creditHours === 'number' && `${course.creditHours} credits`,
-                          course.type && labelFor(course.type),
-                          (course.semester ?? course.recommendedSemester) &&
-                            `Semester ${course.semester ?? course.recommendedSemester}`,
-                        ]
-                          .filter(Boolean)
-                          .join(' · ')}
-                      </Typography>
-                      <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-                        {eligibilityText(course, unavailable)}
-                      </Typography>
-                      <Box
-                        sx={{
-                          display: 'flex',
-                          gap: 0.75,
-                          alignItems: 'center',
-                          flexWrap: 'wrap',
-                          justifyContent: { md: 'flex-end' },
-                        }}
-                      >
-                        <StatusChip
-                          status={inDraft ? 'APPROVED' : unavailable ? 'NOT_STARTED' : 'ACTIVE'}
-                          label={status}
-                          size="small"
-                        />
-                        {!inDraft && !unavailable && onAdd && (
-                          <Button
-                            variant="outlined"
-                            size="small"
-                            loading={adding === course._id}
-                            disabled={Boolean(adding)}
-                            aria-label={'Add ' + course.code}
-                            onClick={() => add(course)}
-                          >
-                            Add
-                          </Button>
-                        )}
-                      </Box>
-                    </Box>
-                  );
-                })}
-              </Box>
-            ) : (
-              <Typography role="status" variant="body2" sx={{ p: 3 }}>
-                {search || type ? 'No courses match these filters.' : 'No other eligible courses.'}
-              </Typography>
-            )}
-          </>
-        )}
-      </DialogContent>
-      <DialogActions sx={{ flexWrap: 'wrap', justifyContent: 'space-between', borderTop: rowRule }}>
-        {excludedRows.length > 0 || showExcluded ? (
-          <Button
-            size="small"
-            onClick={() => {
-              setShowExcluded(!showExcluded);
-              scrollToTop();
-            }}
-            aria-pressed={showExcluded}
-          >
-            {showExcluded
-              ? 'Hide unavailable courses'
-              : `Show unavailable courses (${excludedRows.length})`}
-          </Button>
-        ) : (
-          <span />
-        )}
-        <Button variant="outlined" onClick={onClose}>
-          Close
-        </Button>
-      </DialogActions>
-    </Dialog>
+        </>
+      )}
+    </Box>
   );
 }

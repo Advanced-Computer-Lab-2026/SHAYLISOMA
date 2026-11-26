@@ -1,39 +1,31 @@
+import ClearRounded from '@mui/icons-material/ClearRounded';
+import Card from '@mui/material/Card';
+import IconButton from '@mui/material/IconButton';
+import InputAdornment from '@mui/material/InputAdornment';
+import TextField from '@mui/material/TextField';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import useMediaQuery from '@mui/material/useMediaQuery';
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import DataTable from '../../../components/common/DataTable';
 import ErrorState from '../../../components/common/ErrorState';
 import FilterBar from '../../../components/common/FilterBar';
-import DenseTable from '../../../components/layout/DenseTable';
 import PageLayout from '../../../components/layout/PageLayout';
-import {
-  BarSlot,
-  Chip,
-  NameCode,
-  Panel,
-  PanelBar,
-  PillTabs,
-} from '../../../components/layout/surfaces';
 import StatusChip from '../../../components/common/StatusChip';
 import {
   ACADEMIC_STANDING,
   ADVISING_WORKFLOW_STATUSES,
   MAJORS,
   NORMAL_WORKFLOW_STATUSES,
-  ROLES,
   STUDENT_TYPES,
   WORKFLOW_STATUSES,
 } from '../../../constants/enums';
 import { labelFor, optionsFor } from '../../../constants/labels';
-import { useAuth } from '../../../hooks/useAuth';
+import { useDebounce } from '../../../hooks/useDebounce';
 import { useFetch } from '../../../hooks/useFetch';
-import { toneFor } from '../../../theme/statusTones';
-import { tones } from '../../../theme/tokens';
-import { formatShortDateTime } from '../../../utils/format';
-import AssignAdvisorAction from '../../advisors/components/AssignAdvisorAction';
+import { pillFieldSx } from '../../../theme/fieldProps';
+import { formatDateTime } from '../../../utils/format';
 import { studentsApi } from '../api';
-import StudentDetailsDialog from '../components/StudentDetailsDialog';
 import StudentDrawer from '../components/StudentDrawer';
 
 const PAGE_SIZE = 20;
@@ -50,50 +42,31 @@ function workflowOptionsFor(studentType) {
   return optionsFor(WORKFLOW_STATUSES);
 }
 
-// The student type is the card's tab row; the rest are the filter pills beside it
-const typeTabs = [
-  { value: '', label: 'All' },
-  ...optionsFor(STUDENT_TYPES).map((option) => ({
-    value: option.value,
-    label: option.label.replace(' Student', ''),
-  })),
-];
-// REQ-7: every blocking step the workflow can write, so the filter is a fixed list to pick from
-// instead of free text that has to be spelled exactly
-const BLOCKING_STEPS = [
-  'Schedule assignment',
-  'Assign missing course slots',
-  'Swap response',
-  'Swap review',
-  'Advisor draft',
-  'Student review',
-  'Change request',
-  'Coordinator approval',
-  'Payment choice',
-  'Complete extra-hours payment',
-  'Next installment',
-  'Processing',
-  'Schedule confirmation',
-].map((step) => ({ value: step, label: step }));
-
 const studentFilters = [
-  { name: 'assignedAdvisor', label: 'Advisor', options: [], minWidth: 130 },
-  { name: 'major', label: 'Major', options: optionsFor(MAJORS), minWidth: 110 },
-  { name: 'currentSemester', label: 'Semester', options: CURRENT_SEMESTERS, minWidth: 120 },
+  {
+    name: 'studentType',
+    label: 'Student type',
+    segmented: true,
+    options: optionsFor(STUDENT_TYPES).map((option) => ({
+      ...option,
+      short: option.label.replace(' Student', ''),
+    })),
+  },
+  { name: 'assignedAdvisor', label: 'Assigned Advisor', options: [] },
+  { name: 'major', label: 'Major', options: optionsFor(MAJORS) },
+  { name: 'currentSemester', label: 'Current semester', options: CURRENT_SEMESTERS },
   {
     name: 'academicStanding',
-    label: 'Standing',
+    label: 'Academic standing',
     options: optionsFor(ACADEMIC_STANDING),
-    minWidth: 120,
   },
   {
     name: 'workflowStatus',
     label: 'Workflow status',
     options: optionsFor(WORKFLOW_STATUSES),
-    minWidth: 160,
+    minWidth: 200,
   },
-  { name: 'blockingStep', label: 'Blocking step', options: BLOCKING_STEPS, minWidth: 150 },
-  { name: 'accountStatus', label: 'Account status', options: ACCOUNT_STATUSES, minWidth: 140 },
+  { name: 'accountStatus', label: 'Account status', options: ACCOUNT_STATUSES },
 ];
 
 const EMPTY_FILTERS = {
@@ -116,7 +89,7 @@ const meta = (children) => (
     sx={{
       display: 'block',
       fontSize: 12,
-      color: 'text.secondary',
+      color: 'text.disabled',
       whiteSpace: 'nowrap',
       overflow: 'hidden',
       textOverflow: 'ellipsis',
@@ -131,44 +104,44 @@ const columns = [
   {
     field: 'fullName',
     headerName: 'Student',
-    minWidth: 190,
-    render: (student) => {
-      const idAndEmail = `${student.studentProfile?.studentId ?? '—'} · ${student.email}`;
-      return (
-        // A long email is cut off with "…"; the full text shows on hover
-        <Box sx={{ minWidth: 0, maxWidth: 240 }} title={idAndEmail}>
-          <NameCode name={student.fullName} code={idAndEmail} />
-        </Box>
-      );
-    },
-  },
-  {
-    field: 'major',
-    headerName: 'Major · sem',
+    minWidth: 220,
     render: (student) => (
-      <Box>
-        {`${labelFor(student.studentProfile?.major)} · ${student.studentProfile?.currentSemester ?? '—'}`}
-        {/* "Normal" / "Advising": the student type, under the cohort */}
-        {meta(labelFor(student.studentProfile?.studentType).replace(' Student', ''))}
+      <Box sx={{ minWidth: 0, maxWidth: 360 }}>
+        <Typography component="span" sx={{ display: 'block', fontWeight: 500, fontSize: 14 }}>
+          {student.fullName}
+        </Typography>
+        {/* Long emails wrap instead of being cut off with "…" */}
+        <Typography
+          variant="mono"
+          sx={{ display: 'block', fontSize: 11, color: 'text.disabled', overflowWrap: 'anywhere' }}
+        >
+          {student.studentProfile?.studentId ?? '—'} · {student.email}
+        </Typography>
       </Box>
     ),
   },
   {
+    field: 'studentType',
+    headerName: 'Type',
+    render: (student) => labelFor(student.studentProfile?.studentType),
+  },
+  {
+    field: 'major',
+    headerName: 'Major · Sem',
+    render: (student) =>
+      `${labelFor(student.studentProfile?.major)} · ${student.studentProfile?.currentSemester ?? '—'}`,
+  },
+  {
     field: 'assignedAdvisor',
-    headerName: 'Advisor',
-    minWidth: 130,
+    headerName: 'Assigned Advisor',
+    minWidth: 150,
     render: (student) => {
       const advisor = student.studentProfile?.assignedAdvisor;
-      if (advisor) {
-        return (
-          <Box sx={{ maxWidth: 180 }}>
-            {advisor.fullName}
-            {advisor.email && meta(advisor.email)}
-          </Box>
-        );
-      }
-      return student.studentProfile?.studentType === STUDENT_TYPES.ADVISING ? (
-        <Chip tone="orange">Unassigned</Chip>
+      return advisor ? (
+        <Box sx={{ maxWidth: 220 }}>
+          {advisor.fullName}
+          {advisor.email && meta(advisor.email)}
+        </Box>
       ) : (
         '—'
       );
@@ -176,85 +149,36 @@ const columns = [
   },
   {
     field: 'workflowStatus',
-    headerName: 'Status',
+    headerName: 'Workflow status',
+    minWidth: 190,
     render: (student) => (
-      <StatusChip status={student.studentProfile?.workflowStatus} size="small" />
+      <Box>
+        <StatusChip status={student.studentProfile?.workflowStatus} size="small" />
+        {student.studentProfile?.blockingStep &&
+          meta(labelFor(student.studentProfile.blockingStep))}
+      </Box>
     ),
   },
   {
-    field: 'blockingStep',
-    headerName: 'Waiting on',
-    render: (student) =>
-      student.studentProfile?.blockingStep ? labelFor(student.studentProfile.blockingStep) : '—',
-  },
-  {
     field: 'workflowUpdatedAt',
-    headerName: 'Updated',
+    headerName: 'Last update',
+    align: 'right',
     render: (student) => (
-      <Typography variant="mono" sx={{ color: 'text.secondary' }}>
-        {formatShortDateTime(student.studentProfile?.workflowUpdatedAt)}
+      <Typography variant="mono" sx={{ color: 'text.disabled' }}>
+        {formatDateTime(student.studentProfile?.workflowUpdatedAt)}
       </Typography>
     ),
   },
 ];
 
-const coordinatorColumns = columns.map((column, index) => {
-  const width = ['23%', '12%', '17%', '15%', '12%', '9%', '12%'][index];
-  const sizing = { ...column, width, wrap: true };
-  if (column.field === 'major') return { ...sizing, headerName: 'Major · semester' };
-  if (column.field === 'assignedAdvisor') {
-    return {
-      ...sizing,
-      render: (student) => {
-        const profile = student.studentProfile;
-        if (profile?.assignedAdvisor) return column.render(student);
-        return profile?.studentType === STUDENT_TYPES.ADVISING ? (
-          <Typography component="span" variant="body2" sx={{ color: tones.orange.fg }}>
-            Unassigned
-          </Typography>
-        ) : (
-          '—'
-        );
-      },
-    };
-  }
-  if (column.field === 'workflowStatus') {
-    return {
-      ...sizing,
-      render: (student) => {
-        const status = student.studentProfile?.workflowStatus;
-        return (
-          <Box component="span" sx={{ display: 'inline-flex', alignItems: 'baseline', gap: 0.75 }}>
-            <Box
-              component="span"
-              aria-hidden="true"
-              sx={{
-                flexShrink: 0,
-                width: 7,
-                height: 7,
-                borderRadius: '50%',
-                bgcolor: toneFor(status).solid,
-              }}
-            />
-            {labelFor(status)}
-          </Box>
-        );
-      },
-    };
-  }
-  return sizing;
-});
-
-// REQ-6, REQ-7, REQ-8, REQ-9
+// REQ-6, REQ-7, REQ-8
 export default function StudentsPage() {
-  const { user } = useAuth();
-  const isCoordinator = user?.role === ROLES.COORDINATOR;
-  const wide = useMediaQuery((theme) => theme.breakpoints.up('lg'));
   const [searchParams, setSearchParams] = useSearchParams();
   const selectedId = searchParams.get('selected');
   const select = (id) => setSearchParams(id ? { selected: id } : {}, { replace: true });
   const [page, setPage] = useState(1);
   const [filters, setFilters] = useState(EMPTY_FILTERS);
+  const debouncedBlockingStep = useDebounce(filters.blockingStep);
   const advisorList = useFetch(() => studentsApi.listAdvisors(), []);
   const filtersWithAdvisors = studentFilters.map((filter) =>
     filter.name === 'assignedAdvisor'
@@ -269,16 +193,11 @@ export default function StudentsPage() {
         ? { ...filter, options: workflowOptionsFor(filters.studentType) }
         : filter,
   );
-  const {
-    data,
-    meta: listMeta,
-    loading,
-    error,
-    reload,
-  } = useFetch(
+  const { data, meta, loading, error, reload } = useFetch(
     () =>
       studentsApi.list({
         ...filters,
+        blockingStep: debouncedBlockingStep,
         page,
         limit: PAGE_SIZE,
       }),
@@ -291,20 +210,17 @@ export default function StudentsPage() {
       filters.currentSemester,
       filters.academicStanding,
       filters.workflowStatus,
-      filters.blockingStep,
+      debouncedBlockingStep,
       filters.accountStatus,
     ],
   );
 
-  // REQ-9: ↑ / ↓ move to the previous / next student while one is open; Esc closes the side card
+  // REQ-9: ↑ / ↓ move to the previous / next student while the drawer is open
   useEffect(() => {
-    if (isCoordinator || !selectedId || !data?.length) return undefined;
+    if (!selectedId || !data?.length) return undefined;
     const onKeyDown = (event) => {
-      const stepping = event.key === 'ArrowDown' || event.key === 'ArrowUp';
-      // On narrow screens the drawer closes itself on Esc
-      const closing = event.key === 'Escape' && wide;
-      if (!stepping && !closing) return;
-      // Leave keys to dialogs, menus, the search palette and form fields opened over it
+      if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+      // Leave arrow keys to dialogs, menus, the search palette and form fields opened over it
       const target = event.target instanceof Element ? event.target : null;
       if (
         event.defaultPrevented ||
@@ -312,10 +228,6 @@ export default function StudentsPage() {
         target?.matches('input, textarea, select, [contenteditable="true"]')
       )
         return;
-      if (closing) {
-        setSearchParams({}, { replace: true });
-        return;
-      }
       const index = data.findIndex((student) => student._id === selectedId);
       const next = data[index + (event.key === 'ArrowDown' ? 1 : -1)];
       if (next) {
@@ -325,12 +237,12 @@ export default function StudentsPage() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [selectedId, data, setSearchParams, wide, isCoordinator]);
+  }, [selectedId, data, setSearchParams]);
 
   const selectedIndex = data?.findIndex((student) => student._id === selectedId) ?? -1;
   const position =
-    selectedIndex >= 0 && listMeta
-      ? `${(page - 1) * PAGE_SIZE + selectedIndex + 1} of ${listMeta.total}`
+    selectedIndex >= 0 && meta
+      ? `${(page - 1) * PAGE_SIZE + selectedIndex + 1} of ${meta.total}`
       : null;
 
   const changeFilters = (nextFilters) => {
@@ -347,149 +259,87 @@ export default function StudentsPage() {
     setPage(1);
   };
 
-  const total = listMeta?.total;
-  const open = !isCoordinator && wide && Boolean(selectedId);
-  const refreshAssignment = () => {
-    reload();
-    advisorList.reload();
+  const changeBlockingStep = (event) => {
+    setFilters((current) => ({ ...current, blockingStep: event.target.value }));
+    setPage(1);
   };
-  const tableColumns = isCoordinator
-    ? [
-        ...coordinatorColumns,
-        {
-          field: 'advisorAction',
-          headerName: 'Assign / Reassign Advisor',
-          width: '12%',
-          minWidth: 150,
-          wrap: true,
-          render: (student) => (
-            <AssignAdvisorAction student={student} onUpdated={refreshAssignment} tableAction />
-          ),
-        },
-      ]
-    : columns;
+
+  const clearBlockingStep = () => {
+    setFilters((current) => ({ ...current, blockingStep: '' }));
+    setPage(1);
+  };
 
   return (
     <PageLayout
       title="Students"
       subtitle="View student scheduling workflow status and details."
       breadcrumbs={[{ label: 'Home', to: '/' }, { label: 'Students' }]}
-      showSearch={false}
-      actions={
-        !isCoordinator && (
-          <BarSlot sx={{ width: { xs: '100%', sm: 340 } }}>
-            <FilterBar
-              values={filters}
-              onChange={changeFilters}
-              searchPlaceholder="Search by student ID, name or GUC email"
-            />
-          </BarSlot>
-        )
-      }
     >
+      <FilterBar
+        values={filters}
+        onChange={changeFilters}
+        searchPlaceholder="Search by student ID, name or GUC email"
+        filters={filtersWithAdvisors}
+        resultCount={meta?.total}
+        resultLabel="students"
+        actionFilterNames={['blockingStep']}
+        actions={
+          <TextField
+            size="small"
+            value={filters.blockingStep}
+            onChange={changeBlockingStep}
+            placeholder="Blocking step"
+            sx={{ ...pillFieldSx, width: 170 }}
+            slotProps={{
+              htmlInput: { 'aria-label': 'Blocking step' },
+              input: {
+                endAdornment: filters.blockingStep ? (
+                  <InputAdornment position="end">
+                    <IconButton
+                      aria-label="Clear blocking step"
+                      edge="end"
+                      size="small"
+                      onClick={clearBlockingStep}
+                    >
+                      <ClearRounded fontSize="small" />
+                    </IconButton>
+                  </InputAdornment>
+                ) : undefined,
+              },
+            }}
+          />
+        }
+      />
       {advisorList.error && (
-        <Panel sx={{ mb: 2 }}>
+        <Card sx={{ mb: 2 }}>
           <ErrorState
             title="We couldn't load the advisor list"
             error={advisorList.error}
             onRetry={advisorList.reload}
           />
-        </Panel>
+        </Card>
       )}
-      <Box
-        sx={{
-          display: 'grid',
-          gap: 2,
-          gridTemplateColumns: open ? 'minmax(0, 1fr) 380px' : 'minmax(0, 1fr)',
-        }}
-      >
-        <Panel
-          flush
-          aria-label="Students"
-          sx={{
-            alignSelf: 'start',
-            minWidth: 0,
-            ...(isCoordinator && {
-              '& table': { tableLayout: 'fixed', minWidth: 900 },
-              '& th': { whiteSpace: 'normal' },
-              '& td': { overflowWrap: 'anywhere' },
-            }),
-          }}
-        >
-          <PanelBar>
-            <PillTabs
-              label="Student type"
-              value={filters.studentType}
-              onChange={(studentType) => changeFilters({ studentType })}
-              items={typeTabs.map((tab) => ({
-                ...tab,
-                count: tab.value === filters.studentType ? total : undefined,
-              }))}
-            />
-            <BarSlot sx={isCoordinator ? { width: '100%' } : undefined}>
-              <FilterBar
-                showSearch={isCoordinator}
-                searchPlaceholder="Search by student ID, name or GUC email"
-                values={filters}
-                onChange={changeFilters}
-                filters={filtersWithAdvisors}
-                actionFilterNames={['studentType']}
-              />
-            </BarSlot>
-          </PanelBar>
-          <DenseTable
-            columns={tableColumns}
-            rows={data}
-            loading={loading}
-            error={error}
-            onRetry={reload}
-            onRowClick={(student) => select(student._id)}
-            selectedId={selectedId}
-            total={total}
-            page={listMeta?.page ?? page}
-            onPageChange={setPage}
-            serverPageSize={listMeta?.limit ?? PAGE_SIZE}
-            summary={
-              typeof total === 'number'
-                ? `${total.toLocaleString('en-US')} ${total === 1 ? 'student' : 'students'} · ${
-                    selectedId ? '↑ ↓ to step through' : 'select one to open it'
-                  }`
-                : undefined
-            }
-            emptyTitle="No students found"
-            emptyDescription="Try a different search or clear the filters."
-          />
-        </Panel>
-        {open && (
-          <StudentDrawer
-            inline
-            studentId={selectedId}
-            position={position}
-            onClose={() => select(null)}
-            onUpdated={reload}
-          />
-        )}
-      </Box>
-      {!isCoordinator && !wide && (
-        <StudentDrawer
-          studentId={selectedId}
-          position={position}
-          onClose={() => select(null)}
-          onUpdated={reload}
-        />
-      )}
-      {isCoordinator && selectedId && (
-        <StudentDetailsDialog
-          key={selectedId}
-          studentId={selectedId}
-          position={position}
-          previousId={selectedIndex > 0 ? data[selectedIndex - 1]?._id : undefined}
-          nextId={selectedIndex >= 0 ? data[selectedIndex + 1]?._id : undefined}
-          onSelect={select}
-          onClose={() => select(null)}
-          onUpdated={refreshAssignment}
-        />
-      )}
+      <DataTable
+        columns={columns}
+        rows={data}
+        loading={loading}
+        error={error}
+        onRetry={reload}
+        onRowClick={(student) => select(student._id)}
+        selectedId={selectedId}
+        total={meta?.total}
+        page={meta?.page ?? page}
+        onPageChange={setPage}
+        pageSize={meta?.limit ?? PAGE_SIZE}
+        emptyTitle="No students found"
+        emptyDescription="Try a different search or clear the filters."
+      />
+      <StudentDrawer
+        studentId={selectedId}
+        position={position}
+        onClose={() => select(null)}
+        onUpdated={reload}
+      />
     </PageLayout>
   );
 }

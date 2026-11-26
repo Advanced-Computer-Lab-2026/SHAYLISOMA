@@ -15,10 +15,7 @@ export const lookupAdvisorQuery = z.strictObject({
     ),
 });
 
-export const listAdvisorsQuery = z.strictObject({
-  ...paginationQuery,
-  search: z.string().trim().max(100).optional(),
-});
+export const listAdvisorsQuery = z.strictObject({ ...paginationQuery });
 export const addAdvisorSchema = z.strictObject({});
 // REQ-12: removal accepts no account, assignment, or history changes from the client.
 export const removeAdvisorSchema = z.strictObject({});

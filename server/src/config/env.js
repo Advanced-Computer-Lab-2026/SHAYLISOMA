@@ -32,15 +32,6 @@ const schema = z.object({
   EMAIL_OVERRIDE_TO: optional,
   EMAIL_REAL_RECIPIENTS: optional,
   // REQ-116: optional until calendar integration is configured; never use JWT_SECRET for encryption.
-  // REQ-91: never allow a live Stripe key.
-  STRIPE_SECRET_KEY: z.preprocess(
-    emptyToUndefined,
-    z
-      .string()
-      .regex(/^sk_test_/)
-      .optional(),
-  ),
-  STRIPE_WEBHOOK_SECRET: z.preprocess(emptyToUndefined, z.string().startsWith('whsec_').optional()),
   GOOGLE_CLIENT_ID: optional,
   GOOGLE_CLIENT_SECRET: optional,
   GOOGLE_REDIRECT_URI: z.preprocess(emptyToUndefined, z.url().optional()),

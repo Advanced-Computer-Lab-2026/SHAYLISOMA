@@ -3,7 +3,6 @@ import test from 'node:test';
 import { AcademicTerm } from '../models/AcademicTerm.js';
 import { CourseOffering } from '../models/CourseOffering.js';
 import { CourseResult } from '../models/CourseResult.js';
-import { MandatoryRemovalRequest } from '../models/MandatoryRemovalRequest.js';
 import { Slot } from '../models/Slot.js';
 import { User } from '../models/User.js';
 import { editLock, getAdvisingScheduleOptions } from './advisingSchedule.service.js';
@@ -40,7 +39,6 @@ test('REQ-58/61 the draft options list the mandatory-course candidates and if th
       { course: passedLater, status: 'PASSED', academicYear: '2024/2025', period: 'SPRING' },
     ]),
   );
-  t.mock.method(MandatoryRemovalRequest, 'find', () => chain([]));
   const offeringFind = t.mock.method(CourseOffering, 'find', () => chain([{ _id: 'o1' }]));
   t.mock.method(Slot, 'find', () =>
     chain([{ _id: 'sl1', course: failed, type: 'LECTURE', groupNumber: 1, capacity: 5 }]),
@@ -61,22 +59,6 @@ test('REQ-58/61 the draft options list the mandatory-course candidates and if th
     ],
   );
   assert.equal(result.slots.length, 1);
-});
-
-test('REQ-69 approved exceptions are omitted from draft mandatory options', async (t) => {
-  t.mock.method(User, 'findOne', () => chain(student));
-  t.mock.method(AcademicTerm, 'findOne', () => chain({ _id: 't1', season: 'WINTER' }));
-  t.mock.method(CourseResult, 'find', () =>
-    chain([{ course: failed, status: 'FAILED', academicYear: '2024/2025', period: 'WINTER' }]),
-  );
-  t.mock.method(MandatoryRemovalRequest, 'find', () => ({
-    select: () => ({ lean: async () => [{ course: failed._id }] }),
-  }));
-  t.mock.method(CourseOffering, 'find', () => chain([]));
-  t.mock.method(Slot, 'find', () => chain([]));
-
-  const result = await getAdvisingScheduleOptions('s1', advisor);
-  assert.deepEqual(result.mandatoryCourses, []);
 });
 
 test('REQ-58 only Advisors and Coordinators can load the draft options', async () => {

@@ -155,10 +155,6 @@ test('REQ-14/15 assignment and own-profile HTTP flow without a live database', a
       expected[4].studentProfile.assignedAdvisor = replacement._id;
       expected[4].studentProfile.advisorHistory = student.studentProfile.advisorHistory;
       assert.deepEqual(accounts, expected);
-      const duplicate = await request(path, coordinator, { advisorId: replacement._id });
-      assert.equal(duplicate.status, 409);
-      assert.match((await duplicate.json()).message, /already assigned/i);
-      assert.equal(write.mock.callCount(), 2);
       assert.deepEqual(write.mock.calls[0].arguments[2], {
         returnDocument: 'after',
         runValidators: true,

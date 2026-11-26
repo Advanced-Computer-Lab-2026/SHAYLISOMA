@@ -4,7 +4,7 @@ import { COURSE_TYPES, MAJORS } from '../../constants/enums.js';
 import { parseCourseCsv } from '../../services/courseImport.service.js';
 import { createOfferingSchema } from '../../validators/courseOffering.validators.js';
 import { COURSES, coursesCsv } from './courses.js';
-import { STUDY_GROUPS_PER_COHORT, TUTORIALS_PER_GROUP, planWinterOfferings } from './offerings.js';
+import { GROUPS_PER_COHORT, planWinterOfferings } from './offerings.js';
 
 const FAKE_ID = '0123456789abcdef01234567';
 const overlaps = (a, b) => a.day === b.day && a.startTime < b.endTime && b.startTime < a.endTime;
@@ -80,9 +80,9 @@ test('REQ-22: no room is booked twice at the same time', () => {
 
 test('every study group has a clash-free week covering all its courses', () => {
   const semesters = [1, 2, 3, 4, 5, 6, 7, 9, 10];
-  assert.equal(plan.studyGroups.length, 2 * semesters.length * STUDY_GROUPS_PER_COHORT);
+  assert.equal(plan.studyGroups.length, 2 * semesters.length * GROUPS_PER_COHORT);
   for (const group of plan.studyGroups) {
-    const label = `${group.major} ${group.semester} group ${group.groupNumber} tutorial ${group.tutorialNumber}`;
+    const label = `${group.major} ${group.semester} group ${group.groupNumber}`;
     const meetings = group.slots.flatMap((s) => s.meetings.map((m) => ({ ...m, code: s.code })));
     for (let i = 0; i < meetings.length; i += 1) {
       for (let j = i + 1; j < meetings.length; j += 1) {
@@ -135,7 +135,7 @@ test('2 curriculum hours = 1 weekly meeting, and capacities fit the groups', () 
   const mathOffering = plan.offerings.find((o) => o.courseCode === 'MATH 103'); // 4 lecture + 4 tutorial hours
   const lecture = mathOffering.slots.find((s) => s.type === 'LECTURE');
   assert.equal(lecture.meetings.length, 2);
-  assert.equal(lecture.capacity, 2 * TUTORIALS_PER_GROUP * 25); // group 1's tutorials of CS + DMET share it
+  assert.equal(lecture.capacity, 2 * GROUPS_PER_COHORT * 25); // CS + DMET groups share it
   assert.ok(
     mathOffering.slots
       .filter((s) => s.type === 'TUTORIAL')

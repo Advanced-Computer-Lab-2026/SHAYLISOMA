@@ -21,25 +21,6 @@ export const wordIn = {
   exit: { opacity: 0, transition: { duration: duration.fast, ease: ease.exit } },
 };
 
-// "drop": cards landing like a drop of liquid — squashed, then spring round
-export const dropIn = {
-  hidden: { opacity: 0, y: 20, scaleX: 1.02, scaleY: 0.94 },
-  visible: {
-    opacity: 1,
-    y: 0,
-    scaleX: 1,
-    scaleY: 1,
-    transition: {
-      type: 'spring',
-      stiffness: 260,
-      damping: 22,
-      mass: 0.85,
-      opacity: { duration: 0.28 },
-    },
-  },
-  exit: { opacity: 0, transition: { duration: duration.fast, ease: ease.exit } },
-};
-
 // "pop": avatars, tiles, timetable blocks — overshoot into place
 export const popIn = {
   hidden: { opacity: 0, scale: 0.4 },
@@ -68,8 +49,5 @@ export const staggerContainer = (stagger = STAGGER, delayChildren = 0) => ({
 export const shakeKeyframes = { x: [0, -8, 8, -4, 4, 0] };
 export const shakeTransition = { duration: 0.35, ease: 'easeInOut' };
 
-// Route changes (PageTransition): immediate visibility with a crisp 140ms settle
-export const pageVariants = {
-  hidden: { opacity: 0.75, y: 3 },
-  visible: { opacity: 1, y: 0, transition: { duration: 0.14, ease: ease.standard } },
-};
+// Route changes (PageTransition)
+export const pageVariants = fadeUp;

@@ -7,7 +7,6 @@ const cohort = {
   major: z.enum(values(MAJORS)),
   semester: z.number().int().min(1).max(10),
   groupNumber: z.number().int().positive(),
-  tutorialNumber: z.number().int().positive(),
 };
 const slots = z
   .array(objectId)
@@ -18,15 +17,9 @@ const slots = z
   );
 
 // REQ-28, REQ-29: publication is a separate validated action.
-// A new template is Tutorial 1 of its group unless the editor says otherwise
-export const createTemplateSchema = z.strictObject({
-  ...cohort,
-  tutorialNumber: cohort.tutorialNumber.default(1),
-  slots,
-});
+export const createTemplateSchema = z.strictObject({ ...cohort, slots });
 // `version` is the one the editor opened, so a save from an outdated tab is refused (REQ-29)
-export const updateTemplateSchema = z
-  .strictObject({ ...cohort, slots })
+export const updateTemplateSchema = createTemplateSchema
   .partial()
   .extend({ version: z.number().int().min(0).optional() })
   .refine(

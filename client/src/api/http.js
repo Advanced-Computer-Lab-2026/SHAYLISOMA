@@ -39,15 +39,9 @@ export function setUnauthorizedHandler(handler) {
 
 http.interceptors.response.use(
   // Resolve with the API envelope directly: { data, meta?, message? }
-  (response) => {
-    if ((response.config?.method ?? 'get').toLowerCase() !== 'get') clearGetCache();
-    return response.data;
-  },
+  (response) => response.data,
   async (error) => {
     const status = error.response?.status ?? 0;
-    if ((error.config?.method ?? 'get').toLowerCase() !== 'get' || status === 401) {
-      clearGetCache();
-    }
     let body = error.response?.data ?? {};
     // File downloads (responseType 'blob') get their JSON error back as a Blob: read it so the
     // user sees the server's reason, not a generic message (e.g. the transcript PDF, REQ-56)
@@ -90,67 +84,9 @@ http.interceptors.response.use(
 // - identical GETs made at the same moment share one network call (React's StrictMode runs every
 //   page's effects twice in development, and some pages load the same list from two places);
 // - a GET that never reached the server (connection blip, API restarting) is retried once.
-const FRESH_MS = 12_000;
-const MAX_STALE_MS = 60_000;
 const inFlight = new Map();
-const responseCache = new Map();
-let mutationEpoch = 0;
-let peeking = false;
-
 const plainGet = http.get.bind(http);
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-
-function normalizeParams(params) {
-  if (!params || typeof params !== 'object' || Array.isArray(params)) return params ?? null;
-  const normalized = {};
-  for (const key of Object.keys(params).sort()) {
-    if (params[key] !== undefined) normalized[key] = params[key];
-  }
-  return normalized;
-}
-
-const makeCacheKey = (url, params) => JSON.stringify([getTabToken(), url, normalizeParams(params)]);
-
-export function clearGetCache() {
-  mutationEpoch += 1;
-  inFlight.clear();
-  responseCache.clear();
-}
-
-if (typeof window !== 'undefined') {
-  window.addEventListener('focus', () => responseCache.clear());
-  window.addEventListener('notifications:changed', () => responseCache.clear());
-}
-if (typeof document !== 'undefined') {
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') responseCache.clear();
-  });
-}
-
-const NOOP_PROMISE = Object.freeze({
-  then() {
-    return NOOP_PROMISE;
-  },
-  catch() {
-    return NOOP_PROMISE;
-  },
-  finally() {
-    return NOOP_PROMISE;
-  },
-});
-
-export function peekCached(fetcher) {
-  const prev = peeking;
-  peeking = true;
-  try {
-    const result = fetcher();
-    return result && '__cachedEnvelope' in result ? result.__cachedEnvelope : undefined;
-  } catch {
-    return undefined;
-  } finally {
-    peeking = prev;
-  }
-}
 
 async function getWithOneRetry(url, config) {
   try {
@@ -164,62 +100,20 @@ async function getWithOneRetry(url, config) {
 
 // After any change (POST/PATCH/DELETE), later GETs must not join a request that started before it
 http.interceptors.request.use((config) => {
-  if ((config.method ?? 'get').toLowerCase() !== 'get') clearGetCache();
+  if (config.method !== 'get') inFlight.clear();
   return config;
 });
 
 http.get = (url, config = {}) => {
-  if (peeking) {
-    if (config.signal || config.responseType || config.cache === false) return NOOP_PROMISE;
-    const entry = responseCache.get(makeCacheKey(url, config.params));
-    if (entry && Date.now() - entry.at < MAX_STALE_MS) {
-      return {
-        __cachedEnvelope: entry.value,
-        then() {
-          return this;
-        },
-        catch() {
-          return this;
-        },
-        finally() {
-          return this;
-        },
-      };
-    }
-    return NOOP_PROMISE;
+  if (config.signal || config.responseType) return plainGet(url, config); // downloads, cancellable
+  const key = JSON.stringify([getTabToken(), url, config.params ?? null]);
+  if (!inFlight.has(key)) {
+    inFlight.set(
+      key,
+      getWithOneRetry(url, config).finally(() => inFlight.delete(key)),
+    );
   }
-
-  if (config.signal || config.responseType || config.cache === false) return plainGet(url, config); // downloads, cancellable
-  const key = makeCacheKey(url, config.params);
-  const fetchFresh = () => {
-    if (!inFlight.has(key)) {
-      const epoch = mutationEpoch;
-      inFlight.set(
-        key,
-        getWithOneRetry(url, config)
-          .then((value) => {
-            if (epoch === mutationEpoch) responseCache.set(key, { value, at: Date.now() });
-            return value;
-          })
-          .finally(() => inFlight.delete(key)),
-      );
-    }
-    return inFlight.get(key);
-  };
-
-  const entry = responseCache.get(key);
-  if (entry) {
-    const age = Date.now() - entry.at;
-    if (age < MAX_STALE_MS) {
-      if (age >= FRESH_MS) fetchFresh().catch(() => {});
-      const hit = Promise.resolve(entry.value);
-      hit.cachedValue = entry.value;
-      return hit;
-    }
-    responseCache.delete(key);
-  }
-
-  return fetchFresh();
+  return inFlight.get(key);
 };
 
 export default http;

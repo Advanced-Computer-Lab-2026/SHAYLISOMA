@@ -1,5 +1,5 @@
 import { MotionBox } from './primitives';
-import { dropIn, fadeUp, popIn, scaleIn, wordIn } from './variants';
+import { fadeUp, popIn, scaleIn, wordIn } from './variants';
 
 // A variant's own `transition` wins over the `transition` prop, so bake the delay into the variant.
 const withDelay = (variants, delay) =>
@@ -8,24 +8,16 @@ const withDelay = (variants, delay) =>
         ...variants,
         visible: {
           ...variants.visible,
-          // Per-value transitions (dropIn's opacity, filter) need the delay too
-          transition: Object.fromEntries(
-            Object.entries({ ...variants.visible.transition, delay }).map(([key, value]) => [
-              key,
-              value && typeof value === 'object' && !Array.isArray(value)
-                ? { ...value, delay }
-                : value,
-            ]),
-          ),
+          transition: { ...variants.visible.transition, delay },
         },
       }
     : variants;
 
-const ENTRANCES = { rise: fadeUp, word: wordIn, pop: popIn, drop: dropIn };
+const ENTRANCES = { rise: fadeUp, word: wordIn, pop: popIn };
 
 /**
- * Single element entrance. `variant`: "rise" (default, rows), "word" (headlines: rise out of a
- * blur), "drop" (cards: land like a drop of liquid) or "pop" (tiles, avatars).
+ * Single element entrance. `variant`: "rise" (default, rows), "word" (cards and headlines:
+ * rise out of a blur) or "pop" (tiles, avatars).
  */
 export function FadeIn({ children, delay = 0, variant = 'rise', ...props }) {
   return (

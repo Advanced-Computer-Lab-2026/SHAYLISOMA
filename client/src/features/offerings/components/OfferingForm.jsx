@@ -1,17 +1,18 @@
 import { useRef, useState } from 'react';
-import Alert from '@mui/material/Alert';
-import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
-import Card from '@mui/material/Card';
-import IconButton from '@mui/material/IconButton';
-import MenuItem from '@mui/material/MenuItem';
-import Stack from '@mui/material/Stack';
-import TextField from '@mui/material/TextField';
-import Typography from '@mui/material/Typography';
+import {
+  Alert,
+  Box,
+  TextField,
+  MenuItem,
+  Button,
+  IconButton,
+  Stack,
+  Typography,
+  Card,
+} from '@mui/material';
 import DeleteRounded from '@mui/icons-material/DeleteRounded';
 import AddRounded from '@mui/icons-material/AddRounded';
 import FormDialog from '../../../components/common/FormDialog';
-import { barTitleSx } from '../../../components/layout/surfaceTokens';
 
 const MAJORS = ['CS', 'DMET'];
 const SEMESTERS = Array.from({ length: 10 }, (_, i) => i + 1);
@@ -61,8 +62,7 @@ function validate(formData, { isEditing, existingSlots }) {
       listed.add(key);
     }
     if (!isWholeNumber(slot.capacity)) errors[`slots.${i}.capacity`] = 'Enter a whole number';
-    else if (Number(slot.capacity) < 0)
-      errors[`slots.${i}.capacity`] = 'Capacity cannot be negative';
+    else if (Number(slot.capacity) < 0) errors[`slots.${i}.capacity`] = 'Capacity cannot be negative';
     if (!slot.meetings.length) errors[`slots.${i}.meetings`] = 'Add at least one meeting';
     slot.meetings.forEach((m, j) => {
       const path = `slots.${i}.meetings.${j}`;
@@ -95,7 +95,7 @@ export default function OfferingForm({
   initialData = null,
   loading = false,
   courses = [],
-  terms = [],
+  terms = []
 }) {
   const isEditing = !!initialData;
   const contentRef = useRef(null);
@@ -144,36 +144,34 @@ export default function OfferingForm({
   // Brings the first highlighted input into view (long forms scroll inside the dialog)
   const revealFirstError = () =>
     requestAnimationFrame(() => {
-      const invalid = contentRef.current?.querySelector(
-        '[aria-invalid="true"], [data-error="true"]',
-      );
+      const invalid = contentRef.current?.querySelector('[aria-invalid="true"], [data-error="true"]');
       invalid?.scrollIntoView({ block: 'center', behavior: 'smooth' });
       if (invalid?.matches('input')) invalid.focus({ preventScroll: true });
     });
 
   const handleInputChange = (field, value) => {
-    setFormData((prev) => ({ ...prev, [field]: value }));
+    setFormData(prev => ({ ...prev, [field]: value }));
     clearError(field);
   };
 
   // Eligible Groups management
   const addGroup = () => {
-    setFormData((prev) => ({
+    setFormData(prev => ({
       ...prev,
-      eligibleGroups: [...(prev.eligibleGroups || []), { major: '', semester: '' }],
+      eligibleGroups: [...(prev.eligibleGroups || []), { major: '', semester: '' }]
     }));
   };
 
   const removeGroup = (index) => {
-    setFormData((prev) => ({
+    setFormData(prev => ({
       ...prev,
-      eligibleGroups: prev.eligibleGroups.filter((_, i) => i !== index),
+      eligibleGroups: prev.eligibleGroups.filter((_, i) => i !== index)
     }));
     clearErrorsUnder('eligibleGroups.');
   };
 
   const updateGroup = (index, field, value) => {
-    setFormData((prev) => {
+    setFormData(prev => {
       const nextGroups = [...prev.eligibleGroups];
       nextGroups[index] = { ...nextGroups[index], [field]: value };
       return { ...prev, eligibleGroups: nextGroups };
@@ -183,30 +181,27 @@ export default function OfferingForm({
 
   // Slot management
   const addSlot = () => {
-    setFormData((prev) => ({
+    setFormData(prev => ({
       ...prev,
-      slots: [
-        ...(prev.slots || []),
-        {
-          type: 'LECTURE',
-          groupNumber: '1',
-          capacity: '30',
-          meetings: [newMeeting()],
-        },
-      ],
+      slots: [...(prev.slots || []), {
+        type: 'LECTURE',
+        groupNumber: '1',
+        capacity: '30',
+        meetings: [newMeeting()]
+      }]
     }));
   };
 
   const removeSlot = (index) => {
-    setFormData((prev) => ({
+    setFormData(prev => ({
       ...prev,
-      slots: prev.slots.filter((_, i) => i !== index),
+      slots: prev.slots.filter((_, i) => i !== index)
     }));
     clearErrorsUnder('slots.');
   };
 
   const updateSlot = (index, field, value) => {
-    setFormData((prev) => {
+    setFormData(prev => {
       const nextSlots = [...prev.slots];
       nextSlots[index] = { ...nextSlots[index], [field]: value };
       return { ...prev, slots: nextSlots };
@@ -217,10 +212,10 @@ export default function OfferingForm({
 
   // Meeting management (nested inside slots)
   const updateMeetings = (slotIndex, change) => {
-    setFormData((prev) => ({
+    setFormData(prev => ({
       ...prev,
       slots: prev.slots.map((slot, i) =>
-        i === slotIndex ? { ...slot, meetings: change(slot.meetings) } : slot,
+        i === slotIndex ? { ...slot, meetings: change(slot.meetings) } : slot
       ),
     }));
   };
@@ -237,14 +232,11 @@ export default function OfferingForm({
 
   const updateMeeting = (slotIndex, meetingIndex, field, value) => {
     updateMeetings(slotIndex, (meetings) =>
-      meetings.map((m, i) => (i === meetingIndex ? { ...m, [field]: value } : m)),
+      meetings.map((m, i) => (i === meetingIndex ? { ...m, [field]: value } : m))
     );
     const path = `slots.${slotIndex}.meetings.${meetingIndex}`;
     // Start and end are checked together ("end after start")
-    clearError(
-      `${path}.${field}`,
-      ...(field.endsWith('Time') ? [`${path}.startTime`, `${path}.endTime`] : []),
-    );
+    clearError(`${path}.${field}`, ...(field.endsWith('Time') ? [`${path}.startTime`, `${path}.endTime`] : []));
   };
 
   const handleSubmit = async () => {
@@ -259,10 +251,7 @@ export default function OfferingForm({
     const payload = {
       ...formData,
       instructors: formData.instructors
-        ? formData.instructors
-            .split(',')
-            .map((s) => s.trim())
-            .filter(Boolean)
+        ? formData.instructors.split(',').map(s => s.trim()).filter(Boolean)
         : [],
       eligibleGroups: fromGroups(formData.eligibleGroups),
       slots: formData.slots.map((slot) => ({
@@ -276,11 +265,8 @@ export default function OfferingForm({
     let finalPayload = payload;
     if (isEditing) {
       finalPayload = {};
-      const initial = {
-        ...initialData,
-        eligibleGroups: fromGroups(toGroups(initialData.eligibleGroups)),
-      };
-      ['instructors', 'eligibleGroups', 'isPublished'].forEach((key) => {
+      const initial = { ...initialData, eligibleGroups: fromGroups(toGroups(initialData.eligibleGroups)) };
+      ['instructors', 'eligibleGroups', 'isPublished'].forEach(key => {
         if (JSON.stringify(payload[key]) !== JSON.stringify(initial[key])) {
           finalPayload[key] = payload[key];
         }
@@ -308,11 +294,7 @@ export default function OfferingForm({
   };
 
   const unplaced = Object.entries(fieldErrors).filter(([key]) => !SHOWN_INLINE.test(key));
-  const courseOptions = courses.map((c) => (
-    <MenuItem key={c._id} value={c._id}>
-      {c.code} - {c.name}
-    </MenuItem>
-  ));
+  const courseOptions = courses.map(c => <MenuItem key={c._id} value={c._id}>{c.code} - {c.name}</MenuItem>);
 
   return (
     <FormDialog
@@ -327,9 +309,7 @@ export default function OfferingForm({
       <Stack spacing={3} ref={contentRef} sx={{ minWidth: 0 }}>
         {unplaced.length > 0 && (
           <Alert severity="error">
-            {unplaced.map(([key, message]) => (
-              <div key={key}>{message}</div>
-            ))}
+            {unplaced.map(([key, message]) => <div key={key}>{message}</div>)}
           </Alert>
         )}
 
@@ -359,11 +339,7 @@ export default function OfferingForm({
             helperText={error('term')}
             disabled={isEditing} // Term usually immutable after creation
           >
-            {terms.map((t) => (
-              <MenuItem key={t._id} value={t._id}>
-                {t.name}
-              </MenuItem>
-            ))}
+            {terms.map(t => <MenuItem key={t._id} value={t._id}>{t.name}</MenuItem>)}
           </TextField>
         </Box>
 
@@ -378,16 +354,9 @@ export default function OfferingForm({
         />
 
         <Box>
-          <Stack
-            direction="row"
-            sx={{ mb: 1, justifyContent: 'space-between', alignItems: 'center' }}
-          >
-            <Typography variant="subtitle2" sx={barTitleSx('gold')}>
-              Eligible groups
-            </Typography>
-            <Button startIcon={<AddRounded />} size="small" onClick={addGroup}>
-              Add group
-            </Button>
+          <Stack direction="row" sx={{ mb: 1, justifyContent: 'space-between', alignItems: 'center' }}>
+            <Typography variant="subtitle2">Eligible groups</Typography>
+            <Button startIcon={<AddRounded />} size="small" onClick={addGroup}>Add group</Button>
           </Stack>
           <Stack spacing={2}>
             {formData.eligibleGroups?.map((group, index) => (
@@ -410,11 +379,7 @@ export default function OfferingForm({
                   error={!!error(`eligibleGroups.${index}.major`)}
                   helperText={error(`eligibleGroups.${index}.major`)}
                 >
-                  {MAJORS.map((m) => (
-                    <MenuItem key={m} value={m}>
-                      {m}
-                    </MenuItem>
-                  ))}
+                  {MAJORS.map(m => <MenuItem key={m} value={m}>{m}</MenuItem>)}
                 </TextField>
                 <TextField
                   label="Semester"
@@ -425,11 +390,7 @@ export default function OfferingForm({
                   error={!!error(`eligibleGroups.${index}.semester`)}
                   helperText={error(`eligibleGroups.${index}.semester`)}
                 >
-                  {SEMESTERS.map((s) => (
-                    <MenuItem key={s} value={s}>
-                      {s}
-                    </MenuItem>
-                  ))}
+                  {SEMESTERS.map(s => <MenuItem key={s} value={s}>{s}</MenuItem>)}
                 </TextField>
                 <IconButton
                   onClick={() => removeGroup(index)}
@@ -450,9 +411,7 @@ export default function OfferingForm({
             fullWidth
             value={formData.isPublished}
             // the menu values are booleans; a select may also hand back their string form
-            onChange={(e) =>
-              handleInputChange('isPublished', e.target.value === true || e.target.value === 'true')
-            }
+            onChange={(e) => handleInputChange('isPublished', e.target.value === true || e.target.value === 'true')}
           >
             <MenuItem value={true}>Published</MenuItem>
             <MenuItem value={false}>Draft</MenuItem>
@@ -460,16 +419,11 @@ export default function OfferingForm({
         )}
 
         <Box>
-          <Stack
-            direction="row"
-            sx={{ mb: 1, justifyContent: 'space-between', alignItems: 'center' }}
-          >
-            <Typography variant="subtitle2" sx={barTitleSx('red')}>
+          <Stack direction="row" sx={{ mb: 1, justifyContent: 'space-between', alignItems: 'center' }}>
+            <Typography variant="subtitle2">
               {isEditing ? 'Add new slots' : 'Course slots'}
             </Typography>
-            <Button startIcon={<AddRounded />} size="small" onClick={addSlot}>
-              Add slot
-            </Button>
+            <Button startIcon={<AddRounded />} size="small" onClick={addSlot}>Add slot</Button>
           </Stack>
           <Stack spacing={3}>
             {formData.slots?.map((slot, slotIndex) => {
@@ -479,11 +433,7 @@ export default function OfferingForm({
                 <Card
                   variant="outlined"
                   key={slotIndex}
-                  sx={{
-                    p: { xs: 1.5, sm: 2 },
-                    overflow: 'visible',
-                    borderColor: hasError ? 'error.main' : undefined,
-                  }}
+                  sx={{ p: { xs: 1.5, sm: 2 }, overflow: 'visible', borderColor: hasError ? 'error.main' : undefined }}
                 >
                   <Stack spacing={2}>
                     <Typography variant="caption" sx={{ fontWeight: 600, color: 'text.secondary' }}>
@@ -497,10 +447,7 @@ export default function OfferingForm({
                         alignItems: 'start',
                         // Phones: the type takes the first row, group and capacity the second
                         '& > .slot-type': { gridColumn: { xs: '1 / 3', sm: 'auto' } },
-                        '& > .slot-remove': {
-                          gridRow: { xs: 1, sm: 'auto' },
-                          gridColumn: { xs: 3, sm: 4 },
-                        },
+                        '& > .slot-remove': { gridRow: { xs: 1, sm: 'auto' }, gridColumn: { xs: 3, sm: 4 } },
                       }}
                     >
                       <TextField
@@ -513,11 +460,7 @@ export default function OfferingForm({
                         error={!!error(`${path}.type`)}
                         helperText={error(`${path}.type`)}
                       >
-                        {SLOT_TYPES.map((t) => (
-                          <MenuItem key={t} value={t}>
-                            {t[0] + t.slice(1).toLowerCase()}
-                          </MenuItem>
-                        ))}
+                        {SLOT_TYPES.map(t => <MenuItem key={t} value={t}>{t[0] + t.slice(1).toLowerCase()}</MenuItem>)}
                       </TextField>
                       <TextField
                         label="Group #"
@@ -550,29 +493,12 @@ export default function OfferingForm({
                     </Box>
 
                     <Box sx={{ pl: { xs: 0, sm: 2 } }}>
-                      <Stack
-                        direction="row"
-                        sx={{ mb: 1, justifyContent: 'space-between', alignItems: 'center' }}
-                      >
-                        <Typography variant="caption" sx={{ fontWeight: 600 }}>
-                          Meetings
-                        </Typography>
-                        <Button
-                          startIcon={<AddRounded />}
-                          size="small"
-                          onClick={() => addMeeting(slotIndex)}
-                        >
-                          Add meeting
-                        </Button>
+                      <Stack direction="row" sx={{ mb: 1, justifyContent: 'space-between', alignItems: 'center' }}>
+                        <Typography variant="caption" sx={{ fontWeight: 600 }}>Meetings</Typography>
+                        <Button startIcon={<AddRounded />} size="small" onClick={() => addMeeting(slotIndex)}>Add meeting</Button>
                       </Stack>
                       {error(`${path}.meetings`) && (
-                        <Typography
-                          variant="caption"
-                          color="error"
-                          role="alert"
-                          data-error="true"
-                          sx={{ display: 'block', mb: 1 }}
-                        >
+                        <Typography variant="caption" color="error" role="alert" data-error="true" sx={{ display: 'block', mb: 1 }}>
                           {error(`${path}.meetings`)}
                         </Typography>
                       )}
@@ -588,10 +514,7 @@ export default function OfferingForm({
                               key={meetingIndex}
                               sx={{
                                 display: 'grid',
-                                gridTemplateColumns: {
-                                  xs: '1fr 1fr',
-                                  sm: '100px 1fr 1fr 1.3fr auto',
-                                },
+                                gridTemplateColumns: { xs: '1fr 1fr', sm: '100px 1fr 1fr 1.3fr auto' },
                                 // Phones: day (and remove), then start and end, then room, so the time inputs keep their width
                                 gridTemplateAreas: {
                                   xs: '"day remove" "start end" "room room"',
@@ -603,10 +526,7 @@ export default function OfferingForm({
                                 '& > .meeting-start': { gridArea: 'start' },
                                 '& > .meeting-end': { gridArea: 'end' },
                                 '& > .meeting-room': { gridArea: 'room' },
-                                '& > .meeting-remove': {
-                                  gridArea: 'remove',
-                                  justifySelf: { xs: 'end', sm: 'auto' },
-                                },
+                                '& > .meeting-remove': { gridArea: 'remove', justifySelf: { xs: 'end', sm: 'auto' } },
                                 // Narrower side padding on phones so "08:15 AM" isn't clipped inside the slot card
                                 '& input[type="time"]': { px: { xs: 1, sm: 1.75 } },
                               }}
@@ -617,16 +537,10 @@ export default function OfferingForm({
                                 select
                                 size="small"
                                 value={meeting.day}
-                                onChange={(e) =>
-                                  updateMeeting(slotIndex, meetingIndex, 'day', e.target.value)
-                                }
+                                onChange={(e) => updateMeeting(slotIndex, meetingIndex, 'day', e.target.value)}
                                 {...field('day')}
                               >
-                                {DAYS.map((d) => (
-                                  <MenuItem key={d} value={d}>
-                                    {d}
-                                  </MenuItem>
-                                ))}
+                                {DAYS.map(d => <MenuItem key={d} value={d}>{d}</MenuItem>)}
                               </TextField>
                               <TextField
                                 className="meeting-start"
@@ -634,14 +548,7 @@ export default function OfferingForm({
                                 type="time"
                                 size="small"
                                 value={meeting.startTime}
-                                onChange={(e) =>
-                                  updateMeeting(
-                                    slotIndex,
-                                    meetingIndex,
-                                    'startTime',
-                                    e.target.value,
-                                  )
-                                }
+                                onChange={(e) => updateMeeting(slotIndex, meetingIndex, 'startTime', e.target.value)}
                                 {...field('startTime')}
                                 slotProps={{ inputLabel: { shrink: true } }}
                               />
@@ -651,9 +558,7 @@ export default function OfferingForm({
                                 type="time"
                                 size="small"
                                 value={meeting.endTime}
-                                onChange={(e) =>
-                                  updateMeeting(slotIndex, meetingIndex, 'endTime', e.target.value)
-                                }
+                                onChange={(e) => updateMeeting(slotIndex, meetingIndex, 'endTime', e.target.value)}
                                 {...field('endTime')}
                                 slotProps={{ inputLabel: { shrink: true } }}
                               />
@@ -662,9 +567,7 @@ export default function OfferingForm({
                                 label="Room"
                                 size="small"
                                 value={meeting.room}
-                                onChange={(e) =>
-                                  updateMeeting(slotIndex, meetingIndex, 'room', e.target.value)
-                                }
+                                onChange={(e) => updateMeeting(slotIndex, meetingIndex, 'room', e.target.value)}
                                 {...field('room')}
                               />
                               <IconButton

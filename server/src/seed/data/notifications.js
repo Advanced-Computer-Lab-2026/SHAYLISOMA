@@ -130,10 +130,10 @@ const STILL_ADVISING = [
 ];
 const CAN_STILL_SWAP = ['NOT_STARTED', 'SCHEDULE_ASSIGNED', 'SWAP_REQUEST_OPEN'];
 
-// "CS 5 · Group 1 · Tutorial 2" for a schedule built from a schedule group (REQ-30)
+// "CS 5 · Group 2" for a schedule built from a schedule group (REQ-30)
 const groupName = (schedule) =>
   schedule?.template
-    ? `${schedule.template.major} ${schedule.template.semester} · Group ${schedule.template.groupNumber} · Tutorial ${schedule.template.tutorialNumber ?? 1}`
+    ? `${schedule.template.major} ${schedule.template.semester} · Group ${schedule.template.groupNumber}`
     : null;
 
 function studentRows(student, advisor, schedule) {
@@ -496,7 +496,7 @@ export const notificationsSeeder = {
     const schedules = term
       ? await StudentSchedule.find({ term: term._id }).populate(
           'template',
-          'major semester groupNumber tutorialNumber',
+          'major semester groupNumber',
         )
       : [];
     const scheduleOf = new Map(schedules.map((schedule) => [String(schedule.student), schedule]));

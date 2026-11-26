@@ -119,12 +119,7 @@ const userSchema = new Schema(
 );
 
 userSchema.index({ 'studentProfile.studentId': 1 }, { unique: true, sparse: true });
-userSchema.index({
-  role: 1,
-  'studentProfile.studentType': 1,
-  'studentProfile.workflowStatus': 1,
-});
-userSchema.index({ role: 1, isActive: 1 });
+userSchema.index({ role: 1, 'studentProfile.studentType': 1 });
 userSchema.index({ 'studentProfile.assignedAdvisor': 1 });
 
 // Req 1: staff use @guc.edu.eg, students use @student.guc.edu.eg

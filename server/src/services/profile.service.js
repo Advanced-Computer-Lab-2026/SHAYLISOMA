@@ -1,7 +1,6 @@
 import { ROLES, STUDENT_TYPES } from '../constants/enums.js';
 import { User } from '../models/User.js';
 import { AppError } from '../utils/AppError.js';
-import { academicStandingOf } from './advisingEligibility.service.js';
 
 /**
  * REQ-4: the logged-in user's own profile, with only the fields that apply to their role.
@@ -33,8 +32,7 @@ export async function getMyProfile(userId) {
       major: student.major,
       faculty: student.faculty,
       currentSemester: student.currentSemester,
-      // REQ-59: probation follows the GPA (3.70 or above), the same rule everywhere
-      academicStanding: academicStandingOf(student),
+      academicStanding: student.academicStanding,
       // Normal Students have no advisor, so the field is left out for them ("when applicable")
       ...(student.studentType === STUDENT_TYPES.ADVISING && {
         assignedAdvisor: advisor ? { fullName: advisor.fullName, email: advisor.email } : null,

@@ -3,7 +3,7 @@
 export const duration = {
   fast: 0.2,
   base: 0.3,
-  slow: 0.3, // rise: rows, list items
+  slow: 0.45, // rise: rows, list items
   sheet: 0.35, // drawers, palette
   pop: 0.6, // avatars, tiles, timetable blocks
   word: 0.8, // cards and headlines arriving
