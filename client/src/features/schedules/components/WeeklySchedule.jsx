@@ -202,7 +202,7 @@ function DayLabel({ day, today, off, sx }) {
 
 // Phones get a day-by-day list: five slot columns would be too narrow to read.
 // One compact row per meeting: name and code on the left, time and room on the right.
-function DayList({ meetings, today }) {
+function DayList({ meetings, today, showDayOffLabel }) {
   return (
     <Box
       role="region"
@@ -274,7 +274,11 @@ function DayList({ meetings, today }) {
             }}
           >
             <DayLabel day={day} today={dayIndex === today} off />
-            <Typography sx={{ fontSize: '0.8125rem', color: 'text.secondary' }}>Day off</Typography>
+            {showDayOffLabel && (
+              <Typography sx={{ fontSize: '0.8125rem', color: 'text.secondary' }}>
+                Day off
+              </Typography>
+            )}
           </Stack>
         ),
       )}
@@ -292,6 +296,8 @@ export default function WeeklySchedule({
   items,
   framed = true,
   summary = true,
+  header,
+  showDayOffLabel = true,
   laneHeight: LANE_HEIGHT = DEFAULT_LANE_HEIGHT,
   wrapNames = false, // a document (the printable schedule) shows whole course names
   minWidth = 760, // a narrow column passes less so all five periods stay in view
@@ -306,6 +312,7 @@ export default function WeeklySchedule({
       component={framed ? Card : 'div'}
       sx={framed ? { px: { xs: 2, md: 2.75 }, py: { xs: 2, md: 2.25 } } : undefined}
     >
+      {header}
       {summary && (
         <Stack
           direction="row"
@@ -340,7 +347,7 @@ export default function WeeklySchedule({
         </Stack>
       )}
       {phone ? (
-        <DayList meetings={meetings} today={today} />
+        <DayList meetings={meetings} today={today} showDayOffLabel={showDayOffLabel} />
       ) : (
         <Box sx={{ overflowX: 'auto' }}>
           <Box
@@ -382,6 +389,7 @@ export default function WeeklySchedule({
                 off ? (
                   <Box
                     key={day}
+                    aria-label={showDayOffLabel ? undefined : `${labelFor(day)} is a day off`}
                     sx={{
                       height: DAY_OFF_HEIGHT,
                       mx: `${CELL_INSET}px`,
@@ -393,7 +401,7 @@ export default function WeeklySchedule({
                       color: 'grey.500',
                     }}
                   >
-                    Day off
+                    {showDayOffLabel && 'Day off'}
                   </Box>
                 ) : (
                   <Box key={day} sx={{ position: 'relative', height }}>

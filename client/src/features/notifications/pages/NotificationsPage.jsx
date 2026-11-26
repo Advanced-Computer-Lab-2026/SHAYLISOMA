@@ -141,12 +141,11 @@ export default function NotificationsPage() {
       }
     >
       <Box
-        className="page-fill"
         sx={{
           display: 'grid',
           gap: 2,
-          gridTemplateColumns: { xs: '1fr', lg: 'minmax(0, 1fr) 340px' },
-          gridTemplateRows: { lg: 'minmax(0, 1fr)' },
+          gridTemplateColumns: { xs: 'minmax(0, 1fr)', lg: 'minmax(0, 1fr) 340px' },
+          alignItems: 'start',
         }}
       >
         <Panel
@@ -188,18 +187,12 @@ export default function NotificationsPage() {
               sx={{ py: 4 }}
             />
           ) : (
-            // The rows share the card's height (up to 100px each); the list scrolls past that
             <Box
               component="ul"
               sx={{
                 listStyle: 'none',
                 m: 0,
                 p: 0,
-                flex: 1,
-                minHeight: 0,
-                overflowY: 'auto',
-                display: 'flex',
-                flexDirection: 'column',
               }}
             >
               {data.map((notification, index) => (
@@ -207,9 +200,7 @@ export default function NotificationsPage() {
                   component="li"
                   key={notification._id}
                   sx={{
-                    flex: '1 0 auto',
                     minHeight: 64,
-                    maxHeight: 100,
                     borderTop: index > 0 ? rowRule : 0,
                   }}
                 >

@@ -21,23 +21,20 @@ export const wordIn = {
   exit: { opacity: 0, transition: { duration: duration.fast, ease: ease.exit } },
 };
 
-// "drop": cards landing like a drop of liquid — fall out of a blur, squashed, then spring round
+// "drop": cards landing like a drop of liquid — squashed, then spring round
 export const dropIn = {
-  hidden: { opacity: 0, y: 28, scaleX: 1.04, scaleY: 0.9, filter: 'blur(10px)' },
+  hidden: { opacity: 0, y: 20, scaleX: 1.02, scaleY: 0.94 },
   visible: {
     opacity: 1,
     y: 0,
     scaleX: 1,
     scaleY: 1,
-    filter: 'blur(0px)',
-    transitionEnd: { filter: 'none' },
     transition: {
       type: 'spring',
-      stiffness: 220,
-      damping: 18,
-      mass: 0.9,
-      opacity: { duration: 0.35 },
-      filter: { duration: 0.45 },
+      stiffness: 260,
+      damping: 22,
+      mass: 0.85,
+      opacity: { duration: 0.28 },
     },
   },
   exit: { opacity: 0, transition: { duration: duration.fast, ease: ease.exit } },

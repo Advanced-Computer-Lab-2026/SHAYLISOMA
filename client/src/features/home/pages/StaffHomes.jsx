@@ -4,9 +4,7 @@ import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import ErrorState from '../../../components/common/ErrorState';
 import StatusChip from '../../../components/common/StatusChip';
-import { STUDENT_TYPES } from '../../../constants/enums';
 import { labelFor } from '../../../constants/labels';
-import { useFetch } from '../../../hooks/useFetch';
 import { useToast } from '../../../hooks/useToast';
 import { displayFamily, monoFamily, palette, sessionTone } from '../../../theme/tokens';
 import {
@@ -16,19 +14,7 @@ import {
   formatShortDateTime,
 } from '../../../utils/format';
 import { gucMailComposeUrl } from '../../../utils/gucMail';
-import { academicTermsApi } from '../../academicTerms/api';
-import { advisorEmailsApi } from '../../advisorEmails/api';
-import { advisorStudentsApi } from '../../advisorStudents/api';
-import { coursesApi } from '../../courses/api';
-import { extraHoursReviewApi } from '../../extraHoursReview/api';
-import { graduationApi } from '../../graduationPlans/api';
 import { offeringsApi } from '../../offerings/api';
-import { getStudentSchedulingPreferences } from '../../preferences/api';
-import { templatesApi } from '../../scheduleTemplates/api';
-import { schedulesApi } from '../../schedules/api';
-import { slotChangeRequestsApi } from '../../slotChangeRequests/api';
-import { studentsApi } from '../../students/api';
-import { usersApi } from '../../users/api';
 import { PillLink, Tag } from '../components/Overview';
 import {
   DateRows,
@@ -139,26 +125,10 @@ const SCHEDULE_TABS = [
 ];
 const scheduleUrl = (student) => `/advising-schedules/${student._id}`;
 
-export function AdvisorHome({ user, term, isMember }) {
+export function AdvisorHome({ user, term, isMember, home }) {
   const [tab, setTab] = useState('mine');
-  const emails = useFetch(() => advisorEmailsApi.list(1), []);
-  const none = () => Promise.resolve({ data: [], meta: { total: 0 } });
-  const mine = useFetch(
-    () => (isMember ? advisorStudentsApi.list({ advisor: user._id, limit: 100 }) : none()),
-    [isMember, user._id],
-  );
-  // REQ-43: pending slot-change requests of this advisor's students (newest first)
-  const slots = useFetch(
-    () => (isMember ? slotChangeRequestsApi.staffList({ status: 'PENDING', limit: 100 }) : none()),
-    [isMember],
-  );
-  // REQ-110: the advisor's own graduation plans; drafts have not reached the coordinator
-  const plans = useFetch(
-    () => (isMember ? graduationApi.list({ limit: 100 }) : none()),
-    [isMember],
-  );
-
-  const students = mine.data ?? [];
+  const data = home.data;
+  const students = data?.students ?? [];
   const toBuild = students
     .filter((s) => TO_BUILD.includes(statusOf(s)))
     .sort(
@@ -169,18 +139,8 @@ export function AdvisorHome({ user, term, isMember }) {
   );
   const first = toBuild[0] ?? toProcess.sort(oldestFirst)[0];
 
-  // REQ-59 / REQ-58: the first student's allowance and what they asked for
-  const summary = useFetch(
-    () => (first ? schedulesApi.advisingSummary(first._id) : Promise.resolve({ data: null })),
-    [first?._id],
-  );
-  const prefs = useFetch(
-    () => (first ? getStudentSchedulingPreferences(first._id) : Promise.resolve({ data: null })),
-    [first?._id],
-  );
-
-  const emailList = emails.data ?? [];
-  const emailTotal = emails.meta?.total ?? emailList.length;
+  const emailList = data?.emails ?? [];
+  const emailTotal = data?.emailTotal ?? emailList.length;
   const deadline = term?.advisingDeadline;
   const header = (
     <StaffHeader firstName={user.firstName ?? user.fullName?.split(' ')[0]} line={termLine(term)} />
@@ -209,7 +169,7 @@ export function AdvisorHome({ user, term, isMember }) {
             />
             <InkStatus
               label="Inbox"
-              loading={emails.loading}
+              loading={home.loading}
               value={emailTotal}
               suffix={emailTotal === 1 ? 'email' : 'emails'}
               rows={[
@@ -222,7 +182,7 @@ export function AdvisorHome({ user, term, isMember }) {
             />
           </TopRow>
         }
-        main={<EmailTable emails={emailList} loading={emails.loading} />}
+        main={<EmailTable emails={emailList} loading={home.loading} />}
         aside={
           <>
             <SideCard title="What you can still do">
@@ -250,13 +210,14 @@ export function AdvisorHome({ user, term, isMember }) {
     );
   }
 
-  if (mine.error) return <ErrorState error={mine.error} onRetry={mine.reload} />;
+  if (home.error) return <ErrorState error={home.error} onRetry={home.reload} />;
 
   // The hero
   const firstStatus = first && statusOf(first);
-  const profile = summary.data?.student;
-  const allowance = summary.data?.creditHourAllowance;
-  const preference = prefs.data?.preference;
+  const firstMatches = first && String(first._id) === data?.firstId;
+  const profile = firstMatches ? data?.firstSummary?.student : undefined;
+  const allowance = firstMatches ? data?.firstSummary?.creditHourAllowance : undefined;
+  const preference = firstMatches ? data?.firstPreference : undefined;
   const detail = first
     ? [
         first.studentProfile?.advisingReason && labelFor(first.studentProfile.advisingReason),
@@ -301,10 +262,10 @@ export function AdvisorHome({ user, term, isMember }) {
   const rows = rowsByTab[tab];
 
   // Also waiting on you
-  const pendingSlots = slots.data ?? [];
+  const pendingSlots = data?.slots ?? [];
   const oldestSlot = pendingSlots[pendingSlots.length - 1];
-  const slotTotal = slots.meta?.total ?? pendingSlots.length;
-  const drafts = (plans.data ?? []).filter((plan) => plan.status === 'DRAFT');
+  const slotTotal = data?.slotTotal ?? pendingSlots.length;
+  const drafts = (data?.plans ?? []).filter((plan) => plan.status === 'DRAFT');
   const waiting = [
     slotTotal > 0 && {
       key: 'slots',
@@ -335,7 +296,7 @@ export function AdvisorHome({ user, term, isMember }) {
       top={
         <TopRow>
           <RedHero
-            loading={mine.loading}
+            loading={home.loading}
             eyebrow={eyebrow}
             title={heroTitle}
             detail={detail}
@@ -352,7 +313,7 @@ export function AdvisorHome({ user, term, isMember }) {
             ].filter(Boolean)}
           />
           <InkStatus
-            loading={mine.loading}
+            loading={home.loading}
             label={`Your ${plural(students.length, 'student')}`}
             value={processed}
             suffix={`of ${students.length} processed`}
@@ -370,7 +331,7 @@ export function AdvisorHome({ user, term, isMember }) {
         <HomeTable
           key={tab}
           title="Schedules"
-          loading={mine.loading}
+          loading={home.loading}
           end={
             <MiniTabs
               label="Schedules"
@@ -456,7 +417,7 @@ export function AdvisorHome({ user, term, isMember }) {
           <SideCard title="Also waiting on you">
             <TaskList
               items={waiting}
-              loading={slots.loading || plans.loading || emails.loading}
+              loading={home.loading}
               empty="Nothing else is waiting on you."
             />
           </SideCard>
@@ -515,16 +476,6 @@ function EmailTable({ emails, loading }) {
 
 /* ─────────────── Coordinator ─────────────── */
 
-/** Every page of the exit-exam requests (the endpoint takes only a page), up to 5 pages */
-async function allExitRequests() {
-  const first = await graduationApi.exits(1);
-  const pages = Math.min(5, Math.ceil((first.meta?.total ?? 0) / (first.meta?.limit || 20)));
-  const rest = await Promise.all(
-    Array.from({ length: Math.max(0, pages - 1) }, (_, i) => graduationApi.exits(i + 2)),
-  );
-  return { data: [first, ...rest].flatMap((page) => page.data ?? []) };
-}
-
 const KIND_PLURAL = {
   'Extra hours': 'extra-hours request',
   'Graduation plan': 'graduation plan',
@@ -533,32 +484,18 @@ const KIND_PLURAL = {
   'Schedule approval': 'schedule approval',
 };
 
-export function CoordinatorHome({ user, term }) {
-  const students = useFetch(
-    () => studentsApi.list({ studentType: STUDENT_TYPES.ADVISING, limit: 100 }),
-    [],
-  );
-  // REQ-86: pending extra-hours requests · REQ-112: submitted graduation plans · REQ-115: exit
-  // exams · REQ-43: pending slot changes · REQ-28: schedule groups
-  const extra = useFetch(() => extraHoursReviewApi.list({ decision: 'PENDING', limit: 100 }), []);
-  const plans = useFetch(() => graduationApi.list({ status: 'SUBMITTED', limit: 100 }), []);
-  const exits = useFetch(allExitRequests, []);
-  const slots = useFetch(
-    () => slotChangeRequestsApi.staffList({ status: 'PENDING', limit: 100 }),
-    [],
-  );
-  const groups = useFetch(() => templatesApi.list({ limit: 100 }), []);
+export function CoordinatorHome({ user, term, home }) {
+  if (home.error) return <ErrorState error={home.error} onRetry={home.reload} />;
 
-  if (students.error) return <ErrorState error={students.error} onRetry={students.reload} />;
-
-  const list = students.data ?? [];
-  const total = students.meta?.total ?? list.length;
+  const data = home.data;
+  const list = data?.students ?? [];
+  const total = data?.studentsTotal ?? list.length;
   const header = (
     <StaffHeader firstName={user.firstName ?? user.fullName?.split(' ')[0]} line={termLine(term)} />
   );
 
   const requests = [
-    ...(extra.data ?? []).map((r) => ({
+    ...(data?.extra ?? []).map((r) => ({
       key: `x${r._id}`,
       kind: 'Extra hours',
       detail: `${r.requestedHours} hrs · ${formatMoney(r.totalCost)}`,
@@ -567,7 +504,7 @@ export function CoordinatorHome({ user, term }) {
       since: r.createdAt,
       action: { label: 'Review', to: `/extra-hours-review/${r._id}` },
     })),
-    ...(plans.data ?? []).map((p) => ({
+    ...(data?.plans ?? []).map((p) => ({
       key: `g${p._id}`,
       kind: 'Graduation plan',
       detail: `version ${p.version}`,
@@ -576,7 +513,7 @@ export function CoordinatorHome({ user, term }) {
       since: p.submittedAt ?? p.updatedAt,
       action: { label: 'Review', to: `/graduation-plans/${p._id}` },
     })),
-    ...(exits.data ?? [])
+    ...(data?.exits ?? [])
       .filter((e) => e.status === 'PENDING')
       .map((e) => ({
         key: `e${e._id}`,
@@ -587,7 +524,7 @@ export function CoordinatorHome({ user, term }) {
         since: e.createdAt,
         action: { label: 'Decide', to: '/exit-exams' },
       })),
-    ...(slots.data ?? []).map((r) => ({
+    ...(data?.slots ?? []).map((r) => ({
       key: `s${r._id}`,
       kind: 'Slot change',
       detail: [
@@ -618,8 +555,7 @@ export function CoordinatorHome({ user, term }) {
         action: { label: 'Review', to: `/advising-schedules/${s._id}` },
       })),
   ].sort((a, b) => new Date(a.since ?? 0) - new Date(b.since ?? 0));
-  const requestsLoading =
-    extra.loading || plans.loading || exits.loading || slots.loading || students.loading;
+  const requestsLoading = home.loading;
   const oldest = requests[0];
   const oldestDays = oldest ? daysSince(oldest.since) : 0;
   const kinds = Object.keys(KIND_PLURAL)
@@ -643,7 +579,7 @@ export function CoordinatorHome({ user, term }) {
   const stuck = list.filter((s) =>
     ['REOPENED', 'CHANGE_REQUEST_PENDING', 'AWAITING_PAYMENT_CHOICE'].includes(statusOf(s)),
   );
-  const unpublished = (groups.data ?? []).filter((g) => !g.isPublished && g.term?.isCurrent);
+  const unpublished = (data?.groups ?? []).filter((g) => !g.isPublished && g.term?.isCurrent);
   const groupName = (g) =>
     `${g.major} ${g.semester} group ${g.groupNumber}${g.tutorialNumber ? ` T${g.tutorialNumber}` : ''}`;
   const attention = [
@@ -724,7 +660,7 @@ export function CoordinatorHome({ user, term }) {
             ].filter(Boolean)}
           />
           <InkStatus
-            loading={students.loading}
+            loading={home.loading}
             label={`${plural(total, 'advising student')}`}
             value={count(list, PROCESSED)}
             suffix={`of ${total} processed`}
@@ -809,7 +745,7 @@ export function CoordinatorHome({ user, term }) {
           <SideCard title="Needs attention">
             <TaskList
               items={attention}
-              loading={students.loading || groups.loading}
+              loading={home.loading}
               empty="Nothing needs attention right now."
             />
           </SideCard>
@@ -828,20 +764,6 @@ const SESSION_TYPES = [
   ['LAB', 'labHours', 'lab'],
 ];
 const DETAIL_LIMIT = 24;
-
-/** Unpublished offerings with their groups and their course's hours (REQ-27's publish rule) */
-async function offeringDetails(offerings) {
-  const rows = await Promise.all(
-    offerings.slice(0, DETAIL_LIMIT).map(async (offering) => {
-      const [full, course] = await Promise.all([
-        offeringsApi.getById(offering._id),
-        coursesApi.getById(offering.course),
-      ]);
-      return { offering: full.data, course: course.data };
-    }),
-  );
-  return { data: rows };
-}
 
 /** A small count of groups in a session's colour; "—" when the course has no such session */
 function GroupCount({ type, needed, value }) {
@@ -901,66 +823,33 @@ function SetupTile({ label, value, sub, focus }) {
   );
 }
 
-export function AdminHome({ user, term }) {
+export function AdminHome({ user, term, home }) {
   const toast = useToast();
   const [publishing, setPublishing] = useState(null);
-  const terms = useFetch(() => academicTermsApi.list(1), []);
-  const courses = useFetch(() => coursesApi.list(1, 1), []);
-  const currentTerm = terms.data?.find((t) => t.isCurrent);
-  const offerings = useFetch(
-    () =>
-      currentTerm
-        ? offeringsApi.list({ term: currentTerm._id, limit: 100 })
-        : Promise.resolve({ data: [], meta: { total: 0 } }),
-    [currentTerm?._id],
-  );
-  const unpublished = (offerings.data ?? []).filter((o) => !o.isPublished);
-  const unpublishedKey = unpublished.map((o) => o._id).join(',');
-  const details = useFetch(() => offeringDetails(unpublished), [unpublishedKey]);
-  // Students scheduled this term (meta totals only)
-  const total = (query) => studentsApi.list({ ...query, limit: 1 });
-  const normal = useFetch(() => total({ studentType: STUDENT_TYPES.NORMAL }), []);
-  const normalIdle = useFetch(
-    () => total({ studentType: STUDENT_TYPES.NORMAL, workflowStatus: 'NOT_STARTED' }),
-    [],
-  );
-  const advising = useFetch(() => total({ studentType: STUDENT_TYPES.ADVISING }), []);
-  const advisingDone = useFetch(
-    () => total({ studentType: STUDENT_TYPES.ADVISING, workflowStatus: 'PROCESSED' }),
-    [],
-  );
-  // Accounts (REQ-10), meta totals only
-  const users = (query) => usersApi.list({ ...query, limit: 1 });
-  const accounts = useFetch(() => users(), []);
-  const active = useFetch(() => users({ accountStatus: 'ACTIVE' }), []);
-  const studentAccounts = useFetch(() => users({ role: 'STUDENT' }), []);
-  const advisorAccounts = useFetch(() => users({ role: 'ADVISOR' }), []);
-  const inactive = useFetch(() => users({ accountStatus: 'INACTIVE' }), []);
+
+  if (home.error) return <ErrorState error={home.error} onRetry={home.reload} />;
+
+  const data = home.data;
+  const termsList = data?.terms ?? [];
+  const currentTerm = termsList.find((t) => t.isCurrent);
+  const counts = data?.counts ?? {};
   // The next term: the earliest one that starts after the current term
-  const nextTerm = (terms.data ?? [])
+  const nextTerm = termsList
     .filter(
       (t) =>
         !t.isCurrent && (!currentTerm || new Date(t.startDate) > new Date(currentTerm.startDate)),
     )
     .sort((a, b) => new Date(a.startDate) - new Date(b.startDate))[0];
-  const nextOfferings = useFetch(
-    () =>
-      nextTerm
-        ? offeringsApi.list({ term: nextTerm._id, limit: 1 })
-        : Promise.resolve({ data: [], meta: { total: 0 } }),
-    [nextTerm?._id],
-  );
 
-  if (terms.error) return <ErrorState error={terms.error} onRetry={terms.reload} />;
-
-  const totalOf = (fetch) => fetch.meta?.total ?? 0;
-  const courseCount = totalOf(courses);
-  const offeringCount = totalOf(offerings);
-  const published = offeringCount - unpublished.length;
-  const setupLoading = terms.loading || courses.loading || offerings.loading;
+  const courseCount = data?.courseCount ?? 0;
+  const offeringCount = data?.offeringCount ?? 0;
+  const unpublishedCount = data?.unpublishedCount ?? 0;
+  const published = offeringCount - unpublishedCount;
+  const nextOfferingsCount = data?.nextOfferingsCount ?? 0;
+  const setupLoading = home.loading;
 
   // REQ-27: what each unpublished offering still needs before it can be published
-  const rows = (details.data ?? []).map(({ offering, course }) => {
+  const rows = (data?.unpublishedDetails ?? []).map(({ offering, course }) => {
     const slots = offering?.slots ?? [];
     const sessions = SESSION_TYPES.map(([type, hours, name]) => ({
       type,
@@ -988,7 +877,7 @@ export function AdminHome({ user, term }) {
     try {
       await offeringsApi.update(row.key, { isPublished: true });
       toast.success(`${row.course?.code ?? 'Offering'} published`);
-      offerings.reload();
+      home.reload();
     } catch (error) {
       toast.error(error);
     } finally {
@@ -1009,8 +898,8 @@ export function AdminHome({ user, term }) {
         'Open course offerings',
         2,
       ],
-    unpublished.length > 0 && [
-      `${plural(unpublished.length, 'offering')} ${unpublished.length === 1 ? 'is' : 'are'} still unpublished`,
+    unpublishedCount > 0 && [
+      `${plural(unpublishedCount, 'offering')} ${unpublishedCount === 1 ? 'is' : 'are'} still unpublished`,
       '/course-offerings',
       'Review and publish',
       2,
@@ -1045,10 +934,10 @@ export function AdminHome({ user, term }) {
     {
       label: 'Offerings',
       value: offeringCount ? `${published} of ${offeringCount} published` : 'None yet',
-      sub: unpublished.length
+      sub: unpublishedCount
         ? notReady
           ? `${notReady} ${notReady === 1 ? 'is' : 'are'} missing a group`
-          : `${unpublished.length} ${unpublished.length === 1 ? 'is' : 'are'} ready to publish`
+          : `${unpublishedCount} ${unpublishedCount === 1 ? 'is' : 'are'} ready to publish`
         : offeringCount
           ? 'All published'
           : 'Offer courses for this term',
@@ -1060,12 +949,12 @@ export function AdminHome({ user, term }) {
         : new Date(deadline) < new Date()
           ? 'Closed'
           : `Open until ${shortDay(deadline)}`,
-      sub: `${totalOf(advisingDone)} of ${totalOf(advising)} advising processed`,
+      sub: `${counts.advisingDone ?? 0} of ${counts.advising ?? 0} advising processed`,
     },
     {
       label: 'Students scheduled',
-      value: `${totalOf(normal) - totalOf(normalIdle)} of ${totalOf(normal)} normal`,
-      sub: `${totalOf(normalIdle)} not started yet`,
+      value: `${(counts.normal ?? 0) - (counts.normalIdle ?? 0)} of ${counts.normal ?? 0} normal`,
+      sub: `${counts.normalIdle ?? 0} not started yet`,
     },
   ];
 
@@ -1101,13 +990,13 @@ export function AdminHome({ user, term }) {
       main={
         <HomeTable
           title="Offerings that can't be published yet"
-          loading={offerings.loading || details.loading}
+          loading={home.loading}
           rows={rows}
           end={<TextLink to="/course-offerings">All offerings</TextLink>}
           footer={
-            unpublished.length > DETAIL_LIMIT ? (
+            unpublishedCount > DETAIL_LIMIT ? (
               <Typography sx={{ fontSize: 13 }}>
-                +{unpublished.length - DETAIL_LIMIT} more in Course offerings
+                +{unpublishedCount - DETAIL_LIMIT} more in Course offerings
               </Typography>
             ) : null
           }
@@ -1182,17 +1071,17 @@ export function AdminHome({ user, term }) {
         <>
           <InkStatus
             delay={0.1}
-            loading={accounts.loading || active.loading}
+            loading={home.loading}
             label="Accounts"
-            value={totalOf(active)}
-            suffix={`active of ${totalOf(accounts)}`}
+            value={counts.active ?? 0}
+            suffix={`active of ${counts.accounts ?? 0}`}
             rows={[
-              { label: 'Students', value: totalOf(studentAccounts) },
-              { label: 'Advisors', value: totalOf(advisorAccounts) },
+              { label: 'Students', value: counts.studentAccounts ?? 0 },
+              { label: 'Advisors', value: counts.advisorAccounts ?? 0 },
               {
                 label: 'Deactivated',
-                value: totalOf(inactive),
-                end: totalOf(inactive) > 0 && (
+                value: counts.inactive ?? 0,
+                end: (counts.inactive ?? 0) > 0 && (
                   <Box component={RouterLink} to="/users" sx={{ fontWeight: 600, fontSize: 14 }}>
                     Review
                   </Box>
@@ -1204,13 +1093,13 @@ export function AdminHome({ user, term }) {
             {nextTerm ? (
               <>
                 <Typography sx={{ fontSize: 12.5, color: 'text.secondary', mb: 1.25 }}>
-                  {nextOfferings.loading
+                  {home.loading
                     ? 'Checking its offerings…'
-                    : totalOf(nextOfferings)
-                      ? `${nextTerm.name} has ${plural(totalOf(nextOfferings), 'offering')}.`
+                    : nextOfferingsCount
+                      ? `${nextTerm.name} has ${plural(nextOfferingsCount, 'offering')}.`
                       : `${nextTerm.name} has dates but no offerings.`}
                 </Typography>
-                {!nextOfferings.loading && !totalOf(nextOfferings) && (
+                {!home.loading && !nextOfferingsCount && (
                   <PillLink
                     tone="ink"
                     to="/course-offering-duplication"

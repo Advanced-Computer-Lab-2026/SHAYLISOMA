@@ -4,6 +4,7 @@ import cookieParser from 'cookie-parser';
 import express from 'express';
 import { env } from './config/env.js';
 import './models/index.js'; // register every model before any populate()
+import { compressResponses } from './middleware/compression.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 import apiRoutes from './routes/index.js';
 
@@ -25,6 +26,7 @@ export function createApp() {
     }),
   );
   app.use(cookieParser());
+  app.use(compressResponses);
 
   app.use('/api', apiRoutes);
   app.use('/api', notFoundHandler);
