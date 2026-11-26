@@ -78,3 +78,18 @@ For each browser retest, use a fresh eligible fixture. Record the initiating rol
 - client/src/features/notifications/pages/NotificationsPage.jsx — filter, detail dialog and read actions.
 
 TA explanation: I checked the inbox separately from the event that should create the alert. The schedule and slot-change transitions created student notifications in isolated tests. Both swap actions succeeded with no alert for either participant. Existing notification records and direct event tests cannot show that every workflow publishes its own event. The reminder and probation delivery tests used real storage and controlled clocks, with a simulated SMTP transport for email.
+
+## 8. Mitigation implementation and follow-up verification
+
+The implementation adds transaction-backed alerts for swap opening and completion, extra-hours submissions and decisions, terminal payment outcomes, confirmed deferrals, refunds and deferral cancellations, graduation-plan decisions, and mandatory-course removal submissions. New student exit-exam alerts open the student's own request. The Advising Student home action now reads **Review schedule** and offers a separate link to the slot-change workflow.
+
+The new REQ-120 reversal workflow lets the assigned Advisor submit a paid or deferred request for staff review. Coordinators receive an alert linking to the financial record. Coordinators and Administrators can decline the pending request or execute the existing REQ-102 reversal. The proposed shared field is optional, and older financial records retain the direct staff action. The field change is ready for separate shared-model review.
+
+| Verification | Result |
+| --- | --- |
+| Isolated HTTP and MongoDB | The workflow test opens a swap and races two completion attempts. The requester gets one opening alert, both participants get one completion alert, and the unrelated inbox stays empty. The test also checks assigned Advisor scope, the staff queue and notification, duplicate submission, decline and resubmission, stale review rejection, and exactly one wallet credit and refund alert. |
+| Browser reversal | Advisor submission showed **Awaiting staff review**. The Coordinator received one unread alert and followed it to the financial record. Declining left the charge paid. A second request was completed in the disposable fixture. The student opened **Refund completed** and saw one EGP 800 credit in **My wallet**. |
+| REQ-118 local SMTP | Nodemailer delivered one warning to a controlled loopback SMTP inbox. A one-semester control received no warning. Restarting the worker against the same database left one delivered receipt and one message. No external mailbox was involved. |
+| REQ-121 browser | Both 09:00 Cairo milestones were exercised against the disposable database, including the 08:59 boundary and repeated scans. Two Advisors each saw only their open student. The Coordinator saw both open students. The processed student was excluded and the Administrator saw zero reminders. The Advisor and Coordinator links opened their respective student pages. |
+| Regression suite and build | All 983 tests passed on the disposable MongoDB replica set. A focused rerun after adding payment event and role-scope assertions passed all 90 tests. The client production build, ESLint on changed files, and Git whitespace checks passed. |
+| Remaining verification | Payment and deferral contract tests use a Stripe test double. Hosted Stripe sandbox checkout and a fresh browser rerun of each remaining student and Coordinator trigger were not performed. A later university installment payment is outside the defined REQ-92 workflow. |
