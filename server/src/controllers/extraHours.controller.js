@@ -1,4 +1,4 @@
-import { requestFinancialReversal } from '../services/financialReversal.service.js';
+import { requestFinancialReversal, listAdvisorReversals } from '../services/financialReversal.service.js';
 import * as service from '../services/extraHours.service.js';
 
 export async function create(req, res) {
@@ -18,4 +18,8 @@ export async function get(req, res) {
 export async function requestReversal(req, res) {
   const data = await requestFinancialReversal(req.user, req.valid.params.id, req.body);
   res.status(201).json({ data, message: 'Reversal request submitted' });
+}
+
+export async function reversalOptions(req, res) {
+  res.json({ data: await listAdvisorReversals(req.user) });
 }

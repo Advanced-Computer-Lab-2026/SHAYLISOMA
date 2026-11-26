@@ -64,6 +64,7 @@ const schema = new Schema(
         resolutionReason: { type: String, maxlength: 500 },
       }),
       default: undefined,
+      select: false,
     },
     // REQ-95/96: append only real future decisions and withdrawals; no legacy backfill.
     history: {

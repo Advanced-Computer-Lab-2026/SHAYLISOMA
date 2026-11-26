@@ -171,7 +171,7 @@ function totalsOf(rows) {
 }
 
 // REQ-97, REQ-98, REQ-99, REQ-100: each stored attempt is one row; settlement actions live elsewhere.
-export default function FinancialRecordsList({ staff = false }) {
+export default function FinancialRecordsList({ staff = false, children }) {
   const toast = useToast();
   const exportLock = useRef(false);
   const [isExporting, setIsExporting] = useState(false);
@@ -423,6 +423,7 @@ export default function FinancialRecordsList({ staff = false }) {
           }
         />
       </Panel>
+      {children}
     </PageLayout>
   );
 }

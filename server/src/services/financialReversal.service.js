@@ -37,7 +37,7 @@ async function reversalContext(resource, id, session) {
       decision: 'APPROVED',
       settlementStatus: requestStatus,
       settlementOption: record.settlementOption,
-    }).session(session);
+    }).select('+reversalRequest').session(session);
     if (!request) throw new AppError(409, 'The approved request is not eligible for reversal');
 
     if (!(await AcademicTerm.exists({ _id: record.term, isCurrent: true }).session(session)))
@@ -93,8 +93,10 @@ function staffOnly(viewer) {
 
 // REQ-120: notify Coordinators on submission, with no balance or schedule change.
 export async function requestFinancialReversal(viewer, id, { reason }) {
+  if (viewer?.role !== ROLES.ADVISOR || !viewer.advisorProfile?.isInAdvisingSystem)
+    throw new AppError(403, 'Only Advisors in the advising system can request a reversal');
   return ExtraHoursRequest.db.transaction(async (session) => {
-    const request = await ExtraHoursRequest.findById(id).session(session);
+    const request = await ExtraHoursRequest.findById(id).select('+reversalRequest').session(session);
     const student = request && await User.findOne({
       _id: request.student, role: ROLES.STUDENT, isActive: true,
       'studentProfile.studentType': 'ADVISING',
@@ -117,7 +119,7 @@ export async function requestFinancialReversal(viewer, id, { reason }) {
         submittedAt: new Date(), status: 'PENDING',
       } }, $inc: { __v: 1 } },
       { session, returnDocument: 'after', runValidators: true },
-    );
+    ).select('+reversalRequest');
     if (!updated) throw new AppError(409, 'This request changed. Reload it and try again');
     await publishNotificationEvent({
       type: 'FINANCIAL_REVERSAL_SUBMITTED', studentId: String(student._id),
@@ -146,19 +148,23 @@ export async function declineReversal(viewer, resource, id, { reason }) {
       'reversalRequest.resolutionReason': reason,
     }, $inc: { __v: 1 } },
     { returnDocument: 'after', runValidators: true },
-  );
+  ).select('+reversalRequest');
   if (!request) throw new AppError(409, 'This reversal request is no longer pending');
   return request.reversalRequest;
 }
 
 // REQ-102: one staff action records cancellation and atomically reverses the settlement.
-export async function reverseFinancialRecord(viewer, resource, id, { reason }) {
+export async function reverseFinancialRecord(viewer, resource, id, { reason, reversalRequestId }) {
   if (![ROLES.COORDINATOR, ROLES.ADMIN].includes(viewer?.role))
     throw new AppError(403, 'Only Coordinators and Administrators can reverse charges');
 
   return ExtraHoursRequest.db.transaction(async (session) => {
     const context = await reversalContext(resource, id, session);
     const { isRefund, Model, status, requestStatus, reversedStatus, record, request, schedule, student, workflow } = context;
+    if (reversalRequestId && (
+      request.reversalRequest?.status !== 'PENDING' ||
+      String(request.reversalRequest._id) !== reversalRequestId
+    )) throw new AppError(409, 'This reversal request is no longer pending');
     const at = new Date();
     const updated = await ExtraHoursRequest.updateOne(
       { _id: request._id, settlementStatus: requestStatus },
@@ -252,4 +258,20 @@ export async function reverseFinancialRecord(viewer, resource, id, { reason }) {
     );
     return { _id: record._id, status: reversedStatus };
   });
+}
+
+// REQ-120: this focused list includes students reassigned after the original submission.
+export async function listAdvisorReversals(viewer) {
+  if (viewer?.role !== ROLES.ADVISOR || !viewer.advisorProfile?.isInAdvisingSystem)
+    throw new AppError(403, 'Only Advisors in the advising system can request a reversal');
+  const students = await User.find({
+    role: ROLES.STUDENT, isActive: true, 'studentProfile.studentType': 'ADVISING',
+    'studentProfile.assignedAdvisor': viewer._id,
+  }).distinct('_id');
+  return ExtraHoursRequest.find({
+    student: { $in: students },
+    decision: 'APPROVED',
+    settlementStatus: { $in: settled },
+  }).select('student settlementStatus totalCost reversalRequest')
+    .populate('student', 'fullName studentProfile.studentId').sort({ updatedAt: -1 }).lean();
 }

@@ -36,6 +36,8 @@ router.get(
   validate(extraHoursListQuery, 'query'),
   controller.list,
 );
+// REQ-120
+router.get('/reversal-options', requireRole(ROLES.ADVISOR), requireAdvisingMember, controller.reversalOptions);
 // REQ-84
 router.get(
   '/:id',

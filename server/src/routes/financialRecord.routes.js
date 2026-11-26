@@ -6,6 +6,7 @@ import {
   financialRecordsQuery,
   financialRecordParams,
   financialReversalBody,
+  executeFinancialReversalBody,
   financialRecordDetailQuery,
   staffFinancialRecordsQuery,
 } from '../validators/financialRecord.validators.js';
@@ -47,7 +48,7 @@ router.post(
   '/:resource/:id/reverse',
   requireRole(ROLES.COORDINATOR, ROLES.ADMIN),
   validate(financialRecordParams, 'params'),
-  validate(financialReversalBody),
+  validate(executeFinancialReversalBody),
   controller.reverse,
 );
 export default router;
