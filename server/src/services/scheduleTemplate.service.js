@@ -56,7 +56,7 @@ export async function listTemplates(query) {
   const { page, limit, skip } = parsePagination(query);
   const [templates, total] = await Promise.all([
     ScheduleTemplate.find(filter)
-      .sort({ major: 1, semester: 1, groupNumber: 1, tutorialNumber: 1, createdAt: -1, _id: 1 })
+      .sort({ major: 1, semester: 1, groupNumber: 1, createdAt: -1, _id: 1 })
       .skip(skip)
       .limit(limit)
       .populate({ path: 'term', select: 'season academicYear isCurrent' }),
@@ -111,7 +111,7 @@ async function saveTemplate(id, { version, ...input } = {}, publication) {
       // Keep the identity of groups referenced by processed schedules stable.
       if (
         existing &&
-        ['term', 'major', 'semester', 'groupNumber', 'tutorialNumber'].some(
+        ['term', 'major', 'semester', 'groupNumber'].some(
           (key) => String(next[key]) !== String(existing[key]),
         ) &&
         (await StudentSchedule.exists({ template: id }).session(session))

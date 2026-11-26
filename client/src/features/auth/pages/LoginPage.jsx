@@ -15,7 +15,6 @@ import { useDocumentTitle } from '../../../hooks/useDocumentTitle';
 import { useToast } from '../../../hooks/useToast';
 import { duration, ease, useShake } from '../../../motion';
 import { palette } from '../../../theme/tokens';
-import { homeApi } from '../../home/api';
 import DemoAccounts from '../components/DemoAccounts';
 import LoginShowcase from '../components/LoginShowcase';
 import PasswordField from '../components/PasswordField';
@@ -108,12 +107,9 @@ export default function LoginPage() {
       setFirstName(user.firstName ?? user.fullName?.split(' ')[0] ?? '');
       setPhase('success');
       toast.success(`Welcome back, ${user.firstName ?? user.fullName}`);
-      // Prefetch Home chunk and data during the success animation so navigation is instant
-      void import('../../home/pages/HomePage');
-      void homeApi.get().catch(() => {});
       // Let the ✓, the logo and the timetable land, then fade the page out and go
-      setTimeout(() => setExiting(true), 550);
-      setTimeout(() => navigate(redirectTo, { replace: true }), 850);
+      setTimeout(() => setExiting(true), 1300);
+      setTimeout(() => navigate(redirectTo, { replace: true }), 1900);
     } catch (error) {
       setPhase('idle');
       setFieldErrors(error.fieldErrors ?? {});

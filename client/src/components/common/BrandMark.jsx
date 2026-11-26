@@ -5,13 +5,13 @@ import { APP_NAME } from '../../constants/app';
 import { ease } from '../../motion/tokens';
 import { palette } from '../../theme/tokens';
 
-// The GUC-coloured cells, the same as the Welcome page's logo
-const CELL_COLORS = ['#FFFFFF', '#A78BFA', '#0A84FF', '#FFFFFF'];
+const CELLS = [0, 1, 2, 3];
+const RESTING = [0, 3]; // diagonal cells lit at rest
 
 /**
- * The Advisa mark: an ink tile with a 2×2 grid of white, gold, red and white cells.
+ * The Advisa mark: an ink tile with a 2×2 grid.
  * - `animated`: pops in (login, loaders)
- * - `pulse`: a number that changes on every keystroke; cell `pulse % 4` pops
+ * - `pulse`: a number that changes on every keystroke; lights cell `pulse % 4`
  * - `state`: 'idle' | 'busy' (turns 45°) | 'done' (turns 90°, every cell lit)
  */
 export default function BrandMark({
@@ -25,6 +25,8 @@ export default function BrandMark({
 }) {
   const phase = celebrate ? 'done' : state;
   const typing = typeof pulse === 'number' && pulse > 0 && phase === 'idle';
+  const lit = (index) =>
+    phase !== 'idle' || (typing ? pulse % 4 === index : RESTING.includes(index));
   const pad = Math.round(size * 0.25);
   const gap = Math.max(2, Math.round(size * 0.075));
 
@@ -54,13 +56,16 @@ export default function BrandMark({
           boxShadow: size >= 32 ? '0 8px 20px rgba(0,0,0,.18)' : 'none',
         }}
       >
-        {CELL_COLORS.map((color, index) => (
+        {CELLS.map((index) => (
           <Box
             key={index}
             component={motion.span}
-            animate={{ scale: typing && pulse % 4 === index ? 1.25 : 1 }}
+            animate={{
+              backgroundColor: lit(index) ? '#FFFFFF' : 'rgba(255,255,255,0.28)',
+              scale: typing && pulse % 4 === index ? 1.18 : 1,
+            }}
             transition={{ duration: 0.25 }}
-            sx={{ bgcolor: color, borderRadius: `${Math.max(1, Math.round(size * 0.05))}px` }}
+            sx={{ borderRadius: `${Math.max(1, Math.round(size * 0.05))}px` }}
           />
         ))}
       </Box>

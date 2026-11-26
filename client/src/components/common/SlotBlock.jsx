@@ -2,110 +2,75 @@ import Box from '@mui/material/Box';
 import { motion } from 'motion/react';
 import { labelFor } from '../../constants/labels';
 import { spring } from '../../motion';
-import { monoFamily, slotTones } from '../../theme/tokens';
+import { slotTones } from '../../theme/tokens';
 
 /**
  * One lecture / tutorial / lab in a timetable (Persons 7 & 8: weekly schedule, Reqs 31–34).
- * The course NAME leads; the code sits under it, smaller, then time and room.
  *
- *   <SlotBlock name="Computer Graphics" code="DMET 704" type="TUTORIAL" room="C3.201" time="13:45" />
- *   <SlotBlock ... state="next" />   // up next
- *   <SlotBlock ... state="past" />   // already happened today
+ *   <SlotBlock code="DMET 704" type="TUTORIAL" room="C3.201" time="13:45" />
+ *   <SlotBlock code="DMET 704" type="TUTORIAL" room="C3.201" state="next" />   // up next
+ *   <SlotBlock ... state="past" />                                             // already happened today
  *
- * Put it straight into a CSS-grid cell: `sx={{ gridColumn: 3, gridRow: 2 }}`.
- * A flat block of the session colour: lecture red, tutorial rose, lab gold.
+ * Put it straight into a CSS-grid cell: `sx={{ gridColumn: 3, gridRow: '2 / span 2' }}`.
  */
-export default function SlotBlock({
-  name,
-  code,
-  type = 'LECTURE',
-  room,
-  time,
-  state,
-  onClick,
-  sx,
-}) {
+export default function SlotBlock({ code, type = 'LECTURE', room, time, state, onClick, sx }) {
   const tone = slotTones[type] ?? slotTones.LECTURE;
   const next = state === 'next';
 
   return (
     <Box
       component={motion.div}
-      whileHover={onClick ? { scale: 1.02 } : undefined}
+      whileHover={onClick ? { y: -2 } : undefined}
       transition={spring.snappy}
       onClick={onClick}
       role={onClick ? 'button' : undefined}
       tabIndex={onClick ? 0 : undefined}
-      aria-label={`${name ? `${name}, ` : ''}${code} ${labelFor(type)}${room ? `, room ${room}` : ''}${time ? `, ${time}` : ''}`}
+      aria-label={`${code} ${labelFor(type)}${room ? `, room ${room}` : ''}${time ? `, ${time}` : ''}`}
       sx={{
         position: 'relative',
-        borderRadius: '14px',
+        borderRadius: '12px',
         px: 1.25,
-        py: 1,
+        py: 0.75,
         display: 'flex',
         flexDirection: 'column',
         justifyContent: 'center',
-        gap: '3px',
-        minHeight: 56,
-        minWidth: 0,
+        gap: '2px',
+        minHeight: 40,
         overflow: 'hidden',
         cursor: onClick ? 'pointer' : 'default',
-        bgcolor: next ? '#1D1D1F' : tone.bg,
+        fontFamily: (theme) => theme.typography.mono.fontFamily,
+        bgcolor: next ? 'primary.main' : tone.bg,
         color: next ? '#FFFFFF' : tone.fg,
         opacity: state === 'past' ? 0.5 : 1,
-        border: '1px solid rgba(255,255,255,.35)',
-        boxShadow: next ? '0 0 0 2px #FFFFFF, 0 0 0 4px #0A84FF' : 'none',
+        boxShadow: next ? '0 0 0 2px #FFFFFF, 0 0 0 4px #7C5CFF' : 'none',
         ...sx,
       }}
     >
       <Box
         component="span"
         sx={{
-          display: '-webkit-box',
-          WebkitLineClamp: 2,
-          WebkitBoxOrient: 'vertical',
-          overflow: 'hidden',
-          fontSize: '0.8125rem',
+          display: 'flex',
+          alignItems: 'center',
+          gap: 0.75,
+          fontSize: '0.75rem',
           fontWeight: 600,
-          lineHeight: 1.25,
-          letterSpacing: '-0.01em',
         }}
       >
-        {name ?? code}
-      </Box>
-      {name && (
         <Box
           component="span"
+          aria-hidden
           sx={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 0.625,
-            fontFamily: monoFamily,
-            fontSize: '0.6875rem',
-            fontWeight: 500,
-            opacity: 0.85,
-            whiteSpace: 'nowrap',
+            width: 6,
+            height: 6,
+            borderRadius: '50%',
+            flexShrink: 0,
+            bgcolor: next ? '#D4F56A' : tone.dot,
           }}
-        >
-          <Box
-            component="span"
-            aria-hidden
-            sx={{
-              width: 5,
-              height: 5,
-              borderRadius: '50%',
-              flexShrink: 0,
-              bgcolor: next ? '#A78BFA' : tone.dot,
-            }}
-          />
-          {code}
-        </Box>
-      )}
+        />
+        {code}
+      </Box>
       {(room || time) && (
-        <Box
-          component="span"
-          sx={{ fontFamily: monoFamily, fontSize: '0.625rem', opacity: 0.75, whiteSpace: 'nowrap' }}
-        >
+        <Box component="span" sx={{ fontSize: '0.6875rem', opacity: 0.8, whiteSpace: 'nowrap' }}>
           {[time, room].filter(Boolean).join(' · ')}
         </Box>
       )}

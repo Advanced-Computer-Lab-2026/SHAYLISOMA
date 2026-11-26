@@ -1,11 +1,11 @@
 import { useRef, useState } from 'react';
 import Alert from '@mui/material/Alert';
 import TextField from '@mui/material/TextField';
+import DetailsCard from '../../../components/common/DetailsCard';
 import FormDialog from '../../../components/common/FormDialog';
 import StatusChip from '../../../components/common/StatusChip';
 import { labelAbove } from '../../../theme/fieldProps';
 import { advisorsApi } from '../api';
-import AdvisorLookupPreview from './AdvisorLookupPreview';
 
 // REQ-11: show the name from the existing account before confirming membership.
 // REQ-13: the result message reports email delivery separately from saved membership.
@@ -88,9 +88,17 @@ export default function AddAdvisorDialog({ onClose, onAdded }) {
         }}
       />
       {advisor && (
-        <AdvisorLookupPreview
-          advisor={advisor}
-          status={<StatusChip status={advisor.isActive ? 'ACTIVE' : 'INACTIVE'} size="small" />}
+        <DetailsCard
+          title="Advisor found"
+          columns={1}
+          items={[
+            { label: 'Full name', value: advisor.fullName },
+            { label: 'GUC email', value: advisor.email },
+            {
+              label: 'Account status',
+              value: <StatusChip status={advisor.isActive ? 'ACTIVE' : 'INACTIVE'} />,
+            },
+          ]}
         />
       )}
       {isAlreadyAdded && (

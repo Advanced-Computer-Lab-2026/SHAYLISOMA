@@ -4,17 +4,17 @@ import { keyframes } from '@emotion/react';
 // Slow drifting colour blobs behind every glass surface (AGENTS.md §7.5: one of the few
 // infinite animations). The static colour field itself is the body background (theme.js).
 const drift1 = keyframes`
-  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
-  33% { transform: translate3d(12vw, 8vh, 0) scale(1.15); }
-  66% { transform: translate3d(-6vw, 14vh, 0) scale(0.9); }
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  33% { transform: translate(12vw, 8vh) scale(1.15); }
+  66% { transform: translate(-6vw, 14vh) scale(0.9); }
 `;
 const drift2 = keyframes`
-  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
-  50% { transform: translate3d(-14vw, -10vh, 0) scale(1.2); }
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  50% { transform: translate(-14vw, -10vh) scale(1.2); }
 `;
 const drift3 = keyframes`
-  0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); }
-  50% { transform: translate3d(8vw, -12vh, 0) rotate(40deg); }
+  0%, 100% { transform: translate(0, 0) rotate(0deg); }
+  50% { transform: translate(8vw, -12vh) rotate(40deg); }
 `;
 
 const BLOBS = [
@@ -90,15 +90,7 @@ export default function GlassBackdrop({ variant = 'app' }) {
   return (
     <Box
       aria-hidden
-      sx={{
-        position: 'fixed',
-        inset: 0,
-        zIndex: 0,
-        overflow: 'hidden',
-        pointerEvents: 'none',
-        contain: 'strict',
-        transform: 'translateZ(0)',
-      }}
+      sx={{ position: 'fixed', inset: 0, zIndex: 0, overflow: 'hidden', pointerEvents: 'none' }}
     >
       {blobs.map((blob) => (
         <Box

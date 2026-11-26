@@ -4,24 +4,24 @@ import Dialog from '@mui/material/Dialog';
 import InputBase from '@mui/material/InputBase';
 import Typography from '@mui/material/Typography';
 import { motion } from 'motion/react';
-import { Fragment, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { ROLES } from '../../constants/enums';
+import { labelFor } from '../../constants/labels';
 import { getNavigation } from '../../constants/navigation';
 import { useAuth } from '../../hooks/useAuth';
 import { useDebounce } from '../../hooks/useDebounce';
+import { studentsApi } from '../../features/students/api';
 import { duration, ease } from '../../motion';
-import { liquid, shadows } from '../../theme/tokens';
 import { PaletteContext } from './commandPaletteContext';
-import { actionResults, searchRecords } from './paletteSearch';
 
-const MAX_PAGES = 5;
+const MAX_RESULTS = 8;
+// Only roles that may open the student directory get student results
+const STUDENT_SEARCH_ROLES = [ROLES.COORDINATOR, ROLES.ADMIN];
 
 /**
- * ⌘/Ctrl + K anywhere: search the whole app. Pages, things you can do, and every record the
- * signed-in role may open (students, advisors, accounts, courses, offerings, terms, your own
- * courses and notifications). Wraps the logged-in app.
+ * ⌘/Ctrl + K anywhere: jump to a page, or (staff) to a student. Wraps the logged-in app.
  * ↑/↓ moves the highlight, Enter opens, Esc or a click outside closes.
- * A liquid-glass sheet; the highlighted result is a flat red-tinted glass row.
  */
 export function CommandPaletteProvider({ children }) {
   const [open, setOpen] = useState(false);
@@ -50,12 +50,6 @@ export function CommandPaletteProvider({ children }) {
         slotProps={{
           paper: {
             sx: {
-              ...liquid.card,
-              // More white under the glass so results stay readable over any page, and a soft
-              // floating shadow (floating sheets are the one place a shadow is allowed)
-              background: 'rgba(255,255,255,.88)',
-              boxShadow: shadows.md,
-              borderRadius: '22px',
               width: 560,
               maxWidth: 'calc(100vw - 32px)',
               alignSelf: 'flex-start',
@@ -77,48 +71,41 @@ function PaletteBody({ onClose }) {
   const navigate = useNavigate();
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
-  // Records found on the server for the debounced text, kept with the text they answer
-  const [found, setFound] = useState({ term: '', rows: [] });
+  const [students, setStudents] = useState([]);
   const term = useDebounce(query.trim(), 200);
+  const canSearchStudents = STUDENT_SEARCH_ROLES.includes(user?.role);
 
+  // Staff: matching students from the directory (REQ-7 search), max 5
   useEffect(() => {
-    if (term.length < 2) return undefined;
+    if (!canSearchStudents || term.length < 2) return undefined;
     let current = true;
-    const search = async () => {
-      const rows = await searchRecords(user, term);
-      if (current) setFound({ term, rows });
-    };
-    void search();
+    studentsApi
+      .list({ search: term, limit: 5 })
+      .then(({ data }) => current && setStudents(data ?? []))
+      .catch(() => current && setStudents([]));
     return () => {
       current = false;
     };
-  }, [term, user]);
-
-  const typed = query.trim();
-  const searching = typed.length >= 2 && found.term !== typed;
+  }, [term, canSearchStudents]);
 
   const results = useMemo(() => {
-    const lower = typed.toLowerCase();
+    const lower = query.trim().toLowerCase();
     const pages = [...getNavigation(user), { label: 'My profile', path: '/profile' }]
       .filter((item) => !lower || item.label.toLowerCase().includes(lower))
-      .slice(0, lower ? MAX_PAGES : undefined)
-      .map((item) => ({
-        key: item.path,
-        label: item.label,
-        kind: 'Page',
-        group: 'Pages',
-        to: item.path,
-      }));
-    // Records stay on screen while the next answer loads, so the list never blinks empty
-    const records = typed.length >= 2 ? found.rows : [];
-    return [...actionResults(user, lower), ...pages, ...records];
-  }, [typed, found, user]);
+      .map((item) => ({ key: item.path, label: item.label, kind: 'Page', to: item.path }));
+    const people =
+      canSearchStudents && term.length >= 2
+        ? students.map((student) => ({
+            key: student._id,
+            label: `${student.fullName} · ${student.studentProfile?.studentId ?? ''}`,
+            kind: labelFor(student.studentProfile?.workflowStatus),
+            to: `/students?selected=${student._id}`,
+          }))
+        : [];
+    return [...pages, ...people].slice(0, MAX_RESULTS);
+  }, [query, term, students, user, canSearchStudents]);
 
   const selected = Math.min(active, Math.max(0, results.length - 1));
-
-  useEffect(() => {
-    document.getElementById(`palette-option-${selected}`)?.scrollIntoView({ block: 'nearest' });
-  }, [selected]);
 
   const go = (result) => {
     onClose();
@@ -146,115 +133,65 @@ function PaletteBody({ onClose }) {
           alignItems: 'center',
           gap: 1.25,
           px: 2.25,
-          height: 56,
-          borderBottom: '1px solid rgba(17,17,17,.06)',
+          height: 54,
+          borderBottom: '1px solid rgba(0,0,0,.06)',
         }}
       >
-        <SearchRounded sx={{ fontSize: 19, color: 'text.secondary' }} />
+        <SearchRounded sx={{ fontSize: 18, color: 'text.disabled' }} />
         <InputBase
           autoFocus
           fullWidth
-          placeholder="Search pages, people, courses, actions…"
+          placeholder={canSearchStudents ? 'Jump to a page or student…' : 'Jump to a page…'}
           value={query}
           onChange={(event) => {
             setQuery(event.target.value);
             setActive(0);
           }}
-          slotProps={{
-            input: {
-              'aria-label': 'Search the app',
-              role: 'combobox',
-              'aria-expanded': true,
-              'aria-controls': 'palette-results',
-              'aria-activedescendant': results[selected] ? `palette-option-${selected}` : undefined,
-              autoComplete: 'off',
-              spellCheck: false,
-            },
-          }}
-          sx={{ fontSize: '1.0625rem' }}
+          slotProps={{ input: { 'aria-label': 'Search pages', role: 'combobox' } }}
+          sx={{ fontSize: '1rem' }}
         />
       </Box>
 
-      <Box
-        id="palette-results"
-        role="listbox"
-        aria-label="Results"
-        sx={{ p: 0.75, maxHeight: 400, overflowY: 'auto' }}
-      >
+      <Box role="listbox" aria-label="Results" sx={{ p: 0.75, maxHeight: 340, overflowY: 'auto' }}>
         {results.length === 0 && (
           <Typography sx={{ px: 2, py: 3, color: 'text.secondary', textAlign: 'center' }}>
-            {searching ? 'Searching…' : `Nothing matches “${query}”.`}
+            Nothing matches “{query}”.
           </Typography>
         )}
         {results.map((result, index) => (
-          <Fragment key={result.key}>
-            {result.group !== results[index - 1]?.group && (
-              <Typography
-                sx={{
-                  px: 1.5,
-                  pt: index ? 1.25 : 0.5,
-                  pb: 0.5,
-                  fontSize: 12,
-                  color: 'text.secondary',
-                }}
-              >
-                {result.group}
-              </Typography>
-            )}
-            <Box
-              id={`palette-option-${index}`}
-              role="option"
-              aria-selected={index === selected}
-              component={motion.div}
-              initial={{ opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{
-                duration: duration.fast,
-                ease: ease.standard,
-                delay: Math.min(index, 8) * 0.03,
-              }}
-              onMouseEnter={() => setActive(index)}
-              onClick={() => go(result)}
-              sx={{
-                position: 'relative',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: 1.5,
-                px: 1.5,
-                py: 1.25,
-                borderRadius: '12px',
-                cursor: 'pointer',
-                fontSize: '0.9375rem',
-                border: '1px solid transparent',
-                transition: 'background-color 150ms, border-color 150ms, color 150ms',
-                ...(index === selected && {
-                  ...liquid.tile,
-                  color: 'accent.700',
-                  fontWeight: 500,
-                  background: 'rgba(235,244,255,.85)',
-                }),
-              }}
-            >
-              <Box
-                component="span"
-                sx={{
-                  minWidth: 0,
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                  whiteSpace: 'nowrap',
-                }}
-              >
-                {result.label}
-              </Box>
-              <Typography
-                component="span"
-                sx={{ flexShrink: 0, fontSize: 12, color: 'text.secondary' }}
-              >
-                {result.kind}
-              </Typography>
-            </Box>
-          </Fragment>
+          <Box
+            key={result.key}
+            role="option"
+            aria-selected={index === selected}
+            component={motion.div}
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{
+              duration: duration.fast,
+              ease: ease.standard,
+              delay: Math.min(index, 8) * 0.03,
+            }}
+            onMouseEnter={() => setActive(index)}
+            onClick={() => go(result)}
+            sx={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 1.5,
+              px: 1.5,
+              py: 1.25,
+              borderRadius: '10px',
+              cursor: 'pointer',
+              fontSize: '0.875rem',
+              bgcolor: index === selected ? 'rgba(10,132,255,.10)' : 'transparent',
+              transition: 'background-color 150ms',
+            }}
+          >
+            <span>{result.label}</span>
+            <Typography component="span" sx={{ fontSize: 12, color: 'text.disabled' }}>
+              {result.kind}
+            </Typography>
+          </Box>
         ))}
       </Box>
     </Box>

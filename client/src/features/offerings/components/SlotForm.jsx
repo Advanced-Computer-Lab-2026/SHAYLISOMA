@@ -1,22 +1,29 @@
 import { useState } from 'react';
-import Alert from '@mui/material/Alert';
-import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
-import IconButton from '@mui/material/IconButton';
-import MenuItem from '@mui/material/MenuItem';
-import Stack from '@mui/material/Stack';
-import TextField from '@mui/material/TextField';
-import Typography from '@mui/material/Typography';
+import {
+  Alert,
+  Box,
+  TextField,
+  MenuItem,
+  Button,
+  IconButton,
+  Stack,
+  Typography,
+} from '@mui/material';
 import DeleteRounded from '@mui/icons-material/DeleteRounded';
 import AddRounded from '@mui/icons-material/AddRounded';
 import FormDialog from '../../../components/common/FormDialog';
 import { useToast } from '../../../hooks/useToast';
-import { barTitleSx } from '../../../components/layout/surfaceTokens';
 
 /**
  * Form for updating an individual course slot.
  */
-export default function SlotForm({ open, onClose, onSubmit, initialData = null, loading = false }) {
+export default function SlotForm({
+  open,
+  onClose,
+  onSubmit,
+  initialData = null,
+  loading = false,
+}) {
   const toast = useToast();
 
   // Initialize state using a lazy initializer to avoid useEffect sync setState
@@ -24,7 +31,7 @@ export default function SlotForm({ open, onClose, onSubmit, initialData = null, 
   const [formData, setFormData] = useState(() => ({
     groupNumber: initialData?.groupNumber !== undefined ? String(initialData.groupNumber) : '1',
     capacity: initialData?.capacity !== undefined ? String(initialData.capacity) : '30',
-    meetings: (initialData?.meetings || []).map((m) => ({ ...m })),
+    meetings: (initialData?.meetings || []).map(m => ({ ...m })),
   }));
 
   const [fieldErrors, setFieldErrors] = useState({});
@@ -32,9 +39,9 @@ export default function SlotForm({ open, onClose, onSubmit, initialData = null, 
   const [formError, setFormError] = useState('');
 
   const handleInputChange = (field, value) => {
-    setFormData((prev) => ({ ...prev, [field]: value }));
+    setFormData(prev => ({ ...prev, [field]: value }));
     if (fieldErrors[field]) {
-      setFieldErrors((prev) => {
+      setFieldErrors(prev => {
         const next = { ...prev };
         delete next[field];
         return next;
@@ -43,14 +50,11 @@ export default function SlotForm({ open, onClose, onSubmit, initialData = null, 
   };
 
   const addMeeting = () => {
-    setFormData((prev) => ({
+    setFormData(prev => ({
       ...prev,
-      meetings: [
-        ...(prev.meetings || []),
-        { day: 'MON', startTime: '08:15', endTime: '09:45', room: '' },
-      ],
+      meetings: [...(prev.meetings || []), { day: 'MON', startTime: '08:15', endTime: '09:45', room: '' }]
     }));
-    setFieldErrors((prev) => {
+    setFieldErrors(prev => {
       const next = { ...prev };
       delete next.meetings;
       return next;
@@ -58,25 +62,25 @@ export default function SlotForm({ open, onClose, onSubmit, initialData = null, 
   };
 
   const removeMeeting = (index) => {
-    setFormData((prev) => ({
+    setFormData(prev => ({
       ...prev,
-      meetings: prev.meetings.filter((_, i) => i !== index),
+      meetings: prev.meetings.filter((_, i) => i !== index)
     }));
     // The rows below move up, so their errors no longer line up
-    setFieldErrors((prev) =>
-      Object.fromEntries(Object.entries(prev).filter(([key]) => !key.startsWith('meetings.'))),
+    setFieldErrors(prev =>
+      Object.fromEntries(Object.entries(prev).filter(([key]) => !key.startsWith('meetings.')))
     );
   };
 
   const updateMeeting = (meetingIndex, field, value) => {
-    setFormData((prev) => {
+    setFormData(prev => {
       const nextMeetings = prev.meetings.map((m, i) =>
-        i === meetingIndex ? { ...m, [field]: value } : m,
+        i === meetingIndex ? { ...m, [field]: value } : m
       );
       return { ...prev, meetings: nextMeetings };
     });
     const path = `meetings.${meetingIndex}`;
-    setFieldErrors((prev) => {
+    setFieldErrors(prev => {
       const next = { ...prev };
       delete next[`${path}.${field}`];
       if (field.endsWith('Time')) delete next[`${path}.endTime`];
@@ -114,8 +118,7 @@ export default function SlotForm({ open, onClose, onSubmit, initialData = null, 
     // 2. Partial PATCH: only send changed fields
     const payload = {};
 
-    const currentGroupNumber =
-      formData.groupNumber === '' ? undefined : Number(formData.groupNumber);
+    const currentGroupNumber = formData.groupNumber === '' ? undefined : Number(formData.groupNumber);
     const currentCapacity = formData.capacity === '' ? undefined : Number(formData.capacity);
 
     if (currentGroupNumber !== undefined && currentGroupNumber !== initialData?.groupNumber) {
@@ -143,8 +146,7 @@ export default function SlotForm({ open, onClose, onSubmit, initialData = null, 
       // schedule the change would break, a duplicate group) shows at the top of the dialog
       if (!Object.keys(fields).length) {
         if (/capacity/i.test(error.message)) fields.capacity = error.message;
-        else if (/group number|already exists/i.test(error.message))
-          fields.groupNumber = error.message;
+        else if (/group number|already exists/i.test(error.message)) fields.groupNumber = error.message;
         else setFormError(error.message);
       }
       setFieldErrors(fields);
@@ -187,24 +189,12 @@ export default function SlotForm({ open, onClose, onSubmit, initialData = null, 
         </Box>
 
         <Box>
-          <Stack
-            direction="row"
-            sx={{ mb: 1, justifyContent: 'space-between', alignItems: 'center' }}
-          >
-            <Typography variant="subtitle2" sx={barTitleSx('red')}>
-              Meetings
-            </Typography>
-            <Button startIcon={<AddRounded />} size="small" onClick={addMeeting}>
-              Add meeting
-            </Button>
+          <Stack direction="row" sx={{ mb: 1, justifyContent: 'space-between', alignItems: 'center' }}>
+            <Typography variant="subtitle2">Meetings</Typography>
+            <Button startIcon={<AddRounded />} size="small" onClick={addMeeting}>Add meeting</Button>
           </Stack>
           {fieldErrors.meetings && (
-            <Typography
-              variant="caption"
-              color="error"
-              role="alert"
-              sx={{ display: 'block', mb: 1 }}
-            >
+            <Typography variant="caption" color="error" role="alert" sx={{ display: 'block', mb: 1 }}>
               {fieldErrors.meetings}
             </Typography>
           )}
@@ -226,10 +216,7 @@ export default function SlotForm({ open, onClose, onSubmit, initialData = null, 
                   '& > .meeting-start': { gridArea: 'start' },
                   '& > .meeting-end': { gridArea: 'end' },
                   '& > .meeting-room': { gridArea: 'room' },
-                  '& > .meeting-remove': {
-                    gridArea: 'remove',
-                    justifySelf: { xs: 'end', sm: 'auto' },
-                  },
+                  '& > .meeting-remove': { gridArea: 'remove', justifySelf: { xs: 'end', sm: 'auto' } },
                 }}
               >
                 <TextField
@@ -242,11 +229,7 @@ export default function SlotForm({ open, onClose, onSubmit, initialData = null, 
                   error={!!fieldErrors[`meetings.${index}.day`]}
                   helperText={fieldErrors[`meetings.${index}.day`]}
                 >
-                  {['SAT', 'SUN', 'MON', 'TUE', 'WED', 'THU'].map((d) => (
-                    <MenuItem key={d} value={d}>
-                      {d}
-                    </MenuItem>
-                  ))}
+                  {['SAT', 'SUN', 'MON', 'TUE', 'WED', 'THU'].map(d => <MenuItem key={d} value={d}>{d}</MenuItem>)}
                 </TextField>
                 <TextField
                   className="meeting-start"

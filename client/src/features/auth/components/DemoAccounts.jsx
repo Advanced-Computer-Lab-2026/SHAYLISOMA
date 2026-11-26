@@ -1,282 +1,64 @@
 import Box from '@mui/material/Box';
 import ButtonBase from '@mui/material/ButtonBase';
-import ListSubheader from '@mui/material/ListSubheader';
-import Menu from '@mui/material/Menu';
-import MenuItem from '@mui/material/MenuItem';
 import Typography from '@mui/material/Typography';
 import { motion } from 'motion/react';
-import { useState } from 'react';
 import { wordIn } from '../../../motion';
-import { liquid } from '../../../theme/tokens';
+import { glass } from '../../../theme/tokens';
 
-// Seeded accounts (server/src/seed/data/users.js and demoScenarios.js). Shown in development
-// builds ONLY. Each role has one account per situation worth testing, so every feature has a
-// login that lands right on it. `note` says what that account is in the middle of.
-const student = (name) => `${name}.demo@student.guc.edu.eg`;
-// REQ-103–115: development fixtures managed by graduationTestData.js.
-const GRADUATION_TEST_ACCOUNTS = import.meta.env.DEV
-  ? [
-      ['Omar Hassan [Create Plan]', 'REQ-103'],
-      ['Mariam Adel [Edit Draft]', 'REQ-104'],
-      ['Youssef Ahmed [Delete Draft]', 'REQ-105'],
-      ['Salma Mostafa [Incomplete Draft]', 'REQ-106'],
-      ['Ahmed Tarek [Ready to Submit]', 'REQ-107'],
-      ['Nour Khaled [Exit Exam Eligible]', 'REQ-108–109'],
-      ['Farah Nabil [Coordinator Review]', 'REQ-110–113'],
-      ['Hana Mohamed [Accepted Plan]', 'REQ-114'],
-      ['Karim Ali [Exit Exam Decision]', 'REQ-115'],
-    ].map(([name, requirement], index) => ({
-      name,
-      note: `99-${9201 + index} · ${requirement}`,
-      email: `p5.fixture.${9201 + index}@student.guc.edu.eg`,
-      isGraduationFixture: true,
-    }))
-  : [];
-
-// REQ-83–88, REQ-95–96: disposable demo logins for the Person 6 fixtures.
-const EXTRA_HOURS_TEST_ACCOUNTS = import.meta.env.DEV
-  ? [
-      ['Mariam Ahmed', 'mariam.ahmed'],
-      ['Salma Hassan', 'salma.hassan'],
-      ['Menna Mohamed', 'menna.mohamed'],
-      ['Nour Khaled', 'nour.khaled'],
-      ['Omar Mahmoud', 'omar.mahmoud'],
-      ['Hager Ibrahim', 'hager.ibrahim'],
-      ['Yara Adel', 'yara.adel'],
-      ['Nada Ibrahim', 'nada.ibrahim'],
-      // These four fixtures have a dedicated password used only in development.
-      ['Amira Nabil', 'amira.nabil', 'Guc96-H7m2V9q4'],
-      ['Youssef Khaled', 'youssef.khaled', 'Guc96-H7m2V9q4'],
-      ['Karim Adel', 'karim.adel', 'Guc96-H7m2V9q4'],
-      ['Nourhan Fathy', 'nourhan.fathy', 'Guc96-H7m2V9q4'],
-    ].map(([name, address, password]) => ({ name, email: student(address), password }))
-  : [];
-
-const ROLES = [
-  {
-    label: 'Normal Student',
-    accounts: [
-      {
-        name: 'Ali Hamdy',
-        note: 'Classmates want his group: can swap schedules',
-        email: student('normal.student'),
-      },
-      {
-        name: 'Rana Hassan',
-        note: 'Has an open swap request (can withdraw it)',
-        email: student('schedule.student1'),
-      },
-      {
-        name: 'Yara Khaled',
-        note: 'Can complete Rana’s open request',
-        email: student('schedule.student9'),
-      },
-      {
-        name: 'Nada Adel',
-        note: 'Completed a swap: now in the other tutorial',
-        email: student('schedule.student4'),
-      },
-      {
-        name: 'Mostafa Kamal',
-        note: 'Withdrew a swap request',
-        email: student('schedule.student2'),
-      },
-      { name: 'Laila Mostafa', note: 'No schedule yet', email: student('laila.mostafa') },
-    ],
-  },
-  {
-    label: 'Advising Student',
-    graduationTests: GRADUATION_TEST_ACCOUNTS,
-    extraHoursTests: EXTRA_HOURS_TEST_ACCOUNTS,
-    accounts: [
-      {
-        name: 'Farida Samir',
-        note: 'On probation · schedule ready for her review',
-        email: student('advising.student'),
-      },
-      {
-        name: 'Adam Elebiary',
-        note: 'Not started: no schedule built yet',
-        email: 'adam.elebiary@student.guc.edu.eg',
-      },
-      { name: 'Hadeer Sameh', note: 'Advisor is still drafting', email: student('hadeer.sameh') },
-      {
-        name: 'Reem Sami',
-        note: 'Asked for a class change · extra hours waiting for approval',
-        email: student('reem.sami'),
-      },
-      {
-        name: 'Mariam Tarek',
-        note: 'Paid extra hours from the wallet · another waiting for a payment choice',
-        email: student('mariam.tarek'),
-      },
-      {
-        name: 'Dina Ashraf',
-        note: 'Extra hours deferred to the next installment',
-        email: student('dina.ashraf'),
-      },
-      {
-        name: 'Amr Wael',
-        note: 'On probation: fewer hours, cannot get extra hours',
-        email: student('amr.wael'),
-      },
-      { name: 'Seif Nader', note: 'Schedule processed', email: student('seif.nader') },
-    ],
-  },
-  {
-    label: 'Advisor',
-    accounts: [
-      {
-        name: 'Mona Hassan',
-        note: 'Most students: schedules to build, requests to decide',
-        email: 'advisor1.demo@guc.edu.eg',
-      },
-      { name: 'Omar Fathy', note: 'A draft in progress', email: 'advisor2.demo@guc.edu.eg' },
-      { name: 'Salma Adel', note: 'Mostly finished students', email: 'advisor3.demo@guc.edu.eg' },
-      {
-        name: 'Youssef Ibrahim',
-        note: 'Not in the advising system',
-        email: 'advisor4.demo@guc.edu.eg',
-      },
-    ],
-  },
-  {
-    label: 'Coordinator',
-    accounts: [{ name: 'Karim Mansour', email: 'coordinator.demo@guc.edu.eg' }],
-  },
-  {
-    label: 'Administrator',
-    accounts: [{ name: 'Nadia El-Sayed', email: 'admin.demo@guc.edu.eg' }],
-  },
-  {
-    label: 'Deactivated',
-    accounts: [{ name: 'Tarek Nabil', email: student('inactive.student') }],
-  },
+// Seeded accounts (server/src/seed/data/users.js). Shown in development builds ONLY.
+const ACCOUNTS = [
+  { label: 'Normal Student', email: 'normal.student.demo@student.guc.edu.eg' },
+  { label: 'Advising Student', email: 'advising.student.demo@student.guc.edu.eg' },
+  { label: 'Advisor', email: 'advisor1.demo@guc.edu.eg' },
+  { label: 'Coordinator', email: 'coordinator.demo@guc.edu.eg' },
+  { label: 'Administrator', email: 'admin.demo@guc.edu.eg' },
+  { label: 'Deactivated', email: 'inactive.student.demo@student.guc.edu.eg' },
 ];
 
 // SEED_PASSWORD from server/.env, injected by vite.config.js on the dev server only
-const accountCount = (role) =>
-  role.accounts.length + (role.graduationTests?.length ?? 0) + (role.extraHoursTests?.length ?? 0);
-
 const DEMO_PASSWORD = import.meta.env.VITE_DEMO_PASSWORD ?? '';
-// Vite exposes this value to the dev browser. Configure only a disposable fixture password.
-const P5_DEMO_PASSWORD = import.meta.env.DEV ? (import.meta.env.VITE_P5_DEMO_PASSWORD ?? '') : '';
 
 const chipsIn = {
   ...wordIn,
   visible: { ...wordIn.visible, transition: { ...wordIn.visible.transition, delay: 0.8 } },
 };
 
-/**
- * Flat glass tiles at the foot of the login card, one per role. A role with one account fills
- * its email + password in one click; a role with several opens the list of situations first.
- */
+/** Glass chips under the login card: one click fills a seeded account's email + password. */
 export default function DemoAccounts({ onPick }) {
-  const [menu, setMenu] = useState(null); // { anchor, role }
-  const pick = (account) => {
-    setMenu(null);
-    onPick(
-      account.email,
-      account.isGraduationFixture ? P5_DEMO_PASSWORD : (account.password ?? DEMO_PASSWORD),
-    );
-  };
   return (
     <Box
       component={motion.div}
       variants={chipsIn}
       initial="hidden"
       animate="visible"
-      sx={{ display: 'flex', flexDirection: 'column', gap: 1.25 }}
+      sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1 }}
     >
-      {/* The label centred over the tiles (docs/approved-designs/Login) */}
-      <Typography sx={{ fontSize: 13, color: 'text.secondary', textAlign: 'center' }}>
-        Demo accounts{DEMO_PASSWORD ? ` · ${DEMO_PASSWORD}` : ' · SEED_PASSWORD'}
+      <Typography sx={{ fontSize: 12, color: 'text.disabled' }}>
+        Demo accounts
+        {DEMO_PASSWORD ? ` · password ${DEMO_PASSWORD}` : ' · password = SEED_PASSWORD'}
       </Typography>
-      <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 0.75 }}>
-        {ROLES.map((role) => (
+      <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75, justifyContent: 'center' }}>
+        {ACCOUNTS.map((account) => (
           <ButtonBase
-            key={role.label}
-            aria-haspopup={accountCount(role) > 1 ? 'menu' : undefined}
-            onClick={(event) =>
-              accountCount(role) > 1
-                ? setMenu({ anchor: event.currentTarget, role })
-                : pick(role.accounts[0])
-            }
-            title={
-              accountCount(role) > 1
-                ? `${accountCount(role)} accounts to choose from`
-                : role.accounts[0].email
-            }
+            key={account.email}
+            onClick={() => onPick(account.email, DEMO_PASSWORD)}
+            title={account.email}
             sx={{
-              // A flat glass tile: whiter than the card, hairline edge; hover whitens it and
-              // tints the edge red (no lift, no shadow)
-              ...liquid.tile,
-              height: 32,
-              px: 1,
-              borderRadius: '10px',
+              ...glass.pill,
+              height: 28,
+              px: 1.5,
+              borderRadius: 999,
               fontSize: 12,
-              fontWeight: 500,
               color: 'text.primary',
-              background: 'rgba(255,255,255,.8)',
-              whiteSpace: 'nowrap',
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              transition: 'background-color 200ms, border-color 200ms, transform 200ms',
-              '&:hover': { background: '#FFFFFF', borderColor: 'rgba(10,132,255,.28)' },
-              '&:active': { transform: 'scale(.98)' },
-              '&:focus-visible': {
-                outline: '2px solid',
-                outlineColor: 'accent.500',
-                outlineOffset: 2,
-              },
+              transition: 'background 200ms, transform 200ms',
+              '&:hover': { background: 'rgba(255,255,255,.9)', transform: 'translateY(-1px)' },
+              '&:active': { transform: 'scale(.97)' },
             }}
           >
-            {role.label}
-            {accountCount(role) > 1 && (
-              <Box component="span" sx={{ ml: 0.5, color: 'text.secondary' }}>
-                · {accountCount(role)}
-              </Box>
-            )}
+            {account.label}
           </ButtonBase>
         ))}
       </Box>
-      <Menu
-        open={Boolean(menu)}
-        anchorEl={menu?.anchor}
-        onClose={() => setMenu(null)}
-        anchorOrigin={{ vertical: 'top', horizontal: 'center' }}
-        transformOrigin={{ vertical: 'bottom', horizontal: 'center' }}
-        slotProps={{ paper: { sx: { width: 340, maxHeight: 380 } } }}
-      >
-        {[
-          ...(menu?.role.accounts ?? []),
-          ...(menu?.role.graduationTests
-            ? [{ heading: 'Person 5 - Graduation Plan Tests' }, ...menu.role.graduationTests]
-            : []),
-          ...(menu?.role.extraHoursTests?.length
-            ? [{ heading: 'Person 6 - Extra Hours Tests' }, ...menu.role.extraHoursTests]
-            : []),
-        ].map((account) =>
-          account.heading ? (
-            <ListSubheader key={account.heading} disableSticky sx={{ color: 'text.secondary' }}>
-              {account.heading}
-            </ListSubheader>
-          ) : (
-            <MenuItem
-              key={account.email}
-              onClick={() => pick(account)}
-              sx={{ display: 'block', py: 0.875, whiteSpace: 'normal' }}
-            >
-              <Typography sx={{ fontSize: 13.5, fontWeight: 600 }}>{account.name}</Typography>
-              {account.note && (
-                <Typography sx={{ fontSize: 12.5, color: 'text.secondary' }}>
-                  {account.note}
-                </Typography>
-              )}
-            </MenuItem>
-          ),
-        )}
-      </Menu>
     </Box>
   );
 }

@@ -11,14 +11,9 @@ import {
   ROLES,
   STUDENT_TYPES,
 } from '../constants/enums.js';
-import {
-  CREDIT_HOUR_ALLOWANCE,
-  creditHourAllowance,
-  PROBATION_GPA_THRESHOLD,
-} from '../constants/rules.js';
+import { CREDIT_HOUR_ALLOWANCE, creditHourAllowance } from '../constants/rules.js';
 import { AppError } from '../utils/AppError.js';
 import { mandatoryCandidates } from './transcript.service.js';
-import { excludeApprovedMandatoryRemovalCandidates } from './mandatoryCourseRemovalExceptions.service.js';
 import {
   assertStaffViewer,
   getAdvisingStudent,
@@ -58,11 +53,7 @@ const serializeCourse = (course) => ({
  */
 export async function getEligibleCourses(studentId, viewer) {
   assertStaffViewer(viewer);
-  return loadEligibleCourses(studentId);
-}
 
-// REQ-91: internal settlement evaluation; HTTP callers still use the guarded entry above.
-export async function loadEligibleCourses(studentId) {
   const student = await getAdvisingStudent(studentId);
   const term = await getCurrentTerm();
   const { major, currentSemester } = student.studentProfile;
@@ -80,11 +71,9 @@ export async function loadEligibleCourses(studentId) {
     );
   const passedCodes = codesWith(RESULT_STATUSES.PASSED);
   const inProgressCodes = codesWith(RESULT_STATUSES.IN_PROGRESS);
-  const activeMandatory = await excludeApprovedMandatoryRemovalCandidates(
-    student._id,
-    mandatoryCandidates(results),
+  const mandatoryIds = new Set(
+    mandatoryCandidates(results).map((result) => String(result.course._id)),
   );
-  const mandatoryIds = new Set(activeMandatory.map((result) => String(result.course._id)));
 
   // REQ-27: only published offerings of this term, open to the student's major
   const offerings = await CourseOffering.find({
@@ -275,20 +264,6 @@ const SUMMARY_FIELDS = [
 ].join(' ');
 
 /**
- * REQ-59: "On the GUC scale, probation is GPA 3.70 or above" (lower is better). The GPA decides;
- * the stored academicStanding is only used when there is no GPA yet (e.g. a first-term student).
- */
-export function isOnProbation(profile = {}) {
-  if (typeof profile.gpa === 'number') return profile.gpa >= PROBATION_GPA_THRESHOLD;
-  return profile.academicStanding === ACADEMIC_STANDING.PROBATION;
-}
-
-/** REQ-59: the academic standing that follows from the GPA rule above. */
-export function academicStandingOf(profile = {}) {
-  return isOnProbation(profile) ? ACADEMIC_STANDING.PROBATION : ACADEMIC_STANDING.GOOD_STANDING;
-}
-
-/**
  * REQ-59: an advising student's advising reason, system-calculated credit-hour allowance,
  * schedule status and bachelor-project eligibility. Read only, for Advisors, Coordinators and
  * Administrators. The status is the derived workflow status (REQ-6): nobody sets it by hand.
@@ -310,7 +285,7 @@ export async function getAdvisingSummary(studentId, viewer) {
 
   const profile = student.studentProfile;
   // REQ-59: probation students get 25% fewer hours (rounded up) and can't receive an increase
-  const onProbation = isOnProbation(profile);
+  const isOnProbation = profile.academicStanding === ACADEMIC_STANDING.PROBATION;
   const band = CREDIT_HOUR_ALLOWANCE.find(
     (entry) =>
       profile.currentSemester >= entry.fromSemester && profile.currentSemester <= entry.toSemester,
@@ -326,16 +301,15 @@ export async function getAdvisingSummary(studentId, viewer) {
       currentSemester: profile.currentSemester,
       gpa: profile.gpa ?? null,
       completedHours: profile.completedHours ?? 0,
-      // REQ-59: shown standing follows the GPA rule, so it can never contradict the GPA
-      academicStanding: academicStandingOf(profile),
+      academicStanding: profile.academicStanding,
       assignedAdvisor: profile.assignedAdvisor ?? null,
     },
     advisingReason: profile.advisingReason ?? null,
     creditHourAllowance: {
-      allowed: creditHourAllowance(profile.currentSemester, onProbation),
+      allowed: creditHourAllowance(profile.currentSemester, isOnProbation),
       standard: creditHourAllowance(profile.currentSemester, false),
-      isOnProbation: onProbation,
-      canReceiveExtraHours: !onProbation,
+      isOnProbation,
+      canReceiveExtraHours: !isOnProbation,
       // JSON has no Infinity: "semester 8 and above" comes back as toSemester null
       fromSemester: band?.fromSemester ?? null,
       toSemester: band && Number.isFinite(band.toSemester) ? band.toSemester : null,

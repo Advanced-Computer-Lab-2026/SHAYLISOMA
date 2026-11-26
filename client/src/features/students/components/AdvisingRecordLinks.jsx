@@ -20,16 +20,16 @@ export default function AdvisingRecordLinks({ student }) {
         to={`/student-transcript/${student._id}`}
         startIcon={<DescriptionRounded sx={{ fontSize: 16 }} />}
       >
-        View transcript
+        Academic history
       </Button>
       {user?.role === ROLES.COORDINATOR && (
         <Button
-          variant="contained"
+          variant="outlined"
           component={RouterLink}
           to={`/advising-schedules/${student._id}`}
           startIcon={<EditCalendarRounded sx={{ fontSize: 16 }} />}
         >
-          Build schedule
+          Advising schedule
         </Button>
       )}
     </>

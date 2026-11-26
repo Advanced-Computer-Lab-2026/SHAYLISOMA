@@ -1,327 +1,324 @@
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
+import Card from '@mui/material/Card';
 import Typography from '@mui/material/Typography';
-import { useState } from 'react';
-import { Link as RouterLink, useNavigate } from 'react-router-dom';
+import { motion } from 'motion/react';
 import ErrorState from '../../../components/common/ErrorState';
 import LoadingState from '../../../components/common/LoadingState';
 import StatusChip from '../../../components/common/StatusChip';
 import PageLayout from '../../../components/layout/PageLayout';
-import { InkPanel, Panel } from '../../../components/layout/surfaces';
-import { rowRule } from '../../../components/layout/surfaceTokens';
+import { UserAvatar } from '../../../components/layout/UserMenu';
 import { ROLES, STUDENT_TYPES } from '../../../constants/enums';
 import { labelFor, roleLabelOf } from '../../../constants/labels';
-import { useAuth } from '../../../hooks/useAuth';
 import { useFetch } from '../../../hooks/useFetch';
-import { useToast } from '../../../hooks/useToast';
-import { FadeIn } from '../../../motion';
-import { displayFamily, gradient, monoFamily, palette } from '../../../theme/tokens';
-import { formatDateTime, initials } from '../../../utils/format';
-import { gucMailComposeUrl } from '../../../utils/gucMail';
+import { FadeIn, duration, ease } from '../../../motion';
+import { glass } from '../../../theme/tokens';
+import { formatDateTime } from '../../../utils/format';
 import { profileApi } from '../api';
 
-const inkRule = '1px solid rgba(255,255,255,.1)';
-const muted = 'rgba(255,255,255,.7)';
+const mono = (value) => (value ? <Typography variant="mono">{value}</Typography> : '—');
 
-// A label/value line in a light card
-function Line({ label, children, mono = false }) {
-  return (
-    <Box
-      sx={{
-        display: 'flex',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        gap: 2,
-        py: 1.1,
-        borderTop: rowRule,
-      }}
-    >
-      <Typography sx={{ fontSize: 13, color: 'text.secondary', flexShrink: 0 }}>{label}</Typography>
-      <Box
-        sx={{
-          fontWeight: 600,
-          fontSize: 15,
-          textAlign: 'right',
-          minWidth: 0,
-          overflowWrap: 'anywhere',
-          ...(mono && { fontFamily: monoFamily, fontSize: 14 }),
-        }}
-      >
-        {children ?? '—'}
+function studentItems(student) {
+  const items = [
+    { label: 'Student ID', value: mono(student.studentId) },
+    { label: 'Student type', value: labelFor(student.studentType) },
+    { label: 'Major', value: labelFor(student.major) },
+    { label: 'Faculty', value: student.faculty },
+    { label: 'Current semester', value: student.currentSemester },
+    {
+      label: 'Academic standing',
+      value: <StatusChip status={student.academicStanding} size="small" />,
+    },
+  ];
+
+  // Req 4: "assigned Advisor when applicable" — only Advising Students have one
+  if (student.studentType === STUDENT_TYPES.ADVISING) {
+    const advisor = student.assignedAdvisor;
+    items.push({
+      label: 'Assigned Advisor',
+      value: advisor ? (
+        <Box component="span" sx={{ display: 'block' }}>
+          {advisor.fullName}
+          <Typography
+            variant="mono"
+            component="span"
+            sx={{ display: 'block', fontSize: 11, color: 'text.disabled', fontWeight: 400 }}
+          >
+            {advisor.email}
+          </Typography>
+        </Box>
+      ) : (
+        'Not assigned yet'
+      ),
+    });
+  }
+
+  items.push({
+    label: 'Schedule status',
+    value: (
+      <Box component="span" sx={{ display: 'block' }}>
+        <StatusChip status={student.workflowStatus} size="small" />
+        <Typography
+          component="span"
+          sx={{ display: 'block', fontSize: 11, color: 'text.disabled', fontWeight: 400, mt: 0.5 }}
+        >
+          Updated {formatDateTime(student.workflowUpdatedAt)}
+        </Typography>
       </Box>
-    </Box>
+    ),
+  });
+
+  return items;
+}
+
+/** Card of label / value rows that tint white and nudge right on hover. */
+function RowsCard({ title, items, delay, columns = 1 }) {
+  return (
+    <FadeIn variant="word" delay={delay}>
+      <Card sx={{ p: 1 }}>
+        <Typography variant="h6" component="h2" sx={{ px: 1.75, pt: 1.5, pb: 1 }}>
+          {title}
+        </Typography>
+        <Box
+          sx={{
+            display: 'grid',
+            gridTemplateColumns: { xs: '1fr', md: `repeat(${columns}, minmax(0, 1fr))` },
+            columnGap: 3,
+          }}
+        >
+          {items.map((item, index) => (
+            <Box
+              key={item.label}
+              component={motion.div}
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{
+                duration: duration.slow,
+                ease: ease.standard,
+                delay: delay + 0.12 + index * 0.045,
+              }}
+              sx={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                gap: 2,
+                px: 1.75,
+                py: 1.5,
+                borderRadius: '14px',
+                transition: 'background-color .2s, transform .2s',
+                '&:hover': { bgcolor: 'rgba(255,255,255,.75)', transform: 'translateX(2px)' },
+              }}
+            >
+              <Box component="span" sx={{ color: 'text.secondary' }}>
+                {item.label}
+              </Box>
+              <Box component="span" sx={{ fontWeight: 500, textAlign: 'right' }}>
+                {item.value ?? '—'}
+              </Box>
+            </Box>
+          ))}
+        </Box>
+      </Card>
+    </FadeIn>
   );
 }
 
-// A label/value line in the ink card; the lines share the card's height
-function InkLine({ label, children }) {
+/** Account: name, GUC email and role side by side in one compact strip. */
+function AccountStrip({ items, delay }) {
   return (
-    <Box
-      sx={{
-        flex: '1 0 auto',
-        maxHeight: 120,
-        minHeight: 44,
-        display: 'flex',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        gap: 2,
-        borderTop: inkRule,
-        fontSize: 15,
-      }}
-    >
-      <Box component="span">{label}</Box>
-      <Box component="b" sx={{ fontWeight: 600, textAlign: 'right', minWidth: 0 }}>
-        {children}
-      </Box>
-    </Box>
+    <FadeIn variant="word" delay={delay}>
+      <Card sx={{ p: 2.5, px: { xs: 2.5, md: 2.75 } }}>
+        <Typography variant="h6" component="h2" sx={{ mb: 1.75 }}>
+          Account
+        </Typography>
+        <Box
+          sx={{
+            display: 'grid',
+            gridTemplateColumns: { xs: '1fr', md: 'repeat(3, minmax(0, 1fr))' },
+            gap: { xs: 2, md: 3 },
+          }}
+        >
+          {items.map((item, index) => (
+            <Box
+              key={item.label}
+              component={motion.div}
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{
+                duration: duration.slow,
+                ease: ease.standard,
+                delay: delay + 0.12 + index * 0.06,
+              }}
+              sx={{ minWidth: 0 }}
+            >
+              <Typography sx={{ fontSize: 12, fontWeight: 500, color: 'text.disabled' }}>
+                {item.label}
+              </Typography>
+              <Box
+                sx={{
+                  mt: 0.5,
+                  fontWeight: 500,
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {item.value ?? '—'}
+              </Box>
+            </Box>
+          ))}
+        </Box>
+      </Card>
+    </FadeIn>
   );
 }
-
-const pill = (bg, color) => ({
-  display: 'inline-block',
-  px: 1.25,
-  py: 0.375,
-  borderRadius: 999,
-  fontSize: 12.5,
-  fontWeight: 600,
-  bgcolor: bg,
-  color,
-});
-
-const sectionTitle = { fontSize: 16, fontWeight: 600, mb: 0.75 };
 
 // REQ-4, REQ-15: everyone sees their name, GUC email and role; students also see their student
 // details, and Advising Students their assigned Advisor's name and GUC email.
-// docs/approved-designs/Profile: who you are (black) on the left; account, academic details and
-// your advisor on the right.
 export default function ProfilePage() {
   const { data: profile, loading, error, reload } = useFetch(() => profileApi.getMine(), []);
-  const { logout } = useAuth();
-  const navigate = useNavigate();
-  const toast = useToast();
-  const [leaving, setLeaving] = useState(false);
 
   const student = profile?.role === ROLES.STUDENT ? profile.studentProfile : null;
-  const advising = student?.studentType === STUDENT_TYPES.ADVISING;
-  const advisor = student?.assignedAdvisor;
   const roleLabel = roleLabelOf(profile);
-
-  // REQ-3: the same log out as the rail's
-  const handleLogout = async () => {
-    setLeaving(true);
-    await logout();
-    toast.success('You have been logged out');
-    navigate('/', { replace: true });
-  };
+  const facts = student
+    ? [
+        ['Student ID', student.studentId],
+        ['Major', labelFor(student.major)],
+        ['Semester', student.currentSemester],
+      ]
+    : [
+        ['Role', roleLabel],
+        ['Faculty', 'MET'],
+      ];
 
   return (
     <PageLayout
       title="My profile"
-      subtitle="Your university identity and account details."
       breadcrumbs={[{ label: 'Home', to: '/' }, { label: 'My profile' }]}
-      actions={
-        <Button variant="outlined" onClick={handleLogout} loading={leaving}>
-          Log out
-        </Button>
-      }
     >
       {loading && <LoadingState variant="details" rows={6} />}
+
       {!loading && error && (
-        <Panel>
+        <Card>
           <ErrorState title="We couldn't load your profile" error={error} onRetry={reload} />
-        </Panel>
+        </Card>
       )}
+
       {!loading && !error && profile && (
-        <Box
-          sx={{
-            display: 'grid',
-            gap: 2,
-            gridTemplateColumns: { xs: '1fr', md: '400px minmax(0, 1fr)' },
-          }}
-        >
-          <FadeIn variant="drop" sx={{ display: 'flex' }}>
-            <InkPanel
-              aria-label="Your identity"
-              sx={{ flex: 1, display: 'flex', flexDirection: 'column', p: '22px 22px 18px' }}
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2.5 }}>
+          <FadeIn variant="word">
+            <Card
+              sx={{
+                position: 'relative',
+                overflow: 'hidden',
+                borderRadius: '28px',
+                p: { xs: 2.75, md: '28px 32px' },
+                display: 'flex',
+                alignItems: 'center',
+                gap: 3.5,
+                flexWrap: 'wrap',
+              }}
             >
               <Box
                 aria-hidden
                 sx={{
-                  width: 84,
-                  height: 84,
+                  position: 'absolute',
+                  width: 420,
+                  height: 420,
+                  right: -120,
+                  top: -200,
                   borderRadius: '50%',
-                  background: gradient.progress,
-                  display: 'grid',
-                  placeItems: 'center',
-                  fontFamily: displayFamily,
-                  fontWeight: 700,
-                  fontSize: 30,
+                  background: 'radial-gradient(circle, rgba(10,132,255,.20), transparent 70%)',
+                  pointerEvents: 'none',
                 }}
+              />
+              <Box
+                component={motion.div}
+                initial={{ scale: 0.4, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                transition={{ duration: 0.8, ease: ease.overshoot, delay: 0.1 }}
               >
-                {initials(profile.fullName)}
+                <UserAvatar name={profile.fullName} size={96} ring />
               </Box>
-              <Typography
-                component="h2"
-                sx={{
-                  fontFamily: displayFamily,
-                  fontWeight: 600,
-                  fontSize: 30,
-                  letterSpacing: '-0.04em',
-                  lineHeight: 1.2,
-                  mt: 1.75,
-                  overflowWrap: 'anywhere',
-                }}
-              >
-                {profile.fullName}
-              </Typography>
-              <Typography sx={{ fontSize: 13, color: muted }}>
-                {student ? `${labelFor(student.studentType)} student · ` : `${roleLabel} · MET`}
-                {student && (
-                  <Box component="span" sx={{ fontFamily: monoFamily }}>
-                    {student.studentId}
-                  </Box>
-                )}
-              </Typography>
-              {student && (
-                <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75, mt: 1.5, mb: 2 }}>
-                  {student.major && (
-                    <Box component="span" sx={pill(palette.ember[500], palette.ink[900])}>
-                      {student.major}
-                    </Box>
-                  )}
-                  {student.currentSemester && (
-                    <Box component="span" sx={pill('rgba(255,255,255,.14)', '#FFFFFF')}>
-                      Semester {student.currentSemester}
-                    </Box>
-                  )}
-                  {student.academicStanding && (
-                    <StatusChip status={student.academicStanding} size="small" />
-                  )}
-                </Box>
-              )}
-              <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column', mt: student ? 0 : 2 }}>
-                {student ? (
-                  <>
-                    <InkLine label="Schedule">
-                      <StatusChip status={student.workflowStatus} size="small" />
-                    </InkLine>
-                    <InkLine label="Schedule updated">
-                      {formatDateTime(student.workflowUpdatedAt)}
-                    </InkLine>
-                    {advising && (
-                      <InkLine label="Advisor">{advisor?.fullName ?? 'Not assigned yet'}</InkLine>
-                    )}
-                    <InkLine label="Faculty">{student.faculty ?? '—'}</InkLine>
-                  </>
-                ) : (
-                  <>
-                    <InkLine label="Role">{roleLabel}</InkLine>
-                    <InkLine label="GUC email">
-                      <Box component="span" sx={{ fontFamily: monoFamily, fontSize: 13 }}>
-                        {profile.email}
-                      </Box>
-                    </InkLine>
-                  </>
-                )}
-              </Box>
-              {student && (
-                <Button
-                  component={RouterLink}
-                  to="/my-schedule"
-                  variant="contained"
-                  fullWidth
+              <Box sx={{ position: 'relative', flex: '1 1 260px', minWidth: 0 }}>
+                <Typography
+                  component="p"
+                  sx={{ fontSize: 32, fontWeight: 600, letterSpacing: '-0.035em', lineHeight: 1.1 }}
+                >
+                  {profile.fullName}
+                </Typography>
+                <Typography
+                  variant="mono"
+                  component="p"
+                  sx={{ fontSize: 13, color: 'text.secondary', mt: 0.75 }}
+                >
+                  {profile.email}
+                </Typography>
+                <Box
+                  component="span"
                   sx={{
-                    mt: 1.5,
-                    // The board's gold action on the black card
-                    bgcolor: palette.ember[500],
-                    color: palette.ink[900],
-                    '&:hover': { bgcolor: palette.ember[300] },
+                    display: 'inline-block',
+                    mt: 1.25,
+                    px: 1.5,
+                    py: 0.5,
+                    borderRadius: 999,
+                    fontSize: 12,
+                    fontWeight: 500,
+                    bgcolor: 'rgba(10,132,255,.12)',
+                    color: 'accent.700',
                   }}
                 >
-                  {student.workflowStatus === 'READY_FOR_STUDENT_REVIEW'
-                    ? 'Review my schedule'
-                    : 'Open my schedule'}
-                </Button>
-              )}
-            </InkPanel>
-          </FadeIn>
-
-          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
-            <Panel aria-label="Account">
-              <Typography component="h2" sx={sectionTitle}>
-                Account
-              </Typography>
-              <Line label="GUC email" mono>
-                {profile.email}
-              </Line>
-              <Line label="Role">{roleLabel}</Line>
-              {student && (
-                <Line label="Student ID" mono>
-                  {student.studentId}
-                </Line>
-              )}
-            </Panel>
-
-            {student && (
-              <Panel aria-label="Academic details">
-                <Typography component="h2" sx={sectionTitle}>
-                  Academic details
-                </Typography>
-                <Line label="Major">{labelFor(student.major)}</Line>
-                <Line label="Student type">{labelFor(student.studentType)}</Line>
-                <Line label="Current semester">{student.currentSemester}</Line>
-                <Line label="Academic standing">
-                  <StatusChip status={student.academicStanding} size="small" />
-                </Line>
-              </Panel>
-            )}
-
-            {/* Req 4: "assigned Advisor when applicable": only Advising Students have one */}
-            {advising && (
-              <Panel aria-label="Your advisor">
-                <Typography component="h2" sx={sectionTitle}>
-                  Your advisor
-                </Typography>
-                {advisor ? (
+                  {roleLabel}
+                </Box>
+              </Box>
+              <Box sx={{ position: 'relative', display: 'flex', gap: 1.25, flexWrap: 'wrap' }}>
+                {facts.map(([label, value], index) => (
                   <Box
+                    key={label}
+                    component={motion.div}
+                    initial={{ opacity: 0, y: 18, filter: 'blur(8px)' }}
+                    animate={{
+                      opacity: 1,
+                      y: 0,
+                      filter: 'blur(0px)',
+                      transitionEnd: { filter: 'none' },
+                    }}
+                    whileHover={{ y: -3 }}
+                    transition={{ duration: 0.7, ease: ease.standard, delay: 0.3 + index * 0.08 }}
                     sx={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      gap: 2,
-                      py: 1.25,
-                      borderTop: rowRule,
+                      ...glass.tile,
+                      minWidth: 120,
+                      p: '14px 18px',
+                      borderRadius: '18px',
                     }}
                   >
-                    <Box sx={{ minWidth: 0 }}>
-                      <Typography sx={{ fontWeight: 600 }}>{advisor.fullName}</Typography>
-                      <Typography
-                        sx={{
-                          fontFamily: monoFamily,
-                          fontSize: 13,
-                          color: 'text.secondary',
-                          overflowWrap: 'anywhere',
-                        }}
-                      >
-                        {advisor.email}
-                      </Typography>
-                    </Box>
-                    <Button
-                      variant="contained"
-                      size="small"
-                      href={gucMailComposeUrl({ to: advisor.email })}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      Email
-                    </Button>
+                    <Typography sx={{ fontSize: 11, fontWeight: 500, color: 'text.disabled' }}>
+                      {label}
+                    </Typography>
+                    <Typography sx={{ fontSize: 20, fontWeight: 600, letterSpacing: '-0.02em' }}>
+                      {value ?? '—'}
+                    </Typography>
                   </Box>
-                ) : (
-                  <Line label="Advisor">Not assigned yet</Line>
-                )}
-              </Panel>
-            )}
-          </Box>
+                ))}
+              </Box>
+            </Card>
+          </FadeIn>
+
+          <AccountStrip
+            delay={0.2}
+            items={[
+              { label: 'Full name', value: profile.fullName },
+              { label: 'GUC email', value: mono(profile.email) },
+              { label: 'Role', value: labelFor(profile.role) },
+            ]}
+          />
+          {student && (
+            <RowsCard
+              title="Student details"
+              delay={0.32}
+              columns={2}
+              items={studentItems(student)}
+            />
+          )}
         </Box>
       )}
     </PageLayout>
