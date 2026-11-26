@@ -1,5 +1,6 @@
 import Box from '@mui/material/Box';
 import ButtonBase from '@mui/material/ButtonBase';
+import ListSubheader from '@mui/material/ListSubheader';
 import Menu from '@mui/material/Menu';
 import MenuItem from '@mui/material/MenuItem';
 import Typography from '@mui/material/Typography';
@@ -12,6 +13,26 @@ import { liquid } from '../../../theme/tokens';
 // builds ONLY. Each role has one account per situation worth testing, so every feature has a
 // login that lands right on it. `note` says what that account is in the middle of.
 const student = (name) => `${name}.demo@student.guc.edu.eg`;
+// REQ-103–115: development fixtures managed by graduationTestData.js.
+const GRADUATION_TEST_ACCOUNTS = import.meta.env.DEV
+  ? [
+      ['Omar Hassan [Create Plan]', 'REQ-103'],
+      ['Mariam Adel [Edit Draft]', 'REQ-104'],
+      ['Youssef Ahmed [Delete Draft]', 'REQ-105'],
+      ['Salma Mostafa [Incomplete Draft]', 'REQ-106'],
+      ['Ahmed Tarek [Ready to Submit]', 'REQ-107'],
+      ['Nour Khaled [Exit Exam Eligible]', 'REQ-108–109'],
+      ['Farah Nabil [Coordinator Review]', 'REQ-110–113'],
+      ['Hana Mohamed [Accepted Plan]', 'REQ-114'],
+      ['Karim Ali [Exit Exam Decision]', 'REQ-115'],
+    ].map(([name, requirement], index) => ({
+      name,
+      note: `99-${9201 + index} · ${requirement}`,
+      email: `p5.fixture.${9201 + index}@student.guc.edu.eg`,
+      isGraduationFixture: true,
+    }))
+  : [];
+
 const ROLES = [
   {
     label: 'Normal Student',
@@ -46,6 +67,7 @@ const ROLES = [
   },
   {
     label: 'Advising Student',
+    graduationTests: GRADUATION_TEST_ACCOUNTS,
     accounts: [
       {
         name: 'Farida Samir',
@@ -113,7 +135,11 @@ const ROLES = [
 ];
 
 // SEED_PASSWORD from server/.env, injected by vite.config.js on the dev server only
+const accountCount = (role) => role.accounts.length + (role.graduationTests?.length ?? 0);
+
 const DEMO_PASSWORD = import.meta.env.VITE_DEMO_PASSWORD ?? '';
+// Vite exposes this value to the dev browser. Configure only a disposable fixture password.
+const P5_DEMO_PASSWORD = import.meta.env.DEV ? (import.meta.env.VITE_P5_DEMO_PASSWORD ?? '') : '';
 
 const chipsIn = {
   ...wordIn,
@@ -128,7 +154,7 @@ export default function DemoAccounts({ onPick }) {
   const [menu, setMenu] = useState(null); // { anchor, role }
   const pick = (account) => {
     setMenu(null);
-    onPick(account.email, DEMO_PASSWORD);
+    onPick(account.email, account.isGraduationFixture ? P5_DEMO_PASSWORD : DEMO_PASSWORD);
   };
   return (
     <Box
@@ -146,15 +172,15 @@ export default function DemoAccounts({ onPick }) {
         {ROLES.map((role) => (
           <ButtonBase
             key={role.label}
-            aria-haspopup={role.accounts.length > 1 ? 'menu' : undefined}
+            aria-haspopup={accountCount(role) > 1 ? 'menu' : undefined}
             onClick={(event) =>
-              role.accounts.length > 1
+              accountCount(role) > 1
                 ? setMenu({ anchor: event.currentTarget, role })
                 : pick(role.accounts[0])
             }
             title={
-              role.accounts.length > 1
-                ? `${role.accounts.length} accounts to choose from`
+              accountCount(role) > 1
+                ? `${accountCount(role)} accounts to choose from`
                 : role.accounts[0].email
             }
             sx={{
@@ -182,9 +208,9 @@ export default function DemoAccounts({ onPick }) {
             }}
           >
             {role.label}
-            {role.accounts.length > 1 && (
+            {accountCount(role) > 1 && (
               <Box component="span" sx={{ ml: 0.5, color: 'text.secondary' }}>
-                · {role.accounts.length}
+                · {accountCount(role)}
               </Box>
             )}
           </ButtonBase>
@@ -198,16 +224,29 @@ export default function DemoAccounts({ onPick }) {
         transformOrigin={{ vertical: 'bottom', horizontal: 'center' }}
         slotProps={{ paper: { sx: { width: 340, maxHeight: 380 } } }}
       >
-        {(menu?.role.accounts ?? []).map((account) => (
-          <MenuItem
-            key={account.email}
-            onClick={() => pick(account)}
-            sx={{ display: 'block', py: 0.875, whiteSpace: 'normal' }}
-          >
-            <Typography sx={{ fontSize: 13.5, fontWeight: 600 }}>{account.name}</Typography>
-            <Typography sx={{ fontSize: 12.5, color: 'text.secondary' }}>{account.note}</Typography>
-          </MenuItem>
-        ))}
+        {[
+          ...(menu?.role.accounts ?? []),
+          ...(menu?.role.graduationTests
+            ? [{ heading: 'Person 5 - Graduation Plan Tests' }, ...menu.role.graduationTests]
+            : []),
+        ].map((account) =>
+          account.heading ? (
+            <ListSubheader key={account.heading} disableSticky sx={{ color: 'text.secondary' }}>
+              {account.heading}
+            </ListSubheader>
+          ) : (
+            <MenuItem
+              key={account.email}
+              onClick={() => pick(account)}
+              sx={{ display: 'block', py: 0.875, whiteSpace: 'normal' }}
+            >
+              <Typography sx={{ fontSize: 13.5, fontWeight: 600 }}>{account.name}</Typography>
+              <Typography sx={{ fontSize: 12.5, color: 'text.secondary' }}>
+                {account.note}
+              </Typography>
+            </MenuItem>
+          ),
+        )}
       </Menu>
     </Box>
   );

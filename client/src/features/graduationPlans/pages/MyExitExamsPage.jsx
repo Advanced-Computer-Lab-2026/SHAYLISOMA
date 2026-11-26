@@ -1,155 +1,140 @@
 import { useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
-import { Box, Button, Typography } from '@mui/material';
+import { Link, useParams } from 'react-router';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Typography from '@mui/material/Typography';
 import PageLayout from '../../../components/layout/PageLayout';
 import StatusChip from '../../../components/common/StatusChip';
 import LoadingState from '../../../components/common/LoadingState';
 import ErrorState from '../../../components/common/ErrorState';
-import {
-  Facts,
-  InkPanel,
-  InkRow,
-  Panel,
-  PanelBar,
-  PillTabs,
-} from '../../../components/layout/surfaces';
+import { Facts, NameCode, Panel } from '../../../components/layout/surfaces';
 import { useFetch } from '../../../hooks/useFetch';
-import { displayFamily, monoFamily } from '../../../theme/tokens';
 import { formatDateTime } from '../../../utils/format';
-import { labelFor } from '../../../constants/labels';
 import { graduationApi } from '../api';
-import StudentExitExamTable from '../components/StudentExitExamTable';
+import { termName } from '../planLabels';
+import StudentExitExamTable, { ExitDecisionMessage } from '../components/StudentExitExamTable';
 
-const responseOf = (request) =>
-  request.responseNote ||
-  (request.status === 'PENDING' ? 'Awaiting Coordinator response' : 'No response note available');
+const base = '/my-exit-exams';
+const secondary = { color: 'text.secondary' };
+const prose = { whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' };
 
-// REQ-115: student status views never mount the Coordinator's decision form.
-// Styled like the MyGraduation board: the plan and the exit-exam requests are two views.
+// REQ-115: the existing student endpoints return only this student's requests.
 export default function MyExitExamsPage() {
   const { id } = useParams();
-  const navigate = useNavigate();
   const [page, setPage] = useState(1);
   const state = useFetch(
     () => (id ? graduationApi.getExit(id) : graduationApi.exits(page)),
     [id, page],
   );
+  const request = id && state.data?._id === id ? state.data : null;
+  const breadcrumbs = id
+    ? [{ label: 'My exit-exam request' }]
+    : [{ label: 'Home', to: '/' }, { label: 'My exit-exam requests' }];
+
   return (
     <PageLayout
       title={id ? 'My exit-exam request' : 'My exit-exam requests'}
-      subtitle="View requests submitted for you and the Coordinator's response."
-      breadcrumbs={[
-        { label: 'Home', to: '/' },
-        { label: 'My exit-exam requests', ...(id ? { to: '/my-exit-exams' } : {}) },
-        ...(id ? [{ label: 'Request' }] : []),
-      ]}
+      subtitle="View requests submitted for you and the Coordinator’s decisions."
+      breadcrumbs={breadcrumbs}
       showSearch={false}
       actions={
-        !id && (
-          <PillTabs
-            label="Graduation views"
-            value="exits"
-            onChange={(value) => value === 'plan' && navigate('/my-graduation-plans')}
-            items={[
-              { value: 'plan', label: 'Plan' },
-              { value: 'exits', label: 'Exit-exam requests', count: state.meta?.total },
-            ]}
-          />
+        id &&
+        !request && (
+          <Button component={Link} to={base}>
+            Back to requests
+          </Button>
         )
       }
     >
-      {id ? (
-        state.loading ? (
-          <LoadingState variant="details" />
-        ) : state.error ? (
-          <ErrorState error={state.error} onRetry={state.reload} />
-        ) : (
-          <StudentExitExamDetails request={state.data} />
-        )
+      {state.error ? (
+        <ErrorState error={state.error} onRetry={state.reload} />
+      ) : state.loading || (id && !request) ? (
+        <LoadingState variant={id ? 'details' : 'table'} />
+      ) : id ? (
+        <StudentExitExamDetails request={request} />
       ) : (
-        <Panel flush>
-          <PanelBar end="For failed courses you can’t repeat before graduating">
-            <Box component="h2" sx={{ m: 0, fontSize: 16, fontWeight: 600 }}>
-              Exit-exam requests
-            </Box>
-          </PanelBar>
-          <StudentExitExamTable
-            rows={state.data ?? []}
-            loading={state.loading}
-            error={state.error}
-            onRetry={state.reload}
-            total={state.meta?.total ?? 0}
-            page={page}
-            onPageChange={setPage}
-            onRowClick={(row) => navigate(`/my-exit-exams/${row._id}`)}
-          />
-        </Panel>
+        <StudentExitExamTable
+          rows={Array.isArray(state.data) ? state.data : []}
+          meta={state.meta}
+          page={page}
+          onPageChange={setPage}
+        />
       )}
     </PageLayout>
   );
 }
 
-// REQ-115: shared display fields only; no request or decision actions.
+// REQ-115: read-only detail. The Advisor’s justification is supporting evidence.
 export function StudentExitExamDetails({ request }) {
+  const terms = (request.terms ?? []).filter((term) => term?.season).map(termName);
+  const decided = request.status !== 'PENDING';
   return (
-    <Box
-      sx={{
-        display: 'grid',
-        gap: 2,
-        gridTemplateColumns: { xs: '1fr', lg: 'minmax(0, 1fr) 340px' },
-        alignItems: 'start',
-      }}
-    >
-      <Panel>
-        <Facts
-          columns={2}
-          items={[
-            { label: 'Advisor', value: request.advisor?.fullName },
-            { label: 'Submitted', value: formatDateTime(request.createdAt) },
-            {
-              label: 'Planning terms',
-              value: (request.terms ?? [])
-                .map((term) => `${labelFor(term.season)} ${term.academicYear}`)
-                .join(', '),
-              span: 2,
-            },
-            { label: 'Advisor reason', value: request.reason, span: 2 },
-            {
-              label: 'Coordinator response',
-              value: (
-                <Box component="span" sx={{ whiteSpace: 'pre-wrap' }}>
-                  {responseOf(request)}
-                </Box>
-              ),
-              span: 2,
-            },
-            { label: 'Coordinator', value: request.decidedBy?.fullName },
-            { label: 'Decided', value: formatDateTime(request.decidedAt) },
-          ]}
-        />
-        <Button component={Link} to="/my-exit-exams" variant="outlined" sx={{ mt: 2 }}>
-          Back to my exit-exam requests
-        </Button>
-      </Panel>
-      <InkPanel>
-        <Typography sx={{ fontFamily: monoFamily, fontSize: 13, color: 'rgba(255,255,255,.7)' }}>
-          {request.course?.code}
-        </Typography>
-        <Typography
-          component="h2"
+    <Box sx={{ display: 'grid', gap: 2 }}>
+      <Panel aria-label="Request details">
+        <Box
           sx={{
-            fontFamily: displayFamily,
-            fontWeight: 600,
-            fontSize: 22,
-            letterSpacing: '-0.03em',
-            mb: 1,
+            display: 'flex',
+            justifyContent: 'space-between',
+            gap: 1,
+            flexWrap: 'wrap',
+            overflowWrap: 'anywhere',
           }}
         >
-          {request.course?.name ?? 'Exit-exam request'}
+          <NameCode
+            name={request.course?.name ?? 'Course unavailable'}
+            code={request.course?.code}
+          />
+          <StatusChip status={request.status} size="small" />
+        </Box>
+        <Facts
+          sx={{ mt: 1.5 }}
+          items={[
+            { label: 'Advisor', value: request.advisor?.fullName ?? 'Unavailable' },
+            {
+              label: 'Submitted',
+              value: request.createdAt ? formatDateTime(request.createdAt) : 'Unavailable',
+            },
+            { label: 'Planning terms', value: terms.length ? terms.join(', ') : 'Unavailable' },
+          ]}
+        />
+        {request.reason && (
+          <Box component="details" sx={{ mt: 1.5 }}>
+            <Typography
+              component="summary"
+              variant="body2"
+              sx={{ cursor: 'pointer', fontWeight: 600 }}
+            >
+              Advisor’s justification
+            </Typography>
+            <Typography variant="body2" sx={{ ...secondary, ...prose, mt: 0.75 }}>
+              {request.reason}
+            </Typography>
+          </Box>
+        )}
+      </Panel>
+      <Panel aria-labelledby="student-exit-decision">
+        <Typography id="student-exit-decision" component="h2" variant="h5" sx={{ mb: 1 }}>
+          Coordinator decision
         </Typography>
-        <InkRow label="Course" value={request.course?.code} />
-        <InkRow label="Status" value={<StatusChip status={request.status} size="small" />} />
-      </InkPanel>
+        <Typography variant="body2">
+          <ExitDecisionMessage status={request.status} />
+        </Typography>
+        {decided && (
+          <Typography sx={{ ...prose, mt: 1 }}>
+            {request.responseNote || 'No response note is available.'}
+          </Typography>
+        )}
+        {(request.decidedBy?.fullName || request.decidedAt) && (
+          <Typography variant="body2" sx={{ ...secondary, mt: 1 }}>
+            {[request.decidedBy?.fullName, request.decidedAt && formatDateTime(request.decidedAt)]
+              .filter(Boolean)
+              .join(' · ')}
+          </Typography>
+        )}
+      </Panel>
+      <Button component={Link} to={base} variant="outlined" sx={{ justifySelf: 'start' }}>
+        Back to requests
+      </Button>
     </Box>
   );
 }

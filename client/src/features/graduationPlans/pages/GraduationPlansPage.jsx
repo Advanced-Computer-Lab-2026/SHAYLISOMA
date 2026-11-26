@@ -1,36 +1,31 @@
 import { useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router';
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router';
+import Autocomplete, { createFilterOptions } from '@mui/material/Autocomplete';
+import Dialog from '@mui/material/Dialog';
+import DialogActions from '@mui/material/DialogActions';
+import DialogContent from '@mui/material/DialogContent';
+import DialogContentText from '@mui/material/DialogContentText';
+import DialogTitle from '@mui/material/DialogTitle';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
-import Pagination from '@mui/material/Pagination';
 import MenuItem from '@mui/material/MenuItem';
+import Pagination from '@mui/material/Pagination';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
-import FilterBar from '../../../components/common/FilterBar';
 import PageLayout from '../../../components/layout/PageLayout';
-import DenseTable from '../../../components/layout/DenseTable';
-import {
-  BarSlot,
-  NameCode,
-  Panel,
-  PanelBar,
-  Facts,
-  PillTabs,
-} from '../../../components/layout/surfaces';
+import { Facts, NameCode, Panel } from '../../../components/layout/surfaces';
 import StatusChip from '../../../components/common/StatusChip';
 import EmptyState from '../../../components/common/EmptyState';
-import FormDialog from '../../../components/common/FormDialog';
 import ErrorState from '../../../components/common/ErrorState';
 import LoadingState from '../../../components/common/LoadingState';
 import { useFetch } from '../../../hooks/useFetch';
 import { useToast } from '../../../hooks/useToast';
 import { useAuth } from '../../../hooks/useAuth';
-import { labelFor } from '../../../constants/labels';
 import { formatDate } from '../../../utils/format';
 import { advisorStudentsApi } from '../../advisorStudents/api';
 import { graduationApi } from '../api';
-import PlanReview from '../components/PlanReview';
+import { useDebounce } from '../../../hooks/useDebounce';
 
 // REQ-110
 // REQ-111
@@ -40,227 +35,284 @@ export default function GraduationPlansPage() {
   return user.role === 'COORDINATOR' ? <SubmittedPlans /> : <AdvisorPlans />;
 }
 
-// The plan picked in the list (kept in the URL), else the first row
-function useSelectedPlan(rows) {
-  const [params, setParams] = useSearchParams();
-  const wanted = params.get('plan') ?? '';
-  const selectedId = (rows.some((row) => row._id === wanted) && wanted) || rows[0]?._id || '';
-  const select = (id) => {
-    const next = new URLSearchParams(params);
-    next.set('plan', id);
-    setParams(next, { replace: true });
-  };
-  return [selectedId, select];
-}
-
-// The selected plan beside the list
-function PlanPreview({ planId, isCoordinator, onDecided, action }) {
-  const plan = useFetch(
-    () => (planId ? graduationApi.get(planId) : Promise.resolve({ data: null })),
-    [planId],
-  );
-  if (!planId)
-    return (
-      <Panel sx={{ alignSelf: 'start' }}>
-        <Typography sx={{ color: 'text.secondary' }}>Pick a plan on the left to see it.</Typography>
-      </Panel>
-    );
-  if (plan.error)
-    return (
-      <Panel>
-        <ErrorState error={plan.error} onRetry={plan.reload} />
-      </Panel>
-    );
-  // No plan in hand yet: the first render after a plan is picked comes before the request
-  // starts, so `loading` alone cannot be trusted here
-  if (!plan.data) return <LoadingState variant="details" rows={5} />;
-  return (
-    <PlanReview
-      key={`${planId}-${plan.data.version}`}
-      plan={plan.data}
-      isCoordinator={isCoordinator}
-      reload={plan.reload}
-      onDecided={() => {
-        plan.reload();
-        onDecided?.();
-      }}
-      action={action?.(plan.data)}
-    />
-  );
-}
-
-const twoColumns = (left) => ({
-  display: 'grid',
-  gap: 2,
-  gridTemplateColumns: { xs: '1fr', lg: `${left}px minmax(0, 1fr)` },
-  gridTemplateRows: { lg: 'minmax(0, 1fr)' },
-});
-
-function studentCell(r, showAdvisor) {
-  return (
-    <NameCode
-      name={r.student?.fullName ?? 'Unavailable'}
-      code={[
-        r.student?.studentProfile?.studentId,
-        `v${r.version}`,
-        showAdvisor ? r.advisor?.fullName : null,
-      ]
-        .filter(Boolean)
-        .join(' · ')}
-    />
-  );
-}
-
-// REQ-110/111/112: filters are sent together and pagination resets when they change.
+// REQ-110/111/112
 function SubmittedPlans() {
-  const navigate = useNavigate();
-  const [filters, setFilters] = useState({
-    search: '',
-    status: '',
-    advisor: '',
-    submittedFrom: '',
-    submittedTo: '',
-  });
-  const [page, setPage] = useState(1);
-  const query = Object.fromEntries(Object.entries(filters).filter(([, value]) => value));
-  const plans = useFetch(() => graduationApi.list({ ...query, page }), [filters, page]);
+  const [params, setParams] = useSearchParams();
+  const search = params.get('search') ?? '';
+  const debouncedSearch = useDebounce(search);
+  const status = params.get('status') ?? '';
+  const advisor = params.get('advisor') ?? '';
+  const submittedFrom = params.get('submittedFrom') ?? '';
+  const submittedTo = params.get('submittedTo') ?? '';
+  const page = Math.max(1, Number.parseInt(params.get('page'), 10) || 1);
+  const plans = useFetch(
+    () =>
+      graduationApi.list(
+        Object.fromEntries(
+          Object.entries({
+            search: debouncedSearch.trim(),
+            status,
+            advisor,
+            submittedFrom,
+            submittedTo,
+            page,
+          }).filter(([, value]) => value),
+        ),
+      ),
+    [debouncedSearch, status, advisor, submittedFrom, submittedTo, page],
+  );
   const advisors = useFetch(() => graduationApi.advisors(), []);
-  // Only the count, for the Exit exams tab
-  const exits = useFetch(() => graduationApi.exits(1), []);
-  const [selectedId, select] = useSelectedPlan(plans.data ?? []);
-  function change(next) {
-    setFilters(next);
-    setPage(1);
+  const submitted = useFetch(() => graduationApi.list({ status: 'SUBMITTED', limit: 1 }), []);
+  const accepted = useFetch(() => graduationApi.list({ status: 'ACCEPTED', limit: 1 }), []);
+  const filtered = !!(search || status || advisor || submittedFrom || submittedTo);
+  const queryString = params.toString();
+  const advisorOptions = advisors.data ?? [];
+
+  function change(name, value) {
+    const next = new URLSearchParams(params);
+    if (name !== 'page') next.delete('page');
+    if (value) next.set(name, value);
+    else next.delete(name);
+    setParams(next, { replace: name !== 'page' });
   }
+
+  if (!plans.loading && !plans.error && plans.meta?.page === page) {
+    const lastPage = Math.max(1, Math.ceil(plans.meta.total / plans.meta.limit));
+    if (page > lastPage) {
+      const next = new URLSearchParams(params);
+      if (lastPage === 1) next.delete('page');
+      else next.set('page', lastPage);
+      return <Navigate replace to={{ pathname: '/graduation-plans', search: next.toString() }} />;
+    }
+  }
+
   return (
     <PageLayout
-      title="Graduation plans and exit exams"
+      title="Graduation plans"
+      subtitle="Review submitted graduation plans and record decisions."
       breadcrumbs={[{ label: 'Home', to: '/' }, { label: 'Graduation plans' }]}
       showSearch={false}
       actions={
-        <>
-          <PillTabs
-            label="Graduation views"
-            value="plans"
-            onChange={(tab) => tab === 'exits' && navigate('/exit-exams')}
-            items={[
-              { value: 'plans', label: 'Plans', count: plans.meta?.total },
-              { value: 'exits', label: 'Exit exams', count: exits.meta?.total },
-            ]}
-          />
-          <BarSlot sx={{ width: { xs: '100%', md: 340 } }}>
-            <FilterBar
-              values={filters}
-              onChange={change}
-              searchPlaceholder="Student ID, Advisor name or GUC email"
-            />
-          </BarSlot>
-        </>
+        <Button component={Link} to="/exit-exams" variant="outlined">
+          Exit-exam requests
+        </Button>
       }
     >
-      {advisors.error && (
-        <Alert severity="error" sx={{ mb: 2 }}>
-          {advisors.error.message}
-          <Button onClick={advisors.reload}>Retry Advisors</Button>
-        </Alert>
-      )}
-      <Box className="page-fill" sx={twoColumns(430)}>
-        <Panel flush aria-label="Submitted plans" sx={{ minHeight: { xs: 360, lg: 0 } }}>
-          <PanelBar>
-            <BarSlot>
-              <FilterBar
-                showSearch={false}
-                values={filters}
-                onChange={change}
-                filters={[
-                  {
-                    name: 'status',
-                    label: 'Status',
-                    minWidth: 120,
-                    options: ['SUBMITTED', 'ACCEPTED'].map((value) => ({
-                      value,
-                      label: labelFor(value),
-                    })),
-                  },
-                  {
-                    name: 'advisor',
-                    label: 'Advisor',
-                    minWidth: 120,
-                    options: (advisors.data ?? []).map((a) => ({
-                      value: a._id,
-                      label: `${a.fullName} · ${a.email}`,
-                    })),
-                  },
-                ]}
-                actionFilterNames={['submittedFrom', 'submittedTo']}
-                actions={['submittedFrom', 'submittedTo'].map((name) => (
-                  <TextField
-                    key={name}
-                    size="small"
-                    type="date"
-                    label={
-                      name === 'submittedFrom' ? 'Submitted from (Cairo)' : 'Submitted to (Cairo)'
-                    }
-                    value={filters[name]}
-                    error={!!plans.error?.fieldErrors?.[name]}
-                    helperText={plans.error?.fieldErrors?.[name]}
-                    onChange={(e) => change({ ...filters, [name]: e.target.value })}
-                    slotProps={{ inputLabel: { shrink: true } }}
-                    sx={{ width: 170 }}
-                  />
-                ))}
-              />
-            </BarSlot>
-          </PanelBar>
-          <DenseTable
-            rows={plans.data ?? []}
-            loading={plans.loading}
-            error={plans.error}
-            onRetry={plans.reload}
-            total={plans.meta?.total}
-            page={page}
-            onPageChange={setPage}
-            serverPageSize={plans.meta?.limit ?? 20}
-            onRowClick={(r) => select(r._id)}
-            selectedId={selectedId}
-            emptyTitle="No submitted plans"
-            emptyDescription="Try changing or clearing the filters."
-            columns={[
-              { field: 'student', headerName: 'Student', render: (r) => studentCell(r, true) },
-              {
-                field: 'submittedAt',
-                headerName: 'Submitted',
-                render: (r) => (
-                  <Typography variant="mono" sx={{ fontSize: 13, color: 'text.secondary' }}>
-                    {formatDate(r.submittedAt)}
-                  </Typography>
-                ),
-              },
-              {
-                field: 'status',
-                headerName: 'Status',
-                align: 'right',
-                render: (r) => <StatusChip status={r.status} size="small" />,
-              },
-            ]}
-          />
-        </Panel>
-        <PlanPreview
-          planId={selectedId}
-          isCoordinator
-          onDecided={plans.reload}
-          action={(plan) => (
-            <Button
-              size="small"
-              variant="outlined"
-              component={Link}
-              to={`/graduation-plans/${plan._id}`}
-            >
-              Open plan
-            </Button>
-          )}
+      <Panel aria-label="Plan counts" sx={{ mb: 2 }}>
+        <Facts
+          items={[
+            {
+              label: 'Awaiting review',
+              value: submitted.meta?.total ?? (submitted.loading ? 'Loading…' : 'Unavailable'),
+            },
+            {
+              label: 'Accepted',
+              value: accepted.meta?.total ?? (accepted.loading ? 'Loading…' : 'Unavailable'),
+            },
+          ]}
+          columns={2}
         />
-      </Box>
+        {(submitted.error || accepted.error) && (
+          <Button
+            size="small"
+            onClick={() => {
+              submitted.reload();
+              accepted.reload();
+            }}
+          >
+            Retry counts
+          </Button>
+        )}
+      </Panel>
+      <Panel aria-label="Graduation plan list">
+        <Box
+          sx={{
+            display: 'grid',
+            gap: 1.5,
+            gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: '2fr 1fr 1.5fr' },
+          }}
+        >
+          <TextField
+            label="Search plans"
+            placeholder="Student ID, Advisor name or GUC email"
+            size="small"
+            value={search}
+            onChange={(event) => change('search', event.target.value)}
+            slotProps={{ htmlInput: { maxLength: 200 } }}
+          />
+          <TextField
+            select
+            label="Status"
+            size="small"
+            value={status}
+            slotProps={{ inputLabel: { shrink: true }, select: { displayEmpty: true } }}
+            onChange={(event) => change('status', event.target.value)}
+          >
+            <MenuItem value="">All statuses</MenuItem>
+            <MenuItem value="SUBMITTED">Submitted</MenuItem>
+            <MenuItem value="ACCEPTED">Accepted</MenuItem>
+          </TextField>
+          <TextField
+            select
+            label="Advisor"
+            size="small"
+            value={advisor}
+            disabled={advisors.loading || !!advisors.error}
+            slotProps={{ inputLabel: { shrink: true }, select: { displayEmpty: true } }}
+            onChange={(event) => change('advisor', event.target.value)}
+          >
+            <MenuItem value="">All Advisors</MenuItem>
+            {advisor && !advisorOptions.some((item) => item._id === advisor) && (
+              <MenuItem value={advisor}>Selected Advisor</MenuItem>
+            )}
+            {advisorOptions.map((item) => (
+              <MenuItem
+                key={item._id}
+                value={item._id}
+                sx={{ whiteSpace: 'normal', overflowWrap: 'anywhere' }}
+              >
+                {item.fullName} · {item.email}
+              </MenuItem>
+            ))}
+          </TextField>
+        </Box>
+        {advisors.error && (
+          <Alert
+            severity="error"
+            sx={{ mt: 1 }}
+            action={<Button onClick={advisors.reload}>Retry Advisors</Button>}
+          >
+            {advisors.error.message}
+          </Alert>
+        )}
+        <Box
+          sx={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            gap: 1,
+            mt: 1,
+            alignItems: 'start',
+          }}
+        >
+          <Box
+            component="details"
+            open={submittedFrom || submittedTo ? true : undefined}
+            sx={{ minWidth: 0, flex: 1 }}
+          >
+            <Typography component="summary" variant="body2" sx={{ cursor: 'pointer', py: 1 }}>
+              More filters
+            </Typography>
+            <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', pb: 1 }}>
+              {[
+                ['submittedFrom', 'Submitted from (Cairo)', submittedFrom],
+                ['submittedTo', 'Submitted to (Cairo)', submittedTo],
+              ].map(([field, label, value]) => (
+                <TextField
+                  key={field}
+                  label={label}
+                  type="date"
+                  size="small"
+                  value={value}
+                  slotProps={{ inputLabel: { shrink: true } }}
+                  onChange={(event) => change(field, event.target.value)}
+                  error={!!plans.error?.fieldErrors?.[field]}
+                  helperText={plans.error?.fieldErrors?.[field]}
+                />
+              ))}
+            </Box>
+          </Box>
+          <Button
+            size="small"
+            disabled={!filtered}
+            onClick={() => setParams({}, { replace: true })}
+          >
+            Clear filters
+          </Button>
+        </Box>
+        {plans.error ? (
+          <ErrorState error={plans.error} onRetry={plans.reload} />
+        ) : plans.loading || search !== debouncedSearch ? (
+          <LoadingState variant="table" rows={5} />
+        ) : plans.data.length ? (
+          <>
+            <Typography variant="body2" role="status" sx={{ color: 'text.secondary', mt: 1 }}>
+              {plans.meta.total} {plans.meta.total === 1 ? 'plan' : 'plans'}
+            </Typography>
+            <Box component="ul" sx={{ m: 0, p: 0, listStyle: 'none', mt: 1 }}>
+              {plans.data.map((plan) => {
+                const pending = plan.status === 'SUBMITTED';
+                const name = plan.student?.fullName ?? 'Student unavailable';
+                return (
+                  <Box
+                    component="li"
+                    key={plan._id}
+                    sx={{
+                      display: 'grid',
+                      gap: 1,
+                      alignItems: 'center',
+                      py: 1.5,
+                      overflowWrap: 'anywhere',
+                      gridTemplateColumns: {
+                        xs: 'minmax(0, 1fr) auto',
+                        lg: '2fr 1.4fr 1fr 1.2fr 90px',
+                      },
+                      borderTop: 1,
+                      borderColor: 'divider',
+                    }}
+                  >
+                    <NameCode name={name} code={plan.student?.studentProfile?.studentId} />
+                    <Typography
+                      variant="body2"
+                      sx={{ color: 'text.secondary', gridColumn: { xs: '1 / -1', lg: 'auto' } }}
+                    >
+                      {plan.advisor?.fullName ?? 'Advisor unavailable'}
+                    </Typography>
+                    <Box
+                      sx={{
+                        gridColumn: { xs: 2, lg: 'auto' },
+                        gridRow: { xs: 1, lg: 'auto' },
+                        justifySelf: { xs: 'end', lg: 'start' },
+                      }}
+                    >
+                      <StatusChip status={plan.status} size="small" />
+                    </Box>
+                    <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+                      Submitted {formatDate(plan.submittedAt)}
+                    </Typography>
+                    <Button
+                      component={Link}
+                      variant="outlined"
+                      size="small"
+                      sx={{ justifySelf: 'end' }}
+                      to={'/graduation-plans/' + plan._id + (queryString ? '?' + queryString : '')}
+                      aria-label={(pending ? 'Review plan for ' : 'View plan for ') + name}
+                    >
+                      {pending ? 'Review' : 'View'}
+                    </Button>
+                  </Box>
+                );
+              })}
+            </Box>
+          </>
+        ) : (
+          <EmptyState
+            title={filtered ? 'No matching plans' : 'No submitted or accepted plans'}
+            description={
+              filtered
+                ? 'Try changing or clearing the filters.'
+                : 'Plans appear when an Advisor submits them for review.'
+            }
+          />
+        )}
+        {!plans.loading && !plans.error && plans.meta?.total > plans.meta?.limit && (
+          <Pagination
+            aria-label="Graduation plan pages"
+            count={Math.ceil(plans.meta.total / plans.meta.limit)}
+            page={page}
+            onChange={(_, value) => change('page', value)}
+          />
+        )}
+      </Panel>
     </PageLayout>
   );
 }
@@ -301,7 +353,7 @@ function AdvisorPlans() {
         </Button>
       }
     >
-      <Panel aria-label="Plan counts" sx={{ mb: 2 }}>
+      <Panel aria-label="Plan counts" sx={{ mb: 2, p: { xs: 1.5, sm: 2 } }}>
         {counts.error ? (
           <ErrorState error={counts.error} onRetry={counts.reload} />
         ) : counts.loading ? (
@@ -318,7 +370,7 @@ function AdvisorPlans() {
         )}
       </Panel>
 
-      <Panel aria-label="My graduation plans">
+      <Panel aria-label="My graduation plans" sx={{ p: { xs: 1.5, sm: 2 } }}>
         {plans.error ? (
           <ErrorState error={plans.error} onRetry={plans.reload} />
         ) : plans.loading ? (
@@ -360,7 +412,7 @@ function AdvisorPlans() {
                       size="small"
                       variant="outlined"
                       sx={{ justifySelf: 'end' }}
-                      aria-label={` graduation plan for `}
+                      aria-label={`${draft ? 'Continue' : 'View'} graduation plan for ${name}`}
                     >
                       {draft ? 'Continue' : 'View'}
                     </Button>
@@ -396,24 +448,50 @@ function AdvisorPlans() {
   );
 }
 
+const studentLabel = (student) =>
+  [student.fullName, student.studentProfile?.studentId].filter(Boolean).join(' · ');
+
+const filterStudents = createFilterOptions({
+  stringify: studentLabel,
+  trim: true,
+  ignoreCase: true,
+});
+
+async function loadAdvisingStudents() {
+  const students = new Map();
+  let page = 1;
+  let meta;
+  do {
+    const result = await advisorStudentsApi.list({ page, limit: 100, sort: 'fullName' });
+    for (const student of result.data) students.set(student._id, student);
+    meta = result.meta;
+    page++;
+  } while (meta.page * meta.limit < meta.total);
+  return { data: [...students.values()] };
+}
+
 function CreatePlanDialog({ onClose, onCreated }) {
-  const [page, setPage] = useState(1);
-  const [student, setStudent] = useState('');
+  const [student, setStudent] = useState(null);
+  const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
-  const students = useFetch(() => advisorStudentsApi.list({ page }), [page]);
+  const students = useFetch(loadAdvisingStudents, []);
   const toast = useToast();
+  const canCreate = Boolean(
+    student?._id &&
+    input === studentLabel(student) &&
+    !students.loading &&
+    !students.error &&
+    !busy,
+  );
 
-  async function create() {
-    if (students.loading || students.error) return;
-    if (!student) {
-      setError({ fieldErrors: { student: 'Choose an advising student' } });
-      return;
-    }
+  async function create(event) {
+    event.preventDefault();
+    if (!canCreate) return;
     setBusy(true);
     setError(null);
     try {
-      const { data } = await graduationApi.create({ student, terms: [], items: [] });
+      const { data } = await graduationApi.create({ student: student._id, terms: [], items: [] });
       toast.success('Private draft created');
       onCreated(data._id);
     } catch (err) {
@@ -423,57 +501,69 @@ function CreatePlanDialog({ onClose, onCreated }) {
     }
   }
 
-  function changePage(next) {
-    setStudent('');
-    setPage(next);
-  }
-
   return (
-    <FormDialog
+    <Dialog
       open
-      title="New graduation plan"
-      description="Choose the advising student for this private draft."
-      submitLabel="Create draft"
-      loading={busy}
-      onSubmit={create}
-      onClose={onClose}
+      fullWidth
+      maxWidth="sm"
+      aria-labelledby="create-graduation-plan"
+      onClose={busy ? undefined : onClose}
+      slotProps={{ paper: { component: 'form', onSubmit: create, noValidate: true } }}
     >
-      {students.error ? (
-        <ErrorState error={students.error} onRetry={students.reload} />
-      ) : students.loading ? (
-        <LoadingState variant="details" rows={1} />
-      ) : students.data.length ? (
-        <TextField
-          id="graduation-plan-student"
-          select
-          required
-          fullWidth
-          label="Advising student"
-          value={student}
-          disabled={busy}
-          error={!!error?.fieldErrors?.student}
-          helperText={error?.fieldErrors?.student ?? 'Select a student to create the draft.'}
-          onChange={(event) => setStudent(event.target.value)}
-        >
-          {students.data.map((s) => (
-            <MenuItem key={s._id} value={s._id}>
-              {s.studentProfile.studentId} · {s.fullName}
-            </MenuItem>
-          ))}
-        </TextField>
-      ) : (
-        <EmptyState title="No advising students available" />
-      )}
-      {students.meta?.total > students.meta?.limit && (
-        <Pagination
-          aria-label="Advising student pages"
-          count={Math.ceil(students.meta.total / students.meta.limit)}
-          page={page}
-          disabled={busy || students.loading}
-          onChange={(_, value) => changePage(value)}
-        />
-      )}
-      {error?.message && <Alert severity="error">{error.message}</Alert>}
-    </FormDialog>
+      <DialogTitle id="create-graduation-plan">New graduation plan</DialogTitle>
+      <DialogContent sx={{ display: 'grid', gap: 1.5 }}>
+        <DialogContentText variant="body2">
+          Choose the advising student for this private draft.
+        </DialogContentText>
+        {students.error ? (
+          <ErrorState error={students.error} onRetry={students.reload} />
+        ) : (
+          <Autocomplete
+            id="graduation-plan-student"
+            options={students.data ?? []}
+            value={student}
+            inputValue={input}
+            onInputChange={(_, value) => setInput(value)}
+            loading={students.loading}
+            disabled={busy}
+            size="small"
+            getOptionKey={(option) => option._id}
+            getOptionLabel={studentLabel}
+            isOptionEqualToValue={(option, value) => option._id === value._id}
+            filterOptions={filterStudents}
+            onChange={(_, option) => {
+              setStudent(option);
+              setError(null);
+            }}
+            loadingText="Loading advising students…"
+            noOptionsText={
+              students.data?.length
+                ? 'No matching students found'
+                : 'No advising students available'
+            }
+            slotProps={{ listbox: { sx: { maxHeight: 'min(17rem, 40vh)' } } }}
+            renderInput={(params) => (
+              <TextField
+                {...params}
+                autoFocus
+                label="Advising student"
+                placeholder="Search by student name or ID"
+                error={!!error?.fieldErrors?.student}
+                helperText={error?.fieldErrors?.student}
+              />
+            )}
+          />
+        )}
+        {error && <Alert severity="error">{error.message}</Alert>}
+      </DialogContent>
+      <DialogActions>
+        <Button onClick={onClose} disabled={busy} color="inherit">
+          Cancel
+        </Button>
+        <Button type="submit" variant="contained" disabled={!canCreate} loading={busy}>
+          Create draft
+        </Button>
+      </DialogActions>
+    </Dialog>
   );
 }
