@@ -112,7 +112,12 @@ export default function SwapRequestPage() {
       toast.success('Schedule swap completed');
       refresh();
     } catch (error) {
-      setCompletionError(error?.message ?? 'Unable to complete this schedule swap');
+      const reason = error?.message ?? 'Unable to complete this schedule swap.';
+      setCompletionError(
+        `${reason} Your requests are refreshing. Choose an available open request and try again.`,
+      );
+      reloadMine();
+      reloadEligibleRequests();
       toast.error(error);
     } finally {
       setCompleting(null);
@@ -283,6 +288,10 @@ export default function SwapRequestPage() {
                     <Box
                       key={request._id}
                       onMouseEnter={() => setPreviewKey(`offer-${request._id}`)}
+                      onFocus={() => setPreviewKey(`offer-${request._id}`)}
+                      tabIndex={0}
+                      role="group"
+                      aria-label={`Preview ${groupName(request.requesterSchedule)} schedule`}
                       sx={{
                         flex: '1 0 auto',
                         maxHeight: 84,
@@ -291,6 +300,11 @@ export default function SwapRequestPage() {
                         gap: 2,
                         py: 1.25,
                         borderTop: rowRule,
+                        '&:focus-visible': {
+                          outline: '2px solid',
+                          outlineColor: 'primary.main',
+                          outlineOffset: -2,
+                        },
                       }}
                     >
                       <Box sx={{ flex: 1, minWidth: 0 }}>

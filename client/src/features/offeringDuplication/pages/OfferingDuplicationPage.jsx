@@ -73,7 +73,7 @@ function Tag({ tone, children }) {
 }
 
 // A term picker shown as the card's big title
-function TermSelect({ label, value, terms, onChange, dark }) {
+function TermSelect({ label, value, terms, onChange, dark, disabledReason }) {
   return (
     <Select
       value={value}
@@ -99,9 +99,14 @@ function TermSelect({ label, value, terms, onChange, dark }) {
       }}
     >
       {terms.map((term) => (
-        <MenuItem key={term._id} value={term._id}>
+        <MenuItem
+          key={term._id}
+          value={term._id}
+          disabled={Boolean(disabledReason?.(term))}
+        >
           {termName(term)}
           {term.isCurrent ? ' · current' : ''}
+          {disabledReason?.(term) ? ` — ${disabledReason(term)}` : ''}
         </MenuItem>
       ))}
     </Select>
@@ -117,6 +122,8 @@ export default function OfferingDuplicationPage() {
   const [isDuplicating, setIsDuplicating] = useState(false);
   const [filters, setFilters] = useState({ search: '', major: '' });
   const [view, setView] = useState('preview');
+  const [skippedOnly, setSkippedOnly] = useState(false);
+  const [selectionNotice, setSelectionNotice] = useState('');
   const [version, setVersion] = useState(0);
   const {
     data: terms,
@@ -142,11 +149,21 @@ export default function OfferingDuplicationPage() {
           : ''
       : '';
 
-  const { data: sourceOfferings, loading: sourceLoading } = useFetch(
+  const {
+    data: sourceOfferings,
+    loading: sourceLoading,
+    error: sourceError,
+    reload: reloadSource,
+  } = useFetch(
     () => (sourceTermId ? offeringsApi.listAll({ term: sourceTermId }) : { data: [] }),
     [sourceTermId, version],
   );
-  const { data: targetOfferings } = useFetch(
+  const {
+    data: targetOfferings,
+    loading: targetLoading,
+    error: targetError,
+    reload: reloadTarget,
+  } = useFetch(
     () => (targetTermId ? offeringsApi.listAll({ term: targetTermId }) : { data: [] }),
     [targetTermId, version],
   );
@@ -167,17 +184,30 @@ export default function OfferingDuplicationPage() {
     const text = `${row.courseInfo?.code ?? ''} ${row.courseInfo?.name ?? ''}`.toLowerCase();
     return (
       (!filters.search || text.includes(filters.search.toLowerCase())) &&
-      (!filters.major || row.eligibleGroups?.some((g) => g.major === filters.major))
+      (!filters.major || row.eligibleGroups?.some((g) => g.major === filters.major)) &&
+      (!skippedOnly || row.skipped)
     );
   });
   const toCopy = rows.filter((row) => !row.skipped);
   const skipped = rows.length - toCopy.length;
+  const hasValidPair = Boolean(sourceTerm && targetTerm && !orderProblem);
+  const canShowCopySummary =
+    hasValidPair && !sourceLoading && !targetLoading && !sourceError && !targetError;
+  const sourceOptionDisabledReason = (term) =>
+    targetTerm && time(term.endDate) >= time(targetTerm.startDate)
+      ? 'Must be before the target term'
+      : '';
+  const targetOptionDisabledReason = (term) =>
+    sourceTerm && time(sourceTerm.endDate) >= time(term.startDate)
+      ? 'Must be after the source term'
+      : '';
   const groupCounts = SESSION_TYPES.map(([type, label]) => [
     label.toLowerCase(),
     toCopy.reduce((sum, row) => sum + (row.slots ?? []).filter((s) => s.type === type).length, 0),
   ]).filter(([, count]) => count > 0);
 
   async function submit() {
+    if (!canShowCopySummary || !toCopy.length || isDuplicating) return;
     setIsDuplicating(true);
     setResult(null);
     try {
@@ -194,9 +224,26 @@ export default function OfferingDuplicationPage() {
   }
 
   const pick = (field) => (id) => {
-    setChosen((previous) => ({ ...previous, [field]: id }));
+    const nextSource = field === 'source' ? termList.find((term) => term._id === id) : sourceTerm;
+    const currentTarget = field === 'source' ? targetTerm : termList.find((term) => term._id === id);
+    const clearTarget =
+      field === 'source' &&
+      nextSource &&
+      currentTarget &&
+      time(nextSource.endDate) >= time(currentTarget.startDate);
+    setChosen((previous) => ({
+      ...previous,
+      [field]: id,
+      ...(clearTarget ? { target: '' } : {}),
+    }));
+    setSelectionNotice(
+      clearTarget
+        ? 'The target was cleared because it must start after the source term ends.'
+        : '',
+    );
     setResult(null);
     setView('preview');
+    setSkippedOnly(false);
   };
 
   const columns = [
@@ -297,9 +344,14 @@ export default function OfferingDuplicationPage() {
                 value={sourceTermId}
                 terms={termList}
                 onChange={pick('source')}
+                disabledReason={sourceOptionDisabledReason}
               />
               <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
-                {sourceLoading ? '…' : plural(rows.length, 'offering')}
+                {sourceLoading
+                  ? 'Loading offerings…'
+                  : sourceError
+                    ? 'Offerings could not be loaded'
+                    : plural(rows.length, 'offering')}
                 {sourceTerm && targetTerm && sourceTerm.season === targetTerm.season
                   ? ' · same season'
                   : ''}
@@ -317,11 +369,50 @@ export default function OfferingDuplicationPage() {
                 value={targetTermId}
                 terms={termList}
                 onChange={pick('target')}
+                disabledReason={targetOptionDisabledReason}
               />
               <Typography sx={{ fontSize: 13, color: 'rgba(255,255,255,.72)' }}>
-                {plural((targetOfferings ?? []).length, 'offering')} already there
+                {targetLoading
+                  ? 'Loading target offerings…'
+                  : targetError
+                    ? 'Target offerings could not be loaded'
+                    : `${plural((targetOfferings ?? []).length, 'offering')} already there`}
               </Typography>
             </InkPanel>
+          </Box>
+          <Box sx={{ mb: 2 }}>
+            <Typography role="status" aria-live="polite" sx={{ fontSize: 13, color: 'text.primary' }}>
+              {selectionNotice ||
+                (hasValidPair
+                  ? 'Choose a source term that ends before the target term starts.'
+                  : 'Choose an earlier source term and a later target term to preview offerings.')}
+            </Typography>
+            {(sourceError || targetError) && (
+              <Alert
+                severity="error"
+                sx={{ mt: 1 }}
+                action={
+                  <Box sx={{ display: 'flex', gap: 1 }}>
+                    {sourceError && (
+                      <Button color="inherit" size="small" onClick={reloadSource}>
+                        Retry source
+                      </Button>
+                    )}
+                    {targetError && (
+                      <Button color="inherit" size="small" onClick={reloadTarget}>
+                        Retry target
+                      </Button>
+                    )}
+                  </Box>
+                }
+              >
+                {sourceError && targetError
+                  ? 'Source and target offerings could not be loaded.'
+                  : sourceError
+                    ? 'Source offerings could not be loaded.'
+                    : 'Target offerings could not be loaded.'}
+              </Alert>
+            )}
           </Box>
           <Box
             sx={{
@@ -336,19 +427,33 @@ export default function OfferingDuplicationPage() {
                 end={
                   view === 'preview' && (
                     <BarSlot>
-                      <FilterBar
-                        values={filters}
-                        onChange={setFilters}
-                        searchPlaceholder="Search courses"
-                        filters={[
-                          {
-                            name: 'major',
-                            label: 'Major',
-                            options: optionsFor(MAJORS),
-                            minWidth: 110,
-                          },
-                        ]}
-                      />
+                      <>
+                        {result?.summary?.skipped > 0 && (
+                          <Button
+                            size="small"
+                            variant={skippedOnly ? 'contained' : 'outlined'}
+                            aria-pressed={skippedOnly}
+                            onClick={() => setSkippedOnly((current) => !current)}
+                          >
+                            {skippedOnly
+                              ? 'Show all offerings'
+                              : `Review skipped (${result.summary.skipped})`}
+                          </Button>
+                        )}
+                        <FilterBar
+                          values={filters}
+                          onChange={setFilters}
+                          searchPlaceholder="Search courses"
+                          filters={[
+                            {
+                              name: 'major',
+                              label: 'Major',
+                              options: optionsFor(MAJORS),
+                              minWidth: 110,
+                            },
+                          ]}
+                        />
+                      </>
                     </BarSlot>
                   )
                 }
@@ -389,19 +494,25 @@ export default function OfferingDuplicationPage() {
                     </Alert>
                   ))}
                 </Box>
+              ) : sourceError || targetError ? (
+                <Alert severity="info">
+                  Offerings cannot be compared until both term lists load successfully.
+                </Alert>
               ) : (
                 <DenseTable
-                  key={`${sourceTermId}|${filters.search}|${filters.major}`}
+                  key={`${sourceTermId}|${filters.search}|${filters.major}|${skippedOnly}`}
                   columns={columns}
                   rows={visible}
-                  loading={sourceLoading}
+                  loading={sourceLoading || targetLoading}
                   emptyTitle={
-                    filters.search || filters.major
-                      ? 'No offerings match your filters'
-                      : 'No offerings in this term'
+                    skippedOnly
+                      ? 'No skipped offerings match these filters'
+                      : filters.search || filters.major
+                        ? 'No offerings match your filters'
+                        : 'No offerings in this term'
                   }
                   emptyDescription={
-                    filters.search || filters.major
+                    skippedOnly || filters.search || filters.major
                       ? 'Try a different search, or clear the filters.'
                       : 'Choose a source term that has course offerings.'
                   }
@@ -439,7 +550,7 @@ export default function OfferingDuplicationPage() {
                       Done
                     </Button>
                   </>
-                ) : (
+                ) : canShowCopySummary ? (
                   <>
                     <Typography sx={{ fontSize: 13, color: 'rgba(255,255,255,.72)' }}>
                       This will create
@@ -457,11 +568,11 @@ export default function OfferingDuplicationPage() {
                     <InkRow label="Status" value="Unpublished" tone="gold" />
                     <Button
                       fullWidth
-                      variant="contained"
+                      variant={canShowCopySummary ? 'contained' : 'outlined'}
                       color="secondary"
                       loading={isDuplicating}
                       disabled={
-                        !sourceTermId || !targetTermId || Boolean(orderProblem) || !toCopy.length
+                        !canShowCopySummary || !toCopy.length
                       }
                       onClick={submit}
                       sx={{
@@ -490,6 +601,20 @@ export default function OfferingDuplicationPage() {
                         {orderProblem}
                       </Typography>
                     )}
+                  </>
+                ) : (
+                  <>
+                    <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
+                      Copy preview unavailable
+                    </Typography>
+                    <Typography sx={{ fontSize: 14, mt: 0.75 }}>
+                      {sourceError || targetError
+                        ? 'Retry the offering lists before reviewing what will be copied.'
+                        : 'Choose a valid source and target term, then wait for both offering lists to load.'}
+                    </Typography>
+                    <Button fullWidth variant="outlined" disabled sx={{ mt: 1.5 }}>
+                      Copy offerings
+                    </Button>
                   </>
                 )}
               </InkPanel>
