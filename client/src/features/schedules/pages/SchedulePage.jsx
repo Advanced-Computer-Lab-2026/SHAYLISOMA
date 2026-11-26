@@ -9,12 +9,15 @@ import PageLayout from '../../../components/layout/PageLayout';
 import LoadingState from '../../../components/common/LoadingState';
 import ErrorState from '../../../components/common/ErrorState';
 import EmptyState from '../../../components/common/EmptyState';
+import { ROLES, STUDENT_TYPES } from '../../../constants/enums';
 import { labelFor } from '../../../constants/labels';
+import { useAuth } from '../../../hooks/useAuth';
 import { useFetch } from '../../../hooks/useFetch';
 import { schedulesApi } from '../api';
 import WeeklySchedule from '../components/WeeklySchedule';
 import ScheduleNotReady from '../components/ScheduleNotReady';
-import SummaryStrip from '../components/SummaryStrip';
+import ScheduleOverview from '../components/ScheduleOverview';
+import CoordinatorScheduleActions from '../components/CoordinatorScheduleActions';
 import { daysWithoutMeetings, weeklyMeetings } from '../scheduleCalendar';
 import { isScheduleNotReady } from '../scheduleErrors';
 import CalendarConnectionCard from '../../calendar/components/CalendarConnectionCard';
@@ -33,6 +36,21 @@ export default function SchedulePage() {
   const schedule = data?.schedule;
   const meetings = schedule ? weeklyMeetings(schedule.items) : [];
   const notFound = malformedId || (Boolean(id) && error?.status === 404);
+  // REQ-80–82: a Coordinator viewing an Advising Student's schedule gets its next step here; the
+  // timetable itself stays read-only
+  const { user } = useAuth();
+  const coordinatorActions =
+    Boolean(id) &&
+    user?.role === ROLES.COORDINATOR &&
+    data?.student?.studentProfile?.studentType === STUDENT_TYPES.ADVISING;
+  const actionArea = coordinatorActions && (
+    <CoordinatorScheduleActions
+      studentId={id}
+      student={data.student}
+      schedule={schedule ?? null}
+      onChanged={reload}
+    />
+  );
   return (
     <PageLayout
       title={id ? 'Student schedule' : 'My schedule'}
@@ -90,6 +108,9 @@ export default function SchedulePage() {
         />
       ) : error ? (
         <ErrorState error={error} onRetry={reload} />
+      ) : !schedule && actionArea ? (
+        // nothing built yet: the next step is building it, not a read-only empty page
+        actionArea
       ) : !schedule ? (
         <EmptyState
           title="No schedule available yet"
@@ -106,16 +127,14 @@ export default function SchedulePage() {
         />
       ) : (
         <Stack spacing={2}>
-          {/* One short summary row, then the timetable: the whole week fits one screen */}
-          <SummaryStrip
-            lead={{
-              label: schedule.template ? 'Tutorial' : 'Schedule',
-              value: schedule.template ? tutorialLabel(schedule.template) : 'Advising schedule',
-              status: schedule.processedAt
-                ? 'PROCESSED'
-                : data.student.studentProfile.workflowStatus,
-            }}
-            stats={[
+          {/* Review → evaluate the week → request a change if needed: one summary panel, then
+              the timetable as the page's focus, then the secondary calendar connection */}
+          <ScheduleOverview
+            own={!id}
+            status={schedule.processedAt ? 'PROCESSED' : data.student.studentProfile.workflowStatus}
+            studentType={data.student.studentProfile.studentType}
+            term={data.term.name}
+            facts={[
               ...(id
                 ? [
                     {
@@ -125,20 +144,26 @@ export default function SchedulePage() {
                     },
                   ]
                 : []),
-              { label: 'Term', value: data.term.name },
+              ...(schedule.template
+                ? [{ label: 'Tutorial', value: tutorialLabel(schedule.template) }]
+                : []),
               { label: 'Courses', value: schedule.items.length },
+              { label: 'Weekly sessions', value: meetings.length },
               // REQ-60: the bachelor project and the season it is taken in
               ...(schedule.bachelorProject?.season
                 ? [{ label: 'Bachelor project', value: labelFor(schedule.bachelorProject.season) }]
                 : []),
-              { label: 'Sessions a week', value: meetings.length },
               {
                 label: 'Days off',
                 value: [...daysWithoutMeetings(meetings).map(labelFor), 'Friday'].join(', '),
+                wide: true,
               },
             ]}
           />
-          {/* REQ-116: one slim row, so the summary, the calendar and the whole week fit one screen */}
+          {actionArea}
+          {/* two-line course names need the taller lane; the tooltip and focus hold the rest */}
+          <WeeklySchedule items={schedule.items} laneHeight={id ? 92 : 90} wrapNames />
+          {/* REQ-116: secondary, after the week */}
           {!id && (
             <CalendarConnectionCard
               processed={Boolean(schedule.processedAt)}
@@ -146,7 +171,6 @@ export default function SchedulePage() {
               scheduleId={schedule._id}
             />
           )}
-          <WeeklySchedule items={schedule.items} laneHeight={id ? 82 : 70} />
         </Stack>
       )}
       {/* REQ-116: without a schedule the connection is still offered, under the message */}
