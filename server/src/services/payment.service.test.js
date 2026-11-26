@@ -17,6 +17,7 @@ const { createDeferredChargeService, deferredChargeService } =
   await import('./deferredCharge.service.js');
 const { nextEligibleInstallment } = await import('./installmentReference.service.js');
 const { ExtraHoursRequest } = await import('../models/ExtraHoursRequest.js');
+const { GraduationPlan } = await import('../models/GraduationPlan.js');
 const { SlotChangeRequest } = await import('../models/SlotChangeRequest.js');
 const {
   User,
@@ -155,6 +156,7 @@ function fixtures() {
   return {
     users: [student],
     terms: [term],
+    graduationPlans: [],
     courses: [base, extra],
     offerings,
     slots: [slot],
@@ -178,6 +180,7 @@ test('REQ-91/92 isolated settlement, activation and API contracts', async (t) =>
   let deferralNow = new Date();
   const tables = new Map([
     [User, 'users'],
+    [GraduationPlan, 'graduationPlans'],
     [AcademicTerm, 'terms'],
     [Course, 'courses'],
     [CourseOffering, 'offerings'],
@@ -640,6 +643,24 @@ test('REQ-91/92 isolated settlement, activation and API contracts', async (t) =>
     });
     await assert.rejects(pay(), (e) => e.status === 409);
     assert.equal(state.wallet.length, 0);
+  });
+  await run('REQ-83 expired graduation plan blocks payment above three extra hours', async () => {
+    const request = state.requests[0];
+    request.isGraduatingWithinOneYear = true;
+    request.requestedHours = 4;
+    request.totalCost = 3200;
+    Object.assign(request.courses[0], { requestedHours: 4, creditHours: 4, subtotal: 3200 });
+    state.courses[1].creditHours = 4;
+    state.terms[0].endDate = new Date('2000-01-01');
+    state.graduationPlans.push({
+      student: request.student,
+      status: 'ACCEPTED',
+      terms: [request.term],
+    });
+
+    await assert.rejects(pay(), /at most 3 extra hours/);
+    assert.equal(state.wallet.length, 0);
+    assert.equal(state.payments.length, 0);
   });
   await run('another owner and staff cannot pay or reconcile', async () => {
     await assert.rejects(

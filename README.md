@@ -593,9 +593,9 @@ above includes both. No seed or existing manual-test records need to be reset.
 
 ### P6: extra-hours submission and Coordinator review (REQ-83–85)
 
-Advisors can open **Request extra hours** to submit eligible courses and requested hours with a
-Yes/No graduation-within-one-year declaration. The server enforces probation, allowance and
-34-hour limits and calculates repeated/new course prices. Coordinators can open **Extra-hours
+Advisors can open **Request extra hours** to submit eligible courses and requested hours. The form
+shows a read-only graduation status based on the most recently accepted graduation plan. The server
+enforces probation, allowance and 34-hour limits and calculates repeated/new course prices. Coordinators can open **Extra-hours
 requests**, search by student ID, and inspect eligibility and itemized costs. Existing schedules,
 seats, wallets and workflow remain unchanged; approval and settlement actions are outside this slice.
 

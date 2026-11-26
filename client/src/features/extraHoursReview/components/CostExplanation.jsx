@@ -43,7 +43,7 @@ export default function CostExplanation({ request, sx }) {
       key: `course-${course.course}`,
     })),
     {
-      label: 'Graduating within one year (Advisor declaration, not verified)',
+      label: 'One-year graduation status recorded at submission',
       value: request.isGraduatingWithinOneYear ? 'Yes' : 'No',
     },
     { label: "Coordinator's note", value: request.responseNote || '—' },

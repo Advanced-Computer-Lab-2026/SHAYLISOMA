@@ -123,10 +123,11 @@ test('REQ-83 preserves the existing bachelor companion restrictions', () => {
 });
 
 test('REQ-83 validates body strictly and rejects forged prices, roles, eligibility and future actions', () => {
-  assert.equal(createExtraHoursBody.safeParse(input()).success, true);
+  const valid = { studentId: input().studentId, courses: input().courses };
+  assert.equal(createExtraHoursBody.safeParse(valid).success, true);
   for (const patch of [
     { isGraduatingWithinOneYear: 'true' },
-    { isGraduatingWithinOneYear: undefined },
+    { isGraduatingWithinOneYear: true },
     { totalCost: 0 },
     { advisor: id(99) },
     { decision: 'APPROVED' },
@@ -140,7 +141,7 @@ test('REQ-83 validates body strictly and rejects forged prices, roles, eligibili
     { courses: [{ course: id(1), requestedHours: 1, pricePerHour: 1 }] },
   ])
     assert.equal(
-      createExtraHoursBody.safeParse({ ...input(), ...patch }).success,
+      createExtraHoursBody.safeParse({ ...valid, ...patch }).success,
       false,
       JSON.stringify(patch),
     );

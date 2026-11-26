@@ -1,24 +1,11 @@
 ﻿import assert from 'node:assert/strict';
 import test from 'node:test';
-import {
-  adjustRequestedHours,
-  extraHoursLimit,
-  isOnProbation,
-  requestSummary,
-} from '../requestForm.js';
+import { adjustRequestedHours, isOnProbation, requestSummary } from '../requestForm.js';
 
 const first = { _id: 'a', creditHours: 3, pricePerHour: 1000, type: 'CORE' };
 const second = { _id: 'b', creditHours: 3, pricePerHour: 800, type: 'HUMA' };
 const courses = [first, second];
 const draft = { items: [] };
-
-test('REQ-83 the cap follows the allowance and graduation declaration', () => {
-  assert.equal(extraHoursLimit(28, false), 3);
-  assert.equal(extraHoursLimit(28, true), 6);
-  assert.equal(extraHoursLimit(32, false), 2);
-  assert.equal(extraHoursLimit(34, true), 0);
-  assert.equal(extraHoursLimit(null, false), 0);
-});
 
 test('REQ-83 academic standing or GPA can block progression', () => {
   assert.equal(isOnProbation({ academicStanding: 'GOOD_STANDING', gpa: 3.69 }), false);

@@ -18,7 +18,7 @@ import { schedulesApi } from '../../schedules/api';
 import { transcriptApi } from '../../transcript/api';
 import ExtraHoursRequestForm from '../components/ExtraHoursRequestForm';
 import { extraHoursApi } from '../api';
-import { extraHoursLimit, isOnProbation } from '../requestForm';
+import { isOnProbation } from '../requestForm';
 
 const STUDENT_ID = /^\d{2}-\d{4,5}$/;
 
@@ -31,7 +31,6 @@ export default function CreateExtraHoursRequestPage() {
   const [editing, setEditing] = useState(!STUDENT_ID.test(linked));
   const [fieldError, setFieldError] = useState('');
   const [saving, setSaving] = useState(false);
-  const [graduation, setGraduation] = useState('');
   const toast = useToast();
 
   const { data, loading, error, reload } = useFetch(async () => {
@@ -70,7 +69,6 @@ export default function CreateExtraHoursRequestPage() {
       return;
     }
     setFieldError('');
-    if (result && lookup !== id) setGraduation('');
     setEditing(false);
     if (lookup === id) reload();
     setLookup(id);
@@ -81,7 +79,6 @@ export default function CreateExtraHoursRequestPage() {
     setLookup('');
     setEditing(true);
     setFieldError('');
-    setGraduation('');
     if (searchParams.has('studentId')) {
       const next = new URLSearchParams(searchParams);
       next.delete('studentId');
@@ -92,9 +89,9 @@ export default function CreateExtraHoursRequestPage() {
   const result =
     lookup && !loading && !error && data?.options.student.studentId === lookup ? data : null;
   const probation = result && isOnProbation(result.profile);
-  const allowance = result?.options.standardAllowance;
+  const allowance = result?.options.allowedHours;
   const hasAllowance = Number.isFinite(allowance);
-  const eligible = Boolean(result && !probation && extraHoursLimit(allowance, true));
+  const eligible = Boolean(result && !probation && result.options.maximumExtraHours > 0);
   const searching = Boolean(lookup && (loading || (!result && !error && !editing)));
   const showSearch = editing || !result;
 
@@ -192,10 +189,18 @@ export default function CreateExtraHoursRequestPage() {
                 }}
                 items={[
                   {
-                    label: 'Standard allowance',
+                    label: 'Credit-hour allowance',
                     value: hasAllowance ? `${allowance} credit hours` : 'Unavailable',
                   },
                   { label: 'Academic standing', value: labelFor(result.profile.academicStanding) },
+                  {
+                    label: 'Graduation within one year',
+                    value: result.options.isGraduatingWithinOneYear ? 'Confirmed' : 'Unconfirmed',
+                  },
+                  {
+                    label: 'Maximum extra hours',
+                    value: `${result.options.maximumExtraHours} credit hours`,
+                  },
                   {
                     label: 'Extra-hours eligibility',
                     value: eligible ? (
@@ -229,13 +234,6 @@ export default function CreateExtraHoursRequestPage() {
           key={result ? `${lookup}-${result.options.scheduleVersion}` : 'lookup'}
           options={eligible && !editing ? result.options : null}
           draft={result?.draft}
-          graduation={graduation}
-          onGraduationChange={setGraduation}
-          graduationPlaceholder={
-            result && !editing
-              ? 'A graduation declaration is only needed for students eligible for extra hours.'
-              : 'After finding the student, confirm whether they are graduating within one year.'
-          }
           coursePlaceholder={
             result && !editing
               ? 'Extra hours are unavailable for this student.'

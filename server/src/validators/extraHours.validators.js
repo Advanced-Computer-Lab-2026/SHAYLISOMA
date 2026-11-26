@@ -2,11 +2,10 @@ import { z } from 'zod';
 import { objectId, paginationQuery } from './common.validators.js';
 import { STUDENT_ID_REGEX } from '../constants/rules.js';
 
-// REQ-83: only course IDs, hours and the declaration are client inputs. Prices are server-owned.
+// REQ-83: prices and graduation eligibility are server-owned.
 export const createExtraHoursBody = z
   .object({
     studentId: z.string().trim().regex(STUDENT_ID_REGEX, 'Use a GUC student ID such as 64-12345'),
-    isGraduatingWithinOneYear: z.boolean(),
     courses: z
       .array(z.object({ course: objectId, requestedHours: z.number().positive().max(34) }).strict())
       .min(1, 'Select at least one course')

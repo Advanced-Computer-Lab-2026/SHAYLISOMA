@@ -33,6 +33,25 @@ const GRADUATION_TEST_ACCOUNTS = import.meta.env.DEV
     }))
   : [];
 
+// REQ-83–88, REQ-95–96: disposable demo logins for the Person 6 fixtures.
+const EXTRA_HOURS_TEST_ACCOUNTS = import.meta.env.DEV
+  ? [
+      ['Mariam Ahmed', 'mariam.ahmed'],
+      ['Salma Hassan', 'salma.hassan'],
+      ['Menna Mohamed', 'menna.mohamed'],
+      ['Nour Khaled', 'nour.khaled'],
+      ['Omar Mahmoud', 'omar.mahmoud'],
+      ['Hager Ibrahim', 'hager.ibrahim'],
+      ['Yara Adel', 'yara.adel'],
+      ['Nada Ibrahim', 'nada.ibrahim'],
+      // These four fixtures have a dedicated password used only in development.
+      ['Amira Nabil', 'amira.nabil', 'Guc96-H7m2V9q4'],
+      ['Youssef Khaled', 'youssef.khaled', 'Guc96-H7m2V9q4'],
+      ['Karim Adel', 'karim.adel', 'Guc96-H7m2V9q4'],
+      ['Nourhan Fathy', 'nourhan.fathy', 'Guc96-H7m2V9q4'],
+    ].map(([name, address, password]) => ({ name, email: student(address), password }))
+  : [];
+
 const ROLES = [
   {
     label: 'Normal Student',
@@ -68,6 +87,7 @@ const ROLES = [
   {
     label: 'Advising Student',
     graduationTests: GRADUATION_TEST_ACCOUNTS,
+    extraHoursTests: EXTRA_HOURS_TEST_ACCOUNTS,
     accounts: [
       {
         name: 'Farida Samir',
@@ -135,7 +155,8 @@ const ROLES = [
 ];
 
 // SEED_PASSWORD from server/.env, injected by vite.config.js on the dev server only
-const accountCount = (role) => role.accounts.length + (role.graduationTests?.length ?? 0);
+const accountCount = (role) =>
+  role.accounts.length + (role.graduationTests?.length ?? 0) + (role.extraHoursTests?.length ?? 0);
 
 const DEMO_PASSWORD = import.meta.env.VITE_DEMO_PASSWORD ?? '';
 // Vite exposes this value to the dev browser. Configure only a disposable fixture password.
@@ -154,7 +175,10 @@ export default function DemoAccounts({ onPick }) {
   const [menu, setMenu] = useState(null); // { anchor, role }
   const pick = (account) => {
     setMenu(null);
-    onPick(account.email, account.isGraduationFixture ? P5_DEMO_PASSWORD : DEMO_PASSWORD);
+    onPick(
+      account.email,
+      account.isGraduationFixture ? P5_DEMO_PASSWORD : (account.password ?? DEMO_PASSWORD),
+    );
   };
   return (
     <Box
@@ -229,6 +253,9 @@ export default function DemoAccounts({ onPick }) {
           ...(menu?.role.graduationTests
             ? [{ heading: 'Person 5 - Graduation Plan Tests' }, ...menu.role.graduationTests]
             : []),
+          ...(menu?.role.extraHoursTests?.length
+            ? [{ heading: 'Person 6 - Extra Hours Tests' }, ...menu.role.extraHoursTests]
+            : []),
         ].map((account) =>
           account.heading ? (
             <ListSubheader key={account.heading} disableSticky sx={{ color: 'text.secondary' }}>
@@ -241,9 +268,11 @@ export default function DemoAccounts({ onPick }) {
               sx={{ display: 'block', py: 0.875, whiteSpace: 'normal' }}
             >
               <Typography sx={{ fontSize: 13.5, fontWeight: 600 }}>{account.name}</Typography>
-              <Typography sx={{ fontSize: 12.5, color: 'text.secondary' }}>
-                {account.note}
-              </Typography>
+              {account.note && (
+                <Typography sx={{ fontSize: 12.5, color: 'text.secondary' }}>
+                  {account.note}
+                </Typography>
+              )}
             </MenuItem>
           ),
         )}
