@@ -28,7 +28,6 @@ import {
   DetailRows,
   FigureCard,
   FillList,
-  HeroCard,
   HomeCard,
   HomeFrame,
   HomeHeader,
@@ -123,16 +122,16 @@ function NextDateCard({ term, delay }) {
 
 /* ─────────────── Students (Normal + Advising) ─────────────── */
 
-/** The hero's buttons for a student's status: they link to the existing flows */
+/** The next step for a student's status, as buttons on the week card's status line */
 function studentActions(type, status, swapOpen) {
-  const link = (label, to, tone = 'white') => (
+  const link = (label, to, tone = 'ink') => (
     <PillLink key={label} to={to} tone={tone}>
       {label}
     </PillLink>
   );
   if (type === 'ADVISING') {
     if (status === 'READY_FOR_STUDENT_REVIEW') {
-      return [link('Accept', '/my-schedule'), link('Request a change', '/my-schedule', 'glass')];
+      return [link('Accept', '/my-schedule'), link('Request a change', '/my-schedule', 'soft')];
     }
     if (status === 'AWAITING_PAYMENT_CHOICE') return link('Choose how to pay', '/my-schedule');
     if (['NOT_STARTED', 'DRAFT', 'REOPENED'].includes(status)) {
@@ -142,10 +141,10 @@ function studentActions(type, status, swapOpen) {
   }
   if (status === 'NOT_STARTED') return link('Notifications', '/notifications');
   if (status === 'SWAP_REQUEST_OPEN') {
-    return [link('View my swap request', '/swaps'), link('My schedule', '/my-schedule', 'glass')];
+    return [link('View my swap request', '/swaps'), link('My schedule', '/my-schedule', 'soft')];
   }
   if (swapOpen && status !== 'SWAP_COMPLETED') {
-    return [link('Find a student', '/swaps'), link('My schedule', '/my-schedule', 'glass')];
+    return [link('Find a student', '/swaps'), link('My schedule', '/my-schedule', 'soft')];
   }
   return link('My schedule', '/my-schedule');
 }
@@ -356,6 +355,37 @@ function StudentHome({ user, term, header }) {
   const week = (
     <HomeCard delay={0.12} sx={{ flex: 1, gap: 1.25 }}>
       <CardTitle title="This week" right={<SessionLegend />} />
+      {/* What the three cards above the week used to say, on one quiet line */}
+      <Box
+        sx={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          columnGap: 3,
+          rowGap: 0.5,
+          fontSize: 13.5,
+          color: 'text.secondary',
+        }}
+      >
+        <span>
+          <Box component="b" sx={{ color: 'text.primary', fontWeight: 600 }}>
+            {title}
+          </Box>
+          {stepLine ? ` · ${stepLine}` : ''}
+          {deadline ? ` · ${deadline}` : ''}
+        </span>
+        {[nextCard, thirdCard].map((card) => (
+          <Box key={card.props.label} component="span" sx={{ display: 'inline-flex', gap: 0.75 }}>
+            {card.props.label}
+            <Box component="b" sx={{ color: 'text.primary', fontWeight: 600 }}>
+              {card.props.value}
+            </Box>
+          </Box>
+        ))}
+        <Box sx={{ ml: 'auto', display: 'flex', gap: 1 }}>
+          {studentActions(type, status, swapOpen)}
+        </Box>
+      </Box>
       {schedule.loading ? (
         <Skeleton variant="rounded" sx={{ flex: 1, minHeight: 300 }} />
       ) : (
@@ -409,7 +439,6 @@ function StudentHome({ user, term, header }) {
       status={status}
       advisor={advisor}
       preference={preference}
-      notes={recent.data ?? []}
     />
   ) : (
     <SwapCard
@@ -426,18 +455,6 @@ function StudentHome({ user, term, header }) {
   return (
     <HomeFrame
       header={header}
-      top={
-        <>
-          <HeroCard
-            badge={deadline}
-            line={stepLine}
-            title={title}
-            actions={studentActions(type, status, swapOpen)}
-          />
-          {nextCard}
-          {thirdCard}
-        </>
-      }
       main={week}
       todo={
         <TodoCard
@@ -460,7 +477,7 @@ const PREF_LABEL = {
 };
 
 /** The advising student's advisor: who, Email, and what the student told them */
-function AdvisorCard({ user, student, status, advisor, preference, notes }) {
+function AdvisorCard({ user, student, status, advisor, preference }) {
   const pills = (preference?.items ?? [])
     .map((item) => PREF_LABEL[item.kind]?.(item.value))
     .filter(Boolean)
@@ -528,21 +545,10 @@ function AdvisorCard({ user, student, status, advisor, preference, notes }) {
             value: labelFor(student.academicStanding),
             tone: student.academicStanding === 'GOOD_STANDING' ? undefined : 'red',
           },
-          student.major && {
-            label: 'Programme',
-            value: `${student.major} · semester ${student.currentSemester}`,
-          },
+          // the programme is on the profile; leaving it out keeps the preferences below in view
         ].filter(Boolean)}
       />
-      <FillList
-        title="Recent notifications"
-        items={notes.map((note) => ({
-          key: note._id,
-          title: note.title,
-          meta: `${note.isRead ? '' : 'New · '}${formatRelative(note.createdAt)}`,
-          to: note.link || '/notifications',
-        }))}
-      />
+      {/* recent notifications are in To do; a second list here did not fit the card */}
       <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1 }}>
         {pills.map((label) => (
           <Tag key={label} sx={{ bgcolor: '#F4F3F4', fontWeight: 500 }}>

@@ -182,42 +182,43 @@ export function HomeHeader({ firstName }) {
   });
   const hello = greeting();
   return (
+    // The greeting is the page's headline, centred; the date sits under it and the search stays
+    // at the right edge
     <Box
       component="header"
-      sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1.5, minHeight: 44 }}
+      sx={{
+        position: 'relative',
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        gap: 0.5,
+        py: 0.5,
+      }}
     >
       <Typography
         component="h1"
         sx={{
           fontFamily: displayFamily,
-          fontWeight: 500,
-          fontSize: 30,
-          letterSpacing: '-0.04em',
-          lineHeight: 1.2,
+          fontWeight: 600,
+          fontSize: { xs: 28, md: 38 },
+          letterSpacing: '-0.035em',
+          lineHeight: 1.15,
+          textAlign: 'center',
         }}
       >
-        Overview
+        {hello}
+        {firstName ? `, ${firstName}` : ''}
       </Typography>
-      <Box
-        component="span"
+      <Typography sx={{ fontSize: 13.5, color: 'text.secondary' }}>{today}</Typography>
+      <SearchPill
         sx={{
-          fontSize: 12,
-          color: 'text.secondary',
-          bgcolor: 'rgba(255,255,255,.7)',
-          borderRadius: 999,
-          px: 1.5,
-          py: '5px',
+          display: { xs: 'none', md: 'flex' },
+          position: 'absolute',
+          right: 0,
+          top: '50%',
+          transform: 'translateY(-50%)',
         }}
-      >
-        {today}
-      </Box>
-      <Box sx={{ ml: 'auto', display: 'flex', alignItems: 'center', gap: 2 }}>
-        <Typography sx={{ fontSize: 14, color: 'text.secondary' }}>
-          {hello}
-          {firstName ? `, ${firstName}` : ''}
-        </Typography>
-        <SearchPill sx={{ display: { xs: 'none', md: 'flex' } }} />
-      </Box>
+      />
     </Box>
   );
 }
@@ -250,15 +251,17 @@ export function HomeFrame({ header, top, main, todo, side, bottom }) {
         }}
       >
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: GAP, minHeight: 0 }}>
-          <Box
-            sx={{
-              display: 'grid',
-              gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: 'repeat(3, minmax(0, 1fr))' },
-              gap: GAP,
-            }}
-          >
-            {top}
-          </Box>
+          {top && (
+            <Box
+              sx={{
+                display: 'grid',
+                gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: 'repeat(3, minmax(0, 1fr))' },
+                gap: GAP,
+              }}
+            >
+              {top}
+            </Box>
+          )}
           {main}
         </Box>
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: GAP, minHeight: 0 }}>
