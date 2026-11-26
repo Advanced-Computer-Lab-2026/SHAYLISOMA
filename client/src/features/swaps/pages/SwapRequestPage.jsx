@@ -24,6 +24,8 @@ import { swapApi } from '../api';
 const groupName = (group) =>
   group ? `${tutorialLabel(group)} · ${group.major} ${group.semester}` : '—';
 const rowRule = '1px solid rgba(17,17,17,.06)';
+const OPEN_REQUEST_WARNING =
+  'You already have an open schedule swap request. Withdraw it in My requests before posting another.';
 
 function SectionTitle({ children, end }) {
   return (
@@ -69,6 +71,9 @@ export default function SwapRequestPage() {
     reload: reloadEligible,
   } = useFetch(() => registrationApi.eligibleGroups());
 
+  const requests = mine?.requests ?? [];
+  const openRequest = requests.some((request) => request.status === SWAP_STATUSES.OPEN);
+
   const refresh = () => {
     reloadMine();
     reloadEligible();
@@ -76,6 +81,10 @@ export default function SwapRequestPage() {
   };
 
   async function submit() {
+    if (openRequest) {
+      toast.warning(OPEN_REQUEST_WARNING);
+      return;
+    }
     setSaving(true);
     try {
       await swapApi.submit(selectedIds);
@@ -83,7 +92,12 @@ export default function SwapRequestPage() {
       toast.success('Schedule swap request submitted');
       refresh();
     } catch (error) {
-      toast.error(error);
+      if (/already have an open schedule swap request/i.test(error?.message ?? '')) {
+        toast.warning(OPEN_REQUEST_WARNING);
+        reloadMine();
+      } else {
+        toast.error(error);
+      }
     } finally {
       setSaving(false);
     }
@@ -125,8 +139,6 @@ export default function SwapRequestPage() {
     }
   }
 
-  const requests = mine?.requests ?? [];
-  const openRequest = requests.some((request) => request.status === SWAP_STATUSES.OPEN);
   const current = mine?.currentSchedule;
   const offers = eligibleRequests?.requests ?? [];
   const groups = eligible?.groups ?? [];
@@ -235,7 +247,7 @@ export default function SwapRequestPage() {
                   })}
                   <Button
                     variant="contained"
-                    disabled={!selectedIds.length || saving || openRequest || !current}
+                    disabled={!selectedIds.length || saving || !current}
                     loading={saving && !confirmOpen}
                     onClick={submit}
                     sx={{
@@ -255,7 +267,7 @@ export default function SwapRequestPage() {
               )}
               {openRequest && (
                 <Typography sx={{ mt: 1, fontSize: 12.5, opacity: 0.85 }}>
-                  You already have an open request. Withdraw it to post another.
+                  Withdraw your open request under My requests before posting another.
                 </Typography>
               )}
             </Box>
