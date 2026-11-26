@@ -1,7 +1,9 @@
 // Owner: Person 8 — the advisor's schedule builder (approved design "Advisor · Build a schedule").
 // One screen, three steps: 1 the courses (must-take first), 2 the week, where the chosen course's
 // open groups are placed by click or drag, 3 the checks and the send / process / reopen action.
-// Every change is one request and is saved straight away, with the seat moving atomically:
+// Every change is one request and is saved straight away, with the seat moving atomically.
+// The page does not wait for the save: a click shows its result at once, the requests go out one
+// after another behind it, and the server's answer replaces the guess when the last one lands:
 // REQ-71/72 add and remove a course, REQ-75 a course's groups, REQ-76–78 choose, change and
 // remove a group, REQ-79 validation, REQ-80–82 ready, process, reopen.
 import AddRounded from '@mui/icons-material/AddRounded';
@@ -20,7 +22,7 @@ import TextField from '@mui/material/TextField';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import { alpha } from '@mui/material/styles';
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import ConfirmDialog from '../../../../components/common/ConfirmDialog';
 import FormDialog from '../../../../components/common/FormDialog';
@@ -30,7 +32,6 @@ import { DAY_SLOTS } from '../../../../constants/app';
 import { PREFERENCE_KINDS, ROLES } from '../../../../constants/enums';
 import { labelFor } from '../../../../constants/labels';
 import { useAuth } from '../../../../hooks/useAuth';
-import { useFetch } from '../../../../hooks/useFetch';
 import { useToast } from '../../../../hooks/useToast';
 import { MotionBox, spring } from '../../../../motion';
 import { displayFamily, layout, monoFamily, palette, sessionTone } from '../../../../theme/tokens';
@@ -75,6 +76,32 @@ function periodOf(meeting) {
   return best;
 }
 const cellKey = (day, period) => `${day}-${period}`;
+const sameId = (a, b) => String(a) === String(b);
+
+// The draft with one course's entry changed (or dropped, when `change` returns null)
+function withItem(draft, courseId, change) {
+  if (!draft?.schedule) return draft;
+  const items = [];
+  for (const item of draft.schedule.items ?? []) {
+    if (!sameId(item.course?._id, courseId)) items.push(item);
+    else {
+      const next = change(item);
+      if (next) items.push(next);
+    }
+  }
+  return { ...draft, schedule: { ...draft.schedule, items } };
+}
+const withCourse = (draft, course) =>
+  !draft?.schedule || draft.schedule.items?.some((item) => sameId(item.course?._id, course._id))
+    ? draft
+    : {
+        ...draft,
+        schedule: {
+          ...draft.schedule,
+          // `saving`: the server has not confirmed the course (and its session types) yet
+          items: [...(draft.schedule.items ?? []), { course, slots: [], saving: true }],
+        },
+      };
 const shortDay = (day) => labelFor(day).slice(0, 3);
 
 function StepTitle({ step, children, end, dark = false }) {
@@ -198,9 +225,12 @@ export default function ScheduleBuilder({
   data,
   mandatoryCourses = [],
   validation,
+  validationFresh = true,
   hourLimit,
   readOnly,
   onChanged,
+  onLocal,
+  onSynced,
 }) {
   const toast = useToast();
   const { user } = useAuth();
@@ -248,14 +278,91 @@ export default function ScheduleBuilder({
       : null) ?? (activeItem ? (toPlace(activeItem)[0] ?? activeTypes[0]) : null);
   const activeId = activeItem ? String(activeItem.course._id) : null;
 
-  // REQ-75: the active course's groups, refreshed after every saved change
-  const slots = useFetch(
-    () => (activeId ? schedulesApi.advisingCourseSlots(studentId, activeId) : { data: null }),
-    [studentId, activeId, version],
+  // ---- saving behind the page ----
+  const draft = useRef(data); // the draft as shown, including changes still being saved
+  const queue = useRef(Promise.resolve()); // saves go out one at a time, in click order
+  const waiting = useRef(0); // saves not answered yet
+  const round = useRef(0); // moves on when a save fails: saves queued behind it are dropped
+  const latestVersion = useRef(version);
+  const touched = useRef(new Set()); // courses whose seat counts changed in this burst
+  const [saving, setSaving] = useState(false);
+  useEffect(() => {
+    if (waiting.current === 0) {
+      draft.current = data;
+      latestVersion.current = version;
+    }
+  }, [data, version]);
+
+  // REQ-75: each course's groups are fetched once and kept, so opening a course shows them at
+  // once. Seat counts are refreshed quietly after a save; "placed" and "clashes" are worked out
+  // below from the draft on screen, so they never wait for the server.
+  const [groupCache, setGroupCache] = useState({});
+  const asked = useRef(new Set());
+  const loadGroups = useCallback(
+    (courseId) => {
+      const mine = round.current;
+      // after the saves already on their way, so the answer includes them
+      queue.current
+        .then(() => schedulesApi.advisingCourseSlots(studentId, courseId))
+        .then((response) => {
+          if (mine === round.current || waiting.current === 0)
+            setGroupCache((cache) => ({ ...cache, [courseId]: response.data }));
+        })
+        .catch(() => asked.current.delete(courseId));
+    },
+    [studentId],
   );
-  const component = slots.data?.components?.find((entry) => entry.type === activeType);
-  const groups = useMemo(() => component?.groups ?? [], [component]);
+  const courseIds = items.map((item) => String(item.course._id)).join(',');
+  useEffect(() => {
+    for (const courseId of courseIds ? courseIds.split(',') : []) {
+      if (asked.current.has(courseId)) continue;
+      asked.current.add(courseId);
+      loadGroups(courseId);
+    }
+  }, [courseIds, loadGroups]);
+
   const assigned = activeItem?.slots.find((slot) => slot?.type === activeType) ?? null;
+  const cachedGroups = groupCache[activeId]?.components?.find(
+    (entry) => entry.type === activeType,
+  )?.groups;
+  const groupsLoading = Boolean(activeId) && !groupCache[activeId];
+  const groups = (() => {
+    // everything else in the week: a group cannot clash with the one it would replace
+    const others = items.flatMap((item) =>
+      (item.slots ?? [])
+        .filter((slot) => slot && !(sameId(item.course._id, activeId) && slot.type === activeType))
+        .map((slot) => ({ item, slot })),
+    );
+    const clashOf = (group) => {
+      for (const meeting of group.meetings ?? [])
+        for (const { item, slot } of others)
+          if (
+            (slot.meetings ?? []).some(
+              (other) =>
+                other.day === meeting.day &&
+                other.startTime < meeting.endTime &&
+                meeting.startTime < other.endTime,
+            )
+          )
+            return `${item.course.code} ${labelFor(slot.type).toLowerCase()} ${slot.groupNumber} on ${labelFor(meeting.day)}`;
+      return null;
+    };
+    return (cachedGroups ?? []).map((group) => {
+      const held = Boolean(assigned) && sameId(assigned._id, group._id);
+      // the student's own seat, where the cached count has not caught up with the click yet
+      const remainingCapacity = Math.max(
+        0,
+        group.remainingCapacity + (group.held && !held ? 1 : 0) - (!group.held && held ? 1 : 0),
+      );
+      return {
+        ...group,
+        held,
+        remainingCapacity,
+        full: !held && remainingCapacity === 0,
+        clashesWith: clashOf(group),
+      };
+    });
+  })();
 
   // ---- what the student asked for (REQ-58): days off are hatched, the best fit avoids them ----
   const preferenceItems = useMemo(() => data?.preference?.items ?? [], [data?.preference]);
@@ -304,7 +411,7 @@ export default function ScheduleBuilder({
         }
     return cells;
   }, [items]);
-  const optionsByCell = useMemo(() => {
+  const optionsByCell = (() => {
     const cells = new Map();
     if (readOnly) return cells;
     for (const group of groups) {
@@ -317,20 +424,71 @@ export default function ScheduleBuilder({
       }
     }
     return cells;
-  }, [groups, readOnly]);
+  })();
 
   // Small steps (add, place, move, remove) show their result on the page itself, so they stay
-  // quiet; only the big ones (send, process, reopen) confirm with a toast. Errors always show.
+  // quiet and never block the next click. `change` is what the draft becomes; `request` saves it
+  // (it gets the draft version the server last answered with). Errors always show.
+  function save(courseId, change, request) {
+    const next = change(draft.current);
+    draft.current = next;
+    onLocal?.(next);
+    touched.current.add(String(courseId));
+    waiting.current += 1;
+    setSaving(true);
+    const mine = round.current;
+    queue.current = queue.current.then(async () => {
+      try {
+        if (mine !== round.current) return; // an earlier save failed: the page was reset
+        const response = await request(latestVersion.current);
+        let fresh = response?.data;
+        if (fresh?.schedule) latestVersion.current = fresh.schedule.version;
+        // More clicks are still being saved: keep what is on screen until the last one answers
+        if (waiting.current > 1) return;
+        // Most saves answer with the whole draft. The draft save (must-take courses) answers
+        // without the course details, so the draft is read once after it
+        const whole = (fresh?.schedule?.items ?? []).every((item) => item.course?.code);
+        if (fresh?.schedule && whole) onSynced?.(fresh);
+        else fresh = await onChanged();
+        if (fresh?.schedule) {
+          draft.current = fresh;
+          latestVersion.current = fresh.schedule.version;
+        }
+        const inDraftNow = new Set(
+          (fresh?.schedule?.items ?? []).map((item) => String(item.course?._id ?? item.course)),
+        );
+        for (const id of touched.current) if (inDraftNow.has(id)) loadGroups(id);
+        touched.current = new Set();
+      } catch (requestError) {
+        // An outdated draft or a seat someone just took: show what the server has now
+        round.current += 1;
+        toast.error(requestError.message);
+        const fresh = await onChanged();
+        if (fresh?.schedule) {
+          draft.current = fresh;
+          latestVersion.current = fresh.schedule.version;
+        }
+        asked.current = new Set();
+        touched.current = new Set();
+        setGroupCache({});
+      } finally {
+        waiting.current -= 1;
+        if (waiting.current === 0) setSaving(false);
+      }
+    });
+  }
+
+  // The big steps (send, process, reopen) wait for their answer and confirm with a toast
   async function run(action, success) {
     setBusy(true);
     try {
-      const response = await action();
+      await queue.current; // after any small save still on its way
+      const response = await action(latestVersion.current);
       if (success) toast.success(response.message ?? success);
       await onChanged();
       return true;
     } catch (requestError) {
       toast.error(requestError.message);
-      // An outdated draft or a seat someone just took: show what the server has now
       await onChanged();
       return false;
     } finally {
@@ -340,35 +498,75 @@ export default function ScheduleBuilder({
 
   // REQ-76 / REQ-77
   const place = (group) => {
-    if (!activeItem || busy || readOnly || !open(group)) return;
+    if (!activeItem || readOnly || !open(group)) return;
+    const [courseId, type] = [activeId, activeType];
     setPicked(null); // move on to the next course that still needs a group
-    return run(() =>
-      schedulesApi.assignAdvisingSlot(studentId, activeId, activeType, group._id, version),
+    save(
+      courseId,
+      (current) =>
+        withItem(current, courseId, (item) => ({
+          ...item,
+          slots: [
+            ...item.slots.filter((slot) => slot?.type !== type),
+            { _id: group._id, type, groupNumber: group.groupNumber, meetings: group.meetings },
+          ],
+        })),
+      (v) => schedulesApi.assignAdvisingSlot(studentId, courseId, type, group._id, v),
     );
   };
   // REQ-78
-  const unplace = () =>
-    run(() => schedulesApi.removeAdvisingSlot(studentId, activeId, activeType, version));
+  const unplace = () => {
+    const [courseId, type] = [activeId, activeType];
+    setPicked({ courseId, type }); // stay on this course: it needs a group again
+    save(
+      courseId,
+      (current) =>
+        withItem(current, courseId, (item) => ({
+          ...item,
+          slots: item.slots.filter((slot) => slot?.type !== type),
+        })),
+      (v) => schedulesApi.removeAdvisingSlot(studentId, courseId, type, v),
+    );
+  };
   // REQ-71
   const addCourse = (course) =>
-    run(() => schedulesApi.addAdvisingCourse(studentId, course._id, version));
+    save(
+      course._id,
+      (current) => withCourse(current, course),
+      (v) => schedulesApi.addAdvisingCourse(studentId, course._id, v),
+    );
+  // REQ-72
+  const removeCourse = (course) =>
+    save(
+      course._id,
+      (current) => withItem(current, course._id, () => null),
+      (v) => schedulesApi.removeAdvisingCourse(studentId, course._id, v),
+    );
 
   // REQ-63: a must-take course joins the draft through the draft save (the add-course action is
   // for the other courses), keeping every group already placed
-  const addMustTake = (course) =>
-    run(() =>
-      schedulesApi.saveAdvising(studentId, {
-        slotIds: items.flatMap((item) => item.slots.map((slot) => String(slot._id))),
-        courseIds: [
-          ...items.map((item) => String(item.course._id)).filter((id) => mandatoryIds.has(id)),
-          String(course._id),
-        ],
-        bachelorProject: schedule?.bachelorProject?.season
-          ? { season: schedule.bachelorProject.season }
-          : null,
-        ...(version !== undefined ? { version } : {}),
-      }),
+  const addMustTake = (course) => {
+    const current = (draft.current?.schedule?.items ?? []).filter((item) => item.course);
+    const body = {
+      slotIds: current.flatMap((item) => item.slots.map((slot) => String(slot._id))),
+      courseIds: [
+        ...current.map((item) => String(item.course._id)).filter((id) => mandatoryIds.has(id)),
+        String(course._id),
+      ],
+      bachelorProject: schedule?.bachelorProject?.season
+        ? { season: schedule.bachelorProject.season }
+        : null,
+    };
+    save(
+      course._id,
+      (shown) => withCourse(shown, course),
+      (v) =>
+        schedulesApi.saveAdvising(studentId, {
+          ...body,
+          ...(v !== undefined ? { version: v } : {}),
+        }),
     );
+  };
 
   // REQ-80–82
   async function act(request, success) {
@@ -390,7 +588,8 @@ export default function ScheduleBuilder({
   );
   const hours = items.reduce((total, item) => total + Number(item.course.creditHours ?? 0), 0);
   const deadlineLock = data?.lock && EDITABLE.includes(status) ? data.lock : null;
-  const canSend = Boolean(validation?.canMarkReady) && !deadlineLock;
+  const checked = validationFresh && !saving;
+  const canSend = Boolean(validation?.canMarkReady) && !deadlineLock && checked;
 
   const courseRow = (item, { removable }) => {
     const id = String(item.course._id);
@@ -436,12 +635,18 @@ export default function ScheduleBuilder({
               gap: 0.75,
               fontSize: 12,
               whiteSpace: 'nowrap',
-              color: left ? 'text.secondary' : 'success.main',
-              fontWeight: left ? 400 : 600,
+              color: left || item.saving ? 'text.secondary' : 'success.main',
+              fontWeight: left || item.saving ? 400 : 600,
             }}
           >
             <SessionDots course={item.course} slots={item.slots} />
-            {left ? `${left} to place` : <CheckRounded sx={{ fontSize: 15 }} />}
+            {item.saving ? (
+              'Adding…'
+            ) : left ? (
+              `${left} to place`
+            ) : (
+              <CheckRounded sx={{ fontSize: 15 }} />
+            )}
           </Box>
         </ButtonBase>
 
@@ -460,7 +665,7 @@ export default function ScheduleBuilder({
               {labelFor(activeType)} groups
               {assigned ? ` · now in group ${assigned.groupNumber}` : ''}
             </Typography>
-            {slots.loading && !slots.data ? (
+            {item.saving || groupsLoading ? (
               <Typography sx={{ fontSize: 13, color: 'text.secondary', py: 1 }}>
                 Loading the groups…
               </Typography>
@@ -484,7 +689,7 @@ export default function ScheduleBuilder({
                   return (
                     <ButtonBase
                       key={group._id}
-                      disabled={!usable || busy}
+                      disabled={!usable}
                       title={group.clashesWith ? `Clashes with ${group.clashesWith}` : undefined}
                       draggable={usable}
                       onDragStart={(event) => {
@@ -560,7 +765,7 @@ export default function ScheduleBuilder({
             {!readOnly && (assigned || removable) && (
               <Box sx={{ display: 'flex', gap: 1, mt: 1 }}>
                 {assigned && (
-                  <Button size="small" variant="text" disabled={busy} onClick={unplace}>
+                  <Button size="small" variant="text" onClick={unplace}>
                     Remove this group
                   </Button>
                 )}
@@ -569,7 +774,6 @@ export default function ScheduleBuilder({
                     size="small"
                     variant="text"
                     color="error"
-                    disabled={busy}
                     onClick={() => setRemoving(item.course)}
                     sx={{ ml: 'auto' }}
                   >
@@ -680,7 +884,6 @@ export default function ScheduleBuilder({
                       <Button
                         size="small"
                         variant="contained"
-                        disabled={busy}
                         onClick={() => addMustTake(entry.course)}
                       >
                         Add
@@ -718,7 +921,7 @@ export default function ScheduleBuilder({
                 fullWidth
                 variant="outlined"
                 startIcon={<AddRounded />}
-                disabled={busy || missingMustTake.length > 0}
+                disabled={missingMustTake.length > 0}
                 onClick={() => setAdding(true)}
               >
                 Add a course
@@ -749,7 +952,6 @@ export default function ScheduleBuilder({
               <Button
                 size="small"
                 variant="contained"
-                disabled={busy}
                 onClick={() => place(bestFit)}
                 sx={{
                   bgcolor: palette.ember[500],
@@ -918,7 +1120,7 @@ export default function ScheduleBuilder({
                     return (
                       <ButtonBase
                         key={group._id}
-                        disabled={!usable || busy}
+                        disabled={!usable}
                         onClick={() => place(group)}
                         aria-label={`Place ${labelFor(activeType)} ${group.groupNumber} on ${labelFor(day)} ${ORDINALS[period]}`}
                         title={best ? 'Best fit for this student' : undefined}
@@ -1095,7 +1297,9 @@ export default function ScheduleBuilder({
                   {deadlineLock ??
                     (canSend
                       ? 'Marks it Ready for Student Review'
-                      : `Fix the ${issues.length === 1 ? 'yellow check' : 'yellow checks'} to send`)}
+                      : !checked && groupsLeft === 0
+                        ? 'Checking the schedule…'
+                        : `Fix the ${issues.length === 1 ? 'yellow check' : 'yellow checks'} to send`)}
                 </Typography>
               </>
             )}
@@ -1174,9 +1378,8 @@ export default function ScheduleBuilder({
         message="The course and its groups leave the draft, and the seats are released."
         confirmLabel="Remove course"
         destructive
-        loading={busy}
-        onConfirm={async () => {
-          await run(() => schedulesApi.removeAdvisingCourse(studentId, removing._id, version));
+        onConfirm={() => {
+          removeCourse(removing);
           setRemoving(null);
           setPicked(null);
         }}
@@ -1189,7 +1392,7 @@ export default function ScheduleBuilder({
         confirmLabel="Mark ready"
         loading={busy}
         onConfirm={() =>
-          act(() => schedulesApi.markAdvisingReady(studentId, version), 'Sent to the student')
+          act((v) => schedulesApi.markAdvisingReady(studentId, v), 'Sent to the student')
         }
         onClose={() => setDialog(null)}
       />
@@ -1200,7 +1403,7 @@ export default function ScheduleBuilder({
         confirmLabel="Process"
         loading={busy}
         onConfirm={() =>
-          act(() => schedulesApi.processAdvising(studentId, version), 'Schedule processed')
+          act((v) => schedulesApi.processAdvising(studentId, v), 'Schedule processed')
         }
         onClose={() => setDialog(null)}
       />
@@ -1212,10 +1415,7 @@ export default function ScheduleBuilder({
         loading={busy}
         onSubmit={() => {
           if (!reason.trim()) return;
-          act(
-            () => schedulesApi.reopenAdvising(studentId, version, reason.trim()),
-            'Schedule reopened',
-          );
+          act((v) => schedulesApi.reopenAdvising(studentId, v, reason.trim()), 'Schedule reopened');
         }}
         onClose={() => setDialog(null)}
       >
