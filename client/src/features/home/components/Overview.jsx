@@ -182,42 +182,43 @@ export function HomeHeader({ firstName }) {
   });
   const hello = greeting();
   return (
+    // The greeting is the page's headline, centred; the date sits under it and the search stays
+    // at the right edge
     <Box
       component="header"
-      sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1.5, minHeight: 44 }}
+      sx={{
+        position: 'relative',
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        gap: 0.5,
+        py: 0.5,
+      }}
     >
       <Typography
         component="h1"
         sx={{
           fontFamily: displayFamily,
-          fontWeight: 500,
-          fontSize: 30,
-          letterSpacing: '-0.04em',
-          lineHeight: 1.2,
+          fontWeight: 600,
+          fontSize: { xs: 28, md: 38 },
+          letterSpacing: '-0.035em',
+          lineHeight: 1.15,
+          textAlign: 'center',
         }}
       >
-        Overview
+        {hello}
+        {firstName ? `, ${firstName}` : ''}
       </Typography>
-      <Box
-        component="span"
+      <Typography sx={{ fontSize: 13.5, color: 'text.secondary' }}>{today}</Typography>
+      <SearchPill
         sx={{
-          fontSize: 12,
-          color: 'text.secondary',
-          bgcolor: 'rgba(255,255,255,.7)',
-          borderRadius: 999,
-          px: 1.5,
-          py: '5px',
+          display: { xs: 'none', md: 'flex' },
+          position: 'absolute',
+          right: 0,
+          top: '50%',
+          transform: 'translateY(-50%)',
         }}
-      >
-        {today}
-      </Box>
-      <Box sx={{ ml: 'auto', display: 'flex', alignItems: 'center', gap: 2 }}>
-        <Typography sx={{ fontSize: 14, color: 'text.secondary' }}>
-          {hello}
-          {firstName ? `, ${firstName}` : ''}
-        </Typography>
-        <SearchPill sx={{ display: { xs: 'none', md: 'flex' } }} />
-      </Box>
+      />
     </Box>
   );
 }
@@ -250,15 +251,17 @@ export function HomeFrame({ header, top, main, todo, side, bottom }) {
         }}
       >
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: GAP, minHeight: 0 }}>
-          <Box
-            sx={{
-              display: 'grid',
-              gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: 'repeat(3, minmax(0, 1fr))' },
-              gap: GAP,
-            }}
-          >
-            {top}
-          </Box>
+          {top && (
+            <Box
+              sx={{
+                display: 'grid',
+                gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: 'repeat(3, minmax(0, 1fr))' },
+                gap: GAP,
+              }}
+            >
+              {top}
+            </Box>
+          )}
           {main}
         </Box>
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: GAP, minHeight: 0 }}>
@@ -395,37 +398,13 @@ export function FigureCard({ icon: Icon, tag, tagTone = 'grey', label, value, mo
 }
 
 /**
- * The black "To do" card with two sheets peeking out above it, sized to its rows.
+ * The black "To do" card, sized to its rows.
  * `items`: [{ key, title, meta, action: { label, to?, href?, onClick?, primary? }, done? }]
  */
 export function TodoCard({ title = 'To do', items, loading, empty, delay = 0.1 }) {
   const open = items.filter((item) => !item.done).length;
   return (
-    <Box component="section" sx={{ position: 'relative', pt: '18px', flexShrink: 0 }}>
-      <Box
-        aria-hidden
-        sx={{
-          position: 'absolute',
-          left: 22,
-          right: 22,
-          top: 0,
-          height: 30,
-          borderRadius: '20px 20px 0 0',
-          bgcolor: '#7A7A7A',
-        }}
-      />
-      <Box
-        aria-hidden
-        sx={{
-          position: 'absolute',
-          left: 11,
-          right: 11,
-          top: 9,
-          height: 30,
-          borderRadius: '20px 20px 0 0',
-          bgcolor: '#3C3C3C',
-        }}
-      />
+    <Box component="section" sx={{ position: 'relative', flexShrink: 0 }}>
       <Box
         component={motion.div}
         variants={dropAt(delay)}
@@ -659,7 +638,7 @@ export function WeekBoard({ cols, rows, overlay }) {
           flex: 1,
           display: 'grid',
           gridTemplateColumns: `96px repeat(${cols.length}, minmax(0, 1fr))`,
-          gridTemplateRows: `20px repeat(${rows.length}, minmax(46px, 1fr))`,
+          gridTemplateRows: `20px repeat(${rows.length}, minmax(36px, 1fr))`,
           gap: '5px',
           ...(overlay && { opacity: 0.55 }),
         }}
@@ -781,19 +760,27 @@ function ClassBlock({ name, code, room, type, next }) {
           fontWeight: 600,
           lineHeight: 1.2,
           color: 'inherit',
-          display: '-webkit-box',
-          WebkitLineClamp: 2,
-          WebkitBoxOrient: 'vertical',
+          // one line: the week's rows are short, and a second line would be cut in half
+          whiteSpace: 'nowrap',
           overflow: 'hidden',
-          overflowWrap: 'anywhere',
+          textOverflow: 'ellipsis',
           pr: next ? 1 : 0,
         }}
+        title={name ?? code}
       >
         {name ?? code}
       </Typography>
       <Box
         component="span"
-        sx={{ fontSize: 11, opacity: 0.85, fontFamily: monoFamily, whiteSpace: 'nowrap' }}
+        sx={{
+          fontSize: 11,
+          opacity: 0.85,
+          fontFamily: monoFamily,
+          whiteSpace: 'nowrap',
+          overflow: 'hidden',
+          textOverflow: 'ellipsis',
+          maxWidth: '100%',
+        }}
       >
         {code}
         {room ? ` · ${room}` : ''}
@@ -1113,8 +1100,9 @@ export function PeopleTiles({ items, columns = 3, loading, empty, more }) {
             minHeight: 0,
             overflow: 'hidden',
             borderRadius: '14px',
-            bgcolor: '#F4F3F4',
-            borderLeft: `4px solid ${item.urgent ? palette.accent[600] : 'transparent'}`,
+            // an urgent tile is tinted and outlined all round (not a stripe down one side)
+            bgcolor: item.urgent ? palette.accent[50] : '#F4F3F4',
+            boxShadow: item.urgent ? `inset 0 0 0 1.5px ${palette.accent[200]}` : 'none',
             p: '12px 14px',
             display: 'flex',
             flexDirection: 'column',
@@ -1200,7 +1188,7 @@ export function PeopleTiles({ items, columns = 3, loading, empty, more }) {
 export function FillList({ title, items }) {
   if (!items.length) return null;
   return (
-    <Box sx={{ flex: '1 1 0', minHeight: 64, display: 'flex', flexDirection: 'column', gap: 0.5 }}>
+    <Box sx={{ flex: '1 1 0', minHeight: 84, display: 'flex', flexDirection: 'column', gap: 0.5 }}>
       <Typography sx={{ fontSize: 13, color: 'text.secondary', mt: 0.5 }}>{title}</Typography>
       <Box
         component="ul"

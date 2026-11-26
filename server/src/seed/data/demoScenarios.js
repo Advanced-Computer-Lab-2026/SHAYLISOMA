@@ -226,6 +226,7 @@ export const demoScenariosSeeder = {
 
     // 4. A schedule processed by its advisor (schedule history, processed schedule download)
     const ready = await User.findOne({
+      email: 'seif.nader.demo@student.guc.edu.eg',
       role: ROLES.STUDENT,
       'studentProfile.workflowStatus': 'READY_TO_PROCESS',
     });

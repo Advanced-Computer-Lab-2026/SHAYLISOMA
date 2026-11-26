@@ -1,329 +1,354 @@
-import { useState } from 'react';
+﻿import { useRef, useState } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
+import Chip from '@mui/material/Chip';
+import Dialog from '@mui/material/Dialog';
+import DialogActions from '@mui/material/DialogActions';
+import DialogContent from '@mui/material/DialogContent';
+import DialogTitle from '@mui/material/DialogTitle';
+import Divider from '@mui/material/Divider';
+import Table from '@mui/material/Table';
+import TableBody from '@mui/material/TableBody';
+import TableCell from '@mui/material/TableCell';
+import TableFooter from '@mui/material/TableFooter';
+import TableHead from '@mui/material/TableHead';
+import TableRow from '@mui/material/TableRow';
 import TextField from '@mui/material/TextField';
-import Typography from '@mui/material/Typography';
 import ConfirmDialog from '../../../components/common/ConfirmDialog';
+import ErrorState from '../../../components/common/ErrorState';
+import LoadingState from '../../../components/common/LoadingState';
 import StatusChip from '../../../components/common/StatusChip';
-import {
-  Facts,
-  InkNumber,
-  InkPanel,
-  InkRow,
-  Panel,
-  PanelTitle,
-} from '../../../components/layout/surfaces';
-import { rowRule } from '../../../components/layout/surfaceTokens';
+import { Facts, NameCode, PanelTitle } from '../../../components/layout/surfaces';
 import { labelFor } from '../../../constants/labels';
+import { useFetch } from '../../../hooks/useFetch';
 import { useToast } from '../../../hooks/useToast';
-import { useShake } from '../../../motion';
-import { displayFamily, gradient, monoFamily } from '../../../theme/tokens';
-import { formatDate, formatDateTime, formatMoney, initials } from '../../../utils/format';
+import { formatDateTime, formatHours, formatMoney } from '../../../utils/format';
 import { extraHoursReviewApi } from '../../extraHoursReview/api';
 import { canRecordDecision, decisionNoteError } from '../../extraHoursReview/coordinatorDecision';
 
-const termName = (term) =>
-  term ? `${labelFor(term.season)} ${term.academicYear ?? ''}`.trim() : '—';
-const mono = { fontFamily: monoFamily, fontSize: 13 };
-
-/**
- * REQ-84, REQ-87: who asked, for which courses and what it costs (docs/approved-designs/ExtraHoursReview).
- */
-export function RequestSummary({ request }) {
-  const eligibility = request.eligibility ?? {};
+function StudentFacts({ request }) {
+  const student = request.student;
   return (
-    <Panel sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}>
-        <Box
-          aria-hidden
-          sx={{
-            width: 40,
-            height: 40,
-            borderRadius: '50%',
-            flexShrink: 0,
-            background: gradient.progress,
-            color: '#FFFFFF',
-            display: 'grid',
-            placeItems: 'center',
-            fontFamily: displayFamily,
-            fontWeight: 700,
-            fontSize: 14,
-          }}
-        >
-          {initials(request.student?.fullName ?? '')}
-        </Box>
-        <Box sx={{ flex: '1 1 260px', minWidth: 0 }}>
-          <Typography sx={{ fontSize: 17, fontWeight: 600 }}>
-            {request.student?.fullName ?? 'Student'} · {request.requestedHours} extra{' '}
-            {request.requestedHours === 1 ? 'hour' : 'hours'}
-          </Typography>
-          <Typography sx={{ ...mono, color: 'text.secondary', overflowWrap: 'anywhere' }}>
-            {request.student?.studentProfile?.studentId ?? '—'} · {termName(request.term)} · asked
-            by {request.advisor?.fullName ?? '—'} on {formatDateTime(request.createdAt)}
-          </Typography>
-        </Box>
-        {eligibility.isOnProbation && <StatusChip status="PROBATION" size="small" />}
-        <StatusChip status={request.decision} size="small" />
-        {request.student?._id && (
-          <Button
-            size="small"
-            variant="outlined"
-            component={RouterLink}
-            to={`/student-transcript/${request.student._id}`}
-          >
-            View transcript
-          </Button>
-        )}
-      </Box>
-      <Box sx={{ overflowX: 'auto' }}>
-        <Box component="table" sx={{ width: '100%', borderCollapse: 'collapse', fontSize: 15 }}>
-          <thead>
-            <tr>
-              {['Course', 'Kind', 'Credit hours', 'Extra hours', 'Price per hour', 'Cost'].map(
-                (header, index) => (
-                  <Box
-                    component="th"
-                    key={header}
-                    scope="col"
-                    sx={{
-                      textAlign: index >= 2 ? 'right' : 'left',
-                      fontSize: 13,
-                      fontWeight: 600,
-                      color: 'text.secondary',
-                      py: 1,
-                      px: 1,
-                      whiteSpace: 'nowrap',
-                    }}
-                  >
-                    {header}
-                  </Box>
-                ),
-              )}
-            </tr>
-          </thead>
-          <tbody>
+    <Box component="section">
+      <PanelTitle
+        color="ink"
+        sx={{ flexWrap: 'wrap' }}
+        action={
+          student?._id && (
+            <Button
+              size="small"
+              variant="outlined"
+              component={RouterLink}
+              to={`/student-transcript/${student._id}`}
+            >
+              View transcript
+            </Button>
+          )
+        }
+      >
+        Student information
+      </PanelTitle>
+      <Facts
+        items={[
+          {
+            label: 'Student',
+            value: <NameCode name={student?.fullName} code={student?.studentProfile?.studentId} />,
+          },
+          { label: 'Requested extra hours', value: formatHours(request.requestedHours) },
+          { label: 'Requesting Advisor', value: request.advisor?.fullName },
+          { label: 'Submitted', value: formatDateTime(request.createdAt) },
+          {
+            label: 'Academic term',
+            value: request.term
+              ? `${labelFor(request.term.season)} ${request.term.academicYear ?? ''}`.trim()
+              : '—',
+          },
+        ]}
+      />
+    </Box>
+  );
+}
+
+function EligibilityChecks({ request }) {
+  const eligibility = request.eligibility ?? {};
+  const { standardAllowance, proposedHours, maximumTotalHours, scheduledHours, checkedAt } =
+    eligibility;
+  const requestedHours = request.requestedHours;
+  const hasAllowance = Number.isFinite(standardAllowance) && Number.isFinite(requestedHours);
+  return (
+    <Box component="section">
+      <PanelTitle color="ink">Eligibility checks at submission</PanelTitle>
+      <Facts
+        items={[
+          { label: 'Standard allowance', value: formatHours(standardAllowance) },
+          {
+            label: 'Requested extra hours',
+            value: Number.isFinite(requestedHours) ? `+${formatHours(requestedHours)}` : '—',
+          },
+          {
+            label: 'Proposed allowance',
+            value: formatHours(hasAllowance ? standardAllowance + requestedHours : null),
+          },
+          { label: 'Currently scheduled in saved draft', value: formatHours(scheduledHours) },
+          { label: 'Proposed course load', value: formatHours(proposedHours) },
+          { label: 'Maximum permitted allowance', value: formatHours(maximumTotalHours) },
+          {
+            label: 'Probation',
+            value:
+              typeof eligibility.isOnProbation === 'boolean'
+                ? eligibility.isOnProbation
+                  ? 'On probation'
+                  : 'Not on probation'
+                : '—',
+          },
+          {
+            label: 'Graduating within one year (Advisor declaration)',
+            value:
+              typeof request.isGraduatingWithinOneYear === 'boolean'
+                ? request.isGraduatingWithinOneYear
+                  ? 'Yes'
+                  : 'No'
+                : '—',
+          },
+          { label: 'Eligibility checked', value: formatDateTime(checkedAt) },
+        ]}
+      />
+    </Box>
+  );
+}
+
+function CourseCosts({ request }) {
+  return (
+    <Box component="section">
+      <PanelTitle color="ink">Requested courses and itemized cost</PanelTitle>
+      <Box role="region" aria-label="Itemized course costs" tabIndex={0} sx={{ overflowX: 'auto' }}>
+        <Table size="small" aria-label="Requested courses" sx={{ minWidth: 570 }}>
+          <TableHead>
+            <TableRow>
+              <TableCell>Course</TableCell>
+              <TableCell>Classification</TableCell>
+              <TableCell align="right">Credits</TableCell>
+              <TableCell align="right">Extra hours</TableCell>
+              <TableCell align="right">Price per hour</TableCell>
+              <TableCell align="right">Subtotal</TableCell>
+            </TableRow>
+          </TableHead>
+          <TableBody>
             {(request.courses ?? []).map((course) => (
-              <Box component="tr" key={course.course} sx={{ borderTop: rowRule }}>
-                <Box component="td" sx={{ py: 1.25, px: 1 }}>
-                  <b>{course.name}</b>{' '}
-                  <Box component="span" sx={{ ...mono, color: 'text.secondary' }}>
-                    {course.code}
-                  </Box>
-                </Box>
-                <Box component="td" sx={{ px: 1 }}>
-                  <StatusChip
+              <TableRow key={course.course}>
+                <TableCell component="th" scope="row">
+                  <NameCode name={course.name} code={course.code} />
+                </TableCell>
+                <TableCell>
+                  <Chip
                     size="small"
-                    status={course.isRepeated ? 'REJECTED' : 'DRAFT'}
+                    variant="outlined"
                     label={course.isRepeated ? 'Repeated' : 'New course'}
                   />
-                </Box>
-                <Box component="td" sx={{ px: 1, textAlign: 'right' }}>
-                  {course.creditHours}
-                </Box>
-                <Box component="td" sx={{ px: 1, textAlign: 'right' }}>
-                  {course.requestedHours}
-                </Box>
-                <Box component="td" sx={{ px: 1, textAlign: 'right', ...mono }}>
+                </TableCell>
+                <TableCell align="right">{course.creditHours}</TableCell>
+                <TableCell align="right">{course.requestedHours}</TableCell>
+                <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
                   {formatMoney(course.pricePerHour)}
-                </Box>
-                <Box component="td" sx={{ px: 1, textAlign: 'right', ...mono }}>
+                </TableCell>
+                <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
                   {formatMoney(course.subtotal)}
-                </Box>
-              </Box>
+                </TableCell>
+              </TableRow>
             ))}
-            <Box component="tr" sx={{ borderTop: rowRule }}>
-              <Box component="td" colSpan={5} sx={{ py: 1.25, px: 1, fontWeight: 600 }}>
+          </TableBody>
+          <TableFooter>
+            <TableRow>
+              <TableCell colSpan={5} sx={{ fontWeight: 600, color: 'text.primary' }}>
                 Total cost
-              </Box>
-              <Box component="td" sx={{ px: 1, textAlign: 'right', ...mono, fontWeight: 600 }}>
+              </TableCell>
+              <TableCell
+                align="right"
+                sx={{ fontWeight: 600, color: 'text.primary', whiteSpace: 'nowrap' }}
+              >
                 {formatMoney(request.totalCost)}
-              </Box>
-            </Box>
-          </tbody>
-        </Box>
+              </TableCell>
+            </TableRow>
+          </TableFooter>
+        </Table>
       </Box>
-    </Panel>
+    </Box>
   );
 }
 
-/** REQ-84: the eligibility recorded at submission, as "what approving means". */
-export function ApproveImpactCard({ request, sx }) {
-  const e = request.eligibility ?? {};
-  const under = e.proposedHours <= e.maximumTotalHours;
-  const decided = request.decision !== 'PENDING';
+function DecisionFacts({ request }) {
   return (
-    <InkPanel sx={{ display: 'flex', flexDirection: 'column', ...sx }}>
-      <InkNumber
-        label={decided ? 'Proposed with this request' : 'If you approve'}
-        value={e.proposedHours ?? '—'}
-        suffix={`hours, up from ${e.standardAllowance ?? '—'}`}
+    <Box component="section">
+      <PanelTitle color="ink">Decision and settlement</PanelTitle>
+      <Facts
+        sx={{ '& > :last-child': { gridColumn: '1 / -1', whiteSpace: 'pre-wrap' } }}
+        items={[
+          {
+            label: 'Coordinator decision',
+            value: <StatusChip status={request.decision} size="small" />,
+          },
+          {
+            label: 'Settlement option',
+            value: request.settlementOption ? labelFor(request.settlementOption) : 'Not selected',
+          },
+          {
+            label: 'Settlement status',
+            value: <StatusChip status={request.settlementStatus} size="small" />,
+          },
+          { label: 'Coordinator', value: request.coordinator?.fullName },
+          { label: 'Decision date', value: formatDateTime(request.decidedAt) },
+          { label: 'Response note', value: request.responseNote || '—' },
+        ]}
       />
-      <Box
-        sx={{
-          mt: 1.5,
-          flex: 1,
-          display: 'flex',
-          flexDirection: 'column',
-          '& > div': { flex: '1 1 auto', alignItems: 'center' },
-        }}
-      >
-        <InkRow
-          label={`Under the ${e.maximumTotalHours ?? '—'}-hour maximum`}
-          value={under ? 'Yes' : 'No'}
-          tone={under ? 'green' : 'red'}
-        />
-        <InkRow label="Saved draft hours" value={e.scheduledHours ?? '—'} />
-        <InkRow
-          label="On probation"
-          value={e.isOnProbation ? 'Yes' : 'No'}
-          tone={e.isOnProbation ? 'gold' : undefined}
-        />
-        <InkRow
-          label="Graduating within one year"
-          value={`${request.isGraduatingWithinOneYear ? 'Yes' : 'No'} (Advisor declaration)`}
-        />
-        <InkRow
-          label="The student pays"
-          value={
-            <Box component="span" sx={{ fontFamily: monoFamily }}>
-              {formatMoney(request.totalCost)}
-            </Box>
-          }
-          tone="gold"
-        />
-        <InkRow label="Checked at" value={formatDateTime(e.checkedAt)} />
-      </Box>
-      <Typography sx={{ mt: 1, fontSize: 12, color: 'rgba(255,255,255,.6)' }}>
-        The graduation declaration is the Advisor's and is not independently verified.
-      </Typography>
-    </InkPanel>
+    </Box>
   );
 }
 
-/**
- * REQ-87: the Coordinator's decision, inline. Same endpoint, validation and messages as
- * ExtraHoursDecisionAction; a decided request shows its recorded outcome instead.
- */
-export function DecisionPanel({ request, onDecided, sx }) {
+// REQ-84, REQ-87: review the saved snapshot, then ask for explicit confirmation.
+export default function RequestReview({ requestId, onClose, onDecided }) {
+  const details = useFetch(() => extraHoursReviewApi.get(requestId), [requestId]);
   const [note, setNote] = useState('');
   const [confirming, setConfirming] = useState(null);
   const [saving, setSaving] = useState(false);
-  const [errors, setErrors] = useState({});
+  const [submitError, setSubmitError] = useState(null);
+  const inFlight = useRef(false);
   const toast = useToast();
-  const [scope, shake] = useShake();
-
-  if (!canRecordDecision(request)) {
-    // A recorded outcome is a few facts: it keeps its own height (never stretched blank)
-    return (
-      <Panel>
-        <PanelTitle color="ink">Decision</PanelTitle>
-        <Facts
-          columns={3}
-          items={[
-            {
-              label: 'Coordinator decision',
-              value: <StatusChip status={request.decision} size="small" />,
-            },
-            {
-              label: 'Settlement status',
-              value: <StatusChip status={request.settlementStatus} size="small" />,
-            },
-            {
-              label: 'Settlement option',
-              value: request.settlementOption ? labelFor(request.settlementOption) : 'Not selected',
-            },
-            { label: 'Coordinator', value: request.coordinator?.fullName },
-            {
-              label: 'Decision date',
-              value: request.decidedAt ? formatDate(request.decidedAt) : '—',
-            },
-            { label: 'Response note', value: request.responseNote || '—', span: 3 },
-          ]}
-        />
-      </Panel>
-    );
-  }
-
-  function ask(decision) {
-    const noteError = decisionNoteError(note);
-    if (noteError) {
-      setErrors({ responseNote: noteError });
-      shake();
-      return;
-    }
-    setErrors({});
-    setConfirming(decision);
-  }
+  const request = details.data;
+  const actionable = !details.loading && !details.error && canRecordDecision(request);
+  const noteError = decisionNoteError(note);
+  const fieldError = submitError?.fieldErrors?.responseNote;
+  const decisionDisabled = Boolean(noteError || fieldError || saving);
+  const isApproval = confirming === 'APPROVED';
 
   async function submit() {
+    if (!confirming || !actionable || decisionDisabled || inFlight.current) return;
+    inFlight.current = true;
     setSaving(true);
+    setSubmitError(null);
     try {
-      const result = await extraHoursReviewApi.decide(request._id, {
+      const result = await extraHoursReviewApi.decide(requestId, {
         decision: confirming,
         responseNote: note.trim(),
       });
       toast.success(result.message);
-      setConfirming(null);
-      setNote('');
       onDecided();
     } catch (error) {
-      setErrors({ ...error.fieldErrors, form: error.message });
-      toast.error(error);
+      setSubmitError(error);
       setConfirming(null);
-      shake();
+      toast.error(error);
     } finally {
+      inFlight.current = false;
       setSaving(false);
     }
   }
 
-  const hours = `${request.requestedHours} ${request.requestedHours === 1 ? 'hour' : 'hours'}`;
   return (
-    <Panel ref={scope} sx={{ display: 'flex', flexDirection: 'column', gap: 1.25, ...sx }}>
-      <PanelTitle color="ink" sx={{ mb: 0 }}>
-        Your decision
-      </PanelTitle>
-      {errors.form && <Alert severity="error">{errors.form}</Alert>}
-      <TextField
-        label="Response note (required)"
-        placeholder="Shown to the advisor and the student"
-        multiline
-        minRows={3}
-        value={note}
-        disabled={saving}
-        error={Boolean(errors.responseNote)}
-        helperText={errors.responseNote || 'Up to 2,000 characters'}
-        onChange={(event) => setNote(event.target.value)}
-        sx={{
-          flex: 1,
-          minHeight: 0,
-          '& .MuiInputBase-root': { height: '100%', alignItems: 'flex-start' },
-          '& textarea': { height: '100% !important', overflowY: 'auto !important' },
+    <>
+      <Dialog
+        open
+        onClose={saving ? undefined : onClose}
+        fullWidth
+        maxWidth="md"
+        aria-labelledby="extra-hours-review-title"
+        slotProps={{
+          paper: {
+            sx: {
+              m: { xs: 1, sm: 4 },
+              width: { xs: 'calc(100% - 16px)', sm: 'calc(100% - 64px)' },
+              maxHeight: { xs: 'calc(100% - 16px)', sm: 'calc(100% - 64px)' },
+            },
+          },
         }}
-      />
-      <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: 1 }}>
-        <Button variant="outlined" color="error" disabled={saving} onClick={() => ask('REJECTED')}>
-          Reject
-        </Button>
-        <Button variant="contained" disabled={saving} onClick={() => ask('APPROVED')}>
-          Approve {hours}
-        </Button>
-      </Box>
-      <Typography sx={{ fontSize: 13, color: 'text.secondary', textAlign: 'center' }}>
-        Approval rechecks eligibility and itemized cost. The student then chooses to pay now or with
-        the next installment; approval does not activate hours or add courses.
-      </Typography>
-      <ConfirmDialog
-        open={Boolean(confirming)}
-        title={confirming === 'APPROVED' ? `Approve ${hours}?` : 'Reject this request?'}
-        message={note.trim()}
-        confirmLabel="Confirm decision"
-        destructive={confirming === 'REJECTED'}
-        loading={saving}
-        onConfirm={submit}
-        onClose={() => setConfirming(null)}
-      />
-    </Panel>
+      >
+        <DialogTitle id="extra-hours-review-title">
+          {actionable ? 'Review extra-hours request' : 'Extra-hours request details'}
+        </DialogTitle>
+        <DialogContent dividers>
+          {details.error ? (
+            <ErrorState error={details.error} onRetry={details.reload} />
+          ) : details.loading || !request ? (
+            <LoadingState variant="details" rows={4} />
+          ) : (
+            <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 2 }}>
+              <StudentFacts request={request} />
+              <Divider />
+              <EligibilityChecks request={request} />
+              <Divider />
+              <CourseCosts request={request} />
+              <Divider />
+              <DecisionFacts request={request} />
+              {actionable && (
+                <>
+                  <Divider />
+                  {submitError && <Alert severity="error">{submitError.message}</Alert>}
+                  <TextField
+                    label="Response note (required)"
+                    placeholder="Shown to the Advisor and the student"
+                    multiline
+                    minRows={2}
+                    maxRows={5}
+                    fullWidth
+                    required
+                    value={note}
+                    disabled={saving}
+                    error={Boolean((note && noteError) || fieldError)}
+                    helperText={fieldError || (note && noteError) || 'Up to 2,000 characters'}
+                    onChange={(event) => {
+                      setNote(event.target.value);
+                      setSubmitError(null);
+                    }}
+                  />
+                </>
+              )}
+            </Box>
+          )}
+        </DialogContent>
+        <DialogActions sx={{ flexWrap: 'wrap', rowGap: 0.75 }}>
+          {actionable && (
+            <>
+              <Button
+                type="button"
+                variant="contained"
+                disabled={decisionDisabled}
+                onClick={() => setConfirming('APPROVED')}
+              >
+                Approve request
+              </Button>
+              <Button
+                type="button"
+                variant="outlined"
+                color="error"
+                disabled={decisionDisabled}
+                onClick={() => setConfirming('REJECTED')}
+              >
+                Reject request
+              </Button>
+            </>
+          )}
+          <Button type="button" variant="outlined" onClick={onClose} disabled={saving}>
+            {actionable ? 'Cancel' : 'Close'}
+          </Button>
+        </DialogActions>
+      </Dialog>
+      {confirming && (
+        <ConfirmDialog
+          open
+          title={isApproval ? 'Approve extra-hours request?' : 'Reject extra-hours request?'}
+          message={
+            isApproval
+              ? 'Approval makes the request available for settlement. Extra hours and courses become usable only after settlement.'
+              : 'The Advisor and student will see the rejection and your response note.'
+          }
+          confirmLabel={isApproval ? 'Confirm approval' : 'Confirm rejection'}
+          cancelLabel="Keep reviewing"
+          destructive={!isApproval}
+          loading={saving}
+          onClose={() => setConfirming(null)}
+          onConfirm={submit}
+        />
+      )}
+    </>
   );
 }

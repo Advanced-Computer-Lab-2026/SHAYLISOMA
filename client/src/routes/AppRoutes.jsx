@@ -65,6 +65,7 @@ import ApprovedExtraHoursDetailsPage from '../features/extraHoursReview/pages/Ap
 import SlotChangeRequestsPage from '../features/slotChangeRequests/pages/SlotChangeRequestsPage';
 import SlotChangeRequestDetailsPage from '../features/slotChangeRequests/pages/SlotChangeRequestDetailsPage';
 import StaffSlotChangeRequestsPage from '../features/slotChangeRequests/pages/StaffSlotChangeRequestsPage';
+import MandatoryRemovalRequestsPage from '../features/mandatoryRemoval/pages/MandatoryRemovalRequestsPage.jsx';
 
 const DesignSystemPage = lazy(() => import('../features/system/pages/DesignSystemPage'));
 const ExtraHoursHistoryPage = lazy(() => import('../features/extraHoursHistory/pages/ExtraHoursHistoryPage'));
@@ -267,6 +268,10 @@ export default function AppRoutes() {
             <Route path="/schedule-templates" element={<ScheduleTemplatesPage />} />
             <Route path="/pending-work" element={<WorkflowDashboardPage />} />
             <Route path="/exit-exams" element={<ExitExamsPage />} />
+            <Route
+              path="/mandatory-course-removal-requests"
+              element={<MandatoryRemovalRequestsPage />}
+            />
           </Route>
           {/* Person 4 — REQ-13 */}
           <Route element={<ProtectedRoute roles={[ROLES.ADVISOR]} />}>

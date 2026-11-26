@@ -1,12 +1,12 @@
 // REQ-58
 import { AcademicTerm } from '../models/AcademicTerm.js';
+import { Course } from '../models/Course.js';
 import { User } from '../models/User.js';
 import { CourseResult } from '../models/CourseResult.js';
 import { SchedulingPreference } from '../models/SchedulingPreference.js';
 import { Slot } from '../models/Slot.js';
 import { StudentSchedule } from '../models/StudentSchedule.js';
 import {
-  ACADEMIC_STANDING,
   ADVISING_WORKFLOW_STATUSES,
   COURSE_TYPES,
   RESULT_STATUSES,
@@ -22,8 +22,12 @@ import { markAdvisingDraftSaved } from './workflow.service.js';
 import { CourseOffering } from '../models/CourseOffering.js';
 import { Payment } from '../models/Payment.js';
 import { DeferredCharge } from '../models/DeferredCharge.js';
+import { excludeApprovedMandatoryRemovalCandidates } from './mandatoryCourseRemovalExceptions.service.js';
 // Used inside functions only, so the two services may import each other
-import { getBachelorEligibility } from './advisingEligibility.service.js';
+import {
+  getBachelorEligibility,
+  isOnProbation as isStudentOnProbation,
+} from './advisingEligibility.service.js';
 
 const S = ADVISING_WORKFLOW_STATUSES;
 // The advisor builds or reworks the draft only in these statuses (REQ-6, REQ-58)
@@ -78,7 +82,7 @@ export async function getAdvisingStudent(studentId) {
     role: ROLES.STUDENT,
     'studentProfile.studentType': STUDENT_TYPES.ADVISING,
   }).select(
-    'fullName email isActive studentProfile.studentId studentProfile.studentType studentProfile.major studentProfile.currentSemester studentProfile.academicStanding studentProfile.workflowStatus',
+    'fullName email isActive studentProfile.studentId studentProfile.studentType studentProfile.major studentProfile.currentSemester studentProfile.academicStanding studentProfile.gpa studentProfile.workflowStatus',
   );
 
   if (!student) {
@@ -153,8 +157,11 @@ async function mandatoryCourseIds(studentId) {
   const results = await CourseResult.find({ student: studentId })
     .select('course status academicYear period')
     .lean();
-  const candidates = mandatoryCandidates(
-    results.map((result) => ({ ...result, course: { _id: result.course } })),
+  const candidates = await excludeApprovedMandatoryRemovalCandidates(
+    studentId,
+    mandatoryCandidates(
+      results.map((result) => ({ ...result, course: { _id: result.course } })),
+    ),
   );
   return new Set(candidates.map((result) => String(result.course._id)));
 }
@@ -166,7 +173,7 @@ export async function mandatoryCourseResults(studentId) {
     .populate('course', 'code name type creditHours prerequisites')
     .select('course status academicYear period grade')
     .lean();
-  return mandatoryCandidates(results);
+  return excludeApprovedMandatoryRemovalCandidates(studentId, mandatoryCandidates(results));
 }
 
 // An advising schedule holds the student's semester courses plus failed/unattended courses
@@ -190,11 +197,14 @@ function validateAdvisingEligibility(student, slots, retakeIds) {
 async function validateMandatoryCourses(studentId, selectedCourses, termId) {
   // REQ-61: same rule as the transcript (not once passed later, one entry per course).
   // A course with no published offering this term can't be included, so it can't be demanded.
-  const candidates = mandatoryCandidates(
-    await CourseResult.find({ student: studentId })
-      .populate('course', 'code')
-      .select('course status academicYear period')
-      .lean(),
+  const candidates = await excludeApprovedMandatoryRemovalCandidates(
+    studentId,
+    mandatoryCandidates(
+      await CourseResult.find({ student: studentId })
+        .populate('course', 'code')
+        .select('course status academicYear period')
+        .lean(),
+    ),
   );
   const offered = new Set(
     (
@@ -312,7 +322,8 @@ export async function activeExtraHours(studentId, termId, session = null) {
 
 /** REQ-59/73: the selected, allowed, extra and remaining credit hours of a draft. */
 export function creditHourSummary(student, courses, extra = 0) {
-  const isOnProbation = student.studentProfile.academicStanding === ACADEMIC_STANDING.PROBATION;
+  // REQ-59: probation follows the GPA (3.70 or above)
+  const isOnProbation = isStudentOnProbation(student.studentProfile);
   const allowed = creditHourAllowance(student.studentProfile.currentSemester, isOnProbation);
   const selected = courses.reduce((total, course) => total + (course?.creditHours ?? 0), 0);
   return {
@@ -420,8 +431,7 @@ function serializeSchedule(schedule) {
 export async function getAdvisingScheduleOptions(studentId, viewer) {
   assertStaffViewer(viewer);
 
-  const student = await getAdvisingStudent(studentId);
-  const term = await getCurrentTerm();
+  const [student, term] = await Promise.all([getAdvisingStudent(studentId), getCurrentTerm()]);
 
   const mandatory = await mandatoryCourseResults(student._id);
   const retakeIds = mandatory.map((result) => result.course._id);
@@ -485,7 +495,7 @@ export async function getAdvisingScheduleOptions(studentId, viewer) {
     // REQ-59: the credit-hour limit the draft must stay within (null before semester 3)
     creditHourAllowance: creditHourAllowance(
       student.studentProfile.currentSemester,
-      student.studentProfile.academicStanding === ACADEMIC_STANDING.PROBATION,
+      isStudentOnProbation(student.studentProfile), // REQ-59
     ),
   };
 }
@@ -494,10 +504,11 @@ export async function getAdvisingScheduleOptions(studentId, viewer) {
 export async function getAdvisingSchedule(studentId, viewer) {
   assertStaffViewer(viewer);
 
-  const student = await getAdvisingStudent(studentId);
-  const term = await getCurrentTerm();
+  // Independent lookups run together: this answer is behind every page load and every save of
+  // the schedule builder, so it should cost as few trips to the database as possible
+  const [student, term] = await Promise.all([getAdvisingStudent(studentId), getCurrentTerm()]);
 
-  const schedule = await StudentSchedule.findOne({
+  const scheduleQuery = StudentSchedule.findOne({
     student: student._id,
     term: term._id,
   })
@@ -513,18 +524,21 @@ export async function getAdvisingSchedule(studentId, viewer) {
       },
     })
     .lean();
+  const [schedule, preference, extraHours] = await Promise.all([
+    scheduleQuery,
+    getPreferences(student._id, term._id),
+    activeExtraHours(student._id, term._id),
+  ]);
 
   if (schedule && schedule.source !== SCHEDULE_SOURCES.ADVISING) {
     throw new AppError(409, 'The existing schedule is not an advising schedule');
   }
 
-  const preference = await getPreferences(student._id, term._id);
-
   // REQ-73: every course in the draft counts, including mandatory ones without groups yet
   const creditHours = creditHourSummary(
     student,
     (schedule?.items ?? []).map((item) => item.course),
-    await activeExtraHours(student._id, term._id),
+    extraHours,
   );
 
   return {
@@ -647,6 +661,31 @@ export async function saveAdvisingSchedule(studentId, viewer, input) {
     slotCourses,
     [...new Set((input.courseIds ?? []).map(String))],
   );
+
+  // A save never removes a course already in the draft; removing has its own rules.
+  // REQ-63/61/64: a mandatory course leaves only through an approved removal request.
+  // REQ-74/72: an other course waiting for its groups stays (Remove course is REQ-72's action),
+  // so "Save draft" can't silently delete courses that have no group yet.
+  const selectedIds = new Set(selectedCourses.map((course) => String(course._id)));
+  const keptIds = [];
+  for (const item of existingSchedule.items ?? []) {
+    const courseId = String(item.course?._id ?? item.course);
+    if (selectedIds.has(courseId)) continue;
+    if (mandatoryIds.has(courseId)) {
+      const mandatory = await Course.findById(courseId).select('code').lean();
+      throw new AppError(
+        409,
+        `${mandatory?.code ?? 'This course'} is a mandatory course. It can only be removed through an approved mandatory-course removal request`,
+      );
+    }
+    keptIds.push(courseId);
+  }
+  if (keptIds.length) {
+    const kept = await Course.find({ _id: { $in: keptIds } })
+      .select('code name type creditHours prerequisites')
+      .lean();
+    selectedCourses.push(...kept);
+  }
 
   await validatePrerequisites(student._id, selectedCourses);
 
@@ -795,7 +834,7 @@ export async function proposeAdvisingSlots(studentId) {
   );
   const allowance = creditHourAllowance(
     student.studentProfile.currentSemester,
-    student.studentProfile.academicStanding === ACADEMIC_STANDING.PROBATION,
+    isStudentOnProbation(student.studentProfile), // REQ-59
   );
 
   const byCourse = new Map();

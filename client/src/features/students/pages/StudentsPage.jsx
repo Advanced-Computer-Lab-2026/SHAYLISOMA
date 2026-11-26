@@ -21,13 +21,19 @@ import {
   ADVISING_WORKFLOW_STATUSES,
   MAJORS,
   NORMAL_WORKFLOW_STATUSES,
+  ROLES,
   STUDENT_TYPES,
   WORKFLOW_STATUSES,
 } from '../../../constants/enums';
 import { labelFor, optionsFor } from '../../../constants/labels';
+import { useAuth } from '../../../hooks/useAuth';
 import { useFetch } from '../../../hooks/useFetch';
+import { toneFor } from '../../../theme/statusTones';
+import { tones } from '../../../theme/tokens';
 import { formatShortDateTime } from '../../../utils/format';
+import AssignAdvisorAction from '../../advisors/components/AssignAdvisorAction';
 import { studentsApi } from '../api';
+import StudentDetailsDialog from '../components/StudentDetailsDialog';
 import StudentDrawer from '../components/StudentDrawer';
 
 const PAGE_SIZE = 20;
@@ -192,8 +198,57 @@ const columns = [
   },
 ];
 
+const coordinatorColumns = columns.map((column, index) => {
+  const width = ['23%', '12%', '17%', '15%', '12%', '9%', '12%'][index];
+  const sizing = { ...column, width, wrap: true };
+  if (column.field === 'major') return { ...sizing, headerName: 'Major · semester' };
+  if (column.field === 'assignedAdvisor') {
+    return {
+      ...sizing,
+      render: (student) => {
+        const profile = student.studentProfile;
+        if (profile?.assignedAdvisor) return column.render(student);
+        return profile?.studentType === STUDENT_TYPES.ADVISING ? (
+          <Typography component="span" variant="body2" sx={{ color: tones.orange.fg }}>
+            Unassigned
+          </Typography>
+        ) : (
+          '—'
+        );
+      },
+    };
+  }
+  if (column.field === 'workflowStatus') {
+    return {
+      ...sizing,
+      render: (student) => {
+        const status = student.studentProfile?.workflowStatus;
+        return (
+          <Box component="span" sx={{ display: 'inline-flex', alignItems: 'baseline', gap: 0.75 }}>
+            <Box
+              component="span"
+              aria-hidden="true"
+              sx={{
+                flexShrink: 0,
+                width: 7,
+                height: 7,
+                borderRadius: '50%',
+                bgcolor: toneFor(status).solid,
+              }}
+            />
+            {labelFor(status)}
+          </Box>
+        );
+      },
+    };
+  }
+  return sizing;
+});
+
 // REQ-6, REQ-7, REQ-8, REQ-9
 export default function StudentsPage() {
+  const { user } = useAuth();
+  const isCoordinator = user?.role === ROLES.COORDINATOR;
   const wide = useMediaQuery((theme) => theme.breakpoints.up('lg'));
   const [searchParams, setSearchParams] = useSearchParams();
   const selectedId = searchParams.get('selected');
@@ -243,7 +298,7 @@ export default function StudentsPage() {
 
   // REQ-9: ↑ / ↓ move to the previous / next student while one is open; Esc closes the side card
   useEffect(() => {
-    if (!selectedId || !data?.length) return undefined;
+    if (isCoordinator || !selectedId || !data?.length) return undefined;
     const onKeyDown = (event) => {
       const stepping = event.key === 'ArrowDown' || event.key === 'ArrowUp';
       // On narrow screens the drawer closes itself on Esc
@@ -270,7 +325,7 @@ export default function StudentsPage() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [selectedId, data, setSearchParams, wide]);
+  }, [selectedId, data, setSearchParams, wide, isCoordinator]);
 
   const selectedIndex = data?.findIndex((student) => student._id === selectedId) ?? -1;
   const position =
@@ -293,7 +348,26 @@ export default function StudentsPage() {
   };
 
   const total = listMeta?.total;
-  const open = wide && Boolean(selectedId);
+  const open = !isCoordinator && wide && Boolean(selectedId);
+  const refreshAssignment = () => {
+    reload();
+    advisorList.reload();
+  };
+  const tableColumns = isCoordinator
+    ? [
+        ...coordinatorColumns,
+        {
+          field: 'advisorAction',
+          headerName: 'Assign / Reassign Advisor',
+          width: '12%',
+          minWidth: 150,
+          wrap: true,
+          render: (student) => (
+            <AssignAdvisorAction student={student} onUpdated={refreshAssignment} tableAction />
+          ),
+        },
+      ]
+    : columns;
 
   return (
     <PageLayout
@@ -302,13 +376,15 @@ export default function StudentsPage() {
       breadcrumbs={[{ label: 'Home', to: '/' }, { label: 'Students' }]}
       showSearch={false}
       actions={
-        <BarSlot sx={{ width: { xs: '100%', sm: 340 } }}>
-          <FilterBar
-            values={filters}
-            onChange={changeFilters}
-            searchPlaceholder="Search by student ID, name or GUC email"
-          />
-        </BarSlot>
+        !isCoordinator && (
+          <BarSlot sx={{ width: { xs: '100%', sm: 340 } }}>
+            <FilterBar
+              values={filters}
+              onChange={changeFilters}
+              searchPlaceholder="Search by student ID, name or GUC email"
+            />
+          </BarSlot>
+        )
       }
     >
       {advisorList.error && (
@@ -327,7 +403,19 @@ export default function StudentsPage() {
           gridTemplateColumns: open ? 'minmax(0, 1fr) 380px' : 'minmax(0, 1fr)',
         }}
       >
-        <Panel flush aria-label="Students" sx={{ alignSelf: 'start' }}>
+        <Panel
+          flush
+          aria-label="Students"
+          sx={{
+            alignSelf: 'start',
+            minWidth: 0,
+            ...(isCoordinator && {
+              '& table': { tableLayout: 'fixed', minWidth: 900 },
+              '& th': { whiteSpace: 'normal' },
+              '& td': { overflowWrap: 'anywhere' },
+            }),
+          }}
+        >
           <PanelBar>
             <PillTabs
               label="Student type"
@@ -338,9 +426,10 @@ export default function StudentsPage() {
                 count: tab.value === filters.studentType ? total : undefined,
               }))}
             />
-            <BarSlot>
+            <BarSlot sx={isCoordinator ? { width: '100%' } : undefined}>
               <FilterBar
-                showSearch={false}
+                showSearch={isCoordinator}
+                searchPlaceholder="Search by student ID, name or GUC email"
                 values={filters}
                 onChange={changeFilters}
                 filters={filtersWithAdvisors}
@@ -349,7 +438,7 @@ export default function StudentsPage() {
             </BarSlot>
           </PanelBar>
           <DenseTable
-            columns={columns}
+            columns={tableColumns}
             rows={data}
             loading={loading}
             error={error}
@@ -381,12 +470,24 @@ export default function StudentsPage() {
           />
         )}
       </Box>
-      {!wide && (
+      {!isCoordinator && !wide && (
         <StudentDrawer
           studentId={selectedId}
           position={position}
           onClose={() => select(null)}
           onUpdated={reload}
+        />
+      )}
+      {isCoordinator && selectedId && (
+        <StudentDetailsDialog
+          key={selectedId}
+          studentId={selectedId}
+          position={position}
+          previousId={selectedIndex > 0 ? data[selectedIndex - 1]?._id : undefined}
+          nextId={selectedIndex >= 0 ? data[selectedIndex + 1]?._id : undefined}
+          onSelect={select}
+          onClose={() => select(null)}
+          onUpdated={refreshAssignment}
         />
       )}
     </PageLayout>

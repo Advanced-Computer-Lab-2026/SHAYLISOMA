@@ -3,19 +3,26 @@ import KeyboardDoubleArrowLeftRounded from '@mui/icons-material/KeyboardDoubleAr
 import KeyboardDoubleArrowRightRounded from '@mui/icons-material/KeyboardDoubleArrowRightRounded';
 import Box from '@mui/material/Box';
 import IconButton from '@mui/material/IconButton';
+import Menu from '@mui/material/Menu';
+import MenuItem from '@mui/material/MenuItem';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import { AnimatePresence, motion } from 'motion/react';
-import { Link as RouterLink, useLocation } from 'react-router-dom';
+import { useState } from 'react';
+import { Link as RouterLink, useLocation, useNavigate } from 'react-router-dom';
 import { ROLES } from '../../constants/enums';
 import { getNavigation, isInAdvisingSystem } from '../../constants/navigation';
+import { advisorStudentsApi } from '../../features/advisorStudents/api';
 import { useUnreadCount } from '../../features/notifications/useUnreadCount';
 import { useAuth } from '../../hooks/useAuth';
 import { spring } from '../../motion';
 import { palette } from '../../theme/tokens';
 import BrandMark from '../common/BrandMark';
+import StatusChip from '../common/StatusChip';
 import { glassBead, navBead, navHoverTile } from './shellGlass';
 import { RailUser } from './UserMenu';
+
+const SCHEDULE_QUEUE = '/advising-students?scheduleStatus=NOT_STARTED';
 
 const isActivePath = (pathname, path) =>
   path === '/' ? pathname === '/' : pathname === path || pathname.startsWith(`${path}/`);
@@ -31,6 +38,35 @@ const isActivePath = (pathname, path) =>
 export default function Sidebar({ onNavigate, collapsed = false, onToggle }) {
   const { user } = useAuth();
   const { pathname } = useLocation();
+  const navigate = useNavigate();
+  // REQ-58: building a schedule is one click from anywhere. The button opens a short list of the
+  // advisor's own students, those who still need a schedule first; picking one opens the builder
+  // for that student (and starts the draft). Nothing is chosen for the advisor.
+  const [picker, setPicker] = useState(null); // { anchor, students } | null
+  const NEEDS = ['NOT_STARTED', 'REOPENED', 'DRAFT'];
+  const openPicker = async (event) => {
+    event.preventDefault();
+    const anchor = event.currentTarget;
+    setPicker({ anchor, students: null });
+    try {
+      const { data } = await advisorStudentsApi.list({ advisor: user._id, limit: 100 });
+      const rank = (student) => {
+        const at = NEEDS.indexOf(student.studentProfile?.workflowStatus);
+        return at === -1 ? NEEDS.length : at;
+      };
+      setPicker({ anchor, students: [...(data ?? [])].sort((x, y) => rank(x) - rank(y)) });
+    } catch {
+      setPicker(null);
+      onNavigate?.();
+      navigate(SCHEDULE_QUEUE);
+    }
+  };
+  const pick = (student) => {
+    const needsBuilding = NEEDS.includes(student.studentProfile?.workflowStatus);
+    setPicker(null);
+    onNavigate?.();
+    navigate(`/advising-schedules/${student._id}${needsBuilding ? '?start=1' : ''}`);
+  };
   const unread = useUnreadCount();
   const items = getNavigation(user);
   const activePath = items.reduce(
@@ -214,8 +250,9 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggle }) {
         <Tooltip title={collapsed ? 'Build a schedule' : ''} placement="right">
           <Box
             component={RouterLink}
-            to="/advising-students?scheduleStatus=NOT_STARTED"
-            onClick={onNavigate}
+            to={SCHEDULE_QUEUE}
+            onClick={openPicker}
+            aria-haspopup="menu"
             aria-label="Build a schedule"
             sx={{
               display: 'flex',
@@ -240,6 +277,54 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggle }) {
             {!collapsed && 'Build a schedule'}
           </Box>
         </Tooltip>
+      )}
+      {picker && (
+        <Menu
+          open
+          anchorEl={picker.anchor}
+          onClose={() => setPicker(null)}
+          anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
+          transformOrigin={{ vertical: 'top', horizontal: 'left' }}
+          slotProps={{
+            // whiter than other menus: it opens over the page's main card and must stay readable
+            paper: {
+              sx: { width: 370, maxHeight: 420, mt: 0.5, background: 'rgba(255,255,255,.95)' },
+            },
+          }}
+        >
+          <Typography sx={{ px: 2, pt: 0.5, pb: 0.75, fontSize: 12.5, color: 'text.secondary' }}>
+            Whose schedule?
+          </Typography>
+          {picker.students === null && (
+            <Typography sx={{ px: 2, py: 1, fontSize: 13.5, color: 'text.secondary' }}>
+              Loading your students…
+            </Typography>
+          )}
+          {picker.students?.length === 0 && (
+            <Typography sx={{ px: 2, py: 1, fontSize: 13.5, color: 'text.secondary' }}>
+              No advising students are assigned to you yet.
+            </Typography>
+          )}
+          {(picker.students ?? []).map((student) => (
+            <MenuItem
+              key={student._id}
+              onClick={() => pick(student)}
+              sx={{ display: 'flex', justifyContent: 'space-between', gap: 1.5, py: 0.875 }}
+            >
+              <Box sx={{ minWidth: 0 }}>
+                <Typography sx={{ fontSize: 14, fontWeight: 600 }}>{student.fullName}</Typography>
+                <Typography variant="mono" sx={{ color: 'text.secondary' }}>
+                  {student.studentProfile?.studentId}
+                </Typography>
+              </Box>
+              <StatusChip
+                status={student.studentProfile?.workflowStatus}
+                size="small"
+                sx={{ flexShrink: 0 }}
+              />
+            </MenuItem>
+          ))}
+        </Menu>
       )}
 
       <Box

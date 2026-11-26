@@ -1,4 +1,5 @@
 import * as service from '../services/financialRecord.service.js';
+import { reverseFinancialRecord } from '../services/financialReversal.service.js';
 // REQ-97
 export async function mine(req, res) {
   res.json(await service.listMyFinancialHistory(req.user, req.valid.query));
@@ -12,4 +13,11 @@ export async function list(req, res) {
 export async function details(req, res) {
   const { resource, id } = req.valid.params;
   res.json({ data: await service.getFinancialRecord(req.user, resource, id) });
+}
+
+// REQ-102
+export async function reverse(req, res) {
+  const { resource, id } = req.valid.params;
+  const data = await reverseFinancialRecord(req.user, resource, id, req.body);
+  res.json({ data, message: 'Charge reversed' });
 }

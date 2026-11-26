@@ -4,7 +4,7 @@ import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import CircularProgress from '@mui/material/CircularProgress';
 import Typography from '@mui/material/Typography';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import EmptyState from '../../../components/common/EmptyState';
 import ErrorState from '../../../components/common/ErrorState';
@@ -43,6 +43,9 @@ export default function NotificationsPage() {
       return params;
     });
   const [busyId, setBusyId] = useState(null);
+  // REQ-5: requests already on their way. busyId only disables the buttons after the next render,
+  // so a fast double click would send the same request twice; this lock stops it at once
+  const inFlight = useRef(new Set());
   const [opened, setOpened] = useState(null);
 
   const { data, meta, loading, error, reload } = useFetch(
@@ -74,6 +77,8 @@ export default function NotificationsPage() {
   };
 
   const markAsRead = async (notification) => {
+    if (inFlight.current.has(notification._id)) return;
+    inFlight.current.add(notification._id);
     setBusyId(notification._id);
     try {
       await notificationsApi.markAsRead(notification._id);
@@ -83,11 +88,14 @@ export default function NotificationsPage() {
     } catch (err) {
       toast.error(err);
     } finally {
+      inFlight.current.delete(notification._id);
       setBusyId(null);
     }
   };
 
   const markAllAsRead = async () => {
+    if (inFlight.current.has('all')) return;
+    inFlight.current.add('all');
     setBusyId('all');
     try {
       const { message } = await notificationsApi.markAllAsRead();
@@ -97,6 +105,7 @@ export default function NotificationsPage() {
     } catch (err) {
       toast.error(err);
     } finally {
+      inFlight.current.delete('all');
       setBusyId(null);
     }
   };

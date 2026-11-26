@@ -111,7 +111,7 @@ const line = {
 
 // One meeting as a solid block of its session colour: the course name, then "CODE · room"
 // (the slot column already says when; the full time and group are in the tooltip).
-function MeetingBlock({ meeting }) {
+function MeetingBlock({ meeting, wrapNames }) {
   const tone = sessionTone(meeting.type);
   return (
     <Tooltip title={<MeetingTip meeting={meeting} />} describeChild placement="top">
@@ -134,18 +134,31 @@ function MeetingBlock({ meeting }) {
       >
         <Box
           component="span"
-          sx={{ ...line, fontSize: '0.875rem', fontWeight: 600, lineHeight: 1.3 }}
+          sx={{
+            fontSize: '0.875rem',
+            fontWeight: 600,
+            lineHeight: 1.3,
+            overflow: 'hidden',
+            display: '-webkit-box',
+            WebkitBoxOrient: 'vertical',
+            WebkitLineClamp: wrapNames ? 2 : 1,
+          }}
         >
           {courseName(meeting)}
         </Box>
         <Box
           component="span"
           sx={{
-            ...line,
             fontFamily: monoFamily,
             fontSize: '0.75rem',
             lineHeight: 1.3,
             opacity: 0.9,
+            // the code and room are what a student looks for: they wrap, never truncate
+            overflow: 'hidden',
+            display: '-webkit-box',
+            WebkitBoxOrient: 'vertical',
+            WebkitLineClamp: 2,
+            overflowWrap: 'anywhere',
           }}
         >
           {SHORT_TYPE[meeting.type] ? `${SHORT_TYPE[meeting.type]} · ` : ''}
@@ -280,6 +293,7 @@ export default function WeeklySchedule({
   framed = true,
   summary = true,
   laneHeight: LANE_HEIGHT = DEFAULT_LANE_HEIGHT,
+  wrapNames = false, // a document (the printable schedule) shows whole course names
   minWidth = 760, // a narrow column passes less so all five periods stay in view
 }) {
   const phone = useMediaQuery((theme) => theme.breakpoints.down('sm'));
@@ -417,7 +431,7 @@ export default function WeeklySchedule({
                             width: `calc(${percent(to - from)} - ${CELL_INSET * 2}px)`,
                           }}
                         >
-                          <MeetingBlock meeting={meeting} />
+                          <MeetingBlock meeting={meeting} wrapNames={wrapNames} />
                         </FadeIn>
                       );
                     })}

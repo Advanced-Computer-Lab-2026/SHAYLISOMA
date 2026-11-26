@@ -10,8 +10,16 @@ process.env.MONGO_URI = 'mongodb://127.0.0.1:1/p6-audit-never-connect';
 process.env.JWT_SECRET = 'p6-audit-only-jwt-secret-with-at-least-32-characters';
 process.env.SMTP_HOST = '';
 const { createApp } = await import('../app.js');
-const { User, AcademicTerm, Course, CourseOffering, CourseResult, StudentSchedule, Slot } =
-  await import('../models/index.js');
+const {
+  User,
+  AcademicTerm,
+  Course,
+  CourseOffering,
+  CourseResult,
+  MandatoryRemovalRequest,
+  StudentSchedule,
+  Slot,
+} = await import('../models/index.js');
 const { ExtraHoursRequest } = await import('../models/ExtraHoursRequest.js');
 const { signToken } = await import('../utils/token.js');
 const { AppError } = await import('../utils/AppError.js');
@@ -169,6 +177,7 @@ function fixture() {
     schedules: [schedule],
     schedule,
     results: [],
+    mandatoryRemovalRequests: [],
     requests: [],
     requestQueries: [],
     writeFailure: false,
@@ -190,6 +199,7 @@ test('REQ-83–85 comprehensive isolated HTTP audit', async (t) => {
       Course: state.courses,
       CourseOffering: state.offerings,
       CourseResult: state.results,
+      MandatoryRemovalRequest: state.mandatoryRemovalRequests,
       StudentSchedule: state.schedules,
       ExtraHoursRequest: state.requests,
     })[Model.modelName];
@@ -279,6 +289,7 @@ test('REQ-83–85 comprehensive isolated HTTP audit', async (t) => {
     Course,
     CourseOffering,
     CourseResult,
+    MandatoryRemovalRequest,
     StudentSchedule,
     ExtraHoursRequest,
   ]) {
@@ -300,6 +311,7 @@ test('REQ-83–85 comprehensive isolated HTTP audit', async (t) => {
     Course,
     CourseOffering,
     CourseResult,
+    MandatoryRemovalRequest,
     StudentSchedule,
     Slot,
     ExtraHoursRequest,

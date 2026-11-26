@@ -17,6 +17,7 @@ import { ROLES, STUDENT_TYPES } from './enums';
 import HistoryEduRounded from '@mui/icons-material/HistoryEduRounded';
 import ContentCopyRounded from '@mui/icons-material/ContentCopyRounded';
 import PendingActionsRounded from '@mui/icons-material/PendingActionsRounded';
+import AssignmentLateRounded from '@mui/icons-material/AssignmentLateRounded';
 
 /**
  * { label, path, icon, studentTypes? }
@@ -60,6 +61,11 @@ export const NAVIGATION = {
     { label: 'Schedule groups', path: '/schedule-templates', icon: CalendarViewWeekRounded }, // Person 7 — REQ-28–30
     { label: 'Student schedules', path: '/student-schedules', icon: CalendarViewWeekRounded }, // REQ-31
     { label: 'Pending work', path: '/pending-work', icon: PendingActionsRounded }, // REQ-122
+    {
+      label: 'Removal requests',
+      path: '/mandatory-course-removal-requests',
+      icon: AssignmentLateRounded,
+    }, // REQ-65
     { label: 'Schedule history', path: '/schedule-history', icon: HistoryEduRounded }, // REQ-123–126
     {
       label: 'Slot-change requests',
@@ -253,6 +259,79 @@ const RAIL_ORDER = {
     '/extra-hours-financial-records',
   ],
 };
+// Related pages sit together in the rail under one heading. A page not listed in any group
+// (Home, Notifications, a page added later) stays on its own row.
+const RAIL_GROUPS = {
+  [ROLES.STUDENT]: [
+    [
+      'Schedule',
+      [
+        '/my-schedule',
+        '/registered-courses',
+        '/eligible-swap-groups',
+        '/swaps',
+        '/slot-change-requests',
+        '/preferences',
+      ],
+    ],
+    ['Academics', ['/transcript', '/my-graduation-plans', '/my-exit-exams']],
+    [
+      'Extra hours and payments',
+      ['/approved-extra-hours', '/wallet', '/my-financial-history', '/extra-hours-history'],
+    ],
+  ],
+  [ROLES.ADVISOR]: [
+    ['Students', ['/advising-students', '/student-schedules', '/graduation-plans']],
+    [
+      'Requests',
+      ['/advising-slot-change-requests', '/extra-hours-requests/new', '/extra-hours-history'],
+    ],
+  ],
+  [ROLES.COORDINATOR]: [
+    ['People', ['/students', '/advisors']],
+    ['Schedules', ['/schedule-templates', '/student-schedules', '/schedule-history']],
+    [
+      'Requests',
+      [
+        '/advising-slot-change-requests',
+        '/extra-hours-requests',
+        '/graduation-plans',
+        '/exit-exams',
+      ],
+    ],
+    ['Finance', ['/extra-hours-history', '/extra-hours-financial-records']],
+  ],
+  [ROLES.ADMIN]: [
+    ['People', ['/users', '/students']],
+    [
+      'Catalogue',
+      ['/academic-terms', '/courses', '/course-offerings', '/course-offering-duplication'],
+    ],
+    ['Schedules', ['/student-schedules', '/schedule-history']],
+  ],
+};
+
+/**
+ * The rail in sections: [{ label, items }] in display order. A section with `label: null` is a
+ * single page on its own row. A group left with one visible page (role or student type hides
+ * the rest) is shown as that page alone, without a heading.
+ */
+export function getNavigationSections(user) {
+  const items = getNavigation(user);
+  const groups = RAIL_GROUPS[user?.role] ?? [];
+  const groupOf = (path) => groups.find(([, paths]) => paths.includes(path))?.[0] ?? null;
+  const sections = [];
+  for (const item of items) {
+    const label = groupOf(item.path);
+    const open = label && sections.find((section) => section.label === label);
+    if (open) open.items.push(item);
+    else sections.push({ label, items: [item] });
+  }
+  return sections.map((section) =>
+    section.items.length === 1 ? { label: null, items: section.items } : section,
+  );
+}
+
 const railRank = (role, path) => {
   const index = (RAIL_ORDER[role] ?? []).indexOf(path);
   return index === -1 ? Number.MAX_SAFE_INTEGER : index;

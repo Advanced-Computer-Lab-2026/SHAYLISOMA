@@ -6,7 +6,7 @@ import Card from '@mui/material/Card';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import { useState } from 'react';
-import { Link as RouterLink } from 'react-router-dom';
+import { Link as RouterLink, useNavigate } from 'react-router-dom';
 import LoadingState from '../../../components/common/LoadingState';
 import ErrorState from '../../../components/common/ErrorState';
 import EmptyState from '../../../components/common/EmptyState';
@@ -43,6 +43,7 @@ const screenTable = {
 export default function ProcessedSchedulePage() {
   const { data, loading, error, reload } = useFetch(() => registrationApi.processedSchedule());
   const toast = useToast();
+  const navigate = useNavigate();
   const [downloading, setDownloading] = useState(false);
 
   async function download() {
@@ -58,14 +59,40 @@ export default function ProcessedSchedulePage() {
   }
   return (
     <main className="processed-schedule">
+      {/* Where this page sits: never rely on the browser's Back (hidden when printing) */}
+      <Box
+        component="nav"
+        aria-label="Breadcrumb"
+        className="schedule-print-controls"
+        sx={{ display: 'flex', gap: 0.75, mb: 1, fontSize: 13, color: 'text.secondary' }}
+      >
+        <Box component={RouterLink} to="/" sx={{ color: 'inherit' }}>
+          Home
+        </Box>
+        <span aria-hidden>›</span>
+        <Box component={RouterLink} to="/my-schedule" sx={{ color: 'inherit' }}>
+          My schedule
+        </Box>
+        <span aria-hidden>›</span>
+        <Box component="span" sx={{ color: 'text.primary' }}>
+          Processed schedule
+        </Box>
+      </Box>
       <Stack direction="row" spacing={1.5} className="schedule-print-controls">
         <Button
           component={RouterLink}
           to="/my-schedule"
+          // back to the page you came from; My schedule when this page was opened directly
+          onClick={(event) => {
+            if ((window.history.state?.idx ?? 0) > 0) {
+              event.preventDefault();
+              navigate(-1);
+            }
+          }}
           variant="outlined"
           startIcon={<ArrowBackRounded />}
         >
-          Back to My schedule
+          Back
         </Button>
         <Button
           variant="outlined"
@@ -135,6 +162,8 @@ export default function ProcessedSchedulePage() {
             {/* The same week grid as My schedule, so the processed schedule reads as a timetable */}
             <div className="processed-schedule-week">
               <WeeklySchedule
+                wrapNames
+                laneHeight={92}
                 // the print payload carries no slot ids, and the grid needs one per block
                 items={data.items.map((item, itemIndex) => ({
                   ...item,

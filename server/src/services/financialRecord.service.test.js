@@ -745,7 +745,7 @@ test('REQ-97/98 read-only combined financial history and role contracts', async 
         'fromDate=2026-11-09&toDate=2026-11-08',
         'status=UNKNOWN',
         'status=DEFERRED_TO_NEXT_INSTALLMENT',
-        'status=REFUNDED',
+        'status=UNKNOWN',
         'settlementOption=UNSELECTED',
         'settlementOption=WALLET',
         'search=' + 'a'.repeat(101),

@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { Box, Button, Stack, TablePagination, Typography, useMediaQuery } from '@mui/material';
-import { Link as RouterLink } from 'react-router-dom';
+import { Box, Button, Pagination, Stack, Typography, useMediaQuery } from '@mui/material';
+import { Link as RouterLink, useSearchParams } from 'react-router-dom';
 import PageLayout from '../../../components/layout/PageLayout';
-import DenseTable from '../../../components/layout/DenseTable';
-import { NameCode, Panel, PanelBar, PillTabs } from '../../../components/layout/surfaces';
+import { NameCode, Panel } from '../../../components/layout/surfaces';
+import DataTable from '../../../components/common/DataTable';
+import EmptyState from '../../../components/common/EmptyState';
 import StatusChip from '../../../components/common/StatusChip';
 import LoadingState from '../../../components/common/LoadingState';
 import ErrorState from '../../../components/common/ErrorState';
@@ -18,31 +19,25 @@ import WeekBand from '../../registration/components/WeekBand';
 import { slotChangeRequestsApi } from '../api';
 import SlotChangeRequestForm from '../components/SlotChangeRequestForm';
 import WithdrawRequestButton from '../components/WithdrawRequestButton';
+import RequestStatusTabs from '../components/RequestStatusTabs';
 
-// One server page holds a student's whole history in practice; the status tabs filter it
-const LIMIT = 100;
-const TABS = [
-  'ALL',
-  REQUEST_STATUSES.PENDING,
-  REQUEST_STATUSES.APPROVED,
-  REQUEST_STATUSES.REJECTED,
-  REQUEST_STATUSES.WITHDRAWN,
-];
+const LIMIT = 10;
+const statuses = Object.values(REQUEST_STATUSES);
 
 // REQ-41, REQ-42
-function RequestActions({ request, onChanged }) {
+function RequestActions({ request, onChanged, search, align = 'flex-end' }) {
   return (
-    <Stack direction="row" spacing={1} sx={{ justifyContent: 'flex-end' }}>
-      <WithdrawRequestButton request={request} onChanged={onChanged} />
+    <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', justifyContent: align }}>
       <Button
         component={RouterLink}
-        to={`/slot-change-requests/${request._id}`}
+        to={`/slot-change-requests/${request._id}${search}`}
         variant="outlined"
         size="small"
       >
         Details
       </Button>
-    </Stack>
+      <WithdrawRequestButton request={request} onChanged={onChanged} />
+    </Box>
   );
 }
 
@@ -63,26 +58,35 @@ function SlotCell({ slot }) {
   );
 }
 
-const columns = (onChanged) => [
+const columns = (onChanged, search) => [
   {
     field: 'course',
     headerName: 'Course',
-    render: (row) =>
-      row.originalSlot?.course ? (
-        <NameCode
-          name={row.originalSlot.course.name || row.originalSlot.course.code}
-          code={row.originalSlot.course.code}
-        />
-      ) : (
-        'Unavailable'
-      ),
+    wrap: true,
+    render: (row) => (
+      <Stack spacing={0.75} sx={{ overflowWrap: 'anywhere' }}>
+        {row.originalSlot?.course ? (
+          <NameCode
+            name={row.originalSlot.course.name || row.originalSlot.course.code}
+            code={row.originalSlot.course.code}
+          />
+        ) : (
+          'Course unavailable'
+        )}
+        <RequestActions request={row} onChanged={onChanged} search={search} align="flex-start" />
+      </Stack>
+    ),
   },
-  { field: 'from', headerName: 'From', render: (row) => <SlotCell slot={row.originalSlot} /> },
   {
-    field: 'to',
-    headerName: 'To',
-    render: (row) =>
-      row.status === REQUEST_STATUSES.APPROVED ? <SlotCell slot={row.replacementSlot} /> : '—',
+    field: 'slots',
+    headerName: 'Original / replacement',
+    wrap: true,
+    render: (row) => (
+      <Stack spacing={0.5}>
+        <SlotCell slot={row.originalSlot} />
+        {row.status === REQUEST_STATUSES.APPROVED && <SlotCell slot={row.replacementSlot} />}
+      </Stack>
+    ),
   },
   {
     field: 'status',
@@ -94,7 +98,7 @@ const columns = (onChanged) => [
         {/* Why it was turned down, under the chip */}
         {row.status === REQUEST_STATUSES.REJECTED && row.responseNote && (
           <Typography
-            sx={{ fontSize: 12.5, color: 'text.secondary', mt: 0.5, maxWidth: 180 }}
+            sx={{ fontSize: 12.5, color: 'text.secondary', mt: 0.5, maxWidth: 120 }}
             noWrap
             title={row.responseNote}
           >
@@ -114,26 +118,39 @@ const columns = (onChanged) => [
       </Typography>
     ),
   },
-  {
-    field: 'details',
-    headerName: '',
-    align: 'right',
-    render: (row) => <RequestActions request={row} onChanged={onChanged} />,
-  },
 ];
 
 // REQ-40, REQ-41, REQ-42
 // One screen (docs/approved-designs/SlotChanges): the requests and the week on the left, the
 // "Move a class" form as the black panel on the right.
 export default function SlotChangeRequestsPage() {
-  const [page, setPage] = useState(1);
-  const [tab, setTab] = useState('ALL');
+  const [params, setParams] = useSearchParams();
   const [pickedSlot, setPickedSlot] = useState('');
-  const phone = useMediaQuery((theme) => theme.breakpoints.down('sm'));
+  const compact = useMediaQuery((theme) => theme.breakpoints.down('md'));
+  const tab = statuses.includes(params.get('status')) ? params.get('status') : 'ALL';
+  const pageParam = Number(params.get('page'));
+  const page = Number.isSafeInteger(pageParam) && pageParam > 0 ? pageParam : 1;
+  const sort = params.get('sort') === 'createdAt' ? 'createdAt' : '-createdAt';
+  const search = params.size ? `?${params.toString()}` : '';
+
+  function updateList(nextTab, nextPage, nextSort) {
+    setParams({
+      ...(nextTab !== 'ALL' && { status: nextTab }),
+      ...(nextPage !== 1 && { page: nextPage }),
+      ...(nextSort === 'createdAt' && { sort: nextSort }),
+    });
+  }
+
   const options = useFetch(() => slotChangeRequestsApi.options());
   const requests = useFetch(
-    () => slotChangeRequestsApi.list({ page, limit: phone ? 20 : LIMIT, sort: '-createdAt' }),
-    [page, phone],
+    () =>
+      slotChangeRequestsApi.list({
+        page,
+        limit: LIMIT,
+        sort,
+        ...(tab !== 'ALL' && { status: tab }),
+      }),
+    [page, sort, tab],
   );
   // The week is context only; the page works without it
   const week = useFetch(() => schedulesApi.mine().catch(() => ({ data: null })));
@@ -141,40 +158,49 @@ export default function SlotChangeRequestsPage() {
   const workflowStatus = week.data?.student?.studentProfile?.workflowStatus;
 
   function submitted() {
-    setPage(1);
+    updateList('ALL', 1, '-createdAt');
     requests.reload();
     options.reload();
   }
 
-  const all = requests.data ?? [];
+  const rows = requests.data ?? [];
   const total = requests.meta?.total ?? 0;
-  // Past one server page the tabs could miscount, so the table pages on the server instead
-  const serverPaged = total > LIMIT;
-  const counts = Object.fromEntries(
-    TABS.map((status) => [
-      status,
-      status === 'ALL' ? all.length : all.filter((r) => r.status === status).length,
-    ]),
-  );
-  const shown = tab === 'ALL' || serverPaged ? all : all.filter((r) => r.status === tab);
+  const pages = Math.max(1, Math.ceil(total / LIMIT));
+  const emptyTitle =
+    tab === 'ALL' ? 'No slot-change requests yet' : `No ${labelFor(tab).toLowerCase()} requests`;
+  const emptyAction =
+    page > pages ? (
+      <Button onClick={() => updateList(tab, pages, sort)}>Go to last page</Button>
+    ) : tab !== 'ALL' ? (
+      <Button onClick={() => updateList('ALL', 1, sort)}>Show all requests</Button>
+    ) : null;
+  function requestChanged() {
+    if (tab === REQUEST_STATUSES.PENDING && rows.length === 1 && page > 1) {
+      updateList(tab, page - 1, sort);
+    }
+    requests.reload();
+  }
   // The week rings the class being asked about: the one picked in the form, else the newest pending
-  const pending = all.find((r) => r.status === REQUEST_STATUSES.PENDING);
+  const pending = rows.find((r) => r.status === REQUEST_STATUSES.PENDING);
   const ringed = pickedSlot
     ? options.data?.slots?.find((slot) => slot._id === pickedSlot)
     : pending?.originalSlot;
 
-  const form = options.loading ? (
-    <LoadingState />
-  ) : options.error ? (
-    <ErrorState error={options.error} onRetry={options.reload} />
-  ) : (
-    <SlotChangeRequestForm
-      options={options.data}
-      onSubmitted={submitted}
-      onRecheck={options.reload}
-      onSlotChange={setPickedSlot}
-    />
-  );
+  const form =
+    options.loading && !options.data ? (
+      <LoadingState />
+    ) : options.error && !options.data ? (
+      <ErrorState error={options.error} onRetry={options.reload} />
+    ) : (
+      <SlotChangeRequestForm
+        options={options.data}
+        isChecking={options.loading}
+        optionsError={options.error}
+        onSubmitted={submitted}
+        onRecheck={options.reload}
+        onSlotChange={setPickedSlot}
+      />
+    );
 
   return (
     <PageLayout
@@ -189,21 +215,46 @@ export default function SlotChangeRequestsPage() {
         )
       }
     >
-      {phone ? (
-        <Stack spacing={2}>
-          {form}
+      <Box
+        sx={{
+          display: 'grid',
+          gap: 2,
+          alignItems: 'start',
+          gridTemplateColumns: 'minmax(0, 1fr)',
+          gridTemplateAreas: '"form" "history"',
+          '@media (min-width: 1350px)': {
+            gridTemplateColumns: 'minmax(0, 1fr) 380px',
+            gridTemplateAreas: '"history form"',
+          },
+        }}
+      >
+        <Box sx={{ gridArea: 'form', minWidth: 0 }}>{form}</Box>
+        <Stack spacing={2} sx={{ gridArea: 'history', minWidth: 0 }}>
           <Typography variant="h6" component="h2">
             My submitted requests
           </Typography>
+          <RequestStatusTabs
+            value={tab}
+            onChange={(value) => updateList(value, 1, sort)}
+            total={requests.loading ? undefined : total}
+          />
           {requests.loading ? (
             <LoadingState />
           ) : requests.error ? (
             <ErrorState error={requests.error} onRetry={requests.reload} />
-          ) : (
+          ) : !rows.length ? (
+            <EmptyState
+              title={page > pages ? 'This page has no results' : emptyTitle}
+              description={
+                tab === 'ALL' ? 'Your requests and their responses appear here.' : undefined
+              }
+              action={emptyAction}
+            />
+          ) : compact ? (
             <>
               <StackedRows
                 label="My submitted requests"
-                rows={all}
+                rows={rows}
                 renderRow={(request) => (
                   <Stack spacing={1}>
                     <Typography variant="mono">
@@ -211,102 +262,61 @@ export default function SlotChangeRequestsPage() {
                     </Typography>
                     <StatusChip status={request.status} sx={{ alignSelf: 'flex-start' }} />
                     <Typography variant="body2">{formatDateTime(request.createdAt)}</Typography>
-                    <RequestActions request={request} onChanged={requests.reload} />
+                    <RequestActions request={request} onChanged={requestChanged} search={search} />
                   </Stack>
                 )}
               />
-              <TablePagination
-                component="div"
-                count={total}
-                page={page - 1}
-                rowsPerPage={20}
-                rowsPerPageOptions={[20]}
-                onPageChange={(_event, next) => setPage(next + 1)}
-              />
+              {pages > 1 && (
+                <Pagination
+                  aria-label="Request history pages"
+                  count={pages}
+                  page={page}
+                  onChange={(_event, next) => updateList(tab, next, sort)}
+                />
+              )}
             </>
+          ) : (
+            <DataTable
+              fill={false}
+              columns={columns(requestChanged, search)}
+              rows={rows}
+              total={total}
+              page={page}
+              pageSize={LIMIT}
+              onPageChange={(next) => updateList(tab, next, sort)}
+              sort={sort}
+              onSortChange={(next) => updateList(tab, 1, next)}
+            />
           )}
-        </Stack>
-      ) : (
-        <Box
-          className="page-fill"
-          sx={{
-            display: 'grid',
-            gap: 2,
-            gridTemplateColumns: { xs: '1fr', lg: 'minmax(0, 1fr) 380px' },
-            gridTemplateRows: { lg: 'minmax(0, 1fr)' },
-          }}
-        >
-          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0, minHeight: 0 }}>
-            <Panel flush sx={{ flex: '0 1 auto', minHeight: 0 }}>
-              <PanelBar end="You can ask to move a class until your schedule is processed">
-                {!serverPaged && (
-                  <PillTabs
-                    label="Request status"
-                    value={tab}
-                    onChange={setTab}
-                    items={TABS.filter((status) => status === 'ALL' || counts[status]).map(
-                      (status) => ({
-                        value: status,
-                        label: status === 'ALL' ? 'All' : labelFor(status),
-                        count: counts[status],
-                      }),
-                    )}
-                  />
-                )}
-              </PanelBar>
-              <DenseTable
-                columns={columns(requests.reload)}
-                rows={shown}
-                loading={requests.loading}
-                error={requests.error}
-                onRetry={requests.reload}
-                {...(serverPaged && {
-                  page,
-                  total,
-                  onPageChange: setPage,
-                  serverPageSize: LIMIT,
-                })}
-                emptyTitle={
-                  tab === 'ALL'
-                    ? 'No slot-change requests yet'
-                    : `No ${labelFor(tab).toLowerCase()} requests`
-                }
-                emptyDescription="Your submitted requests and their responses will appear here."
+          {schedule && !compact && (
+            <Panel
+              sx={{
+                display: 'flex',
+                flexDirection: 'column',
+                p: '14px 20px 16px',
+              }}
+            >
+              <Box
+                sx={{ display: 'flex', alignItems: 'center', gap: 1.25, mb: 1, flexWrap: 'wrap' }}
+              >
+                <Typography component="h2" sx={{ fontSize: 16, fontWeight: 600 }}>
+                  Your week
+                </Typography>
+                <Typography sx={{ fontSize: 12.5, color: 'text.secondary' }}>
+                  {ringed
+                    ? `${ringed.course?.name || ringed.course?.code} ${labelFor(ringed.type).toLowerCase()} ${ringed.groupNumber} is highlighted${pickedSlot ? '' : ' · your pending request'}`
+                    : 'Select an assigned class to highlight it here.'}
+                </Typography>
+              </Box>
+              <WeekBand
+                items={schedule.items}
+                highlightSlot={ringed?._id}
+                label="Your current week"
               />
             </Panel>
-            {schedule && (
-              <Panel
-                sx={{
-                  flex: '1 1 0',
-                  minHeight: 230,
-                  display: 'flex',
-                  flexDirection: 'column',
-                  p: '14px 20px 16px',
-                }}
-              >
-                <Box
-                  sx={{ display: 'flex', alignItems: 'center', gap: 1.25, mb: 1, flexWrap: 'wrap' }}
-                >
-                  <Typography component="h2" sx={{ fontSize: 16, fontWeight: 600 }}>
-                    Your week
-                  </Typography>
-                  <Typography sx={{ fontSize: 12.5, color: 'text.secondary' }}>
-                    {ringed
-                      ? `${ringed.course?.name || ringed.course?.code} ${labelFor(ringed.type).toLowerCase()} ${ringed.groupNumber} is highlighted${pickedSlot ? '' : ' · your pending request'}`
-                      : 'Pick a class on the right to see where it sits'}
-                  </Typography>
-                </Box>
-                <WeekBand
-                  items={schedule.items}
-                  highlightSlot={ringed?._id}
-                  label="Your current week"
-                />
-              </Panel>
-            )}
-          </Box>
-          {form}
-        </Box>
-      )}
+          )}
+        </Stack>
+      </Box>
     </PageLayout>
   );
 }

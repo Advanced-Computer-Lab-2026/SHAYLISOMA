@@ -9,6 +9,7 @@ export { ScheduleTemplate } from './ScheduleTemplate.js';
 export { StudentSchedule } from './StudentSchedule.js';
 export { SwapRequest } from './SwapRequest.js';
 export { CourseResult } from './CourseResult.js';
+export { MandatoryRemovalRequest } from './MandatoryRemovalRequest.js';
 export { SchedulingPreference } from './SchedulingPreference.js';
 export { WalletTransaction } from './WalletTransaction.js';
 export { ScheduleActivity } from './ScheduleActivity.js';

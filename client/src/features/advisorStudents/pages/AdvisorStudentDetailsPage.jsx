@@ -1,8 +1,7 @@
-import CheckCircleRounded from '@mui/icons-material/CheckCircleRounded';
-import RadioButtonUncheckedRounded from '@mui/icons-material/RadioButtonUncheckedRounded';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Typography from '@mui/material/Typography';
+import { useState } from 'react';
 import { Link as RouterLink, useLocation, useParams } from 'react-router-dom';
 import EmptyState from '../../../components/common/EmptyState';
 import ErrorState from '../../../components/common/ErrorState';
@@ -20,6 +19,8 @@ import { advisorStudentsApi } from '../api';
 import { getStudentSchedulingPreferences } from '../../preferences/api.js';
 import { preferenceValueLabel } from '../../preferences/preferenceLabels.js';
 import { schedulesApi } from '../../schedules/api';
+import MandatoryRemovalRequestDialog from '../../mandatoryRemoval/components/MandatoryRemovalRequestDialog.jsx';
+import AdvisingFacts from '../../schedules/components/advising/AdvisingFacts';
 
 const rowRule = '1px solid rgba(17,17,17,.06)';
 const inkRule = '1px solid rgba(255,255,255,.1)';
@@ -45,14 +46,6 @@ const scheduleAction = (status) =>
         ? { title: 'Process the schedule', button: 'Open schedule' }
         : { title: 'Open the schedule', button: 'Open schedule' };
 
-function semestersLabel({ fromSemester, toSemester }) {
-  if (fromSemester === null) return '';
-  if (toSemester === null) return `semesters ${fromSemester} and above`;
-  return fromSemester === toSemester
-    ? `semester ${fromSemester}`
-    : `semesters ${fromSemester}–${toSemester}`;
-}
-
 function CardHead({ title, end }) {
   return (
     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 0.75 }}>
@@ -66,16 +59,15 @@ function CardHead({ title, end }) {
   );
 }
 
-// A list whose rows share the card's height, and that scrolls inside when there are many
+// A list sized by its rows; a long one scrolls inside its card
 const listSx = {
-  flex: 1,
-  minHeight: 0,
+  maxHeight: 280,
   overflowY: 'auto',
   display: 'flex',
   flexDirection: 'column',
 };
 const listRowSx = {
-  flex: '1 0 auto',
+  flex: 'none',
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'space-between',
@@ -89,12 +81,11 @@ function InkLine({ label, children, mono = false }) {
   return (
     <Box
       sx={{
-        flex: '1 1 40px',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'space-between',
         gap: 2,
-        py: 1,
+        py: 1.25,
         fontSize: 14,
         borderTop: inkRule,
       }}
@@ -108,8 +99,8 @@ function InkLine({ label, children, mono = false }) {
           fontWeight: 600,
           textAlign: 'right',
           minWidth: 0,
-          overflowWrap: 'anywhere',
-          ...(mono ? { fontFamily: monoFamily, fontWeight: 500, fontSize: 13 } : null),
+          overflowWrap: mono ? 'normal' : 'anywhere',
+          ...(mono ? { fontFamily: monoFamily, fontWeight: 500, fontSize: 12.5 } : null),
         }}
       >
         {children}
@@ -122,6 +113,7 @@ function InkLine({ label, children, mono = false }) {
 // Left: who the student is (black card) and the one action, building the schedule (red card).
 // Right: where the schedule is, the must-take courses, the preferences and the bachelor project.
 export default function AdvisorStudentDetailsPage() {
+  const [requestDialogOpen, setRequestDialogOpen] = useState(false);
   const { id } = useParams();
   const { state } = useLocation();
   const { user } = useAuth();
@@ -153,7 +145,6 @@ export default function AdvisorStudentDetailsPage() {
   const notFound = error?.status === 404 || error?.status === 400;
 
   const allowance = summary.data?.creditHourAllowance;
-  const bachelor = summary.data?.bachelorProject;
   const gpa = summary.data?.student?.gpa;
   const mandatory = options.data?.mandatoryCourses ?? [];
   const deadline = options.data?.term?.advisingDeadline;
@@ -176,6 +167,7 @@ export default function AdvisorStudentDetailsPage() {
     <PageLayout
       title={student?.fullName ?? 'Student details'}
       breadcrumbs={[
+        { label: 'Home', to: '/' },
         { label: 'Advising students', to: listPath },
         { label: student?.fullName ?? 'Student details' },
       ]}
@@ -190,6 +182,11 @@ export default function AdvisorStudentDetailsPage() {
             <Button variant="outlined" component={RouterLink} to="/graduation-plans">
               Graduation plans
             </Button>
+            {profile?.studentType === 'ADVISING' && (
+              <Button variant="outlined" onClick={() => setRequestDialogOpen(true)}>
+                Request mandatory-course removal
+              </Button>
+            )}
             {allowance?.canReceiveExtraHours && (
               <Button
                 variant="outlined"
@@ -203,6 +200,13 @@ export default function AdvisorStudentDetailsPage() {
         )
       }
     >
+      {student && (
+        <MandatoryRemovalRequestDialog
+          open={requestDialogOpen}
+          student={student}
+          onClose={() => setRequestDialogOpen(false)}
+        />
+      )}
       {loading ? (
         <LoadingState variant="details" rows={6} />
       ) : notFound ? (
@@ -219,23 +223,19 @@ export default function AdvisorStudentDetailsPage() {
         <ErrorState error={error} onRetry={reload} />
       ) : (
         <Box
-          className="page-fill"
           sx={{
             display: 'grid',
             gap: 2,
+            alignItems: 'start',
             gridTemplateColumns: { xs: '1fr', lg: '340px minmax(0, 1fr)' },
-            gridTemplateRows: { lg: 'minmax(0, 1fr)' },
           }}
         >
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0, minHeight: 0 }}>
             <InkPanel
               aria-label="Student information"
               sx={{
-                flex: 1,
-                minHeight: 0,
                 display: 'flex',
                 flexDirection: 'column',
-                overflowY: 'auto',
               }}
             >
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
@@ -287,11 +287,11 @@ export default function AdvisorStudentDetailsPage() {
                   <StatusChip status={profile.academicStanding} size="small" />
                 )}
                 {gpa !== null && gpa !== undefined && (
-                  <StatusChip status="INACTIVE" label={`GPA ${gpa}`} size="small" />
+                  <StatusChip status="DRAFT" label={`GPA ${gpa}`} size="small" />
                 )}
                 <StatusChip status={student?.isActive ? 'ACTIVE' : 'INACTIVE'} size="small" />
               </Box>
-              <Box sx={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
+              <Box sx={{ display: 'flex', flexDirection: 'column' }}>
                 <InkLine label="Why advising">{labelFor(profile?.advisingReason) || '—'}</InkLine>
                 <InkLine label="Allowed hours">
                   {summary.loading
@@ -314,7 +314,14 @@ export default function AdvisorStudentDetailsPage() {
                   </InkLine>
                 )}
                 <InkLine label="GUC email" mono>
-                  {student?.email ?? '—'}
+                  {student?.email ? (
+                    <>
+                      {student.email.split('@')[0]}@<wbr />
+                      {student.email.split('@')[1]}
+                    </>
+                  ) : (
+                    '—'
+                  )}
                 </InkLine>
               </Box>
             </InkPanel>
@@ -425,12 +432,11 @@ export default function AdvisorStudentDetailsPage() {
 
             <Box
               sx={{
-                flex: 1,
-                minHeight: 0,
                 display: 'grid',
                 gap: 2,
+                // side by side, the two cards share a height (the taller one's), so they end level
+                alignItems: 'stretch',
                 gridTemplateColumns: { xs: '1fr', md: 'minmax(0, 1fr) minmax(0, 1fr)' },
-                gridTemplateRows: { md: 'minmax(0, 1fr)' },
               }}
             >
               <Panel
@@ -440,7 +446,6 @@ export default function AdvisorStudentDetailsPage() {
                   display: 'flex',
                   flexDirection: 'column',
                   minHeight: 0,
-                  alignSelf: mandatory.length ? 'stretch' : 'start',
                 }}
               >
                 <CardHead
@@ -515,7 +520,6 @@ export default function AdvisorStudentDetailsPage() {
                   display: 'flex',
                   flexDirection: 'column',
                   minHeight: 0,
-                  alignSelf: preferenceItems.length ? 'stretch' : 'start',
                 }}
               >
                 <CardHead
@@ -610,76 +614,10 @@ export default function AdvisorStudentDetailsPage() {
                   </Button>
                 </Box>
               ) : (
-                <Box
-                  sx={{
-                    display: 'grid',
-                    columnGap: 3,
-                    rowGap: 1.5,
-                    gridTemplateColumns: { xs: '1fr', md: 'minmax(0, 1fr) minmax(0, 1.4fr)' },
-                  }}
-                >
-                  <Box>
-                    <CardHead title="Credit-hour allowance" />
-                    <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
-                      {allowance.allowed === null
-                        ? 'No allowance before semester 3.'
-                        : allowance.isOnProbation
-                          ? `${allowance.allowed} credit hours. Probation: 25% fewer than the standard ${allowance.standard} for ${semestersLabel(allowance)}, rounded up. No extra hours can be added.`
-                          : `${allowance.allowed} credit hours. Standard for ${semestersLabel(allowance)}. More needs approved extra hours (never above 34 in total).`}{' '}
-                      GPA {gpa ?? '—'} on the GUC scale (probation is 3.70 or above).
-                    </Typography>
-                  </Box>
-                  <Box>
-                    <CardHead
-                      title="Bachelor project"
-                      end={
-                        <StatusChip
-                          status={bachelor.isEligible ? 'APPROVED' : 'REJECTED'}
-                          label={bachelor.isEligible ? 'Eligible' : 'Not eligible'}
-                          size="small"
-                        />
-                      }
-                    />
-                    <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
-                      {bachelor.explanation} Semester 1–6 courses completed:{' '}
-                      {bachelor.completedCount} of {bachelor.requiredCount}.
-                    </Typography>
-                    {bachelor.english?.length > 0 && (
-                      <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5, mt: 0.75 }}>
-                        {bachelor.english.map((course) => (
-                          <Box
-                            key={course.code}
-                            title={`${course.name}: ${course.isComplete ? 'complete' : 'not complete'}`}
-                            sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5 }}
-                          >
-                            {course.isComplete ? (
-                              <CheckCircleRounded sx={{ fontSize: 16, color: 'success.main' }} />
-                            ) : (
-                              <RadioButtonUncheckedRounded
-                                sx={{ fontSize: 16, color: 'error.main' }}
-                              />
-                            )}
-                            <Typography variant="mono" sx={{ fontSize: 13 }}>
-                              {course.code}
-                            </Typography>
-                            <Box
-                              component="span"
-                              sx={{
-                                position: 'absolute',
-                                width: '1px',
-                                height: '1px',
-                                overflow: 'hidden',
-                                clipPath: 'inset(50%)',
-                              }}
-                            >
-                              {course.isComplete ? 'complete' : 'not complete'}
-                            </Box>
-                          </Box>
-                        ))}
-                      </Box>
-                    )}
-                  </Box>
-                </Box>
+                <>
+                  <CardHead title="Advising summary" />
+                  <AdvisingFacts summary={summary.data} />
+                </>
               )}
             </Panel>
           </Box>

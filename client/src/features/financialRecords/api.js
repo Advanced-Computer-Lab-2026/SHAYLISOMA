@@ -11,6 +11,16 @@ export const financialRecordsApi = {
         '/' +
         encodeURIComponent(id),
     ),
+  // REQ-102
+  reverse: (resource, id, reason) =>
+    http.post(
+      '/extra-hours-financial-records/' +
+        encodeURIComponent(resource) +
+        '/' +
+        encodeURIComponent(id) +
+        '/reverse',
+      { reason },
+    ),
   // REQ-99/100
   list: (page, filters) =>
     http.get('/extra-hours-financial-records', { params: staffFinancialParams(page, filters) }),

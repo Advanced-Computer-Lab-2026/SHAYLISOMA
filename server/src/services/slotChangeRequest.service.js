@@ -53,30 +53,47 @@ export function submissionLock(student, term, schedule, now = new Date()) {
   return null;
 }
 
-async function submissionContext(viewer) {
-  assertAdvisingStudent(viewer);
-  const term = await AcademicTerm.findOne({ isCurrent: true }).select(
-    'season academicYear advisingDeadline',
+const scheduleSlotPopulation = {
+  path: 'items.slots',
+  ordered: true,
+  options: { retainNullValues: true },
+  populate: slotPopulation,
+};
+
+function hasIncompleteAssignments(items) {
+  return items.some(
+    (item) =>
+      !item.course ||
+      !item.slots.length ||
+      item.slots.some(
+        (slot) =>
+          !slot?.course ||
+          !slot.offering ||
+          String(item.course._id ?? item.course) !== String(slot.course._id),
+      ),
   );
+}
+
+async function submissionContext(viewer, session = null) {
+  assertAdvisingStudent(viewer);
+  const term = await AcademicTerm.findOne({ isCurrent: true })
+    .select('season academicYear advisingDeadline')
+    .session(session);
   const schedule = term
     ? await StudentSchedule.findOne({ student: viewer._id, term: term._id })
-        .populate('items.course', 'code name creditHours lectureHours tutorialHours labHours')
-        .populate({ path: 'items.slots', populate: slotPopulation })
+        .populate({
+          path: 'items.course',
+          select: 'code name creditHours lectureHours tutorialHours labHours',
+          ordered: true,
+        })
+        .populate(scheduleSlotPopulation)
+        .session(session)
     : null;
   let reason = submissionLock(viewer, term, schedule);
   if (!reason) {
     try {
       // REQ-40: a stale review status must not expose an incomplete or invalid schedule.
-      if (
-        schedule.items.some(
-          (item) =>
-            !item.course ||
-            !item.slots.length ||
-            item.slots.some(
-              (slot) => !slot || String(slot.course?._id) !== String(item.course._id),
-            ),
-        )
-      )
+      if (hasIncompleteAssignments(schedule.items))
         throw new AppError(409, 'Your schedule is incomplete. Contact your Advisor.');
       validateScheduleSlots(
         schedule.items.flatMap((item) => item.slots),
@@ -96,7 +113,7 @@ async function submissionContext(viewer) {
 function publicSlot(slot) {
   return {
     _id: slot._id,
-    course: { _id: slot.course._id, code: slot.course.code, name: slot.course.name },
+    course: slot.course && { _id: slot.course._id, code: slot.course.code, name: slot.course.name },
     type: slot.type,
     groupNumber: slot.groupNumber,
     meetings: slot.meetings,
@@ -123,25 +140,43 @@ const requestPopulation = [
   })),
   { path: 'respondedBy', select: 'fullName role' },
 ];
+const orderedRequestPopulation = requestPopulation.map((path) => ({ ...path, ordered: true }));
 
-// REQ-40: one document insert; neither schedule items/version nor seat counts are written.
+// REQ-40: processing already uses a schedule version check. Share that write guard so
+// processing cannot commit after its pending-request check if a new request wins the race.
 export async function createSlotChangeRequest(viewer, input) {
-  const { term, schedule, reason } = await submissionContext(viewer);
-  if (reason) throw new AppError(409, reason);
-  const assigned = schedule.items.flatMap((item) => item.slots);
-  if (!assigned.some((slot) => String(slot._id) === String(input.originalSlot))) {
-    throw new AppError(403, 'Choose a slot assigned to your own current schedule');
-  }
-  const request = await SlotChangeRequest.create({
-    student: viewer._id,
-    term: term._id,
-    schedule: schedule._id,
-    originalSlot: input.originalSlot,
-    preferenceNote: input.preferenceNote,
-    status: REQUEST_STATUSES.PENDING,
+  assertAdvisingStudent(viewer);
+  return SlotChangeRequest.db.transaction(async (session) => {
+    const student = await User.findById(viewer._id).session(session);
+    if (!student?.isActive) throw new AppError(401, 'Your account is no longer active');
+    const { term, schedule, reason } = await submissionContext(student, session);
+    if (reason) throw new AppError(409, reason);
+    const assigned = schedule.items.flatMap((item) => item.slots);
+    if (!assigned.some((slot) => String(slot._id) === String(input.originalSlot))) {
+      throw new AppError(403, 'Choose a slot assigned to your own current schedule');
+    }
+
+    const guarded = await StudentSchedule.updateOne(
+      { _id: schedule._id, version: schedule.version, processedAt: null },
+      { $inc: { version: 1 } },
+      { session },
+    );
+    if (!guarded.modifiedCount)
+      throw new AppError(409, 'Your schedule changed. Review it and try again.');
+    const finalLock = submissionLock(student, term, schedule);
+    if (finalLock) throw new AppError(409, finalLock);
+
+    const request = new SlotChangeRequest({
+      student: student._id,
+      term: term._id,
+      schedule: schedule._id,
+      originalSlot: input.originalSlot,
+      preferenceNote: input.preferenceNote,
+      status: REQUEST_STATUSES.PENDING,
+    });
+    await request.save({ session });
+    return request.populate(orderedRequestPopulation);
   });
-  await recomputeWorkflowStatus(viewer._id);
-  return getSlotChangeRequest(viewer, request._id);
 }
 
 // REQ-41: history remains readable after the deadline, processing or term rollover.
@@ -149,7 +184,7 @@ export async function listSlotChangeRequests(viewer, query) {
   assertAdvisingStudent(viewer);
   return paginate(
     SlotChangeRequest,
-    { student: viewer._id },
+    { student: viewer._id, ...(query.status && { status: query.status }) },
     {
       query,
       sortable: ['createdAt', 'updatedAt'],
@@ -327,11 +362,11 @@ export async function getSlotChangeComparison(viewer, id) {
   const schedule = await StudentSchedule.findOne({
     student: request.student._id,
     term: term._id,
-  }).populate({ path: 'items.slots', populate: slotPopulation });
+  }).populate(scheduleSlotPopulation);
   if (!schedule || schedule.source !== SCHEDULE_SOURCES.ADVISING)
     return unavailable('There is no current advising schedule to compare.');
   const assigned = schedule.items.flatMap((item) => item.slots);
-  if (assigned.some((slot) => !slot?.course || !slot.offering))
+  if (hasIncompleteAssignments(schedule.items))
     return unavailable('The current schedule contains unavailable slot information.');
   const current = assigned.filter(
     (slot) =>
@@ -380,7 +415,7 @@ async function applySlotReplacement(request, student, replacementId, session) {
     term: request.term,
   })
     .session(session)
-    .populate({ path: 'items.slots', populate: slotPopulation });
+    .populate(scheduleSlotPopulation);
   if (
     !term ||
     !schedule ||
@@ -393,14 +428,7 @@ async function applySlotReplacement(request, student, replacementId, session) {
       'The current schedule must be unprocessed and Ready for Student Review.',
     );
   const assigned = schedule.items.flatMap((item) => item.slots);
-  if (
-    schedule.items.some((item) =>
-      item.slots.some(
-        (slot) =>
-          !slot?.course || !slot.offering || String(item.course) !== String(slot.course._id),
-      ),
-    )
-  )
+  if (hasIncompleteAssignments(schedule.items))
     throw new AppError(
       409,
       'The schedule contains unavailable or inconsistent slot information. Reload it.',
@@ -483,8 +511,8 @@ export async function decideSlotChangeRequest(viewer, id, input, approve) {
       },
       { session, returnDocument: 'after', runValidators: true },
     ).populate([
-      ...requestPopulation,
-      { path: 'student', select: 'fullName studentProfile.studentId' },
+      ...orderedRequestPopulation,
+      { path: 'student', select: 'fullName studentProfile.studentId', ordered: true },
     ]);
     if (!decided) throw new AppError(409, 'This request has already changed. Reload it.');
     // The shared derivation currently leaves advising review status unchanged (REQ-48).

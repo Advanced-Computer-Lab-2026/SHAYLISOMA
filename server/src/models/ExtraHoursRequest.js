@@ -55,7 +55,11 @@ const schema = new Schema(
       type: [
         new Schema(
           {
-            action: { type: String, enum: ['COORDINATOR_DECISION', 'WITHDRAWN'], required: true },
+            action: {
+              type: String,
+              enum: ['COORDINATOR_DECISION', 'WITHDRAWN', 'REFUNDED', 'CANCELLED'],
+              required: true,
+            },
             actor: { type: Schema.Types.ObjectId, ref: 'User', required: true },
             occurredAt: { type: Date, required: true },
             decision: { type: String, enum: values(REQUEST_STATUSES), required: true },

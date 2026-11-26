@@ -140,6 +140,16 @@ courses across groups 1 and 2: `schedule.student1.demo@student.guc.edu.eg` throu
 `hadeer.sameh.demo@student.guc.edu.eg` demonstrates a hidden Draft. Semester 8 has no taught
 course template. Seed fixtures demonstrate view states and do not perform advising approvals.
 
+## Mandatory-course removal requests (REQ-64)
+
+An Advisor opens **Advising students**, selects a student, then submits a removal request from
+that student's details page. `POST /api/mandatory-course-removal-requests` accepts
+`{ "studentId": "<id>", "courseId": "<id>", "reason": "..." }`; it returns a persisted
+`PENDING` request. The server verifies the student is an Advising Student and the course is a
+current transcript-derived mandatory candidate. It does not change the transcript or draft.
+See [REQ-64 API and eligibility notes](docs/REQ-64-mandatory-removal.md) and the
+[Postman request](docs/postman/REQ-64.postman_collection.json).
+
 Tests (PowerShell, from the root):
 
 ```powershell

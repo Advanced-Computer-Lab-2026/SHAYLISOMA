@@ -16,6 +16,7 @@ import {
   ROLES,
   STUDENT_TYPES,
 } from '../../constants/enums.js';
+import { PROBATION_GPA_THRESHOLD } from '../../constants/rules.js';
 import { SEMESTER_OVERRIDES } from './courses.js';
 import { demoTerm } from './calendar.js';
 
@@ -37,7 +38,9 @@ const GRADE_POINTS = {
   F: 5.0,
 };
 const GOOD_GRADES = ['A', 'A-', 'B+', 'B', 'B-', 'C+', 'A+', 'B'];
-const WEAK_GRADES = ['C', 'C-', 'D+', 'C+', 'D', 'C-'];
+// REQ-59: probation is a GPA of 3.70 or above, so a probation student's passing grades must
+// average above it (D+ 3.7, D 4.0, C- 3.3: about 3.78), not just be "weak"
+const WEAK_GRADES = ['D+', 'D', 'D+', 'C-', 'D', 'D+'];
 
 // The term a student took semester `k` in, counting back from the Spring before the current
 // Winter term. Winter and Spring of one academic year share its name.
@@ -195,9 +198,22 @@ export const courseResultsSeeder = {
       const results = historyFor(student, coursesBySemester);
       await CourseResult.insertMany(results);
       const { gpa, completedHours } = summarize(results);
+      // REQ-59: the stored standing follows the calculated GPA, so the two never disagree
+      const standing =
+        gpa === null
+          ? student.studentProfile.academicStanding
+          : gpa >= PROBATION_GPA_THRESHOLD
+            ? ACADEMIC_STANDING.PROBATION
+            : ACADEMIC_STANDING.GOOD_STANDING;
       await User.updateOne(
         { _id: student._id },
-        { $set: { 'studentProfile.gpa': gpa, 'studentProfile.completedHours': completedHours } },
+        {
+          $set: {
+            'studentProfile.gpa': gpa,
+            'studentProfile.completedHours': completedHours,
+            'studentProfile.academicStanding': standing,
+          },
+        },
       );
       total += results.length;
     }

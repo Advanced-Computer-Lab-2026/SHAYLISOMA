@@ -1,26 +1,29 @@
 // Owner: Person 8 — the advisor's schedule builder (approved design "Advisor · Build a schedule").
 // One screen, three steps: 1 the courses (must-take first), 2 the week, where the chosen course's
 // open groups are placed by click or drag, 3 the checks and the send / process / reopen action.
-// Every change is one request and is saved straight away, with the seat moving atomically:
+// Every change is one request and is saved straight away, with the seat moving atomically.
+// The page does not wait for the save: a click shows its result at once, the requests go out one
+// after another behind it, and the server's answer replaces the guess when the last one lands:
 // REQ-71/72 add and remove a course, REQ-75 a course's groups, REQ-76–78 choose, change and
 // remove a group, REQ-79 validation, REQ-80–82 ready, process, reopen.
 import AddRounded from '@mui/icons-material/AddRounded';
 import CheckRounded from '@mui/icons-material/CheckRounded';
 import CloseRounded from '@mui/icons-material/CloseRounded';
+import EventAvailableRounded from '@mui/icons-material/EventAvailableRounded';
+import EventBusyRounded from '@mui/icons-material/EventBusyRounded';
+import ScheduleRounded from '@mui/icons-material/ScheduleRounded';
+import TimerOffRounded from '@mui/icons-material/TimerOffRounded';
 import PriorityHighRounded from '@mui/icons-material/PriorityHighRounded';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import ButtonBase from '@mui/material/ButtonBase';
-import Dialog from '@mui/material/Dialog';
-import DialogActions from '@mui/material/DialogActions';
-import DialogContent from '@mui/material/DialogContent';
-import DialogTitle from '@mui/material/DialogTitle';
+import Drawer from '@mui/material/Drawer';
 import IconButton from '@mui/material/IconButton';
 import TextField from '@mui/material/TextField';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import { alpha } from '@mui/material/styles';
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import ConfirmDialog from '../../../../components/common/ConfirmDialog';
 import FormDialog from '../../../../components/common/FormDialog';
@@ -30,13 +33,22 @@ import { DAY_SLOTS } from '../../../../constants/app';
 import { PREFERENCE_KINDS, ROLES } from '../../../../constants/enums';
 import { labelFor } from '../../../../constants/labels';
 import { useAuth } from '../../../../hooks/useAuth';
-import { useFetch } from '../../../../hooks/useFetch';
 import { useToast } from '../../../../hooks/useToast';
 import { MotionBox, spring } from '../../../../motion';
-import { displayFamily, layout, monoFamily, palette, sessionTone } from '../../../../theme/tokens';
+import {
+  displayFamily,
+  layout,
+  monoFamily,
+  palette,
+  sessionTone,
+  tones,
+} from '../../../../theme/tokens';
 import { schedulesApi } from '../../api';
 import { minutesFromTime, scheduleDays } from '../../scheduleCalendar';
+import BachelorProjectCard from './BachelorProjectCard';
+import { companionCounts } from './bachelorLimits';
 import EligibleCoursesCard from './EligibleCoursesCard';
+import StudentPreferences from './StudentPreferences';
 
 const COMPONENTS = [
   ['LECTURE', 'lectureHours'],
@@ -75,6 +87,32 @@ function periodOf(meeting) {
   return best;
 }
 const cellKey = (day, period) => `${day}-${period}`;
+const sameId = (a, b) => String(a) === String(b);
+
+// The draft with one course's entry changed (or dropped, when `change` returns null)
+function withItem(draft, courseId, change) {
+  if (!draft?.schedule) return draft;
+  const items = [];
+  for (const item of draft.schedule.items ?? []) {
+    if (!sameId(item.course?._id, courseId)) items.push(item);
+    else {
+      const next = change(item);
+      if (next) items.push(next);
+    }
+  }
+  return { ...draft, schedule: { ...draft.schedule, items } };
+}
+const withCourse = (draft, course) =>
+  !draft?.schedule || draft.schedule.items?.some((item) => sameId(item.course?._id, course._id))
+    ? draft
+    : {
+        ...draft,
+        schedule: {
+          ...draft.schedule,
+          // `saving`: the server has not confirmed the course (and its session types) yet
+          items: [...(draft.schedule.items ?? []), { course, slots: [], saving: true }],
+        },
+      };
 const shortDay = (day) => labelFor(day).slice(0, 3);
 
 function StepTitle({ step, children, end, dark = false }) {
@@ -98,10 +136,21 @@ function StepTitle({ step, children, end, dark = false }) {
       >
         {step}
       </Box>
-      <Typography component="h2" sx={{ fontSize: 15, fontWeight: 600, whiteSpace: 'nowrap' }}>
+      {/* a long course name shortens with "…" and never runs under the action on the right */}
+      <Typography
+        component="h2"
+        sx={{
+          fontSize: 15,
+          fontWeight: 600,
+          minWidth: 0,
+          whiteSpace: 'nowrap',
+          overflow: 'hidden',
+          textOverflow: 'ellipsis',
+        }}
+      >
         {children}
       </Typography>
-      <Box sx={{ ml: 'auto', display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}>
+      <Box sx={{ ml: 'auto', display: 'flex', alignItems: 'center', gap: 1, flexShrink: 0 }}>
         {end}
       </Box>
     </Box>
@@ -178,14 +227,22 @@ function CheckRow({ ok, children, value }) {
   );
 }
 
+// The builder's cards share one height: the screen under the page header, but never taller than
+// 660px, so a big monitor does not stretch the week into tall empty rows
+const BUILDER_HEIGHT = `clamp(480px, calc(${layout.screenHeight} - 236px), 660px)`;
+
 export default function ScheduleBuilder({
   studentId,
   data,
   mandatoryCourses = [],
   validation,
+  validationFresh = true,
   hourLimit,
   readOnly,
   onChanged,
+  onLocal,
+  onSynced,
+  bachelorEligibility = null, // REQ-59/60
 }) {
   const toast = useToast();
   const { user } = useAuth();
@@ -218,6 +275,19 @@ export default function ScheduleBuilder({
     (entry) => entry.offered !== false && !inDraft.has(String(entry.course._id)),
   );
   const otherItems = items.filter((item) => !mandatoryIds.has(String(item.course._id)));
+  // REQ-63: must-take courses consume the allowance first; once they use all of it, nothing else
+  // fits without approved extra hours (hourLimit already includes active extra hours)
+  const mustTakeHours = items
+    .filter((item) => mandatoryIds.has(String(item.course._id)))
+    .reduce((total, item) => total + Number(item.course.creditHours ?? 0), 0);
+  const mustTakeFillsAllowance =
+    typeof hourLimit === 'number' && hourLimit > 0 && mustTakeHours >= hourLimit;
+  // REQ-70/71: why eligible courses can be viewed but not added right now
+  const addBlockedReason = readOnly
+    ? 'This schedule is read-only, so courses can’t be added now.'
+    : missingMustTake.length
+      ? `Add the must-take courses first (${missingMustTake.map((entry) => entry.course.code).join(', ')}).`
+      : null;
   const toPlace = (item) =>
     requiredTypes(item.course).filter((type) => !item.slots.some((slot) => slot?.type === type));
   const groupsLeft = items.reduce((total, item) => total + toPlace(item).length, 0);
@@ -233,14 +303,95 @@ export default function ScheduleBuilder({
       : null) ?? (activeItem ? (toPlace(activeItem)[0] ?? activeTypes[0]) : null);
   const activeId = activeItem ? String(activeItem.course._id) : null;
 
-  // REQ-75: the active course's groups, refreshed after every saved change
-  const slots = useFetch(
-    () => (activeId ? schedulesApi.advisingCourseSlots(studentId, activeId) : { data: null }),
-    [studentId, activeId, version],
+  // ---- saving behind the page ----
+  const draft = useRef(data); // the draft as shown, including changes still being saved
+  const queue = useRef(Promise.resolve()); // saves go out one at a time, in click order
+  const waiting = useRef(0); // saves not answered yet
+  const round = useRef(0); // moves on when a save fails: saves queued behind it are dropped
+  const latestVersion = useRef(version);
+  const touched = useRef(new Set()); // courses whose seat counts changed in this burst
+  const [saving, setSaving] = useState(false);
+  useEffect(() => {
+    if (waiting.current === 0) {
+      draft.current = data;
+      latestVersion.current = version;
+    }
+  }, [data, version]);
+
+  // REQ-75: each course's groups are fetched once and kept, so opening a course shows them at
+  // once. Seat counts are refreshed quietly after a save; "placed" and "clashes" are worked out
+  // below from the draft on screen, so they never wait for the server.
+  const [groupCache, setGroupCache] = useState({});
+  const asked = useRef(new Set());
+  const loadGroups = useCallback(
+    (courseId) => {
+      const mine = round.current;
+      // after the saves already on their way, so the answer includes them
+      queue.current
+        // a save in front of it failed: the course may not be in the draft after all
+        .then(() =>
+          mine === round.current ? schedulesApi.advisingCourseSlots(studentId, courseId) : null,
+        )
+        .then((response) => {
+          if (response && mine === round.current)
+            setGroupCache((cache) => ({ ...cache, [courseId]: response.data }));
+          else asked.current.delete(courseId);
+        })
+        .catch(() => asked.current.delete(courseId));
+    },
+    [studentId],
   );
-  const component = slots.data?.components?.find((entry) => entry.type === activeType);
-  const groups = useMemo(() => component?.groups ?? [], [component]);
+  const courseIds = items.map((item) => String(item.course._id)).join(',');
+  useEffect(() => {
+    for (const courseId of courseIds ? courseIds.split(',') : []) {
+      if (asked.current.has(courseId)) continue;
+      asked.current.add(courseId);
+      loadGroups(courseId);
+    }
+  }, [courseIds, loadGroups]);
+
   const assigned = activeItem?.slots.find((slot) => slot?.type === activeType) ?? null;
+  const cachedGroups = groupCache[activeId]?.components?.find(
+    (entry) => entry.type === activeType,
+  )?.groups;
+  const groupsLoading = Boolean(activeId) && !groupCache[activeId];
+  const groups = (() => {
+    // everything else in the week: a group cannot clash with the one it would replace
+    const others = items.flatMap((item) =>
+      (item.slots ?? [])
+        .filter((slot) => slot && !(sameId(item.course._id, activeId) && slot.type === activeType))
+        .map((slot) => ({ item, slot })),
+    );
+    const clashOf = (group) => {
+      for (const meeting of group.meetings ?? [])
+        for (const { item, slot } of others)
+          if (
+            (slot.meetings ?? []).some(
+              (other) =>
+                other.day === meeting.day &&
+                other.startTime < meeting.endTime &&
+                meeting.startTime < other.endTime,
+            )
+          )
+            return `${item.course.code} ${labelFor(slot.type).toLowerCase()} ${slot.groupNumber} on ${labelFor(meeting.day)}`;
+      return null;
+    };
+    return (cachedGroups ?? []).map((group) => {
+      const held = Boolean(assigned) && sameId(assigned._id, group._id);
+      // the student's own seat, where the cached count has not caught up with the click yet
+      const remainingCapacity = Math.max(
+        0,
+        group.remainingCapacity + (group.held && !held ? 1 : 0) - (!group.held && held ? 1 : 0),
+      );
+      return {
+        ...group,
+        held,
+        remainingCapacity,
+        full: !held && remainingCapacity === 0,
+        clashesWith: clashOf(group),
+      };
+    });
+  })();
 
   // ---- what the student asked for (REQ-58): days off are hatched, the best fit avoids them ----
   const preferenceItems = useMemo(() => data?.preference?.items ?? [], [data?.preference]);
@@ -264,14 +415,39 @@ export default function ScheduleBuilder({
       ),
     [preferenceItems],
   );
+  // REQ-62: the periods (columns) that overlap a preferred or avoided time range ("HH:mm-HH:mm"),
+  // each with the ranges that caused it, for the column marks and their tooltips
+  const timePeriods = useCallback(
+    (kind) => {
+      const periods = new Map();
+      for (const item of preferenceItems.filter((entry) => entry.kind === kind)) {
+        const [start, end] = String(item.value).split('-');
+        if (!start || !end) continue;
+        DAY_SLOTS.forEach((slot, index) => {
+          if (slot.startTime < end && start < slot.endTime)
+            periods.set(index, [...(periods.get(index) ?? []), item.value.replace('-', '–')]);
+        });
+      }
+      return periods;
+    },
+    [preferenceItems],
+  );
+  const avoidedPeriods = useMemo(() => timePeriods(PREFERENCE_KINDS.AVOIDED_TIME), [timePeriods]);
+  const preferredPeriods = useMemo(
+    () => timePeriods(PREFERENCE_KINDS.PREFERRED_TIME),
+    [timePeriods],
+  );
   const open = (group) => !group.full && !group.clashesWith && !group.held;
-  // Lower is better: not on a day off, on a preferred day, earlier in the day, more seats
+  // Lower is better: not on a day off or at an avoided time, on a preferred day or time,
+  // earlier in the day, more seats
   const fitScore = (group) =>
     (group.meetings ?? []).reduce(
       (score, meeting) =>
         score +
-        (daysOff.has(meeting.day) ? 100 : 0) -
-        (preferredDays.has(meeting.day) ? 10 : 0) +
+        (daysOff.has(meeting.day) ? 100 : 0) +
+        (avoidedPeriods.has(periodOf(meeting)) ? 50 : 0) -
+        (preferredDays.has(meeting.day) ? 10 : 0) -
+        (preferredPeriods.has(periodOf(meeting)) ? 5 : 0) +
         periodOf(meeting),
       0,
     ) -
@@ -289,29 +465,84 @@ export default function ScheduleBuilder({
         }
     return cells;
   }, [items]);
-  const optionsByCell = useMemo(() => {
+  const optionsByCell = (() => {
     const cells = new Map();
     if (readOnly) return cells;
     for (const group of groups) {
-      if (group.held) continue;
+      // Only groups that can be placed go on the week. Full and clashing ones stay in the list
+      // (with the reason), so a cell never fills up with boxes that cannot be clicked
+      if (group.held || group.full || group.clashesWith) continue;
       for (const meeting of group.meetings ?? []) {
         const key = cellKey(meeting.day, periodOf(meeting));
         cells.set(key, [...(cells.get(key) ?? []), { group, meeting }]);
       }
     }
     return cells;
-  }, [groups, readOnly]);
+  })();
 
+  // Small steps (add, place, move, remove) show their result on the page itself, so they stay
+  // quiet and never block the next click. `change` is what the draft becomes; `request` saves it
+  // (it gets the draft version the server last answered with). Errors always show.
+  function save(courseId, change, request) {
+    const next = change(draft.current);
+    draft.current = next;
+    onLocal?.(next);
+    touched.current.add(String(courseId));
+    waiting.current += 1;
+    setSaving(true);
+    const mine = round.current;
+    queue.current = queue.current.then(async () => {
+      try {
+        if (mine !== round.current) return; // an earlier save failed: the page was reset
+        const response = await request(latestVersion.current);
+        let fresh = response?.data;
+        if (fresh?.schedule) latestVersion.current = fresh.schedule.version;
+        // More clicks are still being saved: keep what is on screen until the last one answers
+        if (waiting.current > 1) return;
+        // Most saves answer with the whole draft. The draft save (must-take courses) answers
+        // without the course details, so the draft is read once after it
+        const whole = (fresh?.schedule?.items ?? []).every((item) => item.course?.code);
+        if (fresh?.schedule && whole) onSynced?.(fresh);
+        else fresh = await onChanged();
+        if (fresh?.schedule) {
+          draft.current = fresh;
+          latestVersion.current = fresh.schedule.version;
+        }
+        const inDraftNow = new Set(
+          (fresh?.schedule?.items ?? []).map((item) => String(item.course?._id ?? item.course)),
+        );
+        for (const id of touched.current) if (inDraftNow.has(id)) loadGroups(id);
+        touched.current = new Set();
+      } catch (requestError) {
+        // An outdated draft or a seat someone just took: show what the server has now
+        round.current += 1;
+        toast.error(requestError.message);
+        const fresh = await onChanged();
+        if (fresh?.schedule) {
+          draft.current = fresh;
+          latestVersion.current = fresh.schedule.version;
+        }
+        asked.current = new Set();
+        touched.current = new Set();
+        setGroupCache({});
+      } finally {
+        waiting.current -= 1;
+        if (waiting.current === 0) setSaving(false);
+      }
+    });
+  }
+
+  // The big steps (send, process, reopen) wait for their answer and confirm with a toast
   async function run(action, success) {
     setBusy(true);
     try {
-      const response = await action();
-      toast.success(response.message ?? success);
+      await queue.current; // after any small save still on its way
+      const response = await action(latestVersion.current);
+      if (success) toast.success(response.message ?? success);
       await onChanged();
       return true;
     } catch (requestError) {
       toast.error(requestError.message);
-      // An outdated draft or a seat someone just took: show what the server has now
       await onChanged();
       return false;
     } finally {
@@ -321,52 +552,105 @@ export default function ScheduleBuilder({
 
   // REQ-76 / REQ-77
   const place = (group) => {
-    if (!activeItem || busy || readOnly || !open(group)) return;
+    if (!activeItem || readOnly || !open(group)) return;
+    const [courseId, type] = [activeId, activeType];
     setPicked(null); // move on to the next course that still needs a group
-    return run(
-      () => schedulesApi.assignAdvisingSlot(studentId, activeId, activeType, group._id, version),
-      `${labelFor(activeType)} ${group.groupNumber} placed`,
+    save(
+      courseId,
+      (current) =>
+        withItem(current, courseId, (item) => ({
+          ...item,
+          slots: [
+            ...item.slots.filter((slot) => slot?.type !== type),
+            { _id: group._id, type, groupNumber: group.groupNumber, meetings: group.meetings },
+          ],
+        })),
+      (v) => schedulesApi.assignAdvisingSlot(studentId, courseId, type, group._id, v),
     );
   };
   // REQ-78
-  const unplace = () =>
-    run(
-      () => schedulesApi.removeAdvisingSlot(studentId, activeId, activeType, version),
-      'Group removed',
+  const unplace = () => {
+    const [courseId, type] = [activeId, activeType];
+    setPicked({ courseId, type }); // stay on this course: it needs a group again
+    save(
+      courseId,
+      (current) =>
+        withItem(current, courseId, (item) => ({
+          ...item,
+          slots: item.slots.filter((slot) => slot?.type !== type),
+        })),
+      (v) => schedulesApi.removeAdvisingSlot(studentId, courseId, type, v),
     );
+  };
   // REQ-71
   const addCourse = (course) =>
-    run(
-      () => schedulesApi.addAdvisingCourse(studentId, course._id, version),
-      `${course.code} added`,
+    save(
+      course._id,
+      (current) => withCourse(current, course),
+      (v) => schedulesApi.addAdvisingCourse(studentId, course._id, v),
+    );
+  // REQ-72
+  const removeCourse = (course) =>
+    save(
+      course._id,
+      (current) => withItem(current, course._id, () => null),
+      (v) => schedulesApi.removeAdvisingCourse(studentId, course._id, v),
     );
 
   // REQ-63: a must-take course joins the draft through the draft save (the add-course action is
   // for the other courses), keeping every group already placed
-  const addMustTake = (course) =>
-    run(
-      () =>
+  const addMustTake = (course) => {
+    const current = (draft.current?.schedule?.items ?? []).filter((item) => item.course);
+    const body = {
+      slotIds: current.flatMap((item) => item.slots.map((slot) => String(slot._id))),
+      courseIds: [
+        ...current.map((item) => String(item.course._id)).filter((id) => mandatoryIds.has(id)),
+        String(course._id),
+      ],
+      bachelorProject: schedule?.bachelorProject?.season
+        ? { season: schedule.bachelorProject.season }
+        : null,
+    };
+    save(
+      course._id,
+      (shown) => withCourse(shown, course),
+      (v) =>
         schedulesApi.saveAdvising(studentId, {
-          slotIds: items.flatMap((item) => item.slots.map((slot) => String(slot._id))),
-          courseIds: [
-            ...items.map((item) => String(item.course._id)).filter((id) => mandatoryIds.has(id)),
-            String(course._id),
-          ],
-          bachelorProject: schedule?.bachelorProject?.season
-            ? { season: schedule.bachelorProject.season }
-            : null,
-          ...(version !== undefined ? { version } : {}),
+          ...body,
+          ...(v !== undefined ? { version: v } : {}),
         }),
-      `${course.code} added`,
     );
+  };
+
+  // REQ-60: the project's season is saved straight away through the draft save, like a
+  // must-take course (the save keeps every course already in the draft, REQ-74)
+  const bachelorSeason = schedule?.bachelorProject?.season ?? '';
+  const bachelorCounts = companionCounts(items.map((item) => item.course));
+  const setBachelorSeason = (season) => {
+    const done = season
+      ? `Bachelor project set for ${labelFor(season)}`
+      : 'Bachelor project removed';
+    // `current`: the draft version after any small save still on its way
+    return run(async (current) => {
+      const response = await schedulesApi.saveAdvising(studentId, {
+        slotIds: items.flatMap((item) => item.slots.map((slot) => String(slot._id))),
+        courseIds: items
+          .map((item) => String(item.course._id))
+          .filter((id) => mandatoryIds.has(id)),
+        bachelorProject: season ? { season } : null,
+        ...(current !== undefined ? { version: current } : {}),
+      });
+      // The draft save always answers "Advising schedule saved"; say what actually changed
+      return { ...response, message: done };
+    }, done);
+  };
 
   // REQ-80–82
   async function act(request, success) {
-    const done = await run(request, success);
-    if (done) {
-      setDialog(null);
-      setReason('');
-    }
+    await run(request, success);
+    // closed either way: a refusal is explained by its message and by the Check card
+    setDialog(null);
+    setReason('');
   }
 
   // ---- step 3: the checks, from the server's validation (REQ-79) ----
@@ -379,10 +663,18 @@ export default function ScheduleBuilder({
       ),
   );
   const hours = items.reduce((total, item) => total + Number(item.course.creditHours ?? 0), 0);
+  // REQ-73: the allowance and active extra hours come from the server's credit-hour summary
+  const allowedHours = data?.creditHours?.allowed ?? null;
+  const extraHours = data?.creditHours?.extra ?? 0;
+  const isOnProbation = Boolean(data?.creditHours?.isOnProbation);
   const deadlineLock = data?.lock && EDITABLE.includes(status) ? data.lock : null;
-  const canSend = Boolean(validation?.canMarkReady) && !deadlineLock;
+  const checked = validationFresh && !saving;
+  // REQ-81: something still open that processing has to wait for
+  const requestPending = validation?.processBlockers?.[0] ?? null;
+  const waitingFor = WAITING_FOR[status] ?? requestPending;
+  const canSend = Boolean(validation?.canMarkReady) && !deadlineLock && checked;
 
-  const courseRow = (item, { removable }) => {
+  const courseRow = (item, { removable, mandatory = false }) => {
     const id = String(item.course._id);
     const active = id === activeId;
     const left = toPlace(item).length;
@@ -426,12 +718,18 @@ export default function ScheduleBuilder({
               gap: 0.75,
               fontSize: 12,
               whiteSpace: 'nowrap',
-              color: left ? 'text.secondary' : 'success.main',
-              fontWeight: left ? 400 : 600,
+              color: left || item.saving ? 'text.secondary' : 'success.main',
+              fontWeight: left || item.saving ? 400 : 600,
             }}
           >
             <SessionDots course={item.course} slots={item.slots} />
-            {left ? `${left} to place` : <CheckRounded sx={{ fontSize: 15 }} />}
+            {item.saving ? (
+              'Adding…'
+            ) : left ? (
+              `${left} to place`
+            ) : (
+              <CheckRounded sx={{ fontSize: 15 }} />
+            )}
           </Box>
         </ButtonBase>
 
@@ -450,7 +748,7 @@ export default function ScheduleBuilder({
               {labelFor(activeType)} groups
               {assigned ? ` · now in group ${assigned.groupNumber}` : ''}
             </Typography>
-            {slots.loading && !slots.data ? (
+            {item.saving || groupsLoading ? (
               <Typography sx={{ fontSize: 13, color: 'text.secondary', py: 1 }}>
                 Loading the groups…
               </Typography>
@@ -459,94 +757,98 @@ export default function ScheduleBuilder({
                 No published {labelFor(activeType).toLowerCase()} groups this term.
               </Typography>
             ) : (
-              groups.map((group) => {
-                const usable = open(group) && !readOnly;
-                const best = bestFit?._id === group._id;
-                const note = group.held
-                  ? 'Placed'
-                  : group.full
-                    ? 'Full'
-                    : group.clashesWith
-                      ? 'Clashes'
-                      : `${group.remainingCapacity} seat${group.remainingCapacity === 1 ? '' : 's'}`;
-                return (
-                  <ButtonBase
-                    key={group._id}
-                    disabled={!usable || busy}
-                    title={group.clashesWith ? `Clashes with ${group.clashesWith}` : undefined}
-                    draggable={usable}
-                    onDragStart={(event) => {
-                      event.dataTransfer.setData('text/plain', String(group._id));
-                      event.dataTransfer.effectAllowed = 'move';
-                      setDragging(String(group._id));
-                    }}
-                    onDragEnd={() => setDragging(null)}
-                    onClick={() => place(group)}
-                    sx={{
-                      display: 'flex',
-                      width: '100%',
-                      alignItems: 'center',
-                      gap: 1.25,
-                      mt: 0.5,
-                      px: 1.25,
-                      py: 0.9,
-                      borderRadius: '10px',
-                      fontSize: 13,
-                      textAlign: 'left',
-                      cursor: usable ? 'grab' : 'default',
-                      bgcolor: group.held ? alpha(sessionTone(activeType).bg, 0.16) : 'grey.50',
-                      ...(best && {
-                        bgcolor: '#FFFFFF',
-                        boxShadow: `inset 0 0 0 1.5px ${palette.ink[900]}`,
-                      }),
-                      '&.Mui-disabled': { color: group.held ? 'text.primary' : 'text.disabled' },
-                      '&:hover': usable ? { bgcolor: '#FFFFFF' } : undefined,
-                    }}
-                  >
-                    <Box component="b" sx={{ fontWeight: 600, width: 28 }}>
-                      {labelFor(activeType)[0]}
-                      {group.groupNumber}
-                    </Box>
-                    <Box component="span" sx={{ flex: 1, minWidth: 0 }}>
-                      {(group.meetings ?? [])
-                        .map(
-                          (meeting) => `${shortDay(meeting.day)} · ${ORDINALS[periodOf(meeting)]}`,
-                        )
-                        .join(', ') || 'Time pending'}
-                    </Box>
-                    <Box
-                      component="span"
+              // A long list scrolls inside its own box, so the page keeps its height
+              <Box sx={{ maxHeight: 232, overflowY: 'auto', mx: -0.5, px: 0.5 }}>
+                {groups.map((group) => {
+                  const usable = open(group) && !readOnly;
+                  const best = bestFit?._id === group._id;
+                  const note = group.held
+                    ? 'Placed'
+                    : group.full
+                      ? 'Full'
+                      : group.clashesWith
+                        ? 'Clashes'
+                        : `${group.remainingCapacity} seat${group.remainingCapacity === 1 ? '' : 's'}`;
+                  return (
+                    <ButtonBase
+                      key={group._id}
+                      disabled={!usable}
+                      title={group.clashesWith ? `Clashes with ${group.clashesWith}` : undefined}
+                      draggable={usable}
+                      onDragStart={(event) => {
+                        event.dataTransfer.setData('text/plain', String(group._id));
+                        event.dataTransfer.effectAllowed = 'move';
+                        setDragging(String(group._id));
+                      }}
+                      onDragEnd={() => setDragging(null)}
+                      onClick={() => place(group)}
                       sx={{
-                        fontSize: 12,
-                        color: group.full || group.clashesWith ? 'error.main' : 'text.secondary',
+                        display: 'flex',
+                        width: '100%',
+                        alignItems: 'center',
+                        gap: 1.25,
+                        mt: 0.5,
+                        px: 1.25,
+                        py: 0.9,
+                        borderRadius: '10px',
+                        fontSize: 13,
+                        textAlign: 'left',
+                        cursor: usable ? 'grab' : 'default',
+                        bgcolor: group.held ? alpha(sessionTone(activeType).bg, 0.16) : 'grey.50',
+                        ...(best && {
+                          bgcolor: '#FFFFFF',
+                          boxShadow: `inset 0 0 0 1.5px ${palette.ink[900]}`,
+                        }),
+                        '&.Mui-disabled': { color: group.held ? 'text.primary' : 'text.disabled' },
+                        '&:hover': usable ? { bgcolor: '#FFFFFF' } : undefined,
                       }}
                     >
-                      {note}
-                    </Box>
-                    {best && (
+                      <Box component="b" sx={{ fontWeight: 600, width: 28 }}>
+                        {labelFor(activeType)[0]}
+                        {group.groupNumber}
+                      </Box>
+                      <Box component="span" sx={{ flex: 1, minWidth: 0 }}>
+                        {(group.meetings ?? [])
+                          .map(
+                            (meeting) =>
+                              `${shortDay(meeting.day)} · ${ORDINALS[periodOf(meeting)]}`,
+                          )
+                          .join(', ') || 'Time pending'}
+                      </Box>
                       <Box
                         component="span"
                         sx={{
-                          borderRadius: 999,
-                          px: 1,
-                          py: '2px',
-                          fontSize: 11,
-                          fontWeight: 600,
-                          bgcolor: palette.ember[500],
-                          color: palette.ink[900],
+                          fontSize: 12,
+                          color: group.full || group.clashesWith ? 'error.main' : 'text.secondary',
                         }}
                       >
-                        Best fit
+                        {note}
                       </Box>
-                    )}
-                  </ButtonBase>
-                );
-              })
+                      {best && (
+                        <Box
+                          component="span"
+                          sx={{
+                            borderRadius: 999,
+                            px: 1,
+                            py: '2px',
+                            fontSize: 11,
+                            fontWeight: 600,
+                            bgcolor: palette.ember[500],
+                            color: palette.ink[900],
+                          }}
+                        >
+                          Best fit
+                        </Box>
+                      )}
+                    </ButtonBase>
+                  );
+                })}
+              </Box>
             )}
             {!readOnly && (assigned || removable) && (
               <Box sx={{ display: 'flex', gap: 1, mt: 1 }}>
                 {assigned && (
-                  <Button size="small" variant="text" disabled={busy} onClick={unplace}>
+                  <Button size="small" variant="text" onClick={unplace}>
                     Remove this group
                   </Button>
                 )}
@@ -555,7 +857,6 @@ export default function ScheduleBuilder({
                     size="small"
                     variant="text"
                     color="error"
-                    disabled={busy}
                     onClick={() => setRemoving(item.course)}
                     sx={{ ml: 'auto' }}
                   >
@@ -563,6 +864,14 @@ export default function ScheduleBuilder({
                   </Button>
                 )}
               </Box>
+            )}
+            {/* REQ-61/64: a must-take course has no Remove; only an approved removal request
+                takes it out, so say so instead of leaving the advisor looking for the button */}
+            {mandatory && (
+              <Typography sx={{ fontSize: 12.5, color: 'text.secondary', mt: 1 }}>
+                Must-take course: it stays in the draft unless a mandatory-course removal request is
+                approved.
+              </Typography>
             )}
           </Box>
         )}
@@ -593,14 +902,20 @@ export default function ScheduleBuilder({
       sx={{
         display: 'grid',
         gap: 2,
-        alignItems: 'stretch',
+        alignItems: 'start',
         gridTemplateColumns: { xs: '1fr', lg: '320px minmax(0, 1fr) 264px' },
-        // Fills the screen under the page header; the week grid takes the leftover height
-        minHeight: { lg: `calc(${layout.screenHeight} - 236px)` },
       }}
     >
-      {/* 1 · courses */}
-      <Panel sx={{ display: 'flex', flexDirection: 'column', p: '18px' }}>
+      {/* 1 · courses: as tall as the week beside it, and a long course list scrolls inside */}
+      <Panel
+        sx={{
+          display: 'flex',
+          flexDirection: 'column',
+          p: '18px',
+          height: { lg: BUILDER_HEIGHT },
+          overflowY: { lg: 'auto' },
+        }}
+      >
         <StepTitle
           step={1}
           end={
@@ -621,12 +936,20 @@ export default function ScheduleBuilder({
                 sx={{ color: missingMustTake.length ? 'warning.main' : 'success.main' }}
               >
                 {mustTake.length - missingMustTake.length} of {mustTake.length} added
+                {/* REQ-63: must-take courses use the allowed hours first */}
+                {typeof hourLimit === 'number' && ` · ${mustTakeHours} of ${hourLimit} hours`}
               </Box>,
+            )}
+            {mustTakeFillsAllowance && (
+              <Typography sx={{ fontSize: 12.5, color: 'warning.main', mb: 0.5 }}>
+                The must-take courses use all {hourLimit} allowed hours. Other courses need approved
+                extra hours.
+              </Typography>
             )}
             {mustTake.map((entry) => {
               const id = String(entry.course._id);
               const item = items.find((candidate) => String(candidate.course._id) === id);
-              if (item) return courseRow(item, { removable: false });
+              if (item) return courseRow(item, { removable: false, mandatory: true });
               return (
                 <Box
                   key={id}
@@ -652,16 +975,16 @@ export default function ScheduleBuilder({
                     </Typography>
                   </Box>
                   {entry.offered === false ? (
-                    <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>
-                      Not offered
-                    </Typography>
+                    // REQ-61: no published group this term, so it can't be added yet
+                    <StatusChip status="NOT_STARTED" label="No group this term" size="small" />
                   ) : (
                     !readOnly && (
+                      // Outlined: "Send to …" stays the one filled action on the page
                       <Button
                         size="small"
-                        variant="contained"
-                        disabled={busy}
+                        variant="outlined"
                         onClick={() => addMustTake(entry.course)}
+                        aria-label={`Add ${entry.course.code}`}
                       >
                         Add
                       </Button>
@@ -676,7 +999,7 @@ export default function ScheduleBuilder({
         {groupTitle(
           mustTake.length ? 'Other courses' : 'Courses',
           missingMustTake.length > 0 && (
-            <Box component="span" sx={{ fontWeight: 400 }}>
+            <Box component="span" sx={{ fontWeight: 400, color: 'warning.main' }}>
               unlock after the must-take ones
             </Box>
           ),
@@ -691,28 +1014,37 @@ export default function ScheduleBuilder({
         {otherItems.map((item) => courseRow(item, { removable: true }))}
 
         <Box sx={{ flex: 1, minHeight: 12 }} />
-        {!readOnly && (
-          <Tooltip title={missingMustTake.length ? 'Add the must-take courses first' : ''}>
-            <span>
-              <Button
-                fullWidth
-                variant="outlined"
-                startIcon={<AddRounded />}
-                disabled={busy || missingMustTake.length > 0}
-                onClick={() => setAdding(true)}
-              >
-                Add a course
-                {typeof hourLimit === 'number'
-                  ? ` · ${Math.max(0, hourLimit - hours)} hours left`
-                  : ''}
-              </Button>
-            </span>
-          </Tooltip>
+        {/* REQ-70: viewing the eligible courses is always possible, read-only included; only
+            adding them waits (the reason is shown under the button and in the drawer) */}
+        <Button
+          fullWidth
+          variant="outlined"
+          startIcon={<AddRounded />}
+          onClick={() => setAdding(true)}
+        >
+          View eligible courses
+          {typeof hourLimit === 'number' ? ` · ${Math.max(0, hourLimit - hours)} hours left` : ''}
+        </Button>
+        {/* Why adding waits, as text: a tooltip never reaches touch or keyboard users */}
+        {addBlockedReason && (
+          <Typography
+            sx={{ fontSize: 12.5, color: 'text.secondary', mt: 0.75, textAlign: 'center' }}
+          >
+            {addBlockedReason}
+          </Typography>
         )}
       </Panel>
 
       {/* 2 · the week */}
-      <Panel sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, p: '18px' }}>
+      <Panel
+        sx={{
+          height: { lg: BUILDER_HEIGHT },
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 1.5,
+          p: '18px',
+        }}
+      >
         <StepTitle
           step={2}
           end={
@@ -721,7 +1053,6 @@ export default function ScheduleBuilder({
               <Button
                 size="small"
                 variant="contained"
-                disabled={busy}
                 onClick={() => place(bestFit)}
                 sx={{
                   bgcolor: palette.ember[500],
@@ -745,41 +1076,108 @@ export default function ScheduleBuilder({
           )}
         </StepTitle>
 
+        {/* REQ-62: everything the student asked for stays in view while the groups are placed */}
+        <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1 }}>
+          <Typography variant="body2" sx={{ fontWeight: 600 }}>
+            {firstName} asked for
+          </Typography>
+          <StudentPreferences preference={data?.preference} />
+        </Box>
+
         <Box
           role="grid"
           aria-label="Week"
           sx={{
             flex: 1,
-            minHeight: 400,
+            minHeight: 0,
             display: 'grid',
             gap: '5px',
-            gridTemplateColumns: `40px repeat(${DAY_SLOTS.length}, minmax(0, 1fr))`,
-            gridTemplateRows: `30px repeat(${scheduleDays.length}, minmax(60px, 1fr))`,
+            gridTemplateColumns: `44px repeat(${DAY_SLOTS.length}, minmax(0, 1fr))`,
+            gridTemplateRows: `30px repeat(${scheduleDays.length}, minmax(0, 1fr))`,
           }}
         >
           <span />
-          {DAY_SLOTS.map((slot, index) => (
-            <Box
-              key={slot.startTime}
-              sx={{ textAlign: 'center', fontSize: 11.5, color: 'text.secondary', lineHeight: 1.2 }}
-            >
-              <b>{ORDINALS[index]}</b>
-              <br />
-              {slot.startTime}
-            </Box>
-          ))}
+          {DAY_SLOTS.map((slot, index) => {
+            // REQ-62: a period the student asked to avoid (or prefers) is marked on its header
+            const avoided = avoidedPeriods.get(index);
+            const preferred = !avoided && preferredPeriods.get(index);
+            const note = avoided
+              ? `${firstName} asked to avoid ${avoided.join(', ')}`
+              : preferred
+                ? `${firstName} prefers ${preferred.join(', ')}`
+                : null;
+            return (
+              <Box
+                key={slot.startTime}
+                sx={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 0.5,
+                  fontSize: 11.5,
+                  color: 'text.secondary',
+                  lineHeight: 1.2,
+                }}
+              >
+                <Box sx={{ textAlign: 'center' }}>
+                  <b>{ORDINALS[index]}</b>
+                  <br />
+                  {slot.startTime}
+                </Box>
+                {note && (
+                  <Tooltip title={note}>
+                    {avoided ? (
+                      <TimerOffRounded
+                        role="img"
+                        aria-label={note}
+                        sx={{ fontSize: 16, color: 'warning.main' }}
+                      />
+                    ) : (
+                      <ScheduleRounded
+                        role="img"
+                        aria-label={note}
+                        sx={{ fontSize: 16, color: 'success.main' }}
+                      />
+                    )}
+                  </Tooltip>
+                )}
+              </Box>
+            );
+          })}
           {scheduleDays.map((day) => [
+            // REQ-62: a day the student asked to keep free (or prefers) is marked on its name with
+            // an icon that has a spoken label and a tooltip, not by a pattern alone
             <Box
               key={day}
               sx={{
                 display: 'flex',
-                alignItems: 'center',
+                flexDirection: 'column',
+                justifyContent: 'center',
+                gap: 0.25,
                 fontSize: 12.5,
                 fontWeight: 600,
-                color: daysOff.has(day) ? 'text.disabled' : 'text.primary',
               }}
             >
               {shortDay(day)}
+              {daysOff.has(day) ? (
+                <Tooltip title={`${firstName} asked to keep ${labelFor(day)} free`}>
+                  <EventBusyRounded
+                    role="img"
+                    aria-label={`${firstName} asked to keep ${labelFor(day)} free`}
+                    sx={{ fontSize: 16, color: 'warning.main' }}
+                  />
+                </Tooltip>
+              ) : (
+                preferredDays.has(day) && (
+                  <Tooltip title={`${firstName} prefers ${labelFor(day)}`}>
+                    <EventAvailableRounded
+                      role="img"
+                      aria-label={`${firstName} prefers ${labelFor(day)}`}
+                      sx={{ fontSize: 16, color: 'success.main' }}
+                    />
+                  </Tooltip>
+                )
+              )}
             </Box>,
             ...DAY_SLOTS.map((slot, period) => {
               const key = cellKey(day, period);
@@ -806,13 +1204,13 @@ export default function ScheduleBuilder({
                     flexDirection: 'column',
                     gap: '3px',
                     minWidth: 0,
+                    minHeight: 0,
+                    overflow: 'hidden',
                     borderRadius: '10px',
-                    bgcolor: 'rgba(17,17,17,.035)',
-                    // A day the student asked to keep free
-                    ...(daysOff.has(day) && {
-                      backgroundImage:
-                        'repeating-linear-gradient(135deg, rgba(17,17,17,.05) 0 1px, transparent 1px 7px)',
-                    }),
+                    // A day the student asked to keep free: a light warning tint on its row
+                    bgcolor: daysOff.has(day)
+                      ? alpha(tones.warning.solid, 0.08)
+                      : 'rgba(17,17,17,.035)',
                   }}
                 >
                   {placed.map(({ item, slot: placedSlot }) => {
@@ -838,7 +1236,7 @@ export default function ScheduleBuilder({
                           flexDirection: 'column',
                           justifyContent: 'space-between',
                           borderRadius: '10px',
-                          p: '7px 8px 7px 11px',
+                          p: '5px 8px',
                           fontSize: 12,
                           fontWeight: 600,
                           lineHeight: 1.2,
@@ -848,14 +1246,24 @@ export default function ScheduleBuilder({
                             : {
                                 bgcolor: alpha(tone.bg, placedSlot.type === 'LECTURE' ? 0.1 : 0.28),
                                 color: placedSlot.type === 'LAB' ? tone.fg : '#004499',
-                                boxShadow: `inset 4px 0 0 ${tone.bg}`,
+                                // a full outline in the session colour, not a stripe down one side
+                                boxShadow: `inset 0 0 0 1.5px ${alpha(tone.bg, 0.6)}`,
                               }),
                           ...(collides && {
                             boxShadow: `inset 0 0 0 2px ${palette.accent[500]}, 0 0 0 4px ${alpha(palette.accent[500], 0.22)}`,
                           }),
                         }}
                       >
-                        <span>{item.course.name}</span>
+                        <Box
+                          component="span"
+                          // The cell is too narrow for a course name (it was cut mid-word), so the
+                          // block carries the code; the name is beside it in the course list and
+                          // on hover
+                          title={`${item.course.code} · ${item.course.name}`}
+                          sx={{ fontFamily: monoFamily, whiteSpace: 'nowrap' }}
+                        >
+                          {item.course.code}
+                        </Box>
                         <Box
                           component="span"
                           sx={{
@@ -863,6 +1271,7 @@ export default function ScheduleBuilder({
                             fontSize: 10.5,
                             fontWeight: 500,
                             opacity: 0.85,
+                            whiteSpace: 'nowrap',
                           }}
                         >
                           {labelFor(placedSlot.type)} {placedSlot.groupNumber}
@@ -877,60 +1286,42 @@ export default function ScheduleBuilder({
                     return (
                       <ButtonBase
                         key={group._id}
-                        disabled={!usable || busy}
+                        disabled={!usable}
                         onClick={() => place(group)}
                         aria-label={`Place ${labelFor(activeType)} ${group.groupNumber} on ${labelFor(day)} ${ORDINALS[period]}`}
+                        title={best ? 'Best fit for this student' : undefined}
                         sx={{
                           flex: 1,
                           minHeight: 0,
+                          maxHeight: 40,
                           display: 'flex',
-                          flexDirection: 'column',
-                          alignItems: 'flex-start',
+                          alignItems: 'center',
                           justifyContent: 'space-between',
-                          borderRadius: '10px',
-                          p: '7px 8px',
+                          gap: 0.75,
+                          borderRadius: '9px',
+                          px: 1,
                           fontSize: 12,
                           fontWeight: best ? 600 : 500,
-                          textAlign: 'left',
-                          bgcolor: '#FFFFFF',
-                          boxShadow: `inset 0 0 0 ${best ? 2 : 1.5}px ${best ? palette.ink[900] : 'rgba(17,17,17,.3)'}`,
+                          whiteSpace: 'nowrap',
+                          overflow: 'hidden',
+                          bgcolor: best ? palette.ember[100] : '#FFFFFF',
+                          boxShadow: `inset 0 0 0 ${best ? 2 : 1.5}px ${best ? palette.ember[500] : 'rgba(29,29,31,.28)'}`,
                           transition: 'box-shadow 150ms',
                           ...(dragged && {
                             boxShadow: `inset 0 0 0 2px #30D158, 0 0 0 4px rgba(48,209,88,.22)`,
                           }),
-                          '&.Mui-disabled': {
-                            bgcolor: 'transparent',
-                            color: 'text.disabled',
-                            boxShadow: `inset 0 0 0 1px ${group.clashesWith ? alpha(palette.accent[500], 0.5) : 'rgba(17,17,17,.14)'}`,
-                          },
                         }}
                       >
                         <span>
                           {labelFor(activeType)[0]}
                           {group.groupNumber}
                         </span>
-                        <Box component="span" sx={{ fontFamily: monoFamily, fontSize: 10.5 }}>
-                          {group.full
-                            ? 'Full'
-                            : group.clashesWith
-                              ? 'Clashes'
-                              : `${group.remainingCapacity} seat${group.remainingCapacity === 1 ? '' : 's'}`}
+                        <Box
+                          component="span"
+                          sx={{ fontFamily: monoFamily, fontSize: 10.5, color: 'text.secondary' }}
+                        >
+                          {group.remainingCapacity} seat{group.remainingCapacity === 1 ? '' : 's'}
                         </Box>
-                        {best && (
-                          <Box
-                            component="span"
-                            sx={{
-                              borderRadius: 999,
-                              px: 1,
-                              fontSize: 10.5,
-                              fontWeight: 600,
-                              bgcolor: palette.ember[500],
-                              color: palette.ink[900],
-                            }}
-                          >
-                            Best fit
-                          </Box>
-                        )}
                       </ButtonBase>
                     );
                   })}
@@ -978,20 +1369,33 @@ export default function ScheduleBuilder({
               Open group: click it, or drag it from the list
             </Box>
           )}
-          {daysOff.size > 0 && (
-            <Box component="span" sx={{ ml: 'auto' }}>
-              Hatched days: {firstName} asked to keep them free
-            </Box>
-          )}
         </Box>
       </Panel>
 
-      {/* 3 · check and send */}
-      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
-        <InkPanel sx={{ flex: 1, display: 'flex', flexDirection: 'column', p: '18px' }}>
-          <StepTitle step={3} dark end={status && <StatusChip status={status} size="small" />}>
+      {/* 3 · check and send. With the bachelor-project card the column can be taller than the
+          week beside it: it then scrolls inside the builder's height, and the page does not */}
+      <Box
+        sx={{
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 2,
+          minWidth: 0,
+          maxHeight: { lg: BUILDER_HEIGHT },
+          overflowY: { lg: 'auto' },
+          '& > *': { flexShrink: 0 },
+        }}
+      >
+        {/* sized by its checks: never stretched with gaps between them */}
+        <InkPanel sx={{ display: 'flex', flexDirection: 'column', p: '18px' }}>
+          <StepTitle step={3} dark>
             Check
           </StepTitle>
+          {/* on its own line: a long status ("Ready for Student Review") does not fit beside the title */}
+          {status && (
+            <Box sx={{ mt: 0.75 }}>
+              <StatusChip status={status} size="small" />
+            </Box>
+          )}
           <Box
             sx={{
               mt: 1.5,
@@ -1017,6 +1421,70 @@ export default function ScheduleBuilder({
             </Box>
           </Box>
           <Progress dark value={hourLimit ? hours / hourLimit : 0} sx={{ height: 6, my: 1 }} />
+          {/* REQ-73: selected, allowed, extra and remaining hours while the draft is built.
+              Over the limit says so in words, not only in colour */}
+          <Box
+            component="dl"
+            aria-label="Credit hours"
+            sx={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
+              gap: 1,
+              m: 0,
+              mb: 1,
+            }}
+          >
+            {[
+              { label: 'Selected', value: hours },
+              {
+                label: 'Allowed',
+                value: allowedHours ?? '—',
+                help: isOnProbation
+                  ? 'Probation: 25% fewer hours than the standard, rounded up.'
+                  : 'The standard allowance for this semester.',
+              },
+              {
+                label: 'Extra',
+                value: extraHours,
+                help: isOnProbation
+                  ? 'Probation students cannot get extra hours.'
+                  : 'Approved extra hours, once paid or deferred.',
+              },
+              {
+                label: 'Remaining',
+                value:
+                  typeof hourLimit !== 'number'
+                    ? '—'
+                    : hourLimit - hours < 0
+                      ? `Over by ${hours - hourLimit}`
+                      : hourLimit - hours,
+                over: typeof hourLimit === 'number' && hourLimit - hours < 0,
+              },
+            ].map((fact) => (
+              <Tooltip key={fact.label} title={fact.help ?? ''} arrow>
+                <Box sx={{ minWidth: 0 }} tabIndex={fact.help ? 0 : undefined}>
+                  <Box
+                    component="dt"
+                    sx={{ fontSize: 11.5, color: 'rgba(255,255,255,.6)', whiteSpace: 'nowrap' }}
+                  >
+                    {fact.label}
+                  </Box>
+                  <Box
+                    component="dd"
+                    sx={{
+                      m: 0,
+                      fontSize: fact.over ? 13 : 16,
+                      fontWeight: 600,
+                      lineHeight: 1.3,
+                      color: fact.over ? tones.red.solid : 'inherit',
+                    }}
+                  >
+                    {fact.value}
+                  </Box>
+                </Box>
+              </Tooltip>
+            ))}
+          </Box>
 
           <CheckRow ok={!has('MISSING_MANDATORY')}>Must-take courses in</CheckRow>
           <CheckRow ok={!has('CREDIT_HOURS')}>Within allowed hours</CheckRow>
@@ -1065,11 +1533,13 @@ export default function ScheduleBuilder({
                   {deadlineLock ??
                     (canSend
                       ? 'Marks it Ready for Student Review'
-                      : `Fix the ${issues.length === 1 ? 'yellow check' : 'yellow checks'} to send`)}
+                      : !checked && groupsLeft === 0
+                        ? 'Checking the schedule…'
+                        : `Fix the ${issues.length === 1 ? 'yellow check' : 'yellow checks'} to send`)}
                 </Typography>
               </>
             )}
-            {!processed && PROCESSABLE.includes(status) && (
+            {!processed && PROCESSABLE.includes(status) && !requestPending && (
               <Button
                 fullWidth
                 variant="contained"
@@ -1084,10 +1554,30 @@ export default function ScheduleBuilder({
                 Process schedule
               </Button>
             )}
-            {!processed && WAITING_FOR[status] && (
-              <Typography sx={{ fontSize: 13, color: 'rgba(255,255,255,.75)' }}>
-                {WAITING_FOR[status]} The schedule can be processed after that.
-              </Typography>
+            {!processed && waitingFor && (
+              <>
+                <Typography sx={{ fontSize: 13, color: 'rgba(255,255,255,.75)' }}>
+                  {WAITING_FOR[status]
+                    ? `${waitingFor} The schedule can be processed after that.`
+                    : waitingFor}
+                </Typography>
+                {(requestPending || status === 'CHANGE_REQUEST_PENDING') && (
+                  <Button
+                    fullWidth
+                    variant="contained"
+                    component={RouterLink}
+                    to="/advising-slot-change-requests"
+                    sx={{
+                      mt: 1.25,
+                      bgcolor: palette.ember[500],
+                      color: palette.ink[900],
+                      '&:hover': { bgcolor: palette.ember[500] },
+                    }}
+                  >
+                    Open slot-change requests
+                  </Button>
+                )}
+              </>
             )}
             {processed && (
               <Button
@@ -1102,6 +1592,22 @@ export default function ScheduleBuilder({
             )}
           </Box>
         </InkPanel>
+
+        {/* REQ-60: next to the checks, so the companion limits are seen while building */}
+        {(bachelorEligibility || bachelorSeason) && (
+          <BachelorProjectCard
+            eligibility={bachelorEligibility}
+            season={bachelorSeason}
+            counts={bachelorCounts}
+            onChange={setBachelorSeason}
+            readOnly={readOnly}
+            busy={busy}
+            // REQ-60: the courses with the project count as extra hours
+            companionHours={hours}
+            extraHours={extraHours}
+            isOnProbation={isOnProbation}
+          />
+        )}
 
         {user?.role === ROLES.ADVISOR && !readOnly && (
           <Panel sx={{ p: '16px 18px' }}>
@@ -1122,21 +1628,50 @@ export default function ScheduleBuilder({
         )}
       </Box>
 
-      {/* REQ-70 / REQ-71: the other courses the student may take */}
-      <Dialog open={adding} onClose={() => setAdding(false)} fullWidth maxWidth="md">
-        <DialogTitle sx={{ display: 'flex', alignItems: 'center' }}>
-          Add a course
+      {/* REQ-70 / REQ-71: the other courses the student may take, in a side drawer so the
+          draft and its hours stay in view while courses are added. X or Esc closes it. */}
+      <Drawer
+        anchor="right"
+        open={adding}
+        onClose={() => setAdding(false)}
+        slotProps={{
+          paper: {
+            'aria-labelledby': 'eligible-courses-title',
+            sx: {
+              width: { xs: '100%', md: 760 },
+              p: { xs: 2, md: 3 },
+              // nearly solid: the black Check card behind the drawer showed through as a dark
+              // smudge over the table
+              bgcolor: 'rgba(244,246,251,.97)',
+              backgroundImage: 'none',
+            },
+          },
+        }}
+      >
+        <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1, mb: 1.5 }}>
+          <Box sx={{ minWidth: 0 }}>
+            <Typography id="eligible-courses-title" variant="h5" component="h2">
+              Eligible courses
+            </Typography>
+            <Typography variant="body2" sx={{ color: 'text.secondary', mt: 0.25 }}>
+              {firstName}
+              {typeof hourLimit === 'number'
+                ? ` · ${hours} of ${hourLimit} hours used · ${Math.max(0, hourLimit - hours)} left`
+                : ''}
+            </Typography>
+          </Box>
           <IconButton onClick={() => setAdding(false)} aria-label="Close" sx={{ ml: 'auto' }}>
             <CloseRounded />
           </IconButton>
-        </DialogTitle>
-        <DialogContent>
-          <EligibleCoursesCard studentId={studentId} draftCourseIds={inDraft} onAdd={addCourse} />
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setAdding(false)}>Done</Button>
-        </DialogActions>
-      </Dialog>
+        </Box>
+        <EligibleCoursesCard
+          studentId={studentId}
+          draftCourseIds={inDraft}
+          onAdd={addBlockedReason ? undefined : addCourse}
+          blockedReason={addBlockedReason}
+          showHeading={false}
+        />
+      </Drawer>
 
       <ConfirmDialog
         open={Boolean(removing)}
@@ -1144,12 +1679,8 @@ export default function ScheduleBuilder({
         message="The course and its groups leave the draft, and the seats are released."
         confirmLabel="Remove course"
         destructive
-        loading={busy}
-        onConfirm={async () => {
-          await run(
-            () => schedulesApi.removeAdvisingCourse(studentId, removing._id, version),
-            'Course removed',
-          );
+        onConfirm={() => {
+          removeCourse(removing);
           setRemoving(null);
           setPicked(null);
         }}
@@ -1162,7 +1693,7 @@ export default function ScheduleBuilder({
         confirmLabel="Mark ready"
         loading={busy}
         onConfirm={() =>
-          act(() => schedulesApi.markAdvisingReady(studentId, version), 'Sent to the student')
+          act((v) => schedulesApi.markAdvisingReady(studentId, v), 'Sent to the student')
         }
         onClose={() => setDialog(null)}
       />
@@ -1173,7 +1704,7 @@ export default function ScheduleBuilder({
         confirmLabel="Process"
         loading={busy}
         onConfirm={() =>
-          act(() => schedulesApi.processAdvising(studentId, version), 'Schedule processed')
+          act((v) => schedulesApi.processAdvising(studentId, v), 'Schedule processed')
         }
         onClose={() => setDialog(null)}
       />
@@ -1185,10 +1716,7 @@ export default function ScheduleBuilder({
         loading={busy}
         onSubmit={() => {
           if (!reason.trim()) return;
-          act(
-            () => schedulesApi.reopenAdvising(studentId, version, reason.trim()),
-            'Schedule reopened',
-          );
+          act((v) => schedulesApi.reopenAdvising(studentId, v, reason.trim()), 'Schedule reopened');
         }}
         onClose={() => setDialog(null)}
       >

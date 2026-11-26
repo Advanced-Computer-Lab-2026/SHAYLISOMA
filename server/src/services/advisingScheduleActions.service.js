@@ -136,14 +136,55 @@ async function releaseSeats(slotIds, session) {
 }
 
 // Saves the new items only if nobody changed the draft since it was read
-async function commitItems(schedule, items, session) {
+async function commitItems(schedule, items, session, extraFilter = {}) {
   const updated = await StudentSchedule.findOneAndUpdate(
-    { _id: schedule._id, version: schedule.version, processedAt: null },
+    { _id: schedule._id, version: schedule.version, processedAt: null, ...extraFilter },
     { $set: { items: storedItems(items) }, $inc: { version: 1 } },
     { session, returnDocument: 'after', runValidators: true },
   );
   if (!updated) throw new AppError(409, STALE);
   return updated;
+}
+
+/** Remove a course as part of an approved REQ-69 decision. The caller owns the transaction. */
+export async function removeApprovedMandatoryCourseFromDraft(
+  schedule,
+  studentId,
+  courseId,
+  session,
+) {
+  if (
+    String(schedule.student) !== String(studentId) ||
+    schedule.source !== SCHEDULE_SOURCES.ADVISING ||
+    schedule.processedAt
+  ) {
+    throw new AppError(409, 'The advising draft changed before the request could be approved');
+  }
+
+  const item = (schedule.items ?? []).find(
+    (candidate) => String(candidate.course?._id ?? candidate.course) === String(courseId),
+  );
+  if (!item) return false;
+
+  const slotIds = [...new Set((item.slots ?? []).map((slot) => String(slot?._id ?? slot)))];
+  if (slotIds.length) {
+    const released = await Slot.updateMany(
+      { _id: { $in: slotIds }, assignedCount: { $gt: 0 } },
+      { $inc: { assignedCount: -1 } },
+      { session },
+    );
+    if (released.matchedCount !== slotIds.length) {
+      throw new AppError(409, 'A draft course slot changed before the request could be approved');
+    }
+  }
+
+  await commitItems(
+    schedule,
+    schedule.items.filter((candidate) => candidate !== item),
+    session,
+    { student: studentId, source: SCHEDULE_SOURCES.ADVISING },
+  );
+  return true;
 }
 
 async function offeredMandatory(student, termId) {
@@ -426,6 +467,7 @@ export const ISSUE_CODES = Object.freeze({
   CAPACITY: 'CAPACITY',
   CREDIT_HOURS: 'CREDIT_HOURS',
   BACHELOR_LIMITS: 'BACHELOR_LIMITS',
+  BACHELOR_EXTRA_HOURS: 'BACHELOR_EXTRA_HOURS',
 });
 
 const issue = (code, message, course = null) => ({
@@ -557,6 +599,26 @@ export async function collectIssues(student, term, schedule, { extraHours } = {}
     } catch (error) {
       issues.push(issue(ISSUE_CODES.BACHELOR_LIMITS, error.message));
     }
+
+    // REQ-60: "These courses are treated as extra hours and follow the extra-hours approval and
+    // payment flow." Every course taken with the project needs its hours covered by extra hours
+    // that are approved and paid or deferred (REQ-83–92) before the schedule goes on.
+    const companionHours = hours.selected;
+    if (companionHours > 0 && hours.isOnProbation) {
+      issues.push(
+        issue(
+          ISSUE_CODES.BACHELOR_EXTRA_HOURS,
+          `Courses taken with the bachelor project count as extra hours, and probation students cannot get extra hours. Remove ${courses.map((course) => course.code).join(', ')} or the project`,
+        ),
+      );
+    } else if (companionHours > hours.extra) {
+      issues.push(
+        issue(
+          ISSUE_CODES.BACHELOR_EXTRA_HOURS,
+          `Courses taken with the bachelor project count as extra hours: ${companionHours} needed, ${hours.extra} approved and paid or deferred. Request the extra hours first`,
+        ),
+      );
+    }
   }
 
   return { issues, creditHours: hours, mandatoryIds };
@@ -567,9 +629,15 @@ export async function getDraftValidation(studentId, viewer) {
   const { student, term, schedule } = await loadDraft(studentId, viewer, { editable: false });
   const { issues, creditHours } = await collectIssues(student, term, schedule);
   const status = student.studentProfile.workflowStatus;
+  // REQ-81: what processing is still waiting on (e.g. a pending slot-change request), so the
+  // page can say so instead of offering a Process button that is then refused
+  const processBlockers = (
+    await Promise.all(processingBlockers.map((blocker) => blocker(student, schedule)))
+  ).filter(Boolean);
   return {
     issues,
     creditHours,
+    processBlockers,
     version: schedule.version,
     canMarkReady:
       issues.length === 0 && EDITABLE_STATUSES.includes(status) && !schedule.processedAt,

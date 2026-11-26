@@ -3,11 +3,10 @@ import Alert from '@mui/material/Alert';
 import AlertTitle from '@mui/material/AlertTitle';
 import Box from '@mui/material/Box';
 import TextField from '@mui/material/TextField';
-import Typography from '@mui/material/Typography';
-import DetailsCard from '../../../components/common/DetailsCard';
 import FormDialog from '../../../components/common/FormDialog';
 import { labelAbove } from '../../../theme/fieldProps';
 import { advisorsApi } from '../api';
+import AdvisorLookupPreview from './AdvisorLookupPreview';
 
 const SHOWN_STUDENTS = 8;
 const studentCount = (count) => `${count} advising ${count === 1 ? 'student' : 'students'}`;
@@ -103,7 +102,7 @@ export default function RemoveAdvisorDialog({ initialAdvisor = null, onClose, on
       description={
         initialAdvisor
           ? 'Check who becomes unassigned, then confirm the removal.'
-          : 'Find the advisor using their GUC email before removing their advising membership.'
+          : 'Look up the advisor by GUC email, then review the impact before confirming.'
       }
       submitLabel={advisor ? (isMember ? 'Remove advisor' : 'Close') : 'Find advisor'}
       loading={isSaving}
@@ -128,19 +127,7 @@ export default function RemoveAdvisorDialog({ initialAdvisor = null, onClose, on
           setMessage('');
         }}
       />
-      {advisor && (
-        <DetailsCard
-          title="Advisor found"
-          columns={1}
-          items={[
-            { label: 'Full name', value: advisor.fullName },
-            {
-              label: 'GUC email',
-              value: <Typography variant="mono">{advisor.email}</Typography>,
-            },
-          ]}
-        />
-      )}
+      {advisor && <AdvisorLookupPreview advisor={advisor} />}
       {advisor && isMember && <UnassignWarning students={advisor.assignedStudents ?? []} />}
       {advisor && !isMember && (
         <Alert severity="info">This advisor is not in the advising system.</Alert>

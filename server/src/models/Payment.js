@@ -18,7 +18,7 @@ const schema = new mongoose.Schema(
     reference: { type: String, required: true, unique: true },
     status: {
       type: String,
-      enum: ['PENDING', 'PAID_ACTIVATION_PENDING', 'PAID', 'FAILED', 'CANCELLED'],
+      enum: ['PENDING', 'PAID_ACTIVATION_PENDING', 'PAID', 'FAILED', 'CANCELLED', 'REFUNDED'],
       default: 'PENDING',
     },
     active: { type: Boolean, default: true },
@@ -36,7 +36,14 @@ const schema = new mongoose.Schema(
     // it as the type of the array element and refuses the event objects (REQ-91)
     events: [
       new mongoose.Schema(
-        { type: { type: String }, at: Date, providerEventId: String },
+        {
+          type: { type: String },
+          at: Date,
+          providerEventId: String,
+          actor: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+          reason: String,
+          walletTransaction: { type: mongoose.Schema.Types.ObjectId, ref: 'WalletTransaction' },
+        },
         { _id: false },
       ),
     ],
