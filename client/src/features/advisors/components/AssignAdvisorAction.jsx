@@ -14,8 +14,18 @@ import { useAuth } from '../../../hooks/useAuth';
 import { useFetch } from '../../../hooks/useFetch';
 import { useToast } from '../../../hooks/useToast';
 import { labelAbove } from '../../../theme/fieldProps';
+import { tones } from '../../../theme/tokens';
 import { advisorsApi } from '../api';
 import { studentsApi } from '../../students/api';
+
+function isSameAdvisor(advisor, assignedAdvisor) {
+  if (!advisor || !assignedAdvisor) return false;
+  if (assignedAdvisor._id && String(advisor._id) === String(assignedAdvisor._id)) return true;
+  if (assignedAdvisor.email && advisor.email) {
+    return advisor.email.toLowerCase() === assignedAdvisor.email.toLowerCase();
+  }
+  return false;
+}
 
 async function loadAdvisors() {
   const data = [];
@@ -38,10 +48,24 @@ function AssignAdvisorDialog({ student, onClose, onUpdated }) {
   const savingRef = useRef(false);
   const toast = useToast();
   const { assignedAdvisor, studentId, major, currentSemester } = student.studentProfile;
+  const availableAdvisors = (data ?? []).filter(
+    (advisor) => !isSameAdvisor(advisor, assignedAdvisor),
+  );
   async function submit() {
     if (loading || error || savingRef.current) return;
     if (!advisorId) {
-      setFieldError('Choose an Advisor');
+      setFieldError(
+        assignedAdvisor
+          ? availableAdvisors.length
+            ? 'Choose a different Advisor to reassign this student.'
+            : 'No other active Advisors are available for reassignment.'
+          : 'Choose an Advisor',
+      );
+      return;
+    }
+    const selectedAdvisor = data?.find((advisor) => advisor._id === advisorId);
+    if (isSameAdvisor(selectedAdvisor, assignedAdvisor)) {
+      setFieldError('This Advisor is already assigned to this student. Choose a different Advisor.');
       return;
     }
     savingRef.current = true;
@@ -75,11 +99,34 @@ function AssignAdvisorDialog({ student, onClose, onUpdated }) {
         <Typography variant="body2" sx={{ color: 'text.secondary' }}>
           {studentId ?? '—'} · {labelFor(major)} · Semester {currentSemester ?? '—'}
         </Typography>
-        <Typography variant="body2" sx={{ mt: 1 }}>
-          Current Advisor: {assignedAdvisor?.fullName ?? 'Unassigned'}
-        </Typography>
-        {assignedAdvisor && (
+        <Box sx={{ mt: 1.25, display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1 }}>
           <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+            Current Advisor:
+          </Typography>
+          <Typography variant="body2" sx={{ fontWeight: 600 }}>
+            {assignedAdvisor?.fullName ?? 'Unassigned'}
+          </Typography>
+          {assignedAdvisor && (
+            <Box
+              component="span"
+              sx={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                px: 1,
+                height: 22,
+                borderRadius: 999,
+                fontSize: '0.75rem',
+                fontWeight: 600,
+                bgcolor: tones.blue.bg,
+                color: tones.blue.fg,
+              }}
+            >
+              Assigned
+            </Box>
+          )}
+        </Box>
+        {assignedAdvisor && (
+          <Typography variant="body2" sx={{ color: 'text.secondary', mt: 0.5 }}>
             The previous assignment remains in Advisor history.
           </Typography>
         )}
@@ -90,8 +137,13 @@ function AssignAdvisorDialog({ student, onClose, onUpdated }) {
         <ErrorState error={error} onRetry={reload} />
       ) : (
         <>
-          {!data?.length && (
+          {!data?.length ? (
             <Alert severity="info">Add an Advisor to the advising system first.</Alert>
+          ) : (
+            assignedAdvisor &&
+            !availableAdvisors.length && (
+              <Alert severity="info">No other active Advisors are available for reassignment.</Alert>
+            )
           )}
           <TextField
             {...labelAbove}
@@ -99,19 +151,58 @@ function AssignAdvisorDialog({ student, onClose, onUpdated }) {
             required
             label={assignedAdvisor ? 'New Advisor' : 'Advisor'}
             value={advisorId}
-            disabled={isSaving || !data?.length}
+            disabled={isSaving || !availableAdvisors.length}
             error={Boolean(fieldError)}
-            helperText={fieldError}
+            helperText={
+              fieldError ||
+              (assignedAdvisor && availableAdvisors.length
+                ? 'The current Advisor is unavailable for reassignment.'
+                : '')
+            }
             onChange={(event) => {
               setAdvisorId(event.target.value);
               setFieldError('');
             }}
           >
-            {data?.map((advisor) => (
-              <MenuItem key={advisor._id} value={advisor._id}>
-                {advisor.fullName} · {advisor.email}
-              </MenuItem>
-            ))}
+            {data?.map((advisor) => {
+              const isCurrent = isSameAdvisor(advisor, assignedAdvisor);
+              return (
+                <MenuItem
+                  key={advisor._id}
+                  value={advisor._id}
+                  disabled={isCurrent}
+                  sx={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 1.5,
+                  }}
+                >
+                  <Box component="span" sx={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    {advisor.fullName} · {advisor.email}
+                  </Box>
+                  {isCurrent && (
+                    <Box
+                      component="span"
+                      sx={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        px: 1,
+                        height: 20,
+                        borderRadius: 999,
+                        fontSize: '0.7rem',
+                        fontWeight: 600,
+                        bgcolor: tones.gray.bg,
+                        color: tones.gray.fg,
+                        flexShrink: 0,
+                      }}
+                    >
+                      Current
+                    </Box>
+                  )}
+                </MenuItem>
+              );
+            })}
           </TextField>
         </>
       )}
