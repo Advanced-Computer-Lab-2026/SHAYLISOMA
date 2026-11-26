@@ -8,7 +8,7 @@ import { ExtraHoursRequest } from '../models/ExtraHoursRequest.js';
 import { SlotChangeRequest } from '../models/SlotChangeRequest.js';
 import { AppError } from '../utils/AppError.js';
 import { loadEligibleCourses } from './advisingEligibility.service.js';
-import { calculateExtraHours } from './extraHours.service.js';
+import { calculateExtraHours, hasCurrentAcceptedGraduationPlan } from './extraHours.service.js';
 import { activeExtraHours, mandatoryCourseResults } from './advisingSchedule.service.js';
 import { collectIssues } from './advisingScheduleActions.service.js';
 
@@ -126,7 +126,7 @@ export async function settlementContext(viewerId, requestId, session = null, opt
   const confirmed = calculateExtraHours(
     { student, schedule, courses: [...choices.values()], results, activeHours: active },
     {
-      isGraduatingWithinOneYear: request.isGraduatingWithinOneYear,
+      isGraduatingWithinOneYear: await hasCurrentAcceptedGraduationPlan(viewerId, session),
       courses: request.courses.map((line) => ({
         course: String(line.course),
         requestedHours: line.requestedHours,

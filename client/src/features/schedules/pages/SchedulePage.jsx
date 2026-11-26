@@ -10,12 +10,15 @@ import PageLayout from '../../../components/layout/PageLayout';
 import LoadingState from '../../../components/common/LoadingState';
 import ErrorState from '../../../components/common/ErrorState';
 import EmptyState from '../../../components/common/EmptyState';
+import { ROLES, STUDENT_TYPES } from '../../../constants/enums';
 import { labelFor } from '../../../constants/labels';
+import { useAuth } from '../../../hooks/useAuth';
 import { useFetch } from '../../../hooks/useFetch';
 import { schedulesApi } from '../api';
 import WeeklySchedule from '../components/WeeklySchedule';
 import ScheduleNotReady from '../components/ScheduleNotReady';
-import SummaryStrip from '../components/SummaryStrip';
+import ScheduleOverview from '../components/ScheduleOverview';
+import CoordinatorScheduleActions from '../components/CoordinatorScheduleActions';
 import { daysWithoutMeetings, weeklyMeetings } from '../scheduleCalendar';
 import { glass } from '../../../theme/tokens';
 import { isScheduleNotReady } from '../scheduleErrors';
@@ -36,6 +39,21 @@ export default function SchedulePage() {
   const schedule = data?.schedule;
   const meetings = schedule ? weeklyMeetings(schedule.items) : [];
   const notFound = malformedId || (Boolean(id) && error?.status === 404);
+  // REQ-80–82: a Coordinator viewing an Advising Student's schedule gets its next step here; the
+  // timetable itself stays read-only
+  const { user } = useAuth();
+  const coordinatorActions =
+    Boolean(id) &&
+    user?.role === ROLES.COORDINATOR &&
+    data?.student?.studentProfile?.studentType === STUDENT_TYPES.ADVISING;
+  const actionArea = coordinatorActions && (
+    <CoordinatorScheduleActions
+      studentId={id}
+      student={data.student}
+      schedule={schedule ?? null}
+      onChanged={reload}
+    />
+  );
   return (
     <PageLayout
       title={id ? 'Student schedule' : 'My schedule'}
@@ -116,6 +134,9 @@ export default function SchedulePage() {
         />
       ) : error ? (
         <ErrorState error={error} onRetry={reload} />
+      ) : !schedule && actionArea ? (
+        // nothing built yet: the next step is building it, not a read-only empty page
+        actionArea
       ) : !schedule ? (
         <EmptyState
           title="No schedule available yet"
@@ -131,47 +152,44 @@ export default function SchedulePage() {
           }
         />
       ) : (
-        <WeeklySchedule
-          items={schedule.items}
-          laneHeight={id ? 86 : 82}
-          summary={false}
-          showDayOffLabel={false}
-          header={
-            <SummaryStrip
-              lead={{
-                label: schedule.template ? 'Tutorial' : 'Schedule',
-                value: schedule.template ? tutorialLabel(schedule.template) : 'Advising schedule',
-                status: schedule.processedAt
-                  ? 'PROCESSED'
-                  : data.student.studentProfile.workflowStatus,
-              }}
-              stats={[
-                ...(id
-                  ? [
-                      {
-                        label: 'Student ID',
-                        value: data.student.studentProfile.studentId,
-                        mono: true,
-                      },
-                    ]
-                  : []),
-                { label: 'Term', value: data.term.name },
-                { label: 'Courses', value: schedule.items.length },
-                // REQ-60: the bachelor project and the season it is taken in
-                ...(schedule.bachelorProject?.season
-                  ? [
-                      {
-                        label: 'Bachelor project',
-                        value: labelFor(schedule.bachelorProject.season),
-                      },
-                    ]
-                  : []),
-                { label: 'Sessions a week', value: meetings.length },
-              ]}
-              daysOff={[...daysWithoutMeetings(meetings).map(labelFor), 'Friday']}
-            />
-          }
-        />
+        <Stack spacing={2}>
+          {/* Review → evaluate the week → request a change if needed: one summary panel, then
+              the timetable as the page's focus */}
+          <ScheduleOverview
+            own={!id}
+            status={schedule.processedAt ? 'PROCESSED' : data.student.studentProfile.workflowStatus}
+            studentType={data.student.studentProfile.studentType}
+            term={data.term.name}
+            facts={[
+              ...(id
+                ? [
+                    {
+                      label: data.student.fullName,
+                      value: data.student.studentProfile.studentId,
+                      mono: true,
+                    },
+                  ]
+                : []),
+              ...(schedule.template
+                ? [{ label: 'Tutorial', value: tutorialLabel(schedule.template) }]
+                : []),
+              { label: 'Courses', value: schedule.items.length },
+              { label: 'Weekly sessions', value: meetings.length },
+              // REQ-60: the bachelor project and the season it is taken in
+              ...(schedule.bachelorProject?.season
+                ? [{ label: 'Bachelor project', value: labelFor(schedule.bachelorProject.season) }]
+                : []),
+              {
+                label: 'Days off',
+                value: [...daysWithoutMeetings(meetings).map(labelFor), 'Friday'].join(', '),
+                wide: true,
+              },
+            ]}
+          />
+          {actionArea}
+          {/* two-line course names need the taller lane; the tooltip and focus hold the rest */}
+          <WeeklySchedule items={schedule.items} laneHeight={id ? 92 : 90} wrapNames />
+        </Stack>
       )}
     </PageLayout>
   );

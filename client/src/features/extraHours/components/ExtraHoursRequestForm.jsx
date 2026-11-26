@@ -7,13 +7,8 @@ import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Chip from '@mui/material/Chip';
-import FormControl from '@mui/material/FormControl';
-import FormControlLabel from '@mui/material/FormControlLabel';
-import FormLabel from '@mui/material/FormLabel';
 import IconButton from '@mui/material/IconButton';
 import LinearProgress from '@mui/material/LinearProgress';
-import Radio from '@mui/material/Radio';
-import RadioGroup from '@mui/material/RadioGroup';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import StatusChip from '../../../components/common/StatusChip';
@@ -23,7 +18,7 @@ import { useToast } from '../../../hooks/useToast';
 import { liquid, monoFamily, radius } from '../../../theme/tokens';
 import { formatMoney } from '../../../utils/format';
 import { extraHoursApi } from '../api';
-import { adjustRequestedHours, extraHoursLimit, requestSummary } from '../requestForm';
+import { adjustRequestedHours, requestSummary } from '../requestForm';
 
 const quantity = new Intl.NumberFormat('en', { maximumFractionDigits: 12 });
 const hoursLabel = (hours) => `${quantity.format(hours)} ${hours === 1 ? 'hour' : 'hours'}`;
@@ -38,9 +33,6 @@ const emptyDraft = { items: [] };
 export default function ExtraHoursRequestForm({
   options,
   draft,
-  graduation,
-  onGraduationChange,
-  graduationPlaceholder,
   coursePlaceholder,
   onReset,
   onSavingChange,
@@ -51,8 +43,7 @@ export default function ExtraHoursRequestForm({
   const [submitted, setSubmitted] = useState(false);
   const inFlight = useRef(false);
   const toast = useToast();
-  const graduating = graduation === 'yes';
-  const maximum = extraHoursLimit(options?.standardAllowance, graduation ? graduating : true);
+  const maximum = options?.maximumExtraHours ?? 0;
   const courses = options?.courses ?? [];
   const summary = requestSummary(
     courses,
@@ -63,7 +54,7 @@ export default function ExtraHoursRequestForm({
   );
   const remaining = Math.max(0, maximum - summary.requestedHours);
   const canSubmit =
-    Boolean(options && graduation && summary.lines.length && !summary.limitError) &&
+    Boolean(options && summary.lines.length && !summary.limitError) &&
     !Object.keys(summary.fieldErrors).length &&
     !saving &&
     !submitted;
@@ -83,7 +74,6 @@ export default function ExtraHoursRequestForm({
     try {
       await extraHoursApi.create({
         studentId: options.student.studentId,
-        isGraduatingWithinOneYear: graduating,
         courses: summary.lines.map(({ course, hours }) => ({
           course: course._id,
           requestedHours: hours,
@@ -136,63 +126,12 @@ export default function ExtraHoursRequestForm({
 
   return (
     <Box>
-      <Box sx={sectionSx}>
-        {options ? (
-          <FormControl component="fieldset" disabled={saving} fullWidth>
-            <FormLabel component="legend" sx={{ typography: 'h6', color: 'text.primary' }}>
-              Is the student graduating within one year?
-            </FormLabel>
-            <RadioGroup
-              row
-              aria-label="Is the student graduating within one year?"
-              value={graduation}
-              sx={{
-                gap: 0.75,
-                my: 0.75,
-                '& .MuiFormControlLabel-root': {
-                  ...liquid.tile,
-                  borderRadius: radius.pill,
-                  m: 0,
-                  pl: 0.5,
-                  pr: 1.5,
-                  '&:has(.Mui-checked)': { borderColor: 'primary.main' },
-                },
-              }}
-              onChange={(event) => {
-                onGraduationChange(event.target.value);
-                setServerErrors({});
-              }}
-            >
-              <FormControlLabel value="yes" control={<Radio />} label="Yes" />
-              <FormControlLabel value="no" control={<Radio />} label="No" />
-            </RadioGroup>
-            <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-              This is the Advisor’s declaration.
-            </Typography>
-          </FormControl>
-        ) : (
-          <>
-            <PanelTitle color="ink">Graduation declaration</PanelTitle>
-            <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-              {graduationPlaceholder}
-            </Typography>
-          </>
-        )}
-        {options && graduation && (
-          <Alert severity={maximum ? 'info' : 'warning'} sx={{ mt: 1 }}>
-            {maximum
-              ? `This student can request up to ${hoursLabel(maximum)} of extra credit.`
-              : 'The standard allowance already reaches the total credit-hour limit.'}
-          </Alert>
-        )}
-      </Box>
-
       <Box component="section" aria-label="Select extra hours" sx={sectionSx}>
         <PanelTitle
           color="ink"
           action={
             <Typography sx={valueSx}>
-              {options && graduation
+              {options
                 ? `${quantity.format(summary.requestedHours)} / ${hoursLabel(maximum)}`
                 : hoursLabel(summary.requestedHours)}
             </Typography>
@@ -200,7 +139,7 @@ export default function ExtraHoursRequestForm({
         >
           Select extra hours
         </PanelTitle>
-        {options && graduation && (
+        {options && (
           <LinearProgress
             variant="determinate"
             value={maximum ? Math.min(100, (summary.requestedHours / maximum) * 100) : 0}
@@ -210,7 +149,7 @@ export default function ExtraHoursRequestForm({
             sx={{ height: 6, borderRadius: radius.pill }}
           />
         )}
-        {options && graduation && (
+        {options && (
           <Typography role="status" variant="body2" sx={{ my: 1, color: 'text.secondary' }}>
             {hoursLabel(remaining)} remaining
           </Typography>
@@ -220,12 +159,7 @@ export default function ExtraHoursRequestForm({
             {coursePlaceholder}
           </Typography>
         )}
-        {options && !graduation && courses.length > 0 && (
-          <Typography variant="body2" sx={{ mb: 1, color: 'text.secondary' }}>
-            Answer the graduation question to see the applicable hour limit.
-          </Typography>
-        )}
-        {graduation && summary.limitError && (
+        {summary.limitError && (
           <Alert severity="error" sx={{ mb: 1 }}>
             {summary.limitError}
           </Alert>
@@ -340,7 +274,7 @@ export default function ExtraHoursRequestForm({
             </Box>
             <Box sx={summaryRowSx}>
               <dt>Proposed credit-hour allowance</dt>
-              <dd>{options && graduation ? hoursLabel(summary.allowanceAfter) : '—'}</dd>
+              <dd>{options ? hoursLabel(summary.allowanceAfter) : '—'}</dd>
             </Box>
             <Box sx={{ ...summaryRowSx, color: 'text.secondary' }}>
               <dt>Currently scheduled in saved draft</dt>

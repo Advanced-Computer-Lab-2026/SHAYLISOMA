@@ -8,7 +8,7 @@ import { CourseResult } from '../models/CourseResult.js';
 import { ROLES, STUDENT_TYPES, SCHEDULE_SOURCES } from '../constants/enums.js';
 import { AppError } from '../utils/AppError.js';
 import { paginate } from '../utils/query.js';
-import { calculateExtraHours } from './extraHours.service.js';
+import { calculateExtraHours, hasCurrentAcceptedGraduationPlan } from './extraHours.service.js';
 import { getEligibleCourses } from './advisingEligibility.service.js';
 import { mandatoryCourseResults } from './advisingSchedule.service.js';
 import { createExtraHoursBody } from '../validators/extraHours.validators.js';
@@ -99,7 +99,6 @@ async function confirmEligibilityAndCost(request, viewer) {
 
   const parsed = createExtraHoursBody.safeParse({
     studentId: student.studentProfile.studentId,
-    isGraduatingWithinOneYear: request.isGraduatingWithinOneYear,
     courses: request.courses.map((line) => ({
       course: String(line.course),
       requestedHours: line.requestedHours,
@@ -125,7 +124,10 @@ async function confirmEligibilityAndCost(request, viewer) {
   const results = await CourseResult.find({ student: student._id }).select('course status');
   const confirmed = calculateExtraHours(
     { student, schedule, courses: [...courses.values()], results },
-    parsed.data,
+    {
+      ...parsed.data,
+      isGraduatingWithinOneYear: await hasCurrentAcceptedGraduationPlan(student._id),
+    },
   );
   if (
     confirmed.requestedHours !== request.requestedHours ||

@@ -21,6 +21,7 @@ const {
   Slot,
 } = await import('../models/index.js');
 const { ExtraHoursRequest } = await import('../models/ExtraHoursRequest.js');
+const { GraduationPlan } = await import('../models/GraduationPlan.js');
 const { signToken } = await import('../utils/token.js');
 const { AppError } = await import('../utils/AppError.js');
 
@@ -170,6 +171,7 @@ function fixture() {
     inactive,
     users: [advisor, coordinator, student, otherStudent, normal, admin, removed, inactive],
     terms: [term],
+    graduationPlans: [],
     term,
     courses,
     base,
@@ -196,6 +198,7 @@ test('REQ-83–85 comprehensive isolated HTTP audit', async (t) => {
     ({
       User: state.users,
       AcademicTerm: state.terms,
+      GraduationPlan: state.graduationPlans,
       Course: state.courses,
       CourseOffering: state.offerings,
       CourseResult: state.results,
@@ -265,8 +268,12 @@ test('REQ-83–85 comprehensive isolated HTTP audit', async (t) => {
             if (order)
               rows.sort((a, b) => {
                 for (const [field, direction] of Object.entries(order)) {
-                  const left = get(a, field);
-                  const right = get(b, field);
+                  const value = (doc) =>
+                    field === 'reviews.decidedAt'
+                      ? Math.max(...doc.reviews.map(({ decidedAt }) => decidedAt.getTime()))
+                      : get(doc, field);
+                  const left = value(a);
+                  const right = value(b);
                   if (left < right) return -direction;
                   if (left > right) return direction;
                 }
@@ -284,6 +291,7 @@ test('REQ-83–85 comprehensive isolated HTTP audit', async (t) => {
     return chain;
   }
   for (const Model of [
+    GraduationPlan,
     User,
     AcademicTerm,
     Course,
@@ -367,18 +375,23 @@ test('REQ-83–85 comprehensive isolated HTTP audit', async (t) => {
     );
     return { status: response.status, body: await response.json() };
   }
-  const payload = (
-    hours = [3],
-    graduating = false,
-    studentId = state.student.studentProfile.studentId,
-  ) => ({
+  const payload = (hours = [3], studentId = state.student.studentProfile.studentId) => ({
     studentId,
-    isGraduatingWithinOneYear: graduating,
     courses: hours.map((requestedHours, index) => ({
       course: state.courses[index]._id,
       requestedHours,
     })),
   });
+  function acceptGraduationPlan() {
+    state.terms[0].endDate = new Date('2099-01-01');
+    state.graduationPlans.push({
+      _id: id(1999),
+      student: state.student._id,
+      status: 'ACCEPTED',
+      terms: [state.terms[0]._id],
+      reviews: [{ decidedAt: new Date('2025-01-01') }],
+    });
+  }
   const post = (body, actor = state.advisor) => request('', { actor, method: 'POST', body });
   function history(status, course = state.courses[0], student = state.student) {
     state.results.push({
@@ -483,10 +496,11 @@ test('REQ-83–85 comprehensive isolated HTTP audit', async (t) => {
       { academicStanding: 'GOOD_STANDING', gpa: 5 },
     ]) {
       await run(
-        `REQ-83 probation/GPA ${JSON.stringify(profile)} rejected with declaration ${graduating}`,
+        `REQ-83 probation/GPA ${JSON.stringify(profile)} rejected with plan confirmed: ${graduating}`,
         async () => {
           Object.assign(state.student.studentProfile, profile);
-          await rejected(payload([3], graduating), 409, /Probation/);
+          if (graduating) acceptGraduationPlan();
+          await rejected(payload([3]), 409, /Probation/);
         },
       );
     }
@@ -517,16 +531,17 @@ test('REQ-83–85 comprehensive isolated HTTP audit', async (t) => {
       async () => {
         state.student.studentProfile.currentSemester = semester;
         state.base.creditHours = allowance;
+        acceptGraduationPlan();
         const maximum = 34 - allowance;
         state.courses[0].creditHours = Math.max(1, maximum);
-        if (maximum === 0) await rejected(payload([1], true), 409, /at most 0 extra/);
+        if (maximum === 0) await rejected(payload([1]), 409, /at most 0 extra/);
         else {
-          const result = await post(payload([maximum], true));
+          const result = await post(payload([maximum]));
           assert.equal(result.status, 201, JSON.stringify(result.body));
           assert.equal(result.body.data.eligibility.standardAllowance, allowance);
           assert.equal(result.body.data.eligibility.proposedHours, 34);
           assert.equal(result.body.data.eligibility.maximumTotalHours, 34);
-          await rejected(payload([maximum + 1], true), 409, new RegExp(`at most ${maximum} extra`));
+          await rejected(payload([maximum + 1]), 409, new RegExp(`at most ${maximum} extra`));
         }
       },
     );
@@ -546,7 +561,13 @@ test('REQ-83–85 comprehensive isolated HTTP audit', async (t) => {
       state.student.studentProfile.currentSemester = 5;
       state.base.creditHours = 30;
       state.courses[0].creditHours = 4;
-      assert.equal((await post(payload([4], true))).status, 201);
+      acceptGraduationPlan();
+      const options = await request('/options?studentId=' + state.student.studentProfile.studentId);
+      assert.equal(options.body.data.isGraduatingWithinOneYear, true);
+      assert.equal(options.body.data.maximumExtraHours, 4);
+      const response = await post(payload([4]));
+      assert.equal(response.status, 201);
+      assert.equal(response.body.data.isGraduatingWithinOneYear, true);
     },
   );
   await run(
@@ -555,9 +576,44 @@ test('REQ-83–85 comprehensive isolated HTTP audit', async (t) => {
       state.student.studentProfile.currentSemester = 7;
       state.base.creditHours = 28;
       state.courses[0].creditHours = 7;
-      await rejected(payload([6], true), 409, /proposed courses exceed/);
+      acceptGraduationPlan();
+      await rejected(payload([6]), 409, /proposed courses exceed/);
     },
   );
+  await run(
+    'REQ-83 submission rechecks a plan that expired after options were loaded',
+    async () => {
+      acceptGraduationPlan();
+      const options = await request('/options?studentId=' + state.student.studentProfile.studentId);
+      assert.equal(options.body.data.isGraduatingWithinOneYear, true);
+      state.terms[0].endDate = new Date('2000-01-01');
+      await rejected(payload([2, 2]), 409, /at most 3 extra/);
+    },
+  );
+  await run('REQ-83 a submitted plan does not confirm graduation', async () => {
+    acceptGraduationPlan();
+    state.graduationPlans[0].status = 'SUBMITTED';
+    const options = await request('/options?studentId=' + state.student.studentProfile.studentId);
+    assert.equal(options.body.data.isGraduatingWithinOneYear, false);
+    assert.equal(options.body.data.maximumExtraHours, 3);
+  });
+  await run('REQ-83 uses the latest acceptance and the end of its last selected term', async () => {
+    acceptGraduationPlan();
+    const expired = { _id: id(2001), endDate: new Date('2000-01-01') };
+    const lastTerm = { _id: id(2002), endDate: new Date('2099-06-01') };
+    state.terms.push(expired, lastTerm);
+    const latest = {
+      ...state.graduationPlans[0],
+      _id: id(1998),
+      terms: [lastTerm._id, expired._id],
+      reviews: [{ decidedAt: new Date('2025-02-01') }],
+    };
+    state.graduationPlans.push(latest);
+    const url = '/options?studentId=' + state.student.studentProfile.studentId;
+    assert.equal((await request(url)).body.data.isGraduatingWithinOneYear, true);
+    lastTerm.endDate = new Date('2000-06-01');
+    assert.equal((await request(url)).body.data.isGraduatingWithinOneYear, false);
+  });
   await run('REQ-83 already drafted requested course is counted once', async () => {
     state.schedule.items.push({ course: state.courses[0]._id, slots: [] });
     const result = await post(payload());
@@ -571,9 +627,9 @@ test('REQ-83–85 comprehensive isolated HTTP audit', async (t) => {
 
   const invalidBodies = [
     [
-      'missing declaration',
+      'forged graduation confirmation',
       (body) => {
-        delete body.isGraduatingWithinOneYear;
+        body.isGraduatingWithinOneYear = true;
       },
     ],
     [
@@ -700,7 +756,8 @@ test('REQ-83–85 comprehensive isolated HTTP audit', async (t) => {
     });
   }
   await run('REQ-83 requested hours above the persisted course credit hours rejected', async () => {
-    const result = await rejected(payload([4], true), 400, /credit hours/);
+    acceptGraduationPlan();
+    const result = await rejected(payload([4]), 400, /credit hours/);
     assert.equal(result.body.errors[0].field, 'courses.0.requestedHours');
   });
   for (const status of ['PASSED', 'IN_PROGRESS']) {
@@ -851,7 +908,7 @@ test('REQ-83–85 comprehensive isolated HTTP audit', async (t) => {
     assert.equal((await post(payload())).status, 201);
   });
   await run('REQ-83 unknown student is 404 and failures create no request', async () => {
-    await rejected(payload([3], false, '55-1111'), 404);
+    await rejected(payload([3], '55-1111'), 404);
     state.writeFailure = true;
     await rejected(payload(), 409, /simulated write conflict/);
   });
@@ -918,7 +975,7 @@ test('REQ-83–85 comprehensive isolated HTTP audit', async (t) => {
         _id: id(51),
         student: state.otherStudent._id,
       });
-    const result = await post(payload([3], false, studentId));
+    const result = await post(payload([3], studentId));
     assert.equal(result.status, 201, JSON.stringify(result.body));
     return result.body.data;
   }

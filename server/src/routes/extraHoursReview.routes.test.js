@@ -20,6 +20,7 @@ const {
   WalletTransaction,
 } = await import('../models/index.js');
 const { ExtraHoursRequest } = await import('../models/ExtraHoursRequest.js');
+const { GraduationPlan } = await import('../models/GraduationPlan.js');
 const { signToken } = await import('../utils/token.js');
 const {
   filterExtraHoursRequests,
@@ -242,6 +243,7 @@ function fixtures() {
     ],
     term,
     terms: [term],
+    graduationPlans: [],
     courses: [...courses, base],
     base,
     schedule,
@@ -267,6 +269,7 @@ test('REQ-86–88 isolated HTTP integration and additive-model contract', async 
     ({
       User: state.users,
       AcademicTerm: state.terms,
+      GraduationPlan: state.graduationPlans,
       Course: state.courses,
       CourseOffering: state.offerings,
       CourseResult: state.results,
@@ -354,6 +357,7 @@ test('REQ-86–88 isolated HTTP integration and additive-model contract', async 
     return chain;
   }
   for (const Model of [
+    GraduationPlan,
     User,
     AcademicTerm,
     Course,
@@ -778,7 +782,13 @@ test('REQ-86–88 isolated HTTP integration and additive-model contract', async 
   await run(
     'REQ-87 graduating request can reach 34; above-cap saved requests are rejected',
     async () => {
-      state.pending.isGraduatingWithinOneYear = true;
+      state.terms[0].endDate = new Date('2099-01-01');
+      state.graduationPlans.push({
+        _id: id(1999),
+        student: state.student._id,
+        status: 'ACCEPTED',
+        terms: [state.terms[0]._id],
+      });
       state.pending.requestedHours = 6;
       Object.assign(state.pending.courses[0], {
         creditHours: 6,
@@ -793,11 +803,18 @@ test('REQ-86–88 isolated HTTP integration and additive-model contract', async 
   await run(
     'REQ-87 non-graduating over three hours and graduating over 34 are independently rejected',
     async () => {
+      state.pending.isGraduatingWithinOneYear = true; // A legacy declaration is not plan evidence.
       state.pending.requestedHours = 4;
       state.pending.courses[0].requestedHours = 4;
       state.courses[0].creditHours = 4;
       assert.equal((await decision()).status, 409);
-      state.pending.isGraduatingWithinOneYear = true;
+      state.terms[0].endDate = new Date('2099-01-01');
+      state.graduationPlans.push({
+        _id: id(1999),
+        student: state.student._id,
+        status: 'ACCEPTED',
+        terms: [state.terms[0]._id],
+      });
       state.pending.requestedHours = 7;
       state.pending.courses[0].requestedHours = 7;
       state.courses[0].creditHours = 7;

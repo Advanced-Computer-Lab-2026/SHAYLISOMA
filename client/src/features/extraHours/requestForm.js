@@ -1,26 +1,12 @@
 ﻿import { ACADEMIC_STANDING, COURSE_TYPES } from '../../constants/enums.js';
 
-// REQ-83 policy mirrors the server's fixed ceilings. The student's allowance and prices come
-// from the request options, and the server recalculates eligibility on submission.
-const MAX_TOTAL_CREDIT_HOURS = 34;
-const NON_GRADUATING_EXTRA_HOURS = 3;
+const MAX_COURSES_PER_REQUEST = 34;
 const PROBATION_GPA_THRESHOLD = 3.7;
 
 export function isOnProbation(profile) {
   return (
     profile.academicStanding === ACADEMIC_STANDING.PROBATION ||
     profile.gpa >= PROBATION_GPA_THRESHOLD
-  );
-}
-
-export function extraHoursLimit(allowance, graduating) {
-  if (!Number.isFinite(allowance)) return 0;
-  return Math.max(
-    0,
-    Math.min(
-      MAX_TOTAL_CREDIT_HOURS - allowance,
-      graduating ? MAX_TOTAL_CREDIT_HOURS : NON_GRADUATING_EXTRA_HOURS,
-    ),
   );
 }
 
@@ -44,8 +30,8 @@ export function requestSummary(courses, values, allowance, maximum, draft) {
   let limitError = '';
   if (allowanceAfter > allowance + maximum) {
     limitError = `Reduce the selection to ${maximum} extra hours or fewer.`;
-  } else if (lines.length > MAX_TOTAL_CREDIT_HOURS) {
-    limitError = `Select at most ${MAX_TOTAL_CREDIT_HOURS} courses.`;
+  } else if (lines.length > MAX_COURSES_PER_REQUEST) {
+    limitError = `Select at most ${MAX_COURSES_PER_REQUEST} courses.`;
   } else if (lines.length) {
     const proposedCourses = [...proposed.values()];
     const proposedHours = proposedCourses.reduce(

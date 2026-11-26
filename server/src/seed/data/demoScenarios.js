@@ -5,7 +5,12 @@
 // whole seed.
 import { ROLES, STUDENT_TYPES } from '../../constants/enums.js';
 import { StudentSchedule } from '../../models/StudentSchedule.js';
+import { Course } from '../../models/Course.js';
 import { User } from '../../models/User.js';
+import { isOnProbation } from '../../services/advisingEligibility.service.js';
+import { createPlan, decidePlan, submitPlan } from '../../services/graduationPlan.service.js';
+import { EXTRA_HOURS_GRADUATION_REMAINING_COURSE } from './courseResults.js';
+import { EXTRA_HOURS_GRADUATION_STUDENT_ID } from './users.js';
 import {
   createAdvisingDraft,
   getAdvisingScheduleOptions,
@@ -100,6 +105,12 @@ export const demoScenariosSeeder = {
     const farida = named('Farida Samir');
     if (farida) {
       await scenario('Farida: schedule ready for her review', () => buildAndSend(farida));
+      await scenario('Farida: probation fixture for REQ-83', async () => {
+        const student = await fresh(farida._id);
+        if (!isOnProbation(student.studentProfile))
+          throw new Error('Farida must be on probation after transcript generation');
+        await getExtraHoursOptions(await advisorOf(farida), student.studentProfile.studentId);
+      });
       await scenario('Farida: a withdrawn slot-change request', async () => {
         const request = await askForSlotChange(farida, 'Could this be on a morning instead?');
         await withdrawSlotChangeRequest(await fresh(farida._id), request._id);
@@ -143,7 +154,6 @@ export const demoScenariosSeeder = {
       if (!course) throw new Error('no course to request extra hours for');
       const request = await createExtraHoursRequest(advisor, {
         studentId: universityId,
-        isGraduatingWithinOneYear: true,
         courses: [
           { course: String(course._id), requestedHours: Math.min(hours, course.creditHours) },
         ],
@@ -151,7 +161,7 @@ export const demoScenariosSeeder = {
       if (approve)
         await decideExtraHoursRequest(await fresh(coordinator._id), request._id, {
           decision: 'APPROVED',
-          responseNote: 'Approved: the student graduates within one year.',
+          responseNote: 'Approved for the requested courses and hours.',
         });
       return request;
     };
@@ -173,11 +183,64 @@ export const demoScenariosSeeder = {
         });
     });
 
-    const reemForHours = named('Reem Sami');
-    if (reemForHours)
+    if (reem) {
+      await scenario('Reem: repeated and new course options for REQ-83', async () => {
+        const student = await fresh(reem._id);
+        const options = await getExtraHoursOptions(
+          await advisorOf(reem),
+          student.studentProfile.studentId,
+        );
+        if (
+          isOnProbation(student.studentProfile) ||
+          options.standardAllowance !== 30 ||
+          options.isGraduatingWithinOneYear ||
+          options.maximumExtraHours !== 3 ||
+          !options.courses.some((course) => course.isRepeated) ||
+          !options.courses.some((course) => !course.isRepeated)
+        )
+          throw new Error('Reem must have 30 standard hours and both course types available');
+      });
       await scenario('Reem: extra-hours request waiting for the coordinator', () =>
-        extraHours(reemForHours, false),
+        extraHours(reem, false),
       );
+    }
+
+    const graduationDemo = demoStudents.find(
+      (student) => student.studentProfile.studentId === EXTRA_HOURS_GRADUATION_STUDENT_ID,
+    );
+    if (graduationDemo) {
+      await scenario('Youssef: accepted graduation plan for REQ-83', async () => {
+        const advisor = await advisorOf(graduationDemo);
+        const course = await Course.findOne({ code: EXTRA_HOURS_GRADUATION_REMAINING_COURSE });
+        if (!course) throw new Error('Graduation fixture course missing');
+        await createAdvisingDraft(graduationDemo._id, advisor);
+        const plan = await createPlan(
+          {
+            student: graduationDemo._id,
+            terms: [term._id],
+            items: [{ course: course._id, term: term._id }],
+          },
+          advisor,
+        );
+        const submitted = await submitPlan(plan._id, plan.version, advisor);
+        await decidePlan(
+          plan._id,
+          {
+            version: submitted.version,
+            decision: 'APPROVED',
+            responseNote: 'All remaining requirements fit in the current term.',
+          },
+          await fresh(coordinator._id),
+        );
+        const options = await getExtraHoursOptions(advisor, EXTRA_HOURS_GRADUATION_STUDENT_ID);
+        if (
+          !options.isGraduatingWithinOneYear ||
+          options.maximumExtraHours <= 3 ||
+          !options.courses.some((entry) => entry.code === course.code && entry.creditHours > 3)
+        )
+          throw new Error('Graduation fixture must support a request above three hours');
+      });
+    }
 
     // Mariam's processed schedule is reopened to add hours: one request paid from her wallet,
     // a second approved and still waiting for her choice

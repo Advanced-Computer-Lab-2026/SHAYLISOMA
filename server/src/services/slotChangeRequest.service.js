@@ -124,11 +124,24 @@ function publicSlot(slot) {
 // REQ-40: only currently assigned slots are choices; notes describe preferences, not changes.
 export async function getSubmissionOptions(viewer) {
   const { term, schedule, reason } = await submissionContext(viewer);
+  if (reason) return { term, canSubmit: false, reason, slots: [] };
+
+  const assigned = schedule.items.flatMap((item) => item.slots);
+  const pending = await SlotChangeRequest.distinct('originalSlot', {
+    student: viewer._id,
+    term: term._id,
+    status: REQUEST_STATUSES.PENDING,
+    originalSlot: { $in: assigned.map((slot) => slot._id) },
+  });
+  const pendingIds = new Set(pending.map(String));
   return {
     term,
-    canSubmit: !reason,
-    reason,
-    slots: reason ? [] : schedule.items.flatMap((item) => item.slots.map(publicSlot)),
+    canSubmit: true,
+    reason: null,
+    slots: assigned.map((slot) => ({
+      ...publicSlot(slot),
+      hasPendingRequest: pendingIds.has(String(slot._id)),
+    })),
   };
 }
 
@@ -164,6 +177,21 @@ export async function createSlotChangeRequest(viewer, input) {
     );
     if (!guarded.modifiedCount)
       throw new AppError(409, 'Your schedule changed. Review it and try again.');
+
+    // The version write serializes submissions for this schedule. A competing transaction
+    // retries with a fresh snapshot and sees the Pending request before it can insert another.
+    const duplicate = await SlotChangeRequest.exists({
+      student: student._id,
+      term: term._id,
+      originalSlot: input.originalSlot,
+      status: REQUEST_STATUSES.PENDING,
+    }).session(session);
+    if (duplicate)
+      throw new AppError(
+        409,
+        'You already have a pending slot-change request for this class. Please wait for your advisor to review it.',
+      );
+
     const finalLock = submissionLock(student, term, schedule);
     if (finalLock) throw new AppError(409, finalLock);
 

@@ -10,7 +10,7 @@ import { InkPanel } from '../../../components/layout/surfaces';
 import { useToast } from '../../../hooks/useToast';
 import { useShake } from '../../../motion';
 import { labelFor } from '../../../constants/labels';
-import { displayFamily, monoFamily, palette } from '../../../theme/tokens';
+import { displayFamily, monoFamily, palette, tones } from '../../../theme/tokens';
 import { formatDateTime } from '../../../utils/format';
 import { slotChangeRequestsApi } from '../api';
 import { requestFormErrors } from '../requestForm';
@@ -47,7 +47,9 @@ export default function SlotChangeRequestForm({
   const [scope, shake] = useShake();
   const toast = useToast();
   const slots = options.slots ?? [];
-  const pickedSlot = slots.some((slot) => slot._id === originalSlot) ? originalSlot : '';
+  const selectedSlot = slots.find((slot) => slot._id === originalSlot);
+  const pickedSlot = selectedSlot?._id ?? '';
+  const hasPendingRequest = selectedSlot?.hasPendingRequest ?? false;
   const isDisabled = saving || isChecking || Boolean(optionsError);
 
   const pick = (id) => {
@@ -58,7 +60,7 @@ export default function SlotChangeRequestForm({
 
   async function submit(event) {
     event.preventDefault();
-    if (submitting.current || isDisabled || !options.canSubmit) return;
+    if (submitting.current || isDisabled || !options.canSubmit || hasPendingRequest) return;
     const fields = { originalSlot: pickedSlot, preferenceNote };
     const fieldErrors = requestFormErrors(fields, slots);
     setErrors(fieldErrors);
@@ -220,6 +222,12 @@ export default function SlotChangeRequestForm({
           >
             {errors.originalSlot ?? 'Choose your current lecture, tutorial or lab group.'}
           </Typography>
+          {hasPendingRequest && (
+            <Typography role="status" sx={{ ...errorText, color: tones.warning.solid }}>
+              You already have a pending slot-change request for this class. Please wait for your
+              advisor to review it.
+            </Typography>
+          )}
 
           <Typography component="label" htmlFor="slot-change-note" sx={step}>
             Preference note (optional)
@@ -235,7 +243,7 @@ export default function SlotChangeRequestForm({
               setPreferenceNote(event.target.value);
               setErrors({});
             }}
-            disabled={saving}
+            disabled={saving || hasPendingRequest}
             error={Boolean(errors.preferenceNote)}
             slotProps={{
               htmlInput: { maxLength: 2000, 'aria-describedby': 'slot-change-note-help' },
@@ -244,7 +252,8 @@ export default function SlotChangeRequestForm({
               '& .MuiInputBase-root': {
                 alignItems: 'flex-start',
                 color: '#FFFFFF',
-                bgcolor: 'rgba(255,255,255,.08)',
+                caretColor: '#FFFFFF',
+                '&, &.Mui-focused': { bgcolor: 'rgba(255,255,255,.08)' },
                 borderRadius: '14px',
               },
               '& .MuiOutlinedInput-notchedOutline': { borderColor: 'rgba(255,255,255,.14)' },
@@ -273,7 +282,7 @@ export default function SlotChangeRequestForm({
         variant="contained"
         fullWidth
         loading={saving}
-        disabled={!options.canSubmit || isDisabled}
+        disabled={!options.canSubmit || isDisabled || hasPendingRequest}
         sx={{
           mt: 1.5,
           flexShrink: 0,

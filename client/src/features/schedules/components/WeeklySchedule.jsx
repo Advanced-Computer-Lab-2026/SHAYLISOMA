@@ -115,8 +115,11 @@ function MeetingBlock({ meeting, wrapNames }) {
   const tone = sessionTone(meeting.type);
   return (
     <Tooltip title={<MeetingTip meeting={meeting} />} describeChild placement="top">
+      {/* focusable, so keyboard users get the same full details as the hover tooltip */}
       <Box
+        tabIndex={0}
         sx={{
+          '&:focus-visible': { outline: '2px solid', outlineColor: 'accent.500', outlineOffset: 2 },
           height: '100%',
           borderRadius: '14px',
           px: 1.5,
@@ -161,7 +164,9 @@ function MeetingBlock({ meeting, wrapNames }) {
             overflowWrap: 'anywhere',
           }}
         >
-          {SHORT_TYPE[meeting.type] ? `${SHORT_TYPE[meeting.type]} · ` : ''}
+          {SHORT_TYPE[meeting.type]
+            ? `${SHORT_TYPE[meeting.type]}${meeting.groupNumber ? ` ${meeting.groupNumber}` : ''} · `
+            : ''}
           {meeting.course?.name ? `${meeting.course.code} · ` : ''}
           {meeting.room || 'Room pending'}
         </Box>
@@ -231,9 +236,16 @@ function DayList({ meetings, today, showDayOffLabel }) {
                     }}
                   >
                     <Box sx={{ minWidth: 0 }}>
+                      {/* the whole name wraps on a phone: there is no hover to reveal it */}
                       <Box
                         component="span"
-                        sx={{ ...line, fontSize: '0.875rem', fontWeight: 600, lineHeight: 1.3 }}
+                        sx={{
+                          display: 'block',
+                          fontSize: '0.875rem',
+                          fontWeight: 600,
+                          lineHeight: 1.3,
+                          overflowWrap: 'anywhere',
+                        }}
                       >
                         {courseName(meeting)}
                       </Box>
