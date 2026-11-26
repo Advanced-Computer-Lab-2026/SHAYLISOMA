@@ -467,6 +467,7 @@ export const ISSUE_CODES = Object.freeze({
   CAPACITY: 'CAPACITY',
   CREDIT_HOURS: 'CREDIT_HOURS',
   BACHELOR_LIMITS: 'BACHELOR_LIMITS',
+  BACHELOR_EXTRA_HOURS: 'BACHELOR_EXTRA_HOURS',
 });
 
 const issue = (code, message, course = null) => ({
@@ -597,6 +598,26 @@ export async function collectIssues(student, term, schedule, { extraHours } = {}
       validateBachelorCompanions(courses);
     } catch (error) {
       issues.push(issue(ISSUE_CODES.BACHELOR_LIMITS, error.message));
+    }
+
+    // REQ-60: "These courses are treated as extra hours and follow the extra-hours approval and
+    // payment flow." Every course taken with the project needs its hours covered by extra hours
+    // that are approved and paid or deferred (REQ-83–92) before the schedule goes on.
+    const companionHours = hours.selected;
+    if (companionHours > 0 && hours.isOnProbation) {
+      issues.push(
+        issue(
+          ISSUE_CODES.BACHELOR_EXTRA_HOURS,
+          `Courses taken with the bachelor project count as extra hours, and probation students cannot get extra hours. Remove ${courses.map((course) => course.code).join(', ')} or the project`,
+        ),
+      );
+    } else if (companionHours > hours.extra) {
+      issues.push(
+        issue(
+          ISSUE_CODES.BACHELOR_EXTRA_HOURS,
+          `Courses taken with the bachelor project count as extra hours: ${companionHours} needed, ${hours.extra} approved and paid or deferred. Request the extra hours first`,
+        ),
+      );
     }
   }
 

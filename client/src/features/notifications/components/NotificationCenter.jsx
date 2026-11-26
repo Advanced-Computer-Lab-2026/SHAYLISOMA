@@ -4,7 +4,7 @@ import Button from '@mui/material/Button';
 import Divider from '@mui/material/Divider';
 import Skeleton from '@mui/material/Skeleton';
 import Typography from '@mui/material/Typography';
-import { Fragment, useState } from 'react';
+import { Fragment, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import EmptyState from '../../../components/common/EmptyState';
 import ErrorState from '../../../components/common/ErrorState';
@@ -24,6 +24,9 @@ export default function NotificationCenter() {
   const toast = useToast();
   const [state, setState] = useState({ items: null, loading: false, error: null });
   const [busyId, setBusyId] = useState(null);
+  // REQ-5: requests already on their way. busyId only disables the buttons after the next render,
+  // so a fast double click would send the same request twice; this lock stops it at once
+  const inFlight = useRef(new Set());
   const [opened, setOpened] = useState(null);
 
   const load = async () => {
@@ -37,6 +40,8 @@ export default function NotificationCenter() {
   };
 
   const markAsRead = async (notification) => {
+    if (inFlight.current.has(notification._id)) return;
+    inFlight.current.add(notification._id);
     setBusyId(notification._id);
     try {
       await notificationsApi.markAsRead(notification._id);
@@ -48,11 +53,14 @@ export default function NotificationCenter() {
     } catch (error) {
       toast.error(error);
     } finally {
+      inFlight.current.delete(notification._id);
       setBusyId(null);
     }
   };
 
   const markAllAsRead = async () => {
+    if (inFlight.current.has('all')) return;
+    inFlight.current.add('all');
     setBusyId('all');
     try {
       const { message } = await notificationsApi.markAllAsRead();
@@ -62,6 +70,7 @@ export default function NotificationCenter() {
     } catch (error) {
       toast.error(error);
     } finally {
+      inFlight.current.delete('all');
       setBusyId(null);
     }
   };
