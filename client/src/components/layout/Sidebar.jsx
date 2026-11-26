@@ -1,9 +1,7 @@
 import AddRounded from '@mui/icons-material/AddRounded';
-import KeyboardArrowDownRounded from '@mui/icons-material/KeyboardArrowDownRounded';
 import KeyboardDoubleArrowLeftRounded from '@mui/icons-material/KeyboardDoubleArrowLeftRounded';
 import KeyboardDoubleArrowRightRounded from '@mui/icons-material/KeyboardDoubleArrowRightRounded';
 import Box from '@mui/material/Box';
-import ButtonBase from '@mui/material/ButtonBase';
 import IconButton from '@mui/material/IconButton';
 import Menu from '@mui/material/Menu';
 import MenuItem from '@mui/material/MenuItem';
@@ -13,7 +11,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { useState } from 'react';
 import { Link as RouterLink, useLocation, useNavigate } from 'react-router-dom';
 import { ROLES } from '../../constants/enums';
-import { getNavigationSections, isInAdvisingSystem } from '../../constants/navigation';
+import { getNavigation, isInAdvisingSystem } from '../../constants/navigation';
 import { advisorStudentsApi } from '../../features/advisorStudents/api';
 import { useUnreadCount } from '../../features/notifications/useUnreadCount';
 import { useAuth } from '../../hooks/useAuth';
@@ -23,6 +21,8 @@ import BrandMark from '../common/BrandMark';
 import StatusChip from '../common/StatusChip';
 import { glassBead, navBead, navHoverTile } from './shellGlass';
 import { RailUser } from './UserMenu';
+
+const SCHEDULE_QUEUE = '/advising-students?scheduleStatus=NOT_STARTED';
 
 const isActivePath = (pathname, path) =>
   path === '/' ? pathname === '/' : pathname === path || pathname.startsWith(`${path}/`);
@@ -57,7 +57,8 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggle }) {
       setPicker({ anchor, students: [...(data ?? [])].sort((x, y) => rank(x) - rank(y)) });
     } catch {
       setPicker(null);
-      navigate('/advising-students');
+      onNavigate?.();
+      navigate(SCHEDULE_QUEUE);
     }
   };
   const pick = (student) => {
@@ -67,37 +68,15 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggle }) {
     navigate(`/advising-schedules/${student._id}${needsBuilding ? '?start=1' : ''}`);
   };
   const unread = useUnreadCount();
-  const sections = getNavigationSections(user);
-  // Groups fold like an accordion. Until you touch one, the group holding the current page is
-  // open (or the first group, on a page outside every group) and the rest are folded. Once you
-  // open or close a group yourself, your choice wins and is remembered on this device; a closed
-  // group that holds the current page shows its heading in ink with a dot, so your place is
-  // still visible.
-  const [choice, setChoice] = useState(() => {
-    try {
-      return JSON.parse(localStorage.getItem('advisa.railGroups') ?? '{}') ?? {};
-    } catch {
-      return {};
-    }
-  });
-  const grouped = sections.filter((section) => section.label !== null);
-  const holdsCurrent = (section) => section.items.some((item) => isActivePath(pathname, item.path));
-  const isOpen = (section) =>
-    choice[section.label] ??
-    (holdsCurrent(section) || (!grouped.some(holdsCurrent) && section === grouped[0]));
-  const toggleSection = (section) =>
-    setChoice((current) => {
-      const next = { ...current, [section.label]: !isOpen(section) };
-      try {
-        localStorage.setItem('advisa.railGroups', JSON.stringify(next));
-      } catch {
-        // private window: the choice simply lasts for this visit
-      }
-      return next;
-    });
+  const items = getNavigation(user);
+  const activePath = items.reduce(
+    (best, item) =>
+      isActivePath(pathname, item.path) && item.path.length > best.length ? item.path : best,
+    '',
+  );
 
   const renderItem = (item) => {
-    const active = isActivePath(pathname, item.path);
+    const active = item.path === activePath;
     const Icon = item.icon;
     const badge = item.badge === 'unread' ? unread : 0;
     return (
@@ -113,12 +92,12 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggle }) {
             display: 'flex',
             alignItems: 'center',
             gap: 1.25,
-            height: 38,
+            height: { xs: 38, md: 36 },
             px: collapsed ? 0 : 1.25,
             justifyContent: collapsed ? 'center' : 'flex-start',
             borderRadius: 999,
             textDecoration: 'none',
-            fontSize: 14,
+            fontSize: 15,
             fontWeight: active ? 600 : 400,
             letterSpacing: '-0.01em',
             color: active ? '#FFFFFF' : 'grey.700',
@@ -220,7 +199,8 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggle }) {
         display: 'flex',
         flexDirection: 'column',
         gap: 0.5,
-        p: '14px 10px',
+        boxSizing: 'border-box',
+        p: { xs: '14px 10px', md: '10px' },
       }}
     >
       {/* px matches the rows below so the logo lines up with their icons */}
@@ -232,7 +212,8 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggle }) {
           gap: 1,
           px: collapsed ? 0 : 1.25,
           pt: 0.5,
-          pb: 1.5,
+          pb: { xs: 1.5, md: 1 },
+          flexShrink: 0,
         }}
       >
         <BrandMark size={24} showName={!collapsed} />
@@ -269,7 +250,7 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggle }) {
         <Tooltip title={collapsed ? 'Build a schedule' : ''} placement="right">
           <Box
             component={RouterLink}
-            to="/advising-students"
+            to={SCHEDULE_QUEUE}
             onClick={openPicker}
             aria-haspopup="menu"
             aria-label="Build a schedule"
@@ -278,7 +259,8 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggle }) {
               alignItems: 'center',
               justifyContent: 'center',
               gap: 0.75,
-              height: 42,
+              height: { xs: 42, md: 38 },
+              flexShrink: 0,
               mb: 1,
               borderRadius: 999,
               textDecoration: 'none',
@@ -350,82 +332,21 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggle }) {
           flex: '1 1 auto',
           minHeight: 0,
           overflowY: 'auto',
+          overflowX: 'hidden',
           display: 'flex',
           flexDirection: 'column',
-          gap: 0.5,
+          gap: { xs: 0.5, md: 0.25 },
           mx: -0.5,
           px: 0.5,
           '& > *': { flexShrink: 0 },
         }}
       >
-        {sections.map((section) =>
-          section.label === null || collapsed ? (
-            // a page on its own, or (rail collapsed to icons) every page as a plain icon
-            section.items.map(renderItem)
-          ) : (
-            <Box key={section.label} sx={{ display: 'flex', flexDirection: 'column' }}>
-              <ButtonBase
-                onClick={() => toggleSection(section)}
-                aria-expanded={isOpen(section)}
-                sx={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  height: 34,
-                  mt: 0.5,
-                  px: 1.25,
-                  borderRadius: 999,
-                  fontFamily: 'inherit',
-                  fontSize: 12.5,
-                  fontWeight: 600,
-                  // closed with the current page inside: the heading itself marks your place
-                  color: !isOpen(section) && holdsCurrent(section) ? 'grey.900' : 'grey.600',
-                  '&:hover': { color: 'grey.900' },
-                  '&:focus-visible': { outline: '2px solid', outlineColor: 'accent.500' },
-                }}
-              >
-                <Box
-                  component="span"
-                  sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75 }}
-                >
-                  {section.label}
-                  {!isOpen(section) && holdsCurrent(section) && (
-                    <Box
-                      component="span"
-                      aria-label="current page is in this group"
-                      sx={{ width: 6, height: 6, borderRadius: '50%', bgcolor: 'accent.500' }}
-                    />
-                  )}
-                </Box>
-                <KeyboardArrowDownRounded
-                  sx={{
-                    fontSize: 18,
-                    transition: 'transform 200ms',
-                    transform: isOpen(section) ? 'none' : 'rotate(-90deg)',
-                  }}
-                />
-              </ButtonBase>
-              {isOpen(section) && (
-                // the pages of a group hang off one thin line, so they read as belonging together
-                <Box
-                  sx={{
-                    display: 'flex',
-                    flexDirection: 'column',
-                    ml: 1.5,
-                    pl: 0.5,
-                    borderLeft: '1px solid',
-                    borderColor: 'divider',
-                  }}
-                >
-                  {section.items.map(renderItem)}
-                </Box>
-              )}
-            </Box>
-          ),
-        )}
+        {items.map(renderItem)}
       </Box>
 
-      <RailUser onNavigate={onNavigate} collapsed={collapsed} />
+      <Box sx={{ flexShrink: 0 }}>
+        <RailUser onNavigate={onNavigate} collapsed={collapsed} />
+      </Box>
     </Box>
   );
 }

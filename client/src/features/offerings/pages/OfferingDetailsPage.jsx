@@ -1,16 +1,26 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { Link as RouterLink, useNavigate, useParams } from 'react-router-dom';
 import Typography from '@mui/material/Typography';
 import Box from '@mui/material/Box';
 import Card from '@mui/material/Card';
 import Button from '@mui/material/Button';
-import Link from '@mui/material/Link';
-import CheckRounded from '@mui/icons-material/CheckRounded';
-import PriorityHighRounded from '@mui/icons-material/PriorityHighRounded';
+import IconButton from '@mui/material/IconButton';
+import ListItemIcon from '@mui/material/ListItemIcon';
+import Menu from '@mui/material/Menu';
+import MenuItem from '@mui/material/MenuItem';
+import EditOutlined from '@mui/icons-material/EditOutlined';
+import MoreHorizRounded from '@mui/icons-material/MoreHorizRounded';
+import Alert from '@mui/material/Alert';
 import PageLayout from '../../../components/layout/PageLayout';
-import { InkPanel, Panel, Progress } from '../../../components/layout/surfaces';
+import { Facts, Panel, PillTabs } from '../../../components/layout/surfaces';
 import { rowRule } from '../../../components/layout/surfaceTokens';
-import ConfirmDialog from '../../../components/common/ConfirmDialog';
+import DeleteOutlineRounded from '@mui/icons-material/DeleteOutlineRounded';
+import Dialog from '@mui/material/Dialog';
+import DialogActions from '@mui/material/DialogActions';
+import DialogContent from '@mui/material/DialogContent';
+import DialogContentText from '@mui/material/DialogContentText';
+import DialogTitle from '@mui/material/DialogTitle';
+import { alpha } from '@mui/material/styles';
 import EmptyState from '../../../components/common/EmptyState';
 import ErrorState from '../../../components/common/ErrorState';
 import LoadingState from '../../../components/common/LoadingState';
@@ -19,15 +29,12 @@ import { labelFor } from '../../../constants/labels';
 import { offeringsApi } from '../api';
 import { coursesApi } from '../../courses/api';
 import { academicTermsApi } from '../../academicTerms/api';
-import { SessionPill } from '../../courses/components/SessionPills';
 import { useFetch } from '../../../hooks/useFetch';
 import { useToast } from '../../../hooks/useToast';
-import { monoFamily, palette, tones } from '../../../theme/tokens';
 import OfferingForm from '../components/OfferingForm';
 import SlotForm from '../components/SlotForm';
 import AddGroupRow from '../components/AddGroupRow';
 import OfferingWeek from '../components/OfferingWeek';
-import { ORDINALS, periodOf } from '../components/weekPeriods';
 import { SESSION_TYPES, missingTypes, neededTypes } from '../components/offeringReadiness';
 
 const typeLabel = (type) => SESSION_TYPES.find(([value]) => value === type)?.[1] ?? type;
@@ -36,8 +43,6 @@ const typeLabel = (type) => SESSION_TYPES.find(([value]) => value === type)?.[1]
 // REQ-25
 // REQ-26
 // REQ-27
-// The groups by session type (each with an inline add-group row), a small week of where they sit;
-// on the right the black "ready to publish?" checklist and the offering's details.
 export default function OfferingDetailsPage() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -80,14 +85,18 @@ export default function OfferingDetailsPage() {
   const [slotToEdit, setSlotToEdit] = useState(null);
   const [slotToDelete, setSlotToDelete] = useState(null);
   const [saving, setSaving] = useState(false);
-  // The session type whose add-group row is open (null = the first missing type)
+  const [publishing, setPublishing] = useState(false);
+  const [publishError, setPublishError] = useState('');
+  // The session type whose add-group row is open
   const [adding, setAdding] = useState(null);
   const [draft, setDraft] = useState(null);
+  const [view, setView] = useState('groups');
 
   const handleUpdateOffering = async (payload) => {
     setSaving(true);
     try {
       await offeringsApi.update(id, payload);
+      setPublishError('');
       toast.success('Offering updated');
       reload();
     } catch (e) {
@@ -103,6 +112,7 @@ export default function OfferingDetailsPage() {
     setSaving(true);
     try {
       await offeringsApi.update(id, { slots: [slot] });
+      setPublishError('');
       toast.success(`${typeLabel(slot.type)} group ${slot.groupNumber} added`);
       setDraft(null);
       setAdding(null);
@@ -116,15 +126,18 @@ export default function OfferingDetailsPage() {
   // REQ-27: the server refuses to publish while a needed session type has no group
   const handleTogglePublish = async () => {
     setSaving(true);
+    setPublishing(true);
+    setPublishError('');
     try {
       const newStatus = !offering.isPublished;
       await offeringsApi.update(id, { isPublished: newStatus });
       toast.success(`Offering ${newStatus ? 'published' : 'unpublished'}`);
       reload();
     } catch (e) {
-      toast.error(e);
+      setPublishError(e.message);
     } finally {
       setSaving(false);
+      setPublishing(false);
     }
   };
 
@@ -151,6 +164,7 @@ export default function OfferingDetailsPage() {
     setSaving(true);
     try {
       await offeringsApi.updateSlot(slotId, payload);
+      setPublishError('');
       toast.success('Slot updated');
       reload();
       // a refusal propagates to the slot form, which shows it by the field or at its top
@@ -164,7 +178,8 @@ export default function OfferingDetailsPage() {
     setSaving(true);
     try {
       await offeringsApi.deleteSlot(slotToDelete._id);
-      toast.success('Slot removed');
+      setPublishError('');
+      toast.success('Group deleted');
       // Clear the selection before reload temporarily unmounts the dialog
       setSlotToDelete(null);
       reload();
@@ -176,7 +191,7 @@ export default function OfferingDetailsPage() {
     }
   };
 
-  if (!offering) {
+  if (!offering || error) {
     // A deleted offering or a mistyped link: nothing to retry
     const notFound = error?.status === 404 || error?.status === 400;
     return (
@@ -211,6 +226,12 @@ export default function OfferingDetailsPage() {
     );
   }
 
+  const offeringLabel = [
+    courseInfo ? courseInfo.code + ' — ' + courseInfo.name : 'Offering ' + offering._id,
+    termInfo?.name,
+  ]
+    .filter(Boolean)
+    .join(' · ');
   const slots = offering.slots ?? [];
   const needed = neededTypes(courseInfo);
   const missing = missingTypes(courseInfo, slots);
@@ -218,7 +239,7 @@ export default function OfferingDetailsPage() {
   const shownTypes = SESSION_TYPES.map(([type]) => type).filter(
     (type) => needed.includes(type) || slots.some((slot) => slot.type === type),
   );
-  const openType = adding ?? missing[0] ?? null;
+  const openType = adding;
   const weeklyText = needed.length
     ? `The course needs ${needed
         .map((type) => {
@@ -232,157 +253,262 @@ export default function OfferingDetailsPage() {
   return (
     <PageLayout
       title={courseInfo?.name || 'Offering details'}
+      subtitle={[courseInfo?.code, termInfo?.name].filter(Boolean).join(' · ')}
       breadcrumbs={[
         { label: 'Home', to: '/' },
         { label: 'Course offerings', to: '/course-offerings' },
-        {
-          label: [courseInfo?.code, termInfo?.name].filter(Boolean).join(' · ') || 'Details',
-        },
+        { label: courseInfo?.code ?? 'Details' },
       ]}
+      showSearch={false}
       actions={
-        // A fragment: the header's wrapping row lays the buttons out
-        <>
-          <StatusChip
-            status={offering.isPublished ? 'PUBLISHED' : 'UNPUBLISHED'}
-            label={offering.isPublished ? 'Published' : 'Unpublished'}
+        <Button
+          variant="outlined"
+          onClick={() => setIsEditing(true)}
+          disabled={saving || !courseInfo || !termInfo}
+        >
+          Edit details
+        </Button>
+      }
+    >
+      <Box sx={{ display: 'grid', gap: 2, minWidth: 0 }}>
+        <Panel aria-labelledby="offering-info">
+          <Box sx={sectionHeader}>
+            <Typography id="offering-info" component="h2" variant="h5">
+              Offering details
+            </Typography>
+            <StatusChip
+              size="small"
+              status={
+                offering.isPublished ? 'PUBLISHED' : missing.length ? 'PENDING' : 'UNPUBLISHED'
+              }
+              label={
+                offering.isPublished
+                  ? 'Published'
+                  : missing.length
+                    ? 'Cannot publish'
+                    : 'Unpublished'
+              }
+            />
+          </Box>
+          <Facts
+            sx={{ mt: 1.5 }}
+            items={[
+              { label: 'Credit hours', value: courseInfo?.creditHours ?? 'Unavailable' },
+              { label: 'Instructors', value: offering.instructors?.join(', ') || 'None listed' },
+              {
+                label: 'Eligible student groups',
+                value:
+                  offering.eligibleGroups
+                    ?.map((group) => group.major + ' · semester ' + group.semester)
+                    .join(', ') || 'None listed',
+              },
+              {
+                label: 'Seats taken across groups',
+                value:
+                  slots.reduce((sum, slot) => sum + (slot.assignedCount ?? 0), 0) +
+                  ' / ' +
+                  slots.reduce((sum, slot) => sum + slot.capacity, 0),
+              },
+            ]}
           />
-          <Button variant="outlined" onClick={() => setIsEditing(true)}>
-            Edit details
-          </Button>
+          {(!courseInfo || !termInfo) && (
+            <Typography variant="body2" sx={{ color: 'text.secondary', mt: 1 }}>
+              Course or term details are loading or unavailable.
+            </Typography>
+          )}
+        </Panel>
+        <Panel aria-labelledby="offering-groups">
+          <Box sx={sectionHeader}>
+            <Box>
+              <Typography id="offering-groups" component="h2" variant="h5">
+                Groups
+              </Typography>
+              {weeklyText && (
+                <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+                  {weeklyText}
+                </Typography>
+              )}
+            </Box>
+            <PillTabs
+              label="Group views"
+              value={view}
+              onChange={setView}
+              items={[
+                { value: 'groups', label: 'Group list' },
+                { value: 'week', label: 'Weekly timetable' },
+              ]}
+              sx={{ maxWidth: '100%', flexWrap: 'wrap' }}
+            />
+          </Box>
+          <Box sx={{ mt: 2 }}>
+            {view === 'week' && (
+              <OfferingWeek slots={slots} draft={draft?.type === openType ? draft : null} />
+            )}
+            <Box sx={{ display: view === 'groups' ? 'grid' : 'none', gap: 2 }}>
+              {!shownTypes.length && (
+                <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+                  {courseInfo
+                    ? 'This course has no weekly sessions.'
+                    : 'Course group requirements are unavailable.'}
+                </Typography>
+              )}
+              {shownTypes.map((type) => {
+                const groups = slots
+                  .filter((slot) => slot.type === type)
+                  .sort((a, b) => a.groupNumber - b.groupNumber);
+                return (
+                  <Box
+                    key={type}
+                    component="section"
+                    aria-label={typeLabel(type) + ' groups'}
+                    sx={{ pt: 1.25, borderTop: rowRule }}
+                  >
+                    <Box sx={sectionHeader}>
+                      <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', flexWrap: 'wrap' }}>
+                        <Typography component="h3" variant="h6">
+                          {typeLabel(type)}
+                        </Typography>
+                        <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+                          {groups.length} {groups.length === 1 ? 'group' : 'groups'}
+                        </Typography>
+                      </Box>
+                      {openType === type ? (
+                        <Button
+                          size="small"
+                          disabled={saving}
+                          onClick={() => {
+                            setAdding(null);
+                            setDraft(null);
+                          }}
+                        >
+                          Cancel add
+                        </Button>
+                      ) : (
+                        <Button
+                          size="small"
+                          variant="outlined"
+                          disabled={saving}
+                          onClick={() => {
+                            setAdding(type);
+                            setDraft(null);
+                          }}
+                        >
+                          Add {typeLabel(type).toLowerCase()} group
+                        </Button>
+                      )}
+                    </Box>
+                    {groups.length > 0 ? (
+                      <GroupRows
+                        slots={groups}
+                        saving={saving}
+                        onEdit={setSlotToEdit}
+                        onDelete={setSlotToDelete}
+                      />
+                    ) : (
+                      <Typography variant="body2" sx={{ color: 'text.secondary', mt: 0.75 }}>
+                        No groups yet.
+                      </Typography>
+                    )}
+                    {openType === type && (
+                      <Box sx={{ mt: 1 }}>
+                        <AddGroupRow
+                          key={type + '-' + slots.length}
+                          type={type}
+                          label={typeLabel(type)}
+                          existing={groups}
+                          onAdd={handleAddGroup}
+                          onDraftChange={setDraft}
+                          disabled={saving}
+                        />
+                      </Box>
+                    )}
+                  </Box>
+                );
+              })}
+            </Box>
+          </Box>
+        </Panel>
+        <Panel aria-labelledby="offering-publication">
+          <Box sx={sectionHeader}>
+            <Box>
+              <Typography id="offering-publication" component="h2" variant="h5">
+                Publication
+              </Typography>
+              <Typography variant="body2" sx={{ color: 'text.secondary', mt: 0.5 }}>
+                {offering.isPublished
+                  ? 'This offering is visible to students.'
+                  : !courseInfo
+                    ? 'Course details are needed to check publication readiness.'
+                    : missing.length
+                      ? 'Add the missing groups before publishing.'
+                      : 'The required group types are present.'}
+              </Typography>
+            </Box>
+            <Button
+              variant={offering.isPublished ? 'outlined' : 'contained'}
+              disabled={saving || (!offering.isPublished && (!courseInfo || missing.length > 0))}
+              loading={publishing}
+              onClick={handleTogglePublish}
+            >
+              {offering.isPublished ? 'Unpublish offering' : 'Publish offering'}
+            </Button>
+          </Box>
+          <Box
+            component="details"
+            sx={{ mt: 1.25 }}
+            open={!offering.isPublished && missing.length > 0 ? true : undefined}
+          >
+            <Typography
+              component="summary"
+              variant="body2"
+              sx={{ cursor: 'pointer', fontWeight: 600 }}
+            >
+              Publication checklist
+            </Typography>
+            <Box component="ul" sx={{ pl: 2.5, my: 0.75, color: 'text.secondary' }}>
+              {needed.map((type) => (
+                <Typography key={type} component="li" variant="body2">
+                  {typeLabel(type)} groups · {missing.includes(type) ? 'Missing' : 'Added'}
+                </Typography>
+              ))}
+              <Typography component="li" variant="body2">
+                Instructors · {offering.instructors?.length ? 'Listed' : 'None listed'}
+              </Typography>
+              <Typography component="li" variant="body2">
+                Eligible student groups ·{' '}
+                {offering.eligibleGroups?.length ? 'Listed' : 'None listed'}
+              </Typography>
+            </Box>
+          </Box>
+          {publishError && (
+            <Alert severity="error" sx={{ mt: 1.25 }}>
+              {publishError}
+            </Alert>
+          )}
+        </Panel>
+        <Box
+          component="section"
+          aria-labelledby="offering-danger-zone"
+          sx={{ ...sectionHeader, borderTop: rowRule, pt: 2, px: 0.5 }}
+        >
+          <Box>
+            <Typography id="offering-danger-zone" component="h2" variant="h6">
+              Danger zone
+            </Typography>
+            <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+              Deletion is restricted while the offering or its groups are in use.
+            </Typography>
+          </Box>
           <Button
             variant="outlined"
             color="error"
-            onClick={() => setIsDeleting(true)}
+            startIcon={<DeleteOutlineRounded />}
             disabled={saving}
+            onClick={() => setIsDeleting(true)}
+            sx={deleteButtonSx}
           >
             Delete offering
           </Button>
-        </>
-      }
-    >
-      <Box
-        className="page-fill"
-        sx={{
-          display: 'grid',
-          gap: 2,
-          gridTemplateColumns: { xs: '1fr', lg: 'minmax(0, 1fr) 340px' },
-          gridTemplateRows: { lg: 'minmax(0, 1fr)' },
-        }}
-      >
-        <Panel
-          aria-label="Groups"
-          sx={{ display: 'flex', flexDirection: 'column', minHeight: 0, gap: 1.5 }}
-        >
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-            <Typography component="h2" sx={{ fontSize: 16, fontWeight: 600 }}>
-              Groups
-            </Typography>
-            <Typography sx={{ ml: 'auto', fontSize: 13, color: 'text.secondary' }}>
-              {weeklyText}
-            </Typography>
-          </Box>
-          <Box
-            sx={{
-              flexShrink: 1,
-              minHeight: 0,
-              maxHeight: { lg: '58%' },
-              overflowY: 'auto',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 1.5,
-            }}
-          >
-            {shownTypes.length === 0 && (
-              <Typography sx={{ fontSize: 14, color: 'text.secondary' }}>
-                {courseInfo ? 'This course has no weekly sessions.' : 'Loading the course…'}
-              </Typography>
-            )}
-            {shownTypes.map((type) => {
-              const ofType = slots
-                .filter((slot) => slot.type === type)
-                .sort((a, b) => a.groupNumber - b.groupNumber);
-              const isNeeded = needed.includes(type);
-              return (
-                <Box key={type} component="section" aria-label={`${typeLabel(type)} groups`}>
-                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 0.75 }}>
-                    <SessionPill type={type}>{typeLabel(type)}</SessionPill>
-                    <Typography sx={{ fontSize: 14, fontWeight: 600 }}>
-                      {ofType.length} {ofType.length === 1 ? 'group' : 'groups'}
-                    </Typography>
-                    {isNeeded && (
-                      <Tag tone={ofType.length ? 'green' : 'red'}>
-                        {ofType.length ? 'Enough' : 'Add at least one'}
-                      </Tag>
-                    )}
-                    {openType !== type && (
-                      <Link
-                        component="button"
-                        type="button"
-                        onClick={() => {
-                          setAdding(type);
-                          setDraft(null);
-                        }}
-                        sx={{ ml: 'auto', fontSize: 13, fontWeight: 600 }}
-                      >
-                        + Add {typeLabel(type).toLowerCase()} group
-                      </Link>
-                    )}
-                  </Box>
-                  {ofType.length > 0 && (
-                    <GroupTable
-                      slots={ofType}
-                      saving={saving}
-                      onEdit={setSlotToEdit}
-                      onDelete={setSlotToDelete}
-                    />
-                  )}
-                  {openType === type && (
-                    <Box sx={{ mt: 1 }}>
-                      <AddGroupRow
-                        key={`${type}-${slots.length}`}
-                        type={type}
-                        label={typeLabel(type)}
-                        existing={ofType}
-                        onAdd={handleAddGroup}
-                        onDraftChange={setDraft}
-                        disabled={saving}
-                      />
-                    </Box>
-                  )}
-                </Box>
-              );
-            })}
-          </Box>
-          <Box
-            sx={{ display: 'flex', alignItems: 'center', gap: 1.25, pt: 0.5, borderTop: rowRule }}
-          >
-            <Typography sx={{ fontSize: 13, fontWeight: 600, pt: 1 }}>
-              Where the groups sit
-            </Typography>
-            <Typography sx={{ fontSize: 13, color: 'text.secondary', pt: 1 }}>
-              Dashed = the group you are adding
-            </Typography>
-          </Box>
-          <OfferingWeek
-            slots={slots}
-            draft={draft && draft.type === openType ? draft : null}
-            sx={{ flex: 1, minHeight: 200 }}
-          />
-          <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
-            Deleting a group is blocked while students or schedule groups use it.
-          </Typography>
-        </Panel>
-        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, minHeight: 0, minWidth: 0 }}>
-          <PublishChecklist
-            offering={offering}
-            slots={slots}
-            needed={needed}
-            missing={missing}
-            courseLoaded={Boolean(courseInfo)}
-            saving={saving}
-            onTogglePublish={handleTogglePublish}
-          />
-          <OfferingFacts offering={offering} slots={slots} course={courseInfo} term={termInfo} />
         </Box>
       </Box>
 
@@ -408,322 +534,273 @@ export default function OfferingDetailsPage() {
         />
       )}
 
-      <ConfirmDialog
+      <OfferingDeleteDialog
         open={isDeleting}
         onClose={() => setIsDeleting(false)}
         onConfirm={handleDeleteOffering}
-        title="Delete offering"
-        message={`Delete the ${courseInfo?.code ?? ''} offering${termInfo ? ` for ${termInfo.name}` : ''}? This action cannot be undone.`}
-        confirmLabel="Delete"
-        destructive
+        title="Delete offering?"
+        target={offeringLabel}
+        message="This will permanently delete the offering and its groups."
+        confirmLabel="Delete offering"
         loading={saving}
       />
 
-      <ConfirmDialog
+      <OfferingDeleteDialog
         open={!!slotToDelete}
         onClose={() => setSlotToDelete(null)}
         onConfirm={handleDeleteSlot}
-        title="Delete slot"
-        message={
+        title="Delete group?"
+        target={
           slotToDelete
-            ? `Delete ${typeLabel(slotToDelete.type).toLowerCase()} group ${slotToDelete.groupNumber}? This cannot be undone.`
+            ? `${typeLabel(slotToDelete.type)} group ${slotToDelete.groupNumber} · ${offeringLabel}`
             : ''
         }
-        confirmLabel="Delete"
-        destructive
+        message="This will permanently delete this group and its meetings."
+        confirmLabel="Delete group"
         loading={saving}
       />
     </PageLayout>
   );
 }
 
-function Tag({ tone, children }) {
-  const t = tones[tone];
+const deleteButtonSx = ({ palette }) => ({
+  color: palette.error.main,
+  borderColor: alpha(palette.error.main, 0.4),
+  background: alpha(palette.error.main, 0.06),
+  '&:hover': {
+    borderColor: palette.error.main,
+    background: alpha(palette.error.main, 0.12),
+  },
+});
+
+function OfferingDeleteDialog({
+  open,
+  onClose,
+  onConfirm,
+  title,
+  target,
+  message,
+  confirmLabel,
+  loading,
+}) {
+  const titleId = useId();
+  const descriptionId = useId();
+
   return (
-    <Box
-      component="span"
-      sx={{
-        px: 1.25,
-        py: 0.25,
-        borderRadius: 999,
-        fontSize: 12,
-        fontWeight: 600,
-        bgcolor: t.bg,
-        color: t.fg,
-        whiteSpace: 'nowrap',
-      }}
+    <Dialog
+      open={open}
+      onClose={loading ? undefined : onClose}
+      aria-labelledby={titleId}
+      aria-describedby={descriptionId}
+      maxWidth="xs"
+      fullWidth
     >
-      {children}
-    </Box>
+      <DialogTitle id={titleId}>{title}</DialogTitle>
+      <DialogContent>
+        <Box id={descriptionId} sx={{ overflowWrap: 'anywhere' }}>
+          <Typography sx={{ mb: 1, fontWeight: 600 }}>{target}</Typography>
+          <DialogContentText variant="body2">{message}</DialogContentText>
+          <Typography variant="body2" sx={{ mt: 1, color: 'error.main', fontWeight: 600 }}>
+            This action cannot be undone.
+          </Typography>
+        </Box>
+      </DialogContent>
+      <DialogActions sx={{ flexWrap: 'wrap' }}>
+        <Button onClick={onClose} disabled={loading} color="inherit" autoFocus>
+          Cancel
+        </Button>
+        <Button
+          variant="contained"
+          color="error"
+          startIcon={<DeleteOutlineRounded />}
+          loading={loading}
+          onClick={onConfirm}
+        >
+          {confirmLabel}
+        </Button>
+      </DialogActions>
+    </Dialog>
   );
 }
 
-// One session type's groups: day, period and time, room, seats, then Edit / Delete
-function GroupTable({ slots, saving, onEdit, onDelete }) {
-  const th = {
-    textAlign: 'left',
-    fontSize: 13,
-    fontWeight: 600,
-    color: 'text.secondary',
-    px: 1.25,
-    py: 0.75,
-    whiteSpace: 'nowrap',
-  };
-  const td = { px: 1.25, py: 0.875, borderTop: rowRule, fontSize: 14, verticalAlign: 'middle' };
-  return (
-    <Box component="table" sx={{ width: '100%', borderCollapse: 'collapse' }}>
-      <thead>
-        <tr>
-          {['Group', 'Day', 'Time', 'Room', 'Seats'].map((label) => (
-            <Box component="th" key={label} scope="col" sx={th}>
-              {label}
-            </Box>
-          ))}
-          <Box component="th" scope="col" sx={th}>
-            <Box component="span" sx={visuallyHidden}>
-              Actions
-            </Box>
-          </Box>
-        </tr>
-      </thead>
-      <tbody>
-        {slots.map((slot) => {
-          const name = `${typeLabel(slot.type).toLowerCase()} group ${slot.groupNumber}`;
-          const meetings = slot.meetings ?? [];
-          const filled = slot.capacity ? Math.min(1, (slot.assignedCount ?? 0) / slot.capacity) : 0;
-          return (
-            <tr key={slot._id}>
-              <Box component="td" sx={{ ...td, fontWeight: 600 }}>
-                G{slot.groupNumber}
-              </Box>
-              <Box component="td" sx={td}>
-                {meetings.map((m, i) => (
-                  <Box key={i}>{labelFor(m.day)}</Box>
-                ))}
-              </Box>
-              <Box component="td" sx={{ ...td, fontFamily: monoFamily, fontSize: 13 }}>
-                {meetings.map((m, i) => (
-                  <Box key={i} sx={{ whiteSpace: 'nowrap' }}>
-                    {ORDINALS[periodOf(m.startTime)]} · {m.startTime}–{m.endTime}
-                  </Box>
-                ))}
-              </Box>
-              <Box component="td" sx={{ ...td, fontFamily: monoFamily, fontSize: 13 }}>
-                {meetings.map((m, i) => (
-                  <Box key={i}>{m.room || 'No room'}</Box>
-                ))}
-              </Box>
-              <Box component="td" sx={td}>
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                  <Progress value={filled} sx={{ width: 64, flexShrink: 0 }} />
-                  <Box
-                    component="span"
-                    sx={{ fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}
-                  >
-                    {slot.assignedCount ?? 0} / {slot.capacity}
-                  </Box>
-                </Box>
-              </Box>
-              <Box component="td" sx={{ ...td, textAlign: 'right', whiteSpace: 'nowrap' }}>
-                <Button
-                  size="small"
-                  variant="outlined"
-                  onClick={() => onEdit(slot)}
-                  aria-label={`Edit ${name}`}
-                  sx={{ mr: 0.75 }}
-                >
-                  Edit
-                </Button>
-                <Button
-                  size="small"
-                  variant="outlined"
-                  color="error"
-                  onClick={() => onDelete(slot)}
-                  disabled={saving}
-                  aria-label={`Delete ${name}`}
-                >
-                  Delete
-                </Button>
-              </Box>
-            </tr>
-          );
-        })}
-      </tbody>
-    </Box>
-  );
-}
+const sectionHeader = {
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'space-between',
+  gap: 1,
+  flexWrap: 'wrap',
+};
 
-function Check({ ok, label, value }) {
+const groupColumns = {
+  display: 'grid',
+  alignItems: 'start',
+  columnGap: 1.5,
+  gridTemplateColumns: {
+    xs: 'minmax(0, 1fr) auto auto',
+    md: '84px minmax(0, 1fr) 96px 56px',
+  },
+};
+
+const meetingColumns = {
+  display: 'grid',
+  columnGap: 1.5,
+  rowGap: 0.25,
+  gridTemplateColumns: {
+    xs: 'repeat(2, minmax(0, 1fr))',
+    md: 'minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 1.5fr)',
+  },
+};
+
+const groupHeading = { fontWeight: 600, color: 'text.secondary' };
+const mobileMeetingLabel = { display: { xs: 'block', md: 'none' }, color: 'text.secondary' };
+
+function GroupRows({ slots, saving, onEdit, onDelete }) {
+  const menuId = useId();
+  const [actions, setActions] = useState(null);
+
   return (
-    <Box
-      sx={{
-        display: 'flex',
-        alignItems: 'center',
-        gap: 1.25,
-        py: 1.125,
-        fontSize: 14,
-        borderTop: '1px solid rgba(255,255,255,.1)',
-        '&:first-of-type': { borderTop: 0 },
-      }}
-    >
+    <>
       <Box
         aria-hidden
-        sx={{
-          width: 20,
-          height: 20,
-          borderRadius: '50%',
-          flexShrink: 0,
-          display: 'grid',
-          placeItems: 'center',
-          bgcolor: ok ? tones.green.solid : palette.ember[500],
-          color: palette.ink[900],
-        }}
+        sx={{ ...groupColumns, display: { xs: 'none', md: 'grid' }, py: 0.75, mt: 0.5 }}
       >
-        {ok ? (
-          <CheckRounded sx={{ fontSize: 14 }} />
-        ) : (
-          <PriorityHighRounded sx={{ fontSize: 14 }} />
-        )}
+        <Typography variant="caption" sx={groupHeading}>
+          Group
+        </Typography>
+        <Box sx={meetingColumns}>
+          {['Day', 'Time', 'Room'].map((label) => (
+            <Typography key={label} variant="caption" sx={groupHeading}>
+              {label}
+            </Typography>
+          ))}
+        </Box>
+        <Typography variant="caption" sx={groupHeading}>
+          Seats
+        </Typography>
+        <Typography variant="caption" sx={{ ...groupHeading, textAlign: 'right' }}>
+          Actions
+        </Typography>
       </Box>
-      <span>{label}</span>
-      <Box component="b" sx={{ ml: 'auto', fontWeight: 600, whiteSpace: 'nowrap' }}>
-        {value}
-      </Box>
-    </Box>
-  );
-}
-
-// The black card: what publishing needs, and the publish / unpublish action
-function PublishChecklist({
-  offering,
-  slots,
-  needed,
-  missing,
-  courseLoaded,
-  saving,
-  onTogglePublish,
-}) {
-  const blocked = !offering.isPublished && (!courseLoaded || missing.length > 0);
-  return (
-    <InkPanel aria-label="Ready to publish">
-      <Typography sx={{ fontSize: 13, color: 'rgba(255,255,255,.72)', mb: 0.5 }}>
-        {offering.isPublished ? 'Published to students' : 'Ready to publish?'}
-      </Typography>
-      <Box>
-        {needed.map((type) => {
-          const count = slots.filter((slot) => slot.type === type).length;
+      <Box component="ul" sx={{ p: 0, m: 0, listStyle: 'none' }}>
+        {slots.map((slot) => {
+          const triggerId = menuId + '-' + slot._id;
+          const isOpen = actions?.slot._id === slot._id;
           return (
-            <Check
-              key={type}
-              ok={count > 0}
-              label={`${typeLabel(type)} group`}
-              value={count || 'Missing'}
-            />
+            <Box
+              component="li"
+              key={slot._id}
+              sx={{
+                ...groupColumns,
+                rowGap: 0.5,
+                py: 0.75,
+                borderTop: rowRule,
+                overflowWrap: 'anywhere',
+              }}
+            >
+              <Typography variant="body2" sx={{ fontWeight: 600, pt: 1 }}>
+                Group {slot.groupNumber}
+              </Typography>
+              <Box
+                component="ul"
+                sx={{
+                  p: 0,
+                  pt: { md: 1 },
+                  m: 0,
+                  listStyle: 'none',
+                  gridColumn: { xs: '1 / -1', md: 'auto' },
+                  gridRow: { xs: 2, md: 'auto' },
+                  minWidth: 0,
+                }}
+              >
+                {(slot.meetings ?? []).map((meeting, index) => (
+                  <Box component="li" key={index} sx={{ ...meetingColumns, pb: 0.75 }}>
+                    <Typography variant="body2">
+                      <Typography component="span" variant="caption" sx={mobileMeetingLabel}>
+                        Day
+                      </Typography>
+                      {labelFor(meeting.day)}
+                    </Typography>
+                    <Box>
+                      <Typography component="span" variant="caption" sx={mobileMeetingLabel}>
+                        Time
+                      </Typography>
+                      <Typography variant="mono">
+                        {meeting.startTime}–{meeting.endTime}
+                      </Typography>
+                    </Box>
+                    <Typography
+                      variant="body2"
+                      sx={{ color: 'text.secondary', gridColumn: { xs: '1 / -1', md: 'auto' } }}
+                    >
+                      <Typography component="span" variant="caption" sx={mobileMeetingLabel}>
+                        Room
+                      </Typography>
+                      {meeting.room || 'No room'}
+                    </Typography>
+                  </Box>
+                ))}
+              </Box>
+              <Typography variant="body2" sx={{ color: 'text.secondary', pt: 1 }}>
+                {slot.assignedCount ?? 0} / {slot.capacity} seats
+              </Typography>
+              <IconButton
+                id={triggerId}
+                aria-label={'Actions for ' + typeLabel(slot.type) + ' Group ' + slot.groupNumber}
+                aria-haspopup="menu"
+                aria-expanded={isOpen}
+                aria-controls={isOpen ? menuId : undefined}
+                disabled={saving}
+                onClick={(event) => setActions({ anchor: event.currentTarget, slot })}
+                onKeyDown={(event) => {
+                  if (event.key === 'ArrowDown') {
+                    event.preventDefault();
+                    setActions({ anchor: event.currentTarget, slot });
+                  }
+                }}
+                sx={{ justifySelf: 'end', width: { xs: 44, md: 36 }, height: { xs: 44, md: 36 } }}
+              >
+                <MoreHorizRounded fontSize="small" />
+              </IconButton>
+            </Box>
           );
         })}
-        <Check
-          ok={(offering.instructors ?? []).length > 0}
-          label="Instructor set"
-          value={(offering.instructors ?? []).length ? '' : 'Not yet'}
-        />
-        <Check
-          ok={(offering.eligibleGroups ?? []).length > 0}
-          label="Open to a student group"
-          value={(offering.eligibleGroups ?? []).length ? '' : 'Not yet'}
-        />
       </Box>
-      <Button
-        fullWidth
-        variant={offering.isPublished ? 'outlined' : 'contained'}
-        color={offering.isPublished ? 'inherit' : 'secondary'}
-        disabled={saving || blocked}
-        onClick={onTogglePublish}
-        sx={{
-          mt: 1.5,
-          ...(offering.isPublished
-            ? { color: '#FFFFFF' }
-            : {
-                bgcolor: palette.ember[500],
-                color: palette.ink[900],
-                '&:hover': { bgcolor: palette.ember[300] },
-                '&.Mui-disabled': {
-                  bgcolor: 'rgba(255,255,255,.16)',
-                  color: 'rgba(255,255,255,.55)',
-                },
-              }),
+      <Menu
+        anchorEl={actions?.anchor}
+        open={Boolean(actions)}
+        onClose={() => {
+          const anchor = actions?.anchor;
+          setActions(null);
+          requestAnimationFrame(() => anchor?.focus());
         }}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+        transformOrigin={{ vertical: 'top', horizontal: 'right' }}
+        slotProps={{ list: { id: menuId, 'aria-labelledby': actions?.anchor.id } }}
       >
-        {offering.isPublished ? 'Unpublish offering' : 'Publish offering'}
-      </Button>
-      {blocked && courseLoaded && (
-        <Typography
-          sx={{ fontSize: 12.5, color: 'rgba(255,255,255,.72)', textAlign: 'center', mt: 0.75 }}
-        >
-          Add {missing.map((type) => `a ${typeLabel(type).toLowerCase()}`).join(' and ')} group to
-          publish
-        </Typography>
-      )}
-    </InkPanel>
-  );
-}
-
-function OfferingFacts({ offering, slots, course, term }) {
-  const capacity = slots.reduce((sum, slot) => sum + (slot.capacity || 0), 0);
-  const assigned = slots.reduce((sum, slot) => sum + (slot.assignedCount || 0), 0);
-  const lines = [
-    [
-      'Course',
-      <Box component="span" sx={{ fontFamily: monoFamily, fontSize: 13 }}>
-        {course ? `${course.code} · ${course.creditHours} hrs` : '—'}
-      </Box>,
-    ],
-    ['Term', term?.name || '—'],
-    ['Instructors', offering.instructors?.join(', ') || '—'],
-    [
-      'Open to',
-      offering.eligibleGroups?.map((g) => `${g.major} · semester ${g.semester}`).join(', ') || '—',
-    ],
-    ['Seats taken, all groups', `${assigned} / ${capacity}`],
-  ];
-  return (
-    <Panel
-      aria-label="Details"
-      sx={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column' }}
-    >
-      <Typography component="h2" sx={{ fontSize: 16, fontWeight: 600, mb: 0.75 }}>
-        Details
-      </Typography>
-      {lines.map(([label, value]) => (
-        <Box
-          key={label}
-          sx={{
-            flex: 1,
-            minHeight: 40,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 1.5,
-            borderTop: rowRule,
-            fontSize: 14,
+        <MenuItem
+          onClick={() => {
+            setActions(null);
+            onEdit(actions.slot);
           }}
         >
-          <Box component="span" sx={{ color: 'text.secondary', fontSize: 13 }}>
-            {label}
-          </Box>
-          <Box component="b" sx={{ fontWeight: 600, textAlign: 'right' }}>
-            {value}
-          </Box>
-        </Box>
-      ))}
-    </Panel>
+          <ListItemIcon>
+            <EditOutlined fontSize="small" />
+          </ListItemIcon>
+          Edit group
+        </MenuItem>
+        <MenuItem
+          sx={{ color: 'error.main' }}
+          onClick={() => {
+            setActions(null);
+            onDelete(actions.slot);
+          }}
+        >
+          <ListItemIcon sx={{ color: 'inherit' }}>
+            <DeleteOutlineRounded fontSize="small" />
+          </ListItemIcon>
+          Delete group
+        </MenuItem>
+      </Menu>
+    </>
   );
 }
-
-const visuallyHidden = {
-  position: 'absolute',
-  width: '1px',
-  height: '1px',
-  overflow: 'hidden',
-  clip: 'rect(0 0 0 0)',
-  whiteSpace: 'nowrap',
-};
