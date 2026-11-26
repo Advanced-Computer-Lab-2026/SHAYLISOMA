@@ -33,7 +33,6 @@ const dropAt = (delay) => {
         ...transition,
         delay,
         opacity: { ...transition.opacity, delay },
-        filter: { ...transition.filter, delay },
       },
     },
   };

@@ -84,7 +84,10 @@ test('REQ-14 first assignment and A → B → C retain ordered history and unrel
   expected.studentProfile.assignedAdvisor = advisorIds[2];
   expected.studentProfile.advisorHistory = student.studentProfile.advisorHistory;
   assert.deepEqual(student, expected);
-  await assignAdvisor(studentId, advisorIds[2]);
+  await assert.rejects(assignAdvisor(studentId, advisorIds[2]), {
+    status: 409,
+    message: 'This Advisor is already assigned to this student. Choose a different Advisor.',
+  });
   assert.equal(write.mock.callCount(), 3);
   assert.deepEqual(student, expected);
 });

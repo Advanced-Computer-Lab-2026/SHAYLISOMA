@@ -29,18 +29,21 @@ function ReversalAction({ record, resource, onReversed }) {
   const toast = useToast();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [failure, setFailure] = useState('');
-  const [isOpen, setIsOpen] = useState(false);
+  const [action, setAction] = useState(null);
   const [reason, setReason] = useState('');
   const isRefund = record.kind === 'PAYMENT' && record.status === 'PAID';
   const isCancellation = record.kind === 'DEFERRED_CHARGE' && record.status === 'OUTSTANDING';
 
-  if (!isRefund && !isCancellation) return null;
+  const pending = record.reversalRequest?.status === 'PENDING';
+  if (!isRefund && !isCancellation && !record.reversalRequest) return null;
 
-  const title = isRefund ? 'Refund to wallet' : 'Cancel deferred charge';
+  const reverseTitle = isRefund ? 'Refund to wallet' : 'Cancel deferred charge';
+  const isDeclining = action === 'decline';
+  const title = isDeclining ? 'Decline reversal request' : reverseTitle;
 
   function closePreview() {
     if (isSubmitting) return;
-    setIsOpen(false);
+    setAction(null);
     setFailure('');
     setReason('');
   }
@@ -49,9 +52,22 @@ function ReversalAction({ record, resource, onReversed }) {
     setIsSubmitting(true);
     setFailure('');
     try {
-      await financialRecordsApi.reverse(resource, record._id, reason.trim());
-      setIsOpen(false);
-      toast.success('Charge reversed');
+      if (isDeclining)
+        await financialRecordsApi.declineReversal(
+          resource,
+          record._id,
+          reason.trim(),
+          record.reversalRequest._id,
+        );
+      else
+        await financialRecordsApi.reverse(
+          resource,
+          record._id,
+          reason.trim(),
+          pending ? record.reversalRequest._id : undefined,
+        );
+      setAction(null);
+      toast.success(isDeclining ? 'Reversal request declined' : 'Charge reversed');
       onReversed();
     } catch (error) {
       setFailure(error.message);
@@ -61,34 +77,52 @@ function ReversalAction({ record, resource, onReversed }) {
   }
 
   return (
-    <DetailsCard title="Reverse charge" items={[]}>
-      <Button
-        variant="outlined"
-        onClick={() => setIsOpen(true)}
-        sx={{ borderColor: 'text.secondary', '&:hover': { borderColor: 'primary.main' } }}
-      >
-        {title}
-      </Button>
-      <Dialog open={isOpen} onClose={closePreview} aria-labelledby="reversal-action-title">
+    <DetailsCard
+      title="Reverse charge"
+      items={
+        record.reversalRequest
+          ? [
+              { label: 'Reversal request', value: labelFor(record.reversalRequest.status) },
+              { label: 'Advisor reason', value: record.reversalRequest.reason },
+              { label: 'Staff response', value: record.reversalRequest.resolutionReason },
+            ]
+          : []
+      }
+    >
+      {(isRefund || isCancellation) && (
+        <Button
+          variant="outlined"
+          onClick={() => setAction('reverse')}
+          sx={{ borderColor: 'text.secondary', '&:hover': { borderColor: 'primary.main' } }}
+        >
+          {reverseTitle}
+        </Button>
+      )}
+      {pending && <Button onClick={() => setAction('decline')}>Decline request</Button>}
+      <Dialog open={Boolean(action)} onClose={closePreview} aria-labelledby="reversal-action-title">
         <DialogTitle id="reversal-action-title">{title}</DialogTitle>
         <DialogContent>
           <Stack spacing={2}>
             {failure && <Alert severity="error">{failure}</Alert>}
-            <DialogContentText>
-              {isRefund
-                ? 'The original payment would be credited to the student wallet once.'
-                : 'The charge would be removed from the next installment without a wallet credit.'}
-            </DialogContentText>
-            <DialogContentText>
-              The reversal would revoke the associated extra hours and remove verified unapplied
-              course additions. Cases involving assigned slots or a processed schedule would go to
-              manual review.
-            </DialogContentText>
+            {!isDeclining && (
+              <>
+                <DialogContentText>
+                  {isRefund
+                    ? 'The original payment would be credited to the student wallet once.'
+                    : 'The charge would be removed from the next installment without a wallet credit.'}
+                </DialogContentText>
+                <DialogContentText>
+                  The reversal would revoke the associated extra hours and remove verified unapplied
+                  course additions. Cases involving assigned slots or a processed schedule would go
+                  to manual review.
+                </DialogContentText>
+              </>
+            )}
             <TextField
               required
               fullWidth
               multiline
-              label="Reason for reversal"
+              label={isDeclining ? 'Reason for declining' : 'Reason for reversal'}
               disabled={isSubmitting}
               slotProps={{ htmlInput: { maxLength: 500 } }}
               value={reason}

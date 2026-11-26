@@ -124,8 +124,8 @@ test('REQ-36 eligible schedule response is an explicit identity-free allowlist',
 });
 
 const termId = 'term-current';
-const viewerId = 'student-viewer';
-const requesterId = 'student-requester';
+const viewerId = '000000000000000000000021';
+const requesterId = '000000000000000000000022';
 const completionNow = new Date('2026-11-01T12:00:00.000Z');
 
 function makeSwapFixture() {
@@ -176,7 +176,7 @@ function makeSwapFixture() {
     swapDeadline: new Date('2026-11-02T00:00:00.000Z'),
   };
   const request = {
-    _id: 'swap-request',
+    _id: '000000000000000000000023',
     requester: requesterId,
     term: termId,
     status: SWAP_STATUSES.OPEN,
@@ -269,6 +269,7 @@ function setupCompletionMocks(t, options = {}) {
     state.request.status = update.$set.status;
     return { matchedCount: 1 };
   });
+  t.mock.method(User, 'findOne', () => ({ session: async () => null }));
   t.mock.method(User, 'findById', (id) =>
     makeQuery(() => state.users.find((user) => String(user._id) === String(id))),
   );
@@ -332,7 +333,7 @@ test('REQ-37 atomically exchanges templates and slots, keeps subjects and metada
   const beforeProcessed = state.schedules.map((schedule) => schedule.processedAt);
   const result = await completeSwapRequest(normalViewer, state.request._id, completionNow);
 
-  assert.deepEqual(result, { _id: 'swap-request', status: SWAP_STATUSES.COMPLETED });
+  assert.deepEqual(result, { _id: '000000000000000000000023', status: SWAP_STATUSES.COMPLETED });
   assert.equal(state.request.status, SWAP_STATUSES.COMPLETED);
   assert.deepEqual(
     state.schedules.map((schedule) => schedule.template),
@@ -542,10 +543,13 @@ test('REQ-37 reports an exhausted transient write conflict as a clear retryable 
     codeName: 'WriteConflict',
   });
   setupCompletionMocks(t, { transactionError: transient });
-  await assert.rejects(completeSwapRequest(normalViewer, 'swap-request', completionNow), {
-    status: 409,
-    message: 'Schedules changed during the swap. Refresh and try again',
-  });
+  await assert.rejects(
+    completeSwapRequest(normalViewer, '000000000000000000000023', completionNow),
+    {
+      status: 409,
+      message: 'Schedules changed during the swap. Refresh and try again',
+    },
+  );
 });
 
 test('REQ-37 asks the student to refresh when transaction commit outcome is unknown', async (t) => {
@@ -553,8 +557,11 @@ test('REQ-37 asks the student to refresh when transaction commit outcome is unkn
     hasErrorLabel: (label) => label === 'UnknownTransactionCommitResult',
   });
   setupCompletionMocks(t, { transactionError: unknownCommit });
-  await assert.rejects(completeSwapRequest(normalViewer, 'swap-request', completionNow), {
-    status: 409,
-    message: 'The swap result could not be confirmed. Refresh your schedule before trying again',
-  });
+  await assert.rejects(
+    completeSwapRequest(normalViewer, '000000000000000000000023', completionNow),
+    {
+      status: 409,
+      message: 'The swap result could not be confirmed. Refresh your schedule before trying again',
+    },
+  );
 });

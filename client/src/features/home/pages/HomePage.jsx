@@ -6,6 +6,7 @@ import ScheduleRounded from '@mui/icons-material/ScheduleRounded';
 import Box from '@mui/material/Box';
 import Skeleton from '@mui/material/Skeleton';
 import Typography from '@mui/material/Typography';
+import ErrorState from '../../../components/common/ErrorState';
 import { ROLES, STUDENT_TYPES, WALLET_TX_TYPES } from '../../../constants/enums';
 import { labelFor } from '../../../constants/labels';
 import { useAuth } from '../../../hooks/useAuth';
@@ -14,14 +15,8 @@ import { useFetch } from '../../../hooks/useFetch';
 import { displayFamily } from '../../../theme/tokens';
 import { formatDate, formatMoney, formatRelative } from '../../../utils/format';
 import { gucMailComposeUrl } from '../../../utils/gucMail';
-import { notificationsApi } from '../../notifications/api';
-import { getMySchedulingPreferences } from '../../preferences/api';
-import { profileApi } from '../../profile/api';
-import { registrationApi } from '../../registration/api';
-import { schedulesApi } from '../../schedules/api';
+import { homeApi } from '../api';
 import { currentCairoDay, scheduleDays, weeklyMeetings } from '../../schedules/scheduleCalendar';
-import { walletApi } from '../../wallet/api';
-import { welcomeApi } from '../../welcome/api';
 import { keyDateTiles } from '../../welcome/welcomeData';
 import {
   CardTitle,
@@ -134,7 +129,7 @@ function studentActions(type, status, swapOpen) {
       // REQ-80: the student reviews the shared schedule; there is no accept step to take
       return [
         link('Review schedule', '/my-schedule'),
-        link('Request a change', '/my-schedule', 'soft'),
+        link('Request a change', '/slot-change-requests', 'soft'),
       ];
     }
     if (status === 'AWAITING_PAYMENT_CHOICE') return link('Choose how to pay', '/my-schedule');
@@ -155,44 +150,31 @@ function studentActions(type, status, swapOpen) {
 
 const FULL_DAYS = scheduleDays.map((day) => labelFor(day));
 
-function StudentHome({ user, term, header }) {
-  const { data: profile } = useFetch(() => profileApi.getMine(), []);
-  const student = profile?.studentProfile ?? user.studentProfile ?? {};
+function StudentHome({ user, term, header, home }) {
+  if (home.error && !home.data) {
+    return <ErrorState error={home.error} onRetry={home.reload} />;
+  }
+
+  const data = home.data;
+  const student = data?.profile?.studentProfile ?? user.studentProfile ?? {};
   const type = student.studentType === STUDENT_TYPES.ADVISING ? 'ADVISING' : 'NORMAL';
   const advising = type === 'ADVISING';
   const status = student.workflowStatus ?? 'NOT_STARTED';
   const advisor = student.assignedAdvisor;
-  const schedule = useFetch(() => schedulesApi.mine(), []);
-  const unread = useFetch(() => notificationsApi.list({ status: 'unread', limit: 3 }), []);
-  const recent = useFetch(() => notificationsApi.list({ limit: 10 }), []);
-  const eligible = useFetch(
-    () => (advising ? Promise.resolve({ data: null }) : registrationApi.eligibleGroups()),
-    [advising],
-  );
-  const wallet = useFetch(
-    () => (advising ? walletApi.getBalance() : Promise.resolve({ data: null })),
-    [advising],
-  );
-  const history = useFetch(
-    () => (advising ? walletApi.listTransactions({ limit: 1 }) : Promise.resolve({ data: [] })),
-    [advising],
-  );
-  const prefs = useFetch(
-    () => (advising ? getMySchedulingPreferences() : Promise.resolve({ data: null })),
-    [advising],
-  );
 
-  const items = schedule.error ? [] : (schedule.data?.schedule?.items ?? []);
-  const group = schedule.data?.schedule?.template;
+  const items = data?.schedule?.schedule?.items ?? [];
+  const group = data?.schedule?.schedule?.template;
   const meetings = weeklyMeetings(items);
   const next = nextMeeting(meetings);
   const journey = studentJourney(type, status, term);
   const n = journey.steps.length;
   const current = Math.min(journey.current, n);
-  const latestTx = history.data?.[0];
+  const latestTx = data?.latestTx;
   const swapOpen = Boolean(term?.swapDeadline) && daysUntil(term.swapDeadline) >= 0;
-  const preference = prefs.data?.preference;
-  const unreadCount = unread.meta?.unreadCount ?? unread.meta?.total ?? 0;
+  const preference = data?.preference;
+  const unreadItems = data?.unread ?? [];
+  const unreadCount = data?.unreadMeta?.unreadCount ?? data?.unreadMeta?.total ?? 0;
+  const walletBalance = data?.wallet?.balance;
 
   const copy = STUDENT_HERO[status];
   const [heroTitle] = Array.isArray(copy) ? copy : (copy?.[type] ?? [labelFor(status)]);
@@ -246,7 +228,7 @@ function StudentHome({ user, term, header }) {
         action: { label: 'Choose', to: '/my-schedule', primary: true },
       });
     }
-    if (!prefs.loading) {
+    if (!home.loading) {
       todo.push(
         preference
           ? {
@@ -286,13 +268,13 @@ function StudentHome({ user, term, header }) {
       action: { label: 'Open', to: '/my-schedule' },
     });
   }
-  if (!unread.loading) {
+  if (!home.loading) {
     todo.push(
       unreadCount
         ? {
             key: 'notes',
             title: `Read ${plural(unreadCount, 'new notification')}`,
-            meta: (unread.data ?? []).map((note) => note.title).join(' · '),
+            meta: unreadItems.map((note) => note.title).join(' · '),
             action: { label: 'Open', to: '/notifications' },
           }
         : { key: 'notes', title: 'No new notifications', meta: "You're up to date", done: true },
@@ -320,13 +302,7 @@ function StudentHome({ user, term, header }) {
       label="Wallet balance"
       mono
       value={
-        wallet.loading ? (
-          <Skeleton width={120} />
-        ) : wallet.data ? (
-          formatMoney(wallet.data.balance)
-        ) : (
-          '—'
-        )
+        home.loading ? <Skeleton width={120} /> : data?.wallet ? formatMoney(walletBalance) : '—'
       }
       tag={
         latestTx &&
@@ -349,7 +325,7 @@ function StudentHome({ user, term, header }) {
       delay={0.1}
       icon={NotificationsNoneRounded}
       label="Notifications"
-      value={unread.loading ? <Skeleton width={80} /> : `${unreadCount} unread`}
+      value={home.loading ? <Skeleton width={80} /> : `${unreadCount} unread`}
       tag={unreadCount ? 'New' : undefined}
       tagTone="red"
       to="/notifications"
@@ -390,7 +366,7 @@ function StudentHome({ user, term, header }) {
           {studentActions(type, status, swapOpen)}
         </Box>
       </Box>
-      {schedule.loading ? (
+      {home.loading ? (
         <Skeleton variant="rounded" sx={{ flex: 1, minHeight: 300 }} />
       ) : (
         <WeekBoard
@@ -451,8 +427,8 @@ function StudentHome({ user, term, header }) {
       hasSchedule={meetings.length > 0}
       courses={items.length}
       classes={meetings.length}
-      notes={recent.data ?? []}
-      groups={eligible.error ? [] : (eligible.data?.groups ?? [])}
+      notes={data?.recent ?? []}
+      groups={data?.eligibleGroups ?? []}
     />
   );
 
@@ -460,13 +436,7 @@ function StudentHome({ user, term, header }) {
     <HomeFrame
       header={header}
       main={week}
-      todo={
-        <TodoCard
-          items={todo}
-          loading={unread.loading && prefs.loading}
-          empty="Nothing to do right now."
-        />
-      }
+      todo={<TodoCard items={todo} loading={home.loading} empty="Nothing to do right now." />}
       side={side}
       bottom={<KeyDatesStrip term={term} />}
     />
@@ -629,21 +599,32 @@ function SwapCard({ term, status, hasSchedule, courses, classes, notes, groups }
 export default function HomePage() {
   const { user } = useAuth();
   useDocumentTitle('Home');
-  const { data: term } = useFetch(() => welcomeApi.keyDates(), []);
+  const home = useFetch(() => homeApi.get(), []);
+  const term = home.data?.term ?? null;
   const firstName = user.firstName ?? user.fullName?.split(' ')[0];
 
   if (user.role === ROLES.STUDENT) {
-    return <StudentHome user={user} term={term} header={<HomeHeader firstName={firstName} />} />;
+    return (
+      <StudentHome
+        user={user}
+        term={term}
+        home={home}
+        header={<HomeHeader firstName={firstName} />}
+      />
+    );
   }
   if (user.role === ROLES.ADVISOR) {
     return (
       <AdvisorHome
         user={user}
         term={term}
+        home={home}
         isMember={user.advisorProfile?.isInAdvisingSystem === true}
       />
     );
   }
-  if (user.role === ROLES.COORDINATOR) return <CoordinatorHome user={user} term={term} />;
-  return <AdminHome user={user} term={term} />;
+  if (user.role === ROLES.COORDINATOR) {
+    return <CoordinatorHome user={user} term={term} home={home} />;
+  }
+  return <AdminHome user={user} term={term} home={home} />;
 }

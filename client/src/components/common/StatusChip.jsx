@@ -1,8 +1,12 @@
 import Box from '@mui/material/Box';
-import { motion, useReducedMotion } from 'motion/react';
+import { keyframes } from '@emotion/react';
 import { labelFor } from '../../constants/labels';
-import { duration, ease } from '../../motion/tokens';
 import { toneFor } from '../../theme/statusTones';
+
+const livePulse = keyframes`
+  from { transform: scale(1); opacity: 0.55; }
+  to { transform: scale(2.6); opacity: 0; }
+`;
 
 /**
  * <StatusChip status="READY_FOR_STUDENT_REVIEW" />
@@ -13,16 +17,11 @@ import { toneFor } from '../../theme/statusTones';
 export default function StatusChip({ status, label, size = 'medium', sx }) {
   const tone = toneFor(status);
   const small = size === 'small';
-  const reduceMotion = useReducedMotion();
-  const fade = { duration: duration.base, ease: ease.standard };
 
   return (
     <Box
-      component={motion.span}
+      component="span"
       className="status-chip"
-      initial={false}
-      animate={{ backgroundColor: tone.bg, color: tone.fg }}
-      transition={fade}
       sx={{
         position: 'relative',
         display: 'inline-flex',
@@ -36,6 +35,10 @@ export default function StatusChip({ status, label, size = 'medium', sx }) {
         fontWeight: 600,
         lineHeight: 1,
         whiteSpace: 'nowrap',
+        bgcolor: tone.bg,
+        color: tone.fg,
+        transition:
+          'background-color 250ms cubic-bezier(0.2, 0.8, 0.2, 1), color 250ms cubic-bezier(0.2, 0.8, 0.2, 1)',
         ...sx,
       }}
     >
@@ -44,23 +47,27 @@ export default function StatusChip({ status, label, size = 'medium', sx }) {
         aria-hidden
         sx={{ position: 'relative', width: 8, height: 8, flexShrink: 0 }}
       >
-        {tone.live && !reduceMotion && (
+        {tone.live && (
           <Box
-            component={motion.span}
-            animate={{ scale: [1, 2.6], opacity: [0.55, 0] }}
-            transition={{ duration: 1.8, repeat: Infinity, ease: 'easeOut' }}
-            sx={{ position: 'absolute', inset: 0, borderRadius: '50%', bgcolor: tone.solid }}
+            component="span"
+            sx={{
+              position: 'absolute',
+              inset: 0,
+              borderRadius: '50%',
+              bgcolor: tone.solid,
+              animation: `${livePulse} 1.8s ease-out infinite`,
+              '@media (prefers-reduced-motion: reduce)': { display: 'none' },
+            }}
           />
         )}
         <Box
-          component={motion.span}
-          initial={false}
-          animate={{ backgroundColor: tone.solid }}
-          transition={fade}
+          component="span"
           sx={{
             position: 'absolute',
             inset: 0,
             borderRadius: '50%',
+            bgcolor: tone.solid,
+            transition: 'background-color 250ms cubic-bezier(0.2, 0.8, 0.2, 1)',
           }}
         />
       </Box>

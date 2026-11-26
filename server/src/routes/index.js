@@ -36,6 +36,7 @@ import paymentRoutes from './payment.routes.js';
 import deferredChargeRoutes from './deferredCharge.routes.js';
 import settlementDocumentRoutes from './settlementDocument.routes.js';
 import financialRecordRoutes from './financialRecord.routes.js';
+import homeRoutes from './home.routes.js';
 
 const router = Router();
 
@@ -82,5 +83,6 @@ router.use('/deferred-charges', deferredChargeRoutes); // REQ-92
 router.use('/settlement-documents', settlementDocumentRoutes); // REQ-94
 
 router.use('/extra-hours-financial-records', financialRecordRoutes); // REQ-97, REQ-98
+router.use('/home', homeRoutes);
 
 export default router;

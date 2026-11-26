@@ -20,9 +20,9 @@ export function Panel({ children, flush = false, sx, component = 'section', ...r
       sx={{
         position: 'relative',
         borderRadius: '24px',
-        background: 'rgba(255,255,255,.62)',
-        backdropFilter: 'blur(20px) saturate(180%)',
-        WebkitBackdropFilter: 'blur(20px) saturate(180%)',
+        background: 'rgba(255,255,255,.65)',
+        backdropFilter: 'blur(12px) saturate(160%)',
+        WebkitBackdropFilter: 'blur(12px) saturate(160%)',
         border: hairline,
         minWidth: 0,
         ...(flush

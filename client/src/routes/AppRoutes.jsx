@@ -4,72 +4,136 @@ import { Route, Routes } from 'react-router-dom';
 import ExtraHoursHistoryRoute from '../features/extraHoursHistory/ExtraHoursHistoryRoute';
 import FullPageLoader from '../components/common/FullPageLoader';
 import AppShell from '../components/layout/AppShell';
-import ForgotPasswordPage from '../features/auth/pages/ForgotPasswordPage';
 import LoginPage from '../features/auth/pages/LoginPage';
-import ResetPasswordPage from '../features/auth/pages/ResetPasswordPage';
-import HomePage from '../features/home/pages/HomePage';
-import OfferingsPage from '../features/offerings/pages/OfferingsPage';
-import OfferingDetailsPage from '../features/offerings/pages/OfferingDetailsPage';
-import AcademicTermsPage from '../features/academicTerms/pages/AcademicTermsPage';
-import CreateCoursePage from '../features/courses/pages/CreateCoursePage';
-import CourseCatalogPage from '../features/courses/pages/CourseCatalogPage';
-import CourseDetailsPage from '../features/courses/pages/CourseDetailsPage';
-import EditCoursePage from '../features/courses/pages/EditCoursePage';
-import NotificationsPage from '../features/notifications/pages/NotificationsPage';
-import ProfilePage from '../features/profile/pages/ProfilePage';
-import StudentsPage from '../features/students/pages/StudentsPage';
-import StudentDetailsPage from '../features/students/pages/StudentDetailsPage';
-import NotFoundPage from '../features/system/pages/NotFoundPage';
-import WalletPage from '../features/wallet/pages/WalletPage';
-import MyFinancialHistoryPage from '../features/financialRecords/pages/MyFinancialHistoryPage';
-import FinancialRecordsPage from '../features/financialRecords/pages/FinancialRecordsPage';
-import FinancialRecordDetailsPage from '../features/financialRecords/pages/FinancialRecordDetailsPage';
-import UsersPage from '../features/users/pages/UsersPage';
-import UserDetailsPage from '../features/users/pages/UserDetailsPage';
-import AdvisorsPage from '../features/advisors/pages/AdvisorsPage';
-import GraduationPlansPage from '../features/graduationPlans/pages/GraduationPlansPage';
-import GraduationPlanPage from '../features/graduationPlans/pages/GraduationPlanPage';
-import MyGraduationPlansPage from '../features/graduationPlans/pages/MyGraduationPlansPage';
-import MyExitExamsPage from '../features/graduationPlans/pages/MyExitExamsPage';
-import ExitExamsPage from '../features/graduationPlans/pages/ExitExamsPage';
-import AdvisorInboxPage from '../features/advisorEmails/pages/AdvisorInboxPage';
-import AdvisorEmailDetailsPage from '../features/advisorEmails/pages/AdvisorEmailDetailsPage';
 import { ROLES, STUDENT_TYPES } from '../constants/enums';
 import ProtectedRoute from './ProtectedRoute';
 import WelcomeAtRoot from './WelcomeAtRoot';
-import ScheduleTemplatesPage from '../features/scheduleTemplates/pages/ScheduleTemplatesPage';
-import SchedulePage from '../features/schedules/pages/SchedulePage';
-import AdvisingSchedulePage from '../features/schedules/pages/AdvisingSchedulePage';
-import StudentSchedulesPage from '../features/schedules/pages/StudentSchedulesPage';
-import RegisteredCoursesPage from '../features/registration/pages/RegisteredCoursesPage';
-import RegisteredCourseDetailsPage from '../features/registration/pages/RegisteredCourseDetailsPage';
-import EligibleSwapGroupsPage from '../features/registration/pages/EligibleSwapGroupsPage';
-import ProcessedSchedulePage from '../features/registration/pages/ProcessedSchedulePage';
-import AdvisorStudentsPage from '../features/advisorStudents/pages/AdvisorStudentsPage';
-import AdvisorStudentDetailsPage from '../features/advisorStudents/pages/AdvisorStudentDetailsPage';
 import AdvisingMemberRoute from '../features/advisorStudents/components/AdvisingMemberRoute';
-import TranscriptPage from '../features/transcript/pages/TranscriptPage';
-import StudentTranscriptPage from '../features/transcript/pages/StudentTranscriptPage';
-import SchedulingPreferencesPage from '../features/preferences/pages/SchedulingPreferencesPage.jsx';
-import OfferingDuplicationPage from '../features/offeringDuplication/pages/OfferingDuplicationPage.jsx';
-import WorkflowDashboardPage from '../features/workflowDashboard/pages/WorkflowDashboardPage.jsx';
-import ScheduleHistoryPage from '../features/scheduleHistory/pages/ScheduleHistoryPage.jsx';
-import SwapRequestPage from '../features/swaps/pages/SwapRequestPage.jsx';
-import CreateExtraHoursRequestPage from '../features/extraHours/pages/CreateExtraHoursRequestPage.jsx';
-import ExtraHoursRequestsPage from '../features/extraHours/pages/ExtraHoursRequestsPage.jsx';
-import ExtraHoursRequestDetailsPage from '../features/extraHours/pages/ExtraHoursRequestDetailsPage.jsx';
-import ExtraHoursReviewPage from '../features/extraHoursReview/pages/ExtraHoursReviewPage.jsx';
-import ExtraHoursDecisionPage from '../features/extraHoursReview/pages/ExtraHoursDecisionPage.jsx';
-import ApprovedExtraHoursPage from '../features/extraHoursReview/pages/ApprovedExtraHoursPage.jsx';
-import ApprovedExtraHoursDetailsPage from '../features/extraHoursReview/pages/ApprovedExtraHoursDetailsPage.jsx';
-import SlotChangeRequestsPage from '../features/slotChangeRequests/pages/SlotChangeRequestsPage';
-import SlotChangeRequestDetailsPage from '../features/slotChangeRequests/pages/SlotChangeRequestDetailsPage';
-import StaffSlotChangeRequestsPage from '../features/slotChangeRequests/pages/StaffSlotChangeRequestsPage';
-import MandatoryRemovalRequestsPage from '../features/mandatoryRemoval/pages/MandatoryRemovalRequestsPage.jsx';
 
+const ForgotPasswordPage = lazy(() => import('../features/auth/pages/ForgotPasswordPage'));
+const ResetPasswordPage = lazy(() => import('../features/auth/pages/ResetPasswordPage'));
+const HomePage = lazy(() => import('../features/home/pages/HomePage'));
+const OfferingsPage = lazy(() => import('../features/offerings/pages/OfferingsPage'));
+const OfferingDetailsPage = lazy(() => import('../features/offerings/pages/OfferingDetailsPage'));
+const AcademicTermsPage = lazy(() => import('../features/academicTerms/pages/AcademicTermsPage'));
+const CreateCoursePage = lazy(() => import('../features/courses/pages/CreateCoursePage'));
+const CourseCatalogPage = lazy(() => import('../features/courses/pages/CourseCatalogPage'));
+const CourseDetailsPage = lazy(() => import('../features/courses/pages/CourseDetailsPage'));
+const EditCoursePage = lazy(() => import('../features/courses/pages/EditCoursePage'));
+const NotificationsPage = lazy(() => import('../features/notifications/pages/NotificationsPage'));
+const ProfilePage = lazy(() => import('../features/profile/pages/ProfilePage'));
+const StudentsPage = lazy(() => import('../features/students/pages/StudentsPage'));
+const StudentDetailsPage = lazy(() => import('../features/students/pages/StudentDetailsPage'));
+const NotFoundPage = lazy(() => import('../features/system/pages/NotFoundPage'));
+const WalletPage = lazy(() => import('../features/wallet/pages/WalletPage'));
+const MyFinancialHistoryPage = lazy(
+  () => import('../features/financialRecords/pages/MyFinancialHistoryPage'),
+);
+const FinancialRecordsPage = lazy(
+  () => import('../features/financialRecords/pages/FinancialRecordsPage'),
+);
+const FinancialRecordDetailsPage = lazy(
+  () => import('../features/financialRecords/pages/FinancialRecordDetailsPage'),
+);
+const UsersPage = lazy(() => import('../features/users/pages/UsersPage'));
+const UserDetailsPage = lazy(() => import('../features/users/pages/UserDetailsPage'));
+const AdvisorsPage = lazy(() => import('../features/advisors/pages/AdvisorsPage'));
+const GraduationPlansPage = lazy(
+  () => import('../features/graduationPlans/pages/GraduationPlansPage'),
+);
+const GraduationPlanPage = lazy(
+  () => import('../features/graduationPlans/pages/GraduationPlanPage'),
+);
+const MyGraduationPlansPage = lazy(
+  () => import('../features/graduationPlans/pages/MyGraduationPlansPage'),
+);
+const MyExitExamsPage = lazy(() => import('../features/graduationPlans/pages/MyExitExamsPage'));
+const ExitExamsPage = lazy(() => import('../features/graduationPlans/pages/ExitExamsPage'));
+const AdvisorInboxPage = lazy(() => import('../features/advisorEmails/pages/AdvisorInboxPage'));
+const AdvisorEmailDetailsPage = lazy(
+  () => import('../features/advisorEmails/pages/AdvisorEmailDetailsPage'),
+);
+const ScheduleTemplatesPage = lazy(
+  () => import('../features/scheduleTemplates/pages/ScheduleTemplatesPage'),
+);
+const SchedulePage = lazy(() => import('../features/schedules/pages/SchedulePage'));
+const AdvisingSchedulePage = lazy(() => import('../features/schedules/pages/AdvisingSchedulePage'));
+const StudentSchedulesPage = lazy(() => import('../features/schedules/pages/StudentSchedulesPage'));
+const RegisteredCoursesPage = lazy(
+  () => import('../features/registration/pages/RegisteredCoursesPage'),
+);
+const RegisteredCourseDetailsPage = lazy(
+  () => import('../features/registration/pages/RegisteredCourseDetailsPage'),
+);
+const EligibleSwapGroupsPage = lazy(
+  () => import('../features/registration/pages/EligibleSwapGroupsPage'),
+);
+const ProcessedSchedulePage = lazy(
+  () => import('../features/registration/pages/ProcessedSchedulePage'),
+);
+const AdvisorStudentsPage = lazy(
+  () => import('../features/advisorStudents/pages/AdvisorStudentsPage'),
+);
+const AdvisorStudentDetailsPage = lazy(
+  () => import('../features/advisorStudents/pages/AdvisorStudentDetailsPage'),
+);
+const TranscriptPage = lazy(() => import('../features/transcript/pages/TranscriptPage'));
+const StudentTranscriptPage = lazy(
+  () => import('../features/transcript/pages/StudentTranscriptPage'),
+);
+const SchedulingPreferencesPage = lazy(
+  () => import('../features/preferences/pages/SchedulingPreferencesPage.jsx'),
+);
+const OfferingDuplicationPage = lazy(
+  () => import('../features/offeringDuplication/pages/OfferingDuplicationPage.jsx'),
+);
+const WorkflowDashboardPage = lazy(
+  () => import('../features/workflowDashboard/pages/WorkflowDashboardPage.jsx'),
+);
+const ScheduleHistoryPage = lazy(
+  () => import('../features/scheduleHistory/pages/ScheduleHistoryPage.jsx'),
+);
+const SwapRequestPage = lazy(() => import('../features/swaps/pages/SwapRequestPage.jsx'));
+const CreateExtraHoursRequestPage = lazy(
+  () => import('../features/extraHours/pages/CreateExtraHoursRequestPage.jsx'),
+);
+const ExtraHoursRequestsPage = lazy(
+  () => import('../features/extraHours/pages/ExtraHoursRequestsPage.jsx'),
+);
+const ExtraHoursRequestDetailsPage = lazy(
+  () => import('../features/extraHours/pages/ExtraHoursRequestDetailsPage.jsx'),
+);
+const ExtraHoursReviewPage = lazy(
+  () => import('../features/extraHoursReview/pages/ExtraHoursReviewPage.jsx'),
+);
+const ExtraHoursDecisionPage = lazy(
+  () => import('../features/extraHoursReview/pages/ExtraHoursDecisionPage.jsx'),
+);
+const ApprovedExtraHoursPage = lazy(
+  () => import('../features/extraHoursReview/pages/ApprovedExtraHoursPage.jsx'),
+);
+const ApprovedExtraHoursDetailsPage = lazy(
+  () => import('../features/extraHoursReview/pages/ApprovedExtraHoursDetailsPage.jsx'),
+);
+const SlotChangeRequestsPage = lazy(
+  () => import('../features/slotChangeRequests/pages/SlotChangeRequestsPage'),
+);
+const SlotChangeRequestDetailsPage = lazy(
+  () => import('../features/slotChangeRequests/pages/SlotChangeRequestDetailsPage'),
+);
+const StaffSlotChangeRequestsPage = lazy(
+  () => import('../features/slotChangeRequests/pages/StaffSlotChangeRequestsPage'),
+);
+const MandatoryRemovalRequestsPage = lazy(
+  () => import('../features/mandatoryRemoval/pages/MandatoryRemovalRequestsPage.jsx'),
+);
 const DesignSystemPage = lazy(() => import('../features/system/pages/DesignSystemPage'));
-const ExtraHoursHistoryPage = lazy(() => import('../features/extraHoursHistory/pages/ExtraHoursHistoryPage'));
-const ExtraHoursHistoryDetailsPage = lazy(() => import('../features/extraHoursHistory/pages/ExtraHoursHistoryDetailsPage'));
+const ExtraHoursHistoryPage = lazy(
+  () => import('../features/extraHoursHistory/pages/ExtraHoursHistoryPage'),
+);
+const ExtraHoursHistoryDetailsPage = lazy(
+  () => import('../features/extraHoursHistory/pages/ExtraHoursHistoryDetailsPage'),
+);
 
 export default function AppRoutes() {
   return (
@@ -114,7 +178,11 @@ export default function AppRoutes() {
             <Route path="/extra-hours-review" element={<ExtraHoursReviewPage />} />
             <Route path="/extra-hours-review/:id" element={<ExtraHoursDecisionPage />} />
           </Route>
-          <Route element={<ProtectedRoute roles={[ROLES.STUDENT]} studentTypes={[STUDENT_TYPES.ADVISING]} />}>
+          <Route
+            element={
+              <ProtectedRoute roles={[ROLES.STUDENT]} studentTypes={[STUDENT_TYPES.ADVISING]} />
+            }
+          >
             <Route path="/approved-extra-hours" element={<ApprovedExtraHoursPage />} />
             <Route path="/approved-extra-hours/:id" element={<ApprovedExtraHoursDetailsPage />} />
             {/* REQ-97 */}
@@ -204,10 +272,7 @@ export default function AppRoutes() {
           {/* Person 10 — REQ-54–56, 61 */}
           <Route
             element={
-              <ProtectedRoute
-                roles={[ROLES.STUDENT]}
-                studentTypes={[STUDENT_TYPES.ADVISING]}
-              />
+              <ProtectedRoute roles={[ROLES.STUDENT]} studentTypes={[STUDENT_TYPES.ADVISING]} />
             }
           >
             <Route path="/transcript" element={<TranscriptPage />} />
@@ -216,10 +281,7 @@ export default function AppRoutes() {
           {/* Person 10 — REQ-57 */}
           <Route
             element={
-              <ProtectedRoute
-                roles={[ROLES.STUDENT]}
-                studentTypes={[STUDENT_TYPES.ADVISING]}
-              />
+              <ProtectedRoute roles={[ROLES.STUDENT]} studentTypes={[STUDENT_TYPES.ADVISING]} />
             }
           >
             <Route path="/preferences" element={<SchedulingPreferencesPage />} />
@@ -295,13 +357,7 @@ export default function AppRoutes() {
           </Route>
 
           {/* Person 10 — REQ-58 */}
-          <Route
-          element={
-            <ProtectedRoute
-            roles={[ROLES.ADVISOR, ROLES.COORDINATOR]}
-            />
-          }
-          >
+          <Route element={<ProtectedRoute roles={[ROLES.ADVISOR, ROLES.COORDINATOR]} />}>
             <Route element={<AdvisingMemberRoute />}>
               <Route path="/advising-schedules/:id" element={<AdvisingSchedulePage />} />
             </Route>
@@ -309,11 +365,7 @@ export default function AppRoutes() {
 
           {/* Person 10 — REQ-54–56, 61 */}
           <Route
-            element={
-              <ProtectedRoute
-                roles={[ROLES.ADVISOR, ROLES.COORDINATOR, ROLES.ADMIN]}
-              />
-            }
+            element={<ProtectedRoute roles={[ROLES.ADVISOR, ROLES.COORDINATOR, ROLES.ADMIN]} />}
           >
             <Route element={<AdvisingMemberRoute />}>
               <Route path="/student-transcript/:id" element={<StudentTranscriptPage />} />

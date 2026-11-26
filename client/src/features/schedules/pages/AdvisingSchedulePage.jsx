@@ -1,6 +1,12 @@
 // REQ-58
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, Box, Button, Card, CircularProgress, Stack, Typography } from '@mui/material';
+import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Card from '@mui/material/Card';
+import CircularProgress from '@mui/material/CircularProgress';
+import Stack from '@mui/material/Stack';
+import Typography from '@mui/material/Typography';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 
 import { schedulesApi } from '../api.js';
