@@ -106,8 +106,8 @@ function InkLine({ label, children, mono = false }) {
           fontWeight: 600,
           textAlign: 'right',
           minWidth: 0,
-          overflowWrap: 'anywhere',
-          ...(mono ? { fontFamily: monoFamily, fontWeight: 500, fontSize: 13 } : null),
+          overflowWrap: mono ? 'normal' : 'anywhere',
+          ...(mono ? { fontFamily: monoFamily, fontWeight: 500, fontSize: 12.5 } : null),
         }}
       >
         {children}
@@ -174,6 +174,7 @@ export default function AdvisorStudentDetailsPage() {
     <PageLayout
       title={student?.fullName ?? 'Student details'}
       breadcrumbs={[
+        { label: 'Home', to: '/' },
         { label: 'Advising students', to: listPath },
         { label: student?.fullName ?? 'Student details' },
       ]}
@@ -308,7 +309,14 @@ export default function AdvisorStudentDetailsPage() {
                   </InkLine>
                 )}
                 <InkLine label="GUC email" mono>
-                  {student?.email ?? '—'}
+                  {student?.email ? (
+                    <>
+                      {student.email.split('@')[0]}@<wbr />
+                      {student.email.split('@')[1]}
+                    </>
+                  ) : (
+                    '—'
+                  )}
                 </InkLine>
               </Box>
             </InkPanel>
@@ -421,7 +429,8 @@ export default function AdvisorStudentDetailsPage() {
               sx={{
                 display: 'grid',
                 gap: 2,
-                alignItems: 'start',
+                // side by side, the two cards share a height (the taller one's), so they end level
+                alignItems: 'stretch',
                 gridTemplateColumns: { xs: '1fr', md: 'minmax(0, 1fr) minmax(0, 1fr)' },
               }}
             >
@@ -432,7 +441,6 @@ export default function AdvisorStudentDetailsPage() {
                   display: 'flex',
                   flexDirection: 'column',
                   minHeight: 0,
-                  alignSelf: 'start',
                 }}
               >
                 <CardHead
@@ -507,7 +515,6 @@ export default function AdvisorStudentDetailsPage() {
                   display: 'flex',
                   flexDirection: 'column',
                   minHeight: 0,
-                  alignSelf: 'start',
                 }}
               >
                 <CardHead
