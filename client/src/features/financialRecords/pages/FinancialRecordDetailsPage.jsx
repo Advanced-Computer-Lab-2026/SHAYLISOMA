@@ -1,3 +1,11 @@
+import { useState } from 'react';
+import Alert from '@mui/material/Alert';
+import Dialog from '@mui/material/Dialog';
+import DialogActions from '@mui/material/DialogActions';
+import DialogContent from '@mui/material/DialogContent';
+import DialogContentText from '@mui/material/DialogContentText';
+import DialogTitle from '@mui/material/DialogTitle';
+import TextField from '@mui/material/TextField';
 import { Link as RouterLink, useLocation, useParams } from 'react-router-dom';
 import Button from '@mui/material/Button';
 import Stack from '@mui/material/Stack';
@@ -8,12 +16,104 @@ import LoadingState from '../../../components/common/LoadingState';
 import ErrorState from '../../../components/common/ErrorState';
 import EmptyState from '../../../components/common/EmptyState';
 import StatusChip from '../../../components/common/StatusChip';
+import { useToast } from '../../../hooks/useToast';
 import { useFetch } from '../../../hooks/useFetch';
 import { labelFor } from '../../../constants/labels';
 import { formatDateTime } from '../../../utils/format';
 import { financialRecordsApi } from '../api';
 
 const listPath = '/extra-hours-financial-records';
+
+// REQ-102
+function ReversalAction({ record, resource, onReversed }) {
+  const toast = useToast();
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [failure, setFailure] = useState('');
+  const [isOpen, setIsOpen] = useState(false);
+  const [reason, setReason] = useState('');
+  const isRefund = record.kind === 'PAYMENT' && record.status === 'PAID';
+  const isCancellation = record.kind === 'DEFERRED_CHARGE' && record.status === 'OUTSTANDING';
+
+  if (!isRefund && !isCancellation) return null;
+
+  const title = isRefund ? 'Refund to wallet' : 'Cancel deferred charge';
+
+  function closePreview() {
+    if (isSubmitting) return;
+    setIsOpen(false);
+    setFailure('');
+    setReason('');
+  }
+
+  async function submitReversal() {
+    setIsSubmitting(true);
+    setFailure('');
+    try {
+      await financialRecordsApi.reverse(resource, record._id, reason.trim());
+      setIsOpen(false);
+      toast.success('Charge reversed');
+      onReversed();
+    } catch (error) {
+      setFailure(error.message);
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  return (
+    <DetailsCard title="Reverse charge" items={[]}>
+      <Button
+        variant="outlined"
+        onClick={() => setIsOpen(true)}
+        sx={{ borderColor: 'text.secondary', '&:hover': { borderColor: 'primary.main' } }}
+      >
+        {title}
+      </Button>
+      <Dialog open={isOpen} onClose={closePreview} aria-labelledby="reversal-action-title">
+        <DialogTitle id="reversal-action-title">{title}</DialogTitle>
+        <DialogContent>
+          <Stack spacing={2}>
+            {failure && <Alert severity="error">{failure}</Alert>}
+            <DialogContentText>
+              {isRefund
+                ? 'The original payment would be credited to the student wallet once.'
+                : 'The charge would be removed from the next installment without a wallet credit.'}
+            </DialogContentText>
+            <DialogContentText>
+              The reversal would revoke the associated extra hours and remove verified unapplied
+              course additions. Cases involving assigned slots or a processed schedule would go to
+              manual review.
+            </DialogContentText>
+            <TextField
+              required
+              fullWidth
+              multiline
+              label="Reason for reversal"
+              disabled={isSubmitting}
+              slotProps={{ htmlInput: { maxLength: 500 } }}
+              value={reason}
+              onChange={(event) => setReason(event.target.value)}
+            />
+          </Stack>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={closePreview} disabled={isSubmitting}>
+            Back
+          </Button>
+          <Button
+            variant="contained"
+            onClick={submitReversal}
+            loading={isSubmitting}
+            disabled={!reason.trim()}
+          >
+            {title}
+          </Button>
+        </DialogActions>
+      </Dialog>
+    </DetailsCard>
+  );
+}
+
 // REQ-101: staff-only route and API; viewing never reconciles or changes a financial record.
 export default function FinancialRecordDetailsPage() {
   const { resource, id } = useParams();
@@ -88,11 +188,12 @@ export default function FinancialRecordDetailsPage() {
               </Typography>
             </DetailsCard>
           )}
+          <ReversalAction key={data._id} record={data} resource={resource} onReversed={reload} />
           <DetailsCard
             title="Recorded events"
             items={(data.events ?? []).map((event) => ({
               label: labelFor(event.type),
-              value: formatDateTime(event.at),
+              value: [formatDateTime(event.at), event.reason].filter(Boolean).join(' · '),
             }))}
           >
             {!data.events?.length && <Typography variant="body2">No events recorded.</Typography>}

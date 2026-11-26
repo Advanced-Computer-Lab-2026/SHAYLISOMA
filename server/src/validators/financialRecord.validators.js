@@ -51,3 +51,8 @@ export const financialRecordParams = z
   })
   .strict();
 export const financialRecordDetailQuery = z.object({}).strict();
+
+// REQ-102
+export const financialReversalBody = z
+  .object({ reason: z.string().trim().min(1).max(500) })
+  .strict();
