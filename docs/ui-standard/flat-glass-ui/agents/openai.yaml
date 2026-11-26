@@ -1,0 +1,4 @@
+interface:
+  display_name: "Flat Glass UI"
+  short_description: "Calm glass workspaces with strong ink hierarchy"
+  default_prompt: "Use $flat-glass-ui to apply a consistent flat glass design to this product while preserving its workflows."
