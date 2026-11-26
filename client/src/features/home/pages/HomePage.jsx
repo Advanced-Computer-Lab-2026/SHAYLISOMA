@@ -142,16 +142,10 @@ function studentActions(type, status, swapOpen) {
   }
   if (status === 'NOT_STARTED') return link('Notifications', '/notifications');
   if (status === 'SWAP_REQUEST_OPEN') {
-    return [
-      link('View my swap request', '/swaps'),
-      link('My schedule', '/my-schedule', 'glass'),
-    ];
+    return [link('View my swap request', '/swaps'), link('My schedule', '/my-schedule', 'glass')];
   }
   if (swapOpen && status !== 'SWAP_COMPLETED') {
-    return [
-      link('Find a student', '/swaps'),
-      link('My schedule', '/my-schedule', 'glass'),
-    ];
+    return [link('Find a student', '/swaps'), link('My schedule', '/my-schedule', 'glass')];
   }
   return link('My schedule', '/my-schedule');
 }
@@ -606,15 +600,17 @@ function SwapCard({ term, status, hasSchedule, courses, classes, notes, groups }
           }))}
         />
       )}
-      <FillList
-        title="Recent notifications"
-        items={notes.map((note) => ({
-          key: note._id,
-          title: note.title,
-          meta: `${note.isRead ? '' : 'New · '}${formatRelative(note.createdAt)}`,
-          to: note.link || '/notifications',
-        }))}
-      />
+      {!(open && status !== 'SWAP_COMPLETED' && groups.length > 0) && (
+        <FillList
+          title="Recent notifications"
+          items={notes.map((note) => ({
+            key: note._id,
+            title: note.title,
+            meta: `${note.isRead ? '' : 'New · '}${formatRelative(note.createdAt)}`,
+            to: note.link || '/notifications',
+          }))}
+        />
+      )}
     </HomeCard>
   );
 }

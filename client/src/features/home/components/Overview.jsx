@@ -395,37 +395,13 @@ export function FigureCard({ icon: Icon, tag, tagTone = 'grey', label, value, mo
 }
 
 /**
- * The black "To do" card with two sheets peeking out above it, sized to its rows.
+ * The black "To do" card, sized to its rows.
  * `items`: [{ key, title, meta, action: { label, to?, href?, onClick?, primary? }, done? }]
  */
 export function TodoCard({ title = 'To do', items, loading, empty, delay = 0.1 }) {
   const open = items.filter((item) => !item.done).length;
   return (
-    <Box component="section" sx={{ position: 'relative', pt: '18px', flexShrink: 0 }}>
-      <Box
-        aria-hidden
-        sx={{
-          position: 'absolute',
-          left: 22,
-          right: 22,
-          top: 0,
-          height: 30,
-          borderRadius: '20px 20px 0 0',
-          bgcolor: '#7A7A7A',
-        }}
-      />
-      <Box
-        aria-hidden
-        sx={{
-          position: 'absolute',
-          left: 11,
-          right: 11,
-          top: 9,
-          height: 30,
-          borderRadius: '20px 20px 0 0',
-          bgcolor: '#3C3C3C',
-        }}
-      />
+    <Box component="section" sx={{ position: 'relative', flexShrink: 0 }}>
       <Box
         component={motion.div}
         variants={dropAt(delay)}
@@ -659,7 +635,7 @@ export function WeekBoard({ cols, rows, overlay }) {
           flex: 1,
           display: 'grid',
           gridTemplateColumns: `96px repeat(${cols.length}, minmax(0, 1fr))`,
-          gridTemplateRows: `20px repeat(${rows.length}, minmax(46px, 1fr))`,
+          gridTemplateRows: `20px repeat(${rows.length}, minmax(36px, 1fr))`,
           gap: '5px',
           ...(overlay && { opacity: 0.55 }),
         }}
@@ -781,19 +757,27 @@ function ClassBlock({ name, code, room, type, next }) {
           fontWeight: 600,
           lineHeight: 1.2,
           color: 'inherit',
-          display: '-webkit-box',
-          WebkitLineClamp: 2,
-          WebkitBoxOrient: 'vertical',
+          // one line: the week's rows are short, and a second line would be cut in half
+          whiteSpace: 'nowrap',
           overflow: 'hidden',
-          overflowWrap: 'anywhere',
+          textOverflow: 'ellipsis',
           pr: next ? 1 : 0,
         }}
+        title={name ?? code}
       >
         {name ?? code}
       </Typography>
       <Box
         component="span"
-        sx={{ fontSize: 11, opacity: 0.85, fontFamily: monoFamily, whiteSpace: 'nowrap' }}
+        sx={{
+          fontSize: 11,
+          opacity: 0.85,
+          fontFamily: monoFamily,
+          whiteSpace: 'nowrap',
+          overflow: 'hidden',
+          textOverflow: 'ellipsis',
+          maxWidth: '100%',
+        }}
       >
         {code}
         {room ? ` · ${room}` : ''}
@@ -1200,7 +1184,7 @@ export function PeopleTiles({ items, columns = 3, loading, empty, more }) {
 export function FillList({ title, items }) {
   if (!items.length) return null;
   return (
-    <Box sx={{ flex: '1 1 0', minHeight: 64, display: 'flex', flexDirection: 'column', gap: 0.5 }}>
+    <Box sx={{ flex: '1 1 0', minHeight: 84, display: 'flex', flexDirection: 'column', gap: 0.5 }}>
       <Typography sx={{ fontSize: 13, color: 'text.secondary', mt: 0.5 }}>{title}</Typography>
       <Box
         component="ul"
