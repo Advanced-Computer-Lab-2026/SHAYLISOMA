@@ -68,29 +68,28 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggle }) {
   };
   const unread = useUnreadCount();
   const sections = getNavigationSections(user);
-  // Groups work like an accordion: the one holding the current page is open, the rest are
-  // folded, so even a role with many pages fits the rail. A group opened by hand stays open
-  // (remembered on this device); with no page of a group open, the first group shows.
-  const [opened, setOpened] = useState(() => {
+  // Groups fold like an accordion. Until you touch one, the group holding the current page is
+  // open (or the first group, on a page outside every group) and the rest are folded. Once you
+  // open or close a group yourself, your choice wins and is remembered on this device; a closed
+  // group that holds the current page shows its heading in ink with a dot, so your place is
+  // still visible.
+  const [choice, setChoice] = useState(() => {
     try {
-      return JSON.parse(localStorage.getItem('advisa.railOpened') ?? 'null');
+      return JSON.parse(localStorage.getItem('advisa.railGroups') ?? '{}') ?? {};
     } catch {
-      return null;
+      return {};
     }
   });
   const grouped = sections.filter((section) => section.label !== null);
   const holdsCurrent = (section) => section.items.some((item) => isActivePath(pathname, item.path));
   const isOpen = (section) =>
-    holdsCurrent(section) ||
-    (opened
-      ? opened.includes(section.label)
-      : !grouped.some(holdsCurrent) && section === grouped[0]);
-  const toggleSection = (label) =>
-    setOpened((current) => {
-      const now = current ?? grouped.filter(isOpen).map((section) => section.label);
-      const next = now.includes(label) ? now.filter((entry) => entry !== label) : [...now, label];
+    choice[section.label] ??
+    (holdsCurrent(section) || (!grouped.some(holdsCurrent) && section === grouped[0]));
+  const toggleSection = (section) =>
+    setChoice((current) => {
+      const next = { ...current, [section.label]: !isOpen(section) };
       try {
-        localStorage.setItem('advisa.railOpened', JSON.stringify(next));
+        localStorage.setItem('advisa.railGroups', JSON.stringify(next));
       } catch {
         // private window: the choice simply lasts for this visit
       }
@@ -366,7 +365,7 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggle }) {
           ) : (
             <Box key={section.label} sx={{ display: 'flex', flexDirection: 'column' }}>
               <ButtonBase
-                onClick={() => toggleSection(section.label)}
+                onClick={() => toggleSection(section)}
                 aria-expanded={isOpen(section)}
                 sx={{
                   display: 'flex',
@@ -379,12 +378,25 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggle }) {
                   fontFamily: 'inherit',
                   fontSize: 12.5,
                   fontWeight: 600,
-                  color: 'grey.600',
+                  // closed with the current page inside: the heading itself marks your place
+                  color: !isOpen(section) && holdsCurrent(section) ? 'grey.900' : 'grey.600',
                   '&:hover': { color: 'grey.900' },
                   '&:focus-visible': { outline: '2px solid', outlineColor: 'accent.500' },
                 }}
               >
-                {section.label}
+                <Box
+                  component="span"
+                  sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75 }}
+                >
+                  {section.label}
+                  {!isOpen(section) && holdsCurrent(section) && (
+                    <Box
+                      component="span"
+                      aria-label="current page is in this group"
+                      sx={{ width: 6, height: 6, borderRadius: '50%', bgcolor: 'accent.500' }}
+                    />
+                  )}
+                </Box>
                 <KeyboardArrowDownRounded
                   sx={{
                     fontSize: 18,
