@@ -3,7 +3,9 @@ import CheckRounded from '@mui/icons-material/CheckRounded';
 import PriorityHighRounded from '@mui/icons-material/PriorityHighRounded';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
-import ButtonBase from '@mui/material/ButtonBase';
+import FormControlLabel from '@mui/material/FormControlLabel';
+import Radio from '@mui/material/Radio';
+import RadioGroup from '@mui/material/RadioGroup';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { useRef, useState } from 'react';
@@ -11,6 +13,7 @@ import { Link as RouterLink } from 'react-router-dom';
 import ConfirmDialog from '../../../components/common/ConfirmDialog';
 import ErrorState from '../../../components/common/ErrorState';
 import LoadingState from '../../../components/common/LoadingState';
+import StatusChip from '../../../components/common/StatusChip';
 import { InkPanel, Panel } from '../../../components/layout/surfaces';
 import { REQUEST_STATUSES } from '../../../constants/enums';
 import { labelFor } from '../../../constants/labels';
@@ -25,7 +28,7 @@ const meetingLine = (meeting) =>
   `${labelFor(meeting.day)} · ${meeting.startTime}–${meeting.endTime}${meeting.room ? ` · ${meeting.room}` : ''}`;
 
 // One side of the comparison: where the student is now, or where she would move
-function SlotBox({ label, slot, seats, tone }) {
+function SlotBox({ label, slot, seats, tone, empty = 'Slot information is unavailable.' }) {
   return (
     <Box
       sx={{
@@ -53,9 +56,7 @@ function SlotBox({ label, slot, seats, tone }) {
           )}
         </>
       ) : (
-        <Typography sx={{ fontSize: 14, opacity: 0.8, mt: 0.5 }}>
-          Pick a group from the checks below.
-        </Typography>
+        <Typography sx={{ fontSize: 14, opacity: 0.8, mt: 0.5 }}>{empty}</Typography>
       )}
     </Box>
   );
@@ -74,6 +75,8 @@ export default function StaffSlotChangeReview({ requestId, onChanged, detailsPat
   const [decision, setDecision] = useState(null);
   const [saving, setSaving] = useState(false);
   const [errors, setErrors] = useState({});
+  const [decisionError, setDecisionError] = useState('');
+  const decisionTrigger = useRef(null);
   const submitting = useRef(false);
 
   const request = useFetch(() => slotChangeRequestsApi.staffDetails(requestId), [requestId]);
@@ -91,25 +94,24 @@ export default function StaffSlotChangeReview({ requestId, onChanged, detailsPat
   const pending = data.status === REQUEST_STATUSES.PENDING;
   const compared = comparison.data;
   const alternatives = compared?.alternatives ?? [];
-  const canApprove = Boolean(compared?.canApprove);
+  const canApprove = Boolean(compared?.canApprove && !comparison.loading && !comparison.error);
   const feasible = alternatives.filter((slot) => slot.isFeasible);
   const selected = alternatives.find((slot) => slot._id === replacementSlot);
   // The right side of the comparison: the group the student was moved to, or the one chosen now
   const shown = data.status === REQUEST_STATUSES.APPROVED ? data.replacementSlot : selected;
-  const current = compared?.currentSlot ?? data.originalSlot;
+  const current = compared?.currentSlot;
+  const original = data.originalSlot;
+  const isCurrentOriginal = current?._id === original?._id;
+  const isCurrentReplacement = current && current._id === data.replacementSlot?._id;
+  const targetSeats = isCurrentReplacement ? current : selected;
   const student = data.student;
   const course = data.originalSlot?.course;
 
-  const reloadAll = () => {
-    request.reload();
-    comparison.reload();
-    onChanged?.();
-  };
-
   async function submit() {
-    if (submitting.current) return;
+    if (submitting.current || !decision) return;
     submitting.current = true;
     setSaving(true);
+    setDecisionError('');
     try {
       const body = { responseNote: responseNote.trim() };
       if (decision === 'approve') body.replacementSlot = replacementSlot;
@@ -118,22 +120,32 @@ export default function StaffSlotChangeReview({ requestId, onChanged, detailsPat
       setReplacementSlot('');
       setResponseNote('');
       setErrors({});
+      onChanged?.();
     } catch (error) {
       setErrors(error.fieldErrors ?? {});
-      toast.error(error);
+      setDecisionError(error.message);
     } finally {
       setDecision(null);
       setSaving(false);
       submitting.current = false;
-      reloadAll();
+      request.reload();
+      comparison.reload();
     }
   }
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0, minHeight: 0 }}>
+    <Box
+      sx={{
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 2,
+        minWidth: 0,
+        containerType: 'inline-size',
+      }}
+    >
       {/* REQ-46: the request */}
       <Panel aria-label="Request">
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1.5 }}>
           <Box
             aria-hidden
             sx={{
@@ -152,8 +164,11 @@ export default function StaffSlotChangeReview({ requestId, onChanged, detailsPat
           >
             {initials(student?.fullName)}
           </Box>
-          <Box sx={{ flex: 1, minWidth: 0 }}>
-            <Typography component="h2" sx={{ fontWeight: 600, fontSize: 16 }}>
+          <Box sx={{ flex: '1 1 200px', minWidth: 0 }}>
+            <Typography
+              component="h2"
+              sx={{ fontWeight: 600, fontSize: 16, overflowWrap: 'anywhere' }}
+            >
               {student?.fullName ?? 'Student unavailable'} wants a different{' '}
               {labelFor(data.originalSlot?.type)?.toLowerCase() || 'slot'}
             </Typography>
@@ -175,19 +190,24 @@ export default function StaffSlotChangeReview({ requestId, onChanged, detailsPat
                 .join(' · ')}
             </Typography>
           </Box>
-          <Button size="small" variant="text" component={RouterLink} to={detailsPath}>
-            Full details
-          </Button>
-          {student?._id && (
-            <Button
-              size="small"
-              variant="outlined"
-              component={RouterLink}
-              to={`/advising-schedules/${student._id}`}
-            >
-              Open schedule
-            </Button>
-          )}
+          <StatusChip status={data.status} />
+          <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
+            {detailsPath && (
+              <Button size="small" variant="text" component={RouterLink} to={detailsPath}>
+                Full details
+              </Button>
+            )}
+            {student?._id && (
+              <Button
+                size="small"
+                variant="outlined"
+                component={RouterLink}
+                to={`/advising-schedules/${student._id}`}
+              >
+                Open schedule
+              </Button>
+            )}
+          </Box>
         </Box>
 
         <Box
@@ -201,32 +221,42 @@ export default function StaffSlotChangeReview({ requestId, onChanged, detailsPat
           }}
         >
           <SlotBox
-            label="Now"
-            slot={current}
+            label={isCurrentOriginal ? 'Current assigned slot' : 'Original assigned slot'}
+            slot={original}
             seats={
-              current && typeof current.assignedCount === 'number'
-                ? `${current.assignedCount} of ${current.capacity} seats taken`
+              original && typeof original.assignedCount === 'number'
+                ? `${original.assignedCount} of ${original.capacity} seats taken`
                 : null
             }
           />
-          <ArrowForwardRounded sx={{ color: 'text.secondary', flexShrink: 0 }} />
+          {shown && <ArrowForwardRounded sx={{ color: 'text.secondary', flexShrink: 0 }} />}
           <SlotBox
             label={
               data.status === REQUEST_STATUSES.APPROVED
-                ? 'Moved to'
+                ? 'Approved replacement slot'
                 : pending
                   ? 'Move to'
                   : 'Not moved'
             }
             slot={shown}
+            empty={pending ? 'Choose a replacement group below.' : 'No replacement was applied.'}
             tone={shown ? sessionTone(shown.type) : null}
             seats={
-              selected && typeof selected.remainingCapacity === 'number'
-                ? `${selected.remainingCapacity} seat${selected.remainingCapacity === 1 ? '' : 's'} left`
+              targetSeats && typeof targetSeats.remainingCapacity === 'number'
+                ? `${targetSeats.remainingCapacity} of ${targetSeats.capacity} seats left`
                 : null
             }
           />
         </Box>
+        {current && !isCurrentOriginal && !isCurrentReplacement && (
+          <Box sx={{ mt: 1.5 }}>
+            <SlotBox
+              label="Current assigned slot"
+              slot={current}
+              seats={`${current.remainingCapacity} of ${current.capacity} seats left`}
+            />
+          </Box>
+        )}
 
         <Box
           sx={{ mt: 1.5, borderRadius: '14px', p: '10px 14px', bgcolor: 'rgba(255,255,255,.7)' }}
@@ -259,18 +289,24 @@ export default function StaffSlotChangeReview({ requestId, onChanged, detailsPat
           minHeight: 0,
           display: 'grid',
           gap: 2,
-          gridTemplateColumns: { xs: '1fr', md: pending ? 'minmax(0, 1fr) minmax(0, 1fr)' : '1fr' },
-          gridTemplateRows: { md: 'minmax(0, 1fr)' },
+          alignItems: 'start',
+          gridTemplateColumns: 'minmax(0, 1fr)',
+          ...(pending && {
+            '@container (min-width: 650px)': {
+              gridTemplateColumns: 'minmax(0, 3fr) minmax(0, 2fr)',
+            },
+          }),
         }}
       >
         {/* REQ-47: every other group of this course component, checked by the server */}
         <InkPanel
-          aria-label="Checked for you"
+          aria-label="Alternative groups"
+          aria-busy={comparison.loading}
           sx={{ display: 'flex', flexDirection: 'column', minHeight: 0 }}
         >
           <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 1, mb: 0.5 }}>
-            <Typography sx={{ fontSize: 13, color: 'rgba(255,255,255,.72)' }}>
-              Checked for you
+            <Typography component="h2" sx={{ fontSize: 17, fontWeight: 600 }}>
+              Alternative groups
             </Typography>
             {compared && !compared.reason && (
               <Typography sx={{ fontSize: 13, color: 'rgba(255,255,255,.72)' }}>
@@ -279,7 +315,7 @@ export default function StaffSlotChangeReview({ requestId, onChanged, detailsPat
             )}
           </Box>
           {comparison.loading && !compared ? (
-            <Typography sx={{ fontSize: 14, color: 'rgba(255,255,255,.72)', py: 1 }}>
+            <Typography role="status" sx={{ fontSize: 14, color: 'rgba(255,255,255,.72)', py: 1 }}>
               Comparing groups…
             </Typography>
           ) : comparison.error ? (
@@ -297,7 +333,7 @@ export default function StaffSlotChangeReview({ requestId, onChanged, detailsPat
                 Try again
               </Button>
             </Box>
-          ) : compared.reason ? (
+          ) : compared?.reason ? (
             <Typography sx={{ fontSize: 14, color: palette.ember[500], py: 1 }}>
               {compared.reason}
             </Typography>
@@ -306,49 +342,20 @@ export default function StaffSlotChangeReview({ requestId, onChanged, detailsPat
               No other groups exist for this course component in the current term.
             </Typography>
           ) : (
-            <Box
-              role={pending && canApprove ? 'radiogroup' : 'list'}
-              aria-label="Alternative groups"
+            <RadioGroup
+              aria-label="Replacement group"
+              value={selected?.isFeasible ? replacementSlot : ''}
+              onChange={(_event, id) => setReplacementSlot(id)}
               sx={{
-                flex: 1,
-                minHeight: 0,
-                overflowY: 'auto',
-                display: 'flex',
-                flexDirection: 'column',
+                minWidth: 0,
               }}
             >
               {alternatives.map((slot) => {
-                const picked = slot._id === replacementSlot;
                 const pickable = pending && canApprove && slot.isFeasible;
-                return (
-                  <ButtonBase
-                    key={slot._id}
-                    role={pending && canApprove ? 'radio' : 'listitem'}
-                    aria-checked={pending && canApprove ? picked : undefined}
-                    disabled={!pickable || saving}
-                    onClick={() => setReplacementSlot(picked ? '' : slot._id)}
-                    sx={{
-                      flex: '1 0 auto',
-                      maxHeight: 96,
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'flex-start',
-                      gap: 1.25,
-                      px: 1,
-                      py: 1,
-                      textAlign: 'left',
-                      font: 'inherit',
-                      color: '#FFFFFF',
-                      borderRadius: '12px',
-                      borderTop: '1px solid rgba(255,255,255,.1)',
-                      bgcolor: picked ? 'rgba(255,255,255,.12)' : 'transparent',
-                      '&:hover': pickable ? { bgcolor: 'rgba(255,255,255,.08)' } : undefined,
-                      '&.Mui-disabled': { color: '#FFFFFF' },
-                      '&.Mui-focusVisible': {
-                        outline: `2px solid ${palette.ember[500]}`,
-                        outlineOffset: -2,
-                      },
-                    }}
+                const summary = (
+                  <Box
+                    component="span"
+                    sx={{ display: 'flex', alignItems: 'start', gap: 1, flexWrap: 'wrap' }}
                   >
                     <Box
                       aria-hidden
@@ -370,19 +377,25 @@ export default function StaffSlotChangeReview({ requestId, onChanged, detailsPat
                       )}
                     </Box>
                     <Box sx={{ flex: 1, minWidth: 0 }}>
-                      <Box sx={{ fontWeight: 600, fontSize: 14 }}>
+                      <Box
+                        component="span"
+                        sx={{ display: 'block', fontWeight: 600, fontSize: 14 }}
+                      >
                         {slotName(slot)}
-                        {picked && (
-                          <Box component="span" sx={{ color: palette.ember[500], ml: 1 }}>
-                            chosen
-                          </Box>
-                        )}
                       </Box>
-                      <Box sx={{ fontSize: 13, color: 'rgba(255,255,255,.72)' }}>
-                        {slot.isFeasible
-                          ? (slot.meetings ?? []).map(meetingLine).join(' / ') ||
-                            'No timetable clashes'
-                          : slot.reasons.join(' ')}
+                      <Box
+                        component="span"
+                        sx={{
+                          display: 'block',
+                          fontSize: 13,
+                          color: 'rgba(255,255,255,.72)',
+                          overflowWrap: 'anywhere',
+                        }}
+                      >
+                        {(slot.meetings ?? []).map(meetingLine).join(' / ')}
+                      </Box>
+                      <Box component="span" sx={{ display: 'block', fontSize: 13 }}>
+                        {slot.isFeasible ? 'No timetable clashes' : slot.reasons.join(' ')}
                       </Box>
                     </Box>
                     <Box
@@ -391,14 +404,43 @@ export default function StaffSlotChangeReview({ requestId, onChanged, detailsPat
                     >
                       {slot.remainingCapacity} of {slot.capacity} left
                     </Box>
-                  </ButtonBase>
+                  </Box>
+                );
+                return (
+                  <Box key={slot._id} sx={{ py: 1, borderTop: '1px solid rgba(255,255,255,.1)' }}>
+                    {pickable ? (
+                      <FormControlLabel
+                        value={slot._id}
+                        disabled={saving}
+                        control={
+                          <Radio
+                            size="small"
+                            sx={{
+                              color: 'primary.contrastText',
+                              '&.Mui-checked': { color: 'accent.300' },
+                              '&.Mui-focusVisible': { outline: `2px solid ${palette.accent[500]}` },
+                            }}
+                          />
+                        }
+                        label={summary}
+                        sx={{
+                          m: 0,
+                          width: '100%',
+                          '& .MuiFormControlLabel-label': {
+                            color: 'primary.contrastText',
+                            flex: 1,
+                            minWidth: 0,
+                          },
+                        }}
+                      />
+                    ) : (
+                      summary
+                    )}
+                  </Box>
                 );
               })}
-            </Box>
+            </RadioGroup>
           )}
-          <Typography sx={{ fontSize: 12.5, color: 'rgba(255,255,255,.6)', mt: 1 }}>
-            Read-only comparison. No seats are reserved and no schedule changes are applied.
-          </Typography>
         </InkPanel>
 
         {/* REQ-48: only an explicit confirmed POST applies a decision */}
@@ -410,10 +452,15 @@ export default function StaffSlotChangeReview({ requestId, onChanged, detailsPat
             <Typography component="h2" sx={{ fontSize: 17, fontWeight: 600 }}>
               Your decision
             </Typography>
-            {comparison.data && !canApprove && (
+            {comparison.data && !comparison.loading && !comparison.error && !canApprove && (
               <Typography sx={{ fontSize: 13, color: 'warning.dark', mt: 0.5 }}>
                 Approval requires the original slot in the current unprocessed schedule, Ready for
                 Student Review. You can still reject this Pending request.
+              </Typography>
+            )}
+            {decisionError && (
+              <Typography role="alert" sx={{ fontSize: 13, color: 'error.main', mt: 0.5 }}>
+                {decisionError}
               </Typography>
             )}
             {errors.replacementSlot && (
@@ -424,6 +471,7 @@ export default function StaffSlotChangeReview({ requestId, onChanged, detailsPat
             <TextField
               fullWidth
               multiline
+              minRows={3}
               label="Response note (optional)"
               placeholder="The student reads this"
               value={responseNote}
@@ -432,22 +480,17 @@ export default function StaffSlotChangeReview({ requestId, onChanged, detailsPat
               error={Boolean(errors.responseNote)}
               helperText={errors.responseNote ?? 'Up to 2,000 characters.'}
               slotProps={{ htmlInput: { maxLength: 2000 } }}
-              sx={{
-                mt: 1.5,
-                flex: 1,
-                minHeight: 120,
-                display: 'flex',
-                flexDirection: 'column',
-                '& .MuiInputBase-root': { flex: 1, alignItems: 'flex-start' },
-                '& textarea': { height: '100% !important', overflowY: 'auto !important' },
-              }}
+              sx={{ mt: 1.5 }}
             />
-            <Box sx={{ display: 'flex', gap: 1, mt: 1.5 }}>
+            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, mt: 1.5 }}>
               <Button
                 variant="outlined"
                 color="error"
                 disabled={saving}
-                onClick={() => setDecision('reject')}
+                onClick={(event) => {
+                  decisionTrigger.current = event.currentTarget;
+                  setDecision('reject');
+                }}
                 sx={{ flex: 1 }}
               >
                 Reject
@@ -455,16 +498,26 @@ export default function StaffSlotChangeReview({ requestId, onChanged, detailsPat
               <Button
                 variant="contained"
                 disabled={saving || !canApprove || !selected?.isFeasible}
-                onClick={() => setDecision('approve')}
-                sx={{ flex: 2 }}
+                onClick={(event) => {
+                  decisionTrigger.current = event.currentTarget;
+                  setDecision('approve');
+                }}
+                sx={{
+                  flex: 2,
+                  '&.Mui-disabled': {
+                    opacity: 1,
+                    backgroundColor: 'grey.200',
+                    color: 'grey.700',
+                  },
+                }}
               >
                 {selected ? `Approve and move to ${slotName(selected)}` : 'Approve'}
               </Button>
             </Box>
             <Typography sx={{ fontSize: 13, color: 'text.secondary', mt: 1, textAlign: 'center' }}>
-              {canApprove && !selected
-                ? 'Choose a group that passes every check to approve.'
-                : 'Approving frees the current seat at once.'}
+              {canApprove && !selected?.isFeasible
+                ? 'Choose an available group to approve.'
+                : 'Approval reserves the new seat and releases the current one.'}
             </Typography>
           </Panel>
         )}
@@ -484,7 +537,10 @@ export default function StaffSlotChangeReview({ requestId, onChanged, detailsPat
         destructive={decision === 'reject'}
         loading={saving}
         onConfirm={submit}
-        onClose={() => setDecision(null)}
+        onClose={() => {
+          setDecision(null);
+          requestAnimationFrame(() => decisionTrigger.current?.focus());
+        }}
       />
     </Box>
   );
