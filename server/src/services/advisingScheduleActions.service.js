@@ -567,9 +567,15 @@ export async function getDraftValidation(studentId, viewer) {
   const { student, term, schedule } = await loadDraft(studentId, viewer, { editable: false });
   const { issues, creditHours } = await collectIssues(student, term, schedule);
   const status = student.studentProfile.workflowStatus;
+  // REQ-81: what processing is still waiting on (e.g. a pending slot-change request), so the
+  // page can say so instead of offering a Process button that is then refused
+  const processBlockers = (
+    await Promise.all(processingBlockers.map((blocker) => blocker(student, schedule)))
+  ).filter(Boolean);
   return {
     issues,
     creditHours,
+    processBlockers,
     version: schedule.version,
     canMarkReady:
       issues.length === 0 && EDITABLE_STATUSES.includes(status) && !schedule.processedAt,

@@ -570,11 +570,10 @@ export default function ScheduleBuilder({
 
   // REQ-80–82
   async function act(request, success) {
-    const done = await run(request, success);
-    if (done) {
-      setDialog(null);
-      setReason('');
-    }
+    await run(request, success);
+    // closed either way: a refusal is explained by its message and by the Check card
+    setDialog(null);
+    setReason('');
   }
 
   // ---- step 3: the checks, from the server's validation (REQ-79) ----
@@ -589,6 +588,9 @@ export default function ScheduleBuilder({
   const hours = items.reduce((total, item) => total + Number(item.course.creditHours ?? 0), 0);
   const deadlineLock = data?.lock && EDITABLE.includes(status) ? data.lock : null;
   const checked = validationFresh && !saving;
+  // REQ-81: something still open that processing has to wait for
+  const requestPending = validation?.processBlockers?.[0] ?? null;
+  const waitingFor = WAITING_FOR[status] ?? requestPending;
   const canSend = Boolean(validation?.canMarkReady) && !deadlineLock && checked;
 
   const courseRow = (item, { removable }) => {
@@ -1303,7 +1305,7 @@ export default function ScheduleBuilder({
                 </Typography>
               </>
             )}
-            {!processed && PROCESSABLE.includes(status) && (
+            {!processed && PROCESSABLE.includes(status) && !requestPending && (
               <Button
                 fullWidth
                 variant="contained"
@@ -1318,10 +1320,30 @@ export default function ScheduleBuilder({
                 Process schedule
               </Button>
             )}
-            {!processed && WAITING_FOR[status] && (
-              <Typography sx={{ fontSize: 13, color: 'rgba(255,255,255,.75)' }}>
-                {WAITING_FOR[status]} The schedule can be processed after that.
-              </Typography>
+            {!processed && waitingFor && (
+              <>
+                <Typography sx={{ fontSize: 13, color: 'rgba(255,255,255,.75)' }}>
+                  {WAITING_FOR[status]
+                    ? `${waitingFor} The schedule can be processed after that.`
+                    : waitingFor}
+                </Typography>
+                {(requestPending || status === 'CHANGE_REQUEST_PENDING') && (
+                  <Button
+                    fullWidth
+                    variant="contained"
+                    component={RouterLink}
+                    to="/advising-slot-change-requests"
+                    sx={{
+                      mt: 1.25,
+                      bgcolor: palette.ember[500],
+                      color: palette.ink[900],
+                      '&:hover': { bgcolor: palette.ember[500] },
+                    }}
+                  >
+                    Open slot-change requests
+                  </Button>
+                )}
+              </>
             )}
             {processed && (
               <Button
