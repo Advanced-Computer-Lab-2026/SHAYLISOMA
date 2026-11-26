@@ -6,7 +6,7 @@ import Card from '@mui/material/Card';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import { useState } from 'react';
-import { Link as RouterLink } from 'react-router-dom';
+import { Link as RouterLink, useNavigate } from 'react-router-dom';
 import LoadingState from '../../../components/common/LoadingState';
 import ErrorState from '../../../components/common/ErrorState';
 import EmptyState from '../../../components/common/EmptyState';
@@ -43,6 +43,7 @@ const screenTable = {
 export default function ProcessedSchedulePage() {
   const { data, loading, error, reload } = useFetch(() => registrationApi.processedSchedule());
   const toast = useToast();
+  const navigate = useNavigate();
   const [downloading, setDownloading] = useState(false);
 
   async function download() {
@@ -81,10 +82,17 @@ export default function ProcessedSchedulePage() {
         <Button
           component={RouterLink}
           to="/my-schedule"
+          // back to the page you came from; My schedule when this page was opened directly
+          onClick={(event) => {
+            if ((window.history.state?.idx ?? 0) > 0) {
+              event.preventDefault();
+              navigate(-1);
+            }
+          }}
           variant="outlined"
           startIcon={<ArrowBackRounded />}
         >
-          Back to My schedule
+          Back
         </Button>
         <Button
           variant="outlined"

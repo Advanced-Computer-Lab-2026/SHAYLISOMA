@@ -66,16 +66,15 @@ function CardHead({ title, end }) {
   );
 }
 
-// A list whose rows share the card's height, and that scrolls inside when there are many
+// A list sized by its rows; a long one scrolls inside its card
 const listSx = {
-  flex: 1,
-  minHeight: 0,
+  maxHeight: 280,
   overflowY: 'auto',
   display: 'flex',
   flexDirection: 'column',
 };
 const listRowSx = {
-  flex: '1 0 auto',
+  flex: 'none',
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'space-between',
@@ -89,12 +88,11 @@ function InkLine({ label, children, mono = false }) {
   return (
     <Box
       sx={{
-        flex: '1 1 40px',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'space-between',
         gap: 2,
-        py: 1,
+        py: 1.25,
         fontSize: 14,
         borderTop: inkRule,
       }}
@@ -219,23 +217,19 @@ export default function AdvisorStudentDetailsPage() {
         <ErrorState error={error} onRetry={reload} />
       ) : (
         <Box
-          className="page-fill"
           sx={{
             display: 'grid',
             gap: 2,
+            alignItems: 'start',
             gridTemplateColumns: { xs: '1fr', lg: '340px minmax(0, 1fr)' },
-            gridTemplateRows: { lg: 'minmax(0, 1fr)' },
           }}
         >
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0, minHeight: 0 }}>
             <InkPanel
               aria-label="Student information"
               sx={{
-                flex: 1,
-                minHeight: 0,
                 display: 'flex',
                 flexDirection: 'column',
-                overflowY: 'auto',
               }}
             >
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
@@ -287,11 +281,11 @@ export default function AdvisorStudentDetailsPage() {
                   <StatusChip status={profile.academicStanding} size="small" />
                 )}
                 {gpa !== null && gpa !== undefined && (
-                  <StatusChip status="INACTIVE" label={`GPA ${gpa}`} size="small" />
+                  <StatusChip status="DRAFT" label={`GPA ${gpa}`} size="small" />
                 )}
                 <StatusChip status={student?.isActive ? 'ACTIVE' : 'INACTIVE'} size="small" />
               </Box>
-              <Box sx={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
+              <Box sx={{ display: 'flex', flexDirection: 'column' }}>
                 <InkLine label="Why advising">{labelFor(profile?.advisingReason) || '—'}</InkLine>
                 <InkLine label="Allowed hours">
                   {summary.loading
@@ -425,12 +419,10 @@ export default function AdvisorStudentDetailsPage() {
 
             <Box
               sx={{
-                flex: 1,
-                minHeight: 0,
                 display: 'grid',
                 gap: 2,
+                alignItems: 'start',
                 gridTemplateColumns: { xs: '1fr', md: 'minmax(0, 1fr) minmax(0, 1fr)' },
-                gridTemplateRows: { md: 'minmax(0, 1fr)' },
               }}
             >
               <Panel
@@ -440,7 +432,7 @@ export default function AdvisorStudentDetailsPage() {
                   display: 'flex',
                   flexDirection: 'column',
                   minHeight: 0,
-                  alignSelf: mandatory.length ? 'stretch' : 'start',
+                  alignSelf: 'start',
                 }}
               >
                 <CardHead
@@ -515,7 +507,7 @@ export default function AdvisorStudentDetailsPage() {
                   display: 'flex',
                   flexDirection: 'column',
                   minHeight: 0,
-                  alignSelf: preferenceItems.length ? 'stretch' : 'start',
+                  alignSelf: 'start',
                 }}
               >
                 <CardHead
