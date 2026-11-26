@@ -38,6 +38,28 @@ async function seedSummary() {
   };
 }
 
+async function notificationCountsByIdentity() {
+  const notifications = await models.Notification.find()
+    .select('user type title')
+    .populate('user', 'email')
+    .lean();
+  const counts = new Map();
+  for (const { user, type, title } of notifications) {
+    const identity = JSON.stringify({ recipient: user?.email ?? '(missing user)', type, title });
+    counts.set(identity, (counts.get(identity) ?? 0) + 1);
+  }
+  return counts;
+}
+
+function notificationDifferences(first, second) {
+  const identities = new Set([...first.keys(), ...second.keys()]);
+  return [...identities].sort().flatMap((identity) => {
+    const before = first.get(identity) ?? 0;
+    const after = second.get(identity) ?? 0;
+    return before === after ? [] : [{ ...JSON.parse(identity), first: before, second: after }];
+  });
+}
+
 // AGENTS.md §11 / REQ-28–34: evaluation fixtures must work together on a fresh database.
 test('Seeded schedules are ready for the whole team', databaseOptions, async (t) => {
   const { request, resetDatabase } = await startTestEnvironment(t, { empty: true });
@@ -127,9 +149,18 @@ test('Seeded schedules are ready for the whole team', databaseOptions, async (t)
     'Rebuilding the owned test database twice produces the same evaluation scenario',
     async () => {
       const first = await seedSummary();
+      const firstNotifications = await notificationCountsByIdentity();
       await resetDatabase();
       await runSeeders();
-      assert.deepEqual(await seedSummary(), first);
+      const second = await seedSummary();
+      if (first.counts.Notification !== second.counts.Notification) {
+        const differences = notificationDifferences(
+          firstNotifications,
+          await notificationCountsByIdentity(),
+        );
+        console.info('Seed rebuild notification differences:', JSON.stringify(differences));
+      }
+      assert.deepEqual(second, first);
     },
   );
 });
