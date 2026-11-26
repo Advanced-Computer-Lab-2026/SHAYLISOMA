@@ -10,9 +10,31 @@ import {
 const { seeders } = await import('../seed/seeders.js');
 const { loadTemplateSlots } = await import('../services/scheduleTemplate.service.js');
 
+async function seifProbationSnapshot(stage) {
+  const student = await models.User.findOne({ email: 'seif.nader.demo@student.guc.edu.eg' })
+    .select('isActive studentProfile.academicStanding')
+    .lean();
+  const notifications = student
+    ? await models.Notification.countDocuments({ user: student._id, type: 'ACADEMIC_STANDING' })
+    : null;
+  return {
+    stage,
+    isActive: student?.isActive ?? null,
+    standing: student?.studentProfile?.academicStanding ?? null,
+    notifications,
+  };
+}
+
 async function runSeeders() {
   const context = { password: 'TeamScheduleTests2026!' };
-  for (const seeder of seeders) await seeder.run(context);
+  const snapshots = [];
+  for (const seeder of seeders) {
+    await seeder.run(context);
+    if (['Users', 'Notifications', 'Demo scenarios'].includes(seeder.name)) {
+      snapshots.push(await seifProbationSnapshot(seeder.name));
+    }
+  }
+  return snapshots;
 }
 
 async function seedSummary() {
@@ -38,10 +60,32 @@ async function seedSummary() {
   };
 }
 
+async function notificationCountsByIdentity() {
+  const notifications = await models.Notification.find()
+    .select('user type title')
+    .populate('user', 'email')
+    .lean();
+  const counts = new Map();
+  for (const { user, type, title } of notifications) {
+    const identity = JSON.stringify({ recipient: user?.email ?? '(missing user)', type, title });
+    counts.set(identity, (counts.get(identity) ?? 0) + 1);
+  }
+  return counts;
+}
+
+function notificationDifferences(first, second) {
+  const identities = new Set([...first.keys(), ...second.keys()]);
+  return [...identities].sort().flatMap((identity) => {
+    const before = first.get(identity) ?? 0;
+    const after = second.get(identity) ?? 0;
+    return before === after ? [] : [{ ...JSON.parse(identity), first: before, second: after }];
+  });
+}
+
 // AGENTS.md §11 / REQ-28–34: evaluation fixtures must work together on a fresh database.
 test('Seeded schedules are ready for the whole team', databaseOptions, async (t) => {
   const { request, resetDatabase } = await startTestEnvironment(t, { empty: true });
-  await runSeeders();
+  const firstSeedSnapshots = await runSeeders();
 
   await t.test(
     'Every published template has complete, published, clash-free components',
@@ -56,11 +100,11 @@ test('Seeded schedules are ready for the whole team', databaseOptions, async (t)
   );
 
   await t.test(
-    'At least ten Normal Students have identical courses across two study groups',
+    'At least ten Normal Students have identical courses across two tutorials',
     async () => {
       const schedules = await models.StudentSchedule.find({ source: 'TEMPLATE' })
         .populate('student', 'studentProfile')
-        .populate('template', 'groupNumber')
+        .populate('template', 'groupNumber tutorialNumber')
         .lean();
       const cohorts = new Map();
       for (const schedule of schedules) {
@@ -73,7 +117,8 @@ test('Seeded schedules are ready for the whole team', databaseOptions, async (t)
         if (!cohorts.has(key)) cohorts.set(key, { students: 0, groups: new Set() });
         const cohort = cohorts.get(key);
         cohort.students += 1;
-        cohort.groups.add(schedule.template.groupNumber);
+        // A swap destination is another tutorial (any group), so count group + tutorial pairs
+        cohort.groups.add(`${schedule.template.groupNumber}.${schedule.template.tutorialNumber}`);
         assert.equal(profile.studentType, 'NORMAL');
         // REQ-6: a seeded Swap status also comes after an assigned schedule
         assert.ok(
@@ -85,7 +130,7 @@ test('Seeded schedules are ready for the whole team', databaseOptions, async (t)
       }
       assert.ok(
         [...cohorts.values()].some((cohort) => cohort.students >= 10 && cohort.groups.size >= 2),
-        'Swap demos need ten Normal Students with the same courses across at least two groups',
+        'Swap demos need ten Normal Students with the same courses across at least two tutorials',
       );
     },
   );
@@ -126,9 +171,23 @@ test('Seeded schedules are ready for the whole team', databaseOptions, async (t)
     'Rebuilding the owned test database twice produces the same evaluation scenario',
     async () => {
       const first = await seedSummary();
+      const firstNotifications = await notificationCountsByIdentity();
+      firstSeedSnapshots.push(await seifProbationSnapshot('Before reset'));
       await resetDatabase();
-      await runSeeders();
-      assert.deepEqual(await seedSummary(), first);
+      const secondSeedSnapshots = await runSeeders();
+      const second = await seedSummary();
+      if (first.counts.Notification !== second.counts.Notification) {
+        const differences = notificationDifferences(
+          firstNotifications,
+          await notificationCountsByIdentity(),
+        );
+        console.info('Seed rebuild notification differences:', JSON.stringify(differences));
+        console.info(
+          'Seif probation after seed stages:',
+          JSON.stringify({ first: firstSeedSnapshots, second: secondSeedSnapshots }),
+        );
+      }
+      assert.deepEqual(second, first);
     },
   );
 });

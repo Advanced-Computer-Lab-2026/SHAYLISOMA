@@ -1,9 +1,21 @@
 // REQ-61 retakes in advising drafts (Lena's cases from main, run against the current service).
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { Payment } from '../models/Payment.js';
+import { DeferredCharge } from '../models/DeferredCharge.js';
+
+// REQ-91: these pre-payment fixtures have no activated payments; never query MongoDB.
+test.beforeEach((t) => {
+  for (const Model of [Payment, DeferredCharge])
+    t.mock.method(Model, 'find', () => {
+      const query = { select: () => query, session: () => query, lean: async () => [] };
+      return query;
+    });
+});
 import { User } from '../models/User.js';
 import { AcademicTerm } from '../models/AcademicTerm.js';
 import { CourseResult } from '../models/CourseResult.js';
+import { MandatoryRemovalRequest } from '../models/MandatoryRemovalRequest.js';
 import { CourseOffering } from '../models/CourseOffering.js';
 import { Slot } from '../models/Slot.js';
 import { StudentSchedule } from '../models/StudentSchedule.js';
@@ -36,7 +48,8 @@ const offering = {
   eligibleGroups: [{ major: 'CS', semester: 3 }],
 };
 const slots = planned.slots
-  .filter((s) => s.type === 'LECTURE' || s.groupNumber === 3)
+  // Group 1's lecture (the planner gives every group its own) plus one tutorial's classes
+  .filter((s) => (s.type === 'LECTURE' ? s.groupNumber === 1 : s.groupNumber === 3))
   .map((s, i) => ({
     ...s,
     _id: `slot-${i}`,
@@ -85,6 +98,7 @@ function setup(
     available = [offering],
     selected = slots,
     passed = ['CSEN 102', 'CSEN 202'],
+    draftItems = [],
   } = {},
 ) {
   t.mock.method(User, 'findOne', () => query(student));
@@ -99,6 +113,7 @@ function setup(
       mine,
     );
   });
+  t.mock.method(MandatoryRemovalRequest, 'find', () => query([]));
   t.mock.method(CourseOffering, 'find', (filter) =>
     query(
       available.filter(
@@ -126,7 +141,13 @@ function setup(
   );
   t.mock.method(Slot, 'findOneAndUpdate', async () => ({}));
   // REQ-62/74: saving continues the open draft created beforehand
-  const draft = { _id: 'schedule', source: 'ADVISING', version: 1, items: [], processedAt: null };
+  const draft = {
+    _id: 'schedule',
+    source: 'ADVISING',
+    version: 1,
+    items: draftItems,
+    processedAt: null,
+  };
   t.mock.method(StudentSchedule, 'findOne', async () => draft);
   t.mock.method(StudentSchedule.db, 'transaction', async (callback) => callback({}));
   t.mock.method(StudentSchedule, 'findOneAndUpdate', async (_filter, update) => ({
@@ -567,4 +588,46 @@ test('REQ-60 the project is taken in Winter or Spring only', () => {
   assert.equal(parse(null), true);
   assert.equal(parse({ season: 'SUMMER' }), false);
   assert.equal(parse({ season: 'WINTER', addedBy: 'someone' }), false);
+});
+
+// --- REQ-63 / REQ-74: a draft save never silently drops a course already in the draft ---
+
+test('REQ-63 a save cannot drop a mandatory course already in the draft', async (t) => {
+  // CSEN 301 was failed, so it's mandatory, and the draft already holds it
+  setup(t, { draftItems: [{ course: course._id, slots: [] }] });
+  t.mock.method(Course, 'findById', () => query({ code: course.code }));
+  await assert.rejects(
+    saveAdvisingSchedule('reem', viewer, { slotIds: [], courseIds: [], version: 1 }),
+    (error) =>
+      error.status === 409 &&
+      /CSEN 301 is a mandatory course\. It can only be removed through an approved/.test(
+        error.message,
+      ),
+  );
+});
+
+test('REQ-74 Save draft keeps an other course that has no group yet', async (t) => {
+  const elective = {
+    _id: 'elective',
+    code: 'CSEN 909',
+    name: 'Elective',
+    type: 'ELECTIVE',
+    creditHours: 3,
+    prerequisites: [],
+  };
+  setup(t, {
+    draftItems: [
+      { course: course._id, slots: [] },
+      { course: elective._id, slots: [] },
+    ],
+  });
+  t.mock.method(Course, 'find', () => query([elective]));
+  const result = await saveAdvisingSchedule('reem', viewer, {
+    slotIds: slots.map((s) => s._id),
+    courseIds: [course._id],
+    version: 1,
+  });
+  const savedCourses = result.schedule.items.map((item) => String(item.course?._id ?? item.course));
+  assert.ok(savedCourses.includes('elective'), 'the elective must still be in the draft');
+  assert.ok(savedCourses.includes(String(course._id)));
 });

@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Page not found</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./ui.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&amp;family=Geist+Mono:wght@400;500&amp;family=Sora:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.g4{display:grid;grid-template-columns:repeat(4,64px);grid-template-rows:repeat(3,44px);gap:6px}
+.g4 i{border-radius:10px;background:rgba(255,255,255,.1)}
+</style>
+</helmet>
+<div class="pg" style="align-items: center; justify-content: center">
+  <div class="row" style="gap: 18px; align-items: stretch">
+    <section class="k" style="width: 420px; box-sizing: border-box; padding: 34px; display: flex; flex-direction: column; border-radius: 28px">
+      <div style="font: 600 16px Sora,sans-serif">Advisa</div>
+      <div class="g4" style="margin: 40px 0 30px" aria-hidden="true"><i style="background: #E2001A"></i><i></i><i style="background: #F5A3AD"></i><i></i><i></i><i style="background: #FFC20E"></i><i></i><i></i><i></i><i></i><i style="box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.5); background: none"></i><i></i></div>
+      <div class="big" style="font-size: 44px; margin-top: auto">Nothing is scheduled here.</div>
+      <div class="mu" style="font-size: 14px; margin-top: 10px">Error 404 · this page doesn't exist or was moved.</div>
+    </section>
+    <section class="c" style="width: 400px; box-sizing: border-box; padding: 34px 32px; border-radius: 28px; display: flex; flex-direction: column">
+      <h2 style="font: 600 24px Sora,sans-serif; letter-spacing: -.035em">Where do you want to go?</h2>
+      <div class="mu" style="margin: 6px 0 14px">The link may be old, or the record was removed.</div>
+      <div class="ln"><span><b style="font-weight: 600">Home</b><br><span class="mu">Your next step and this week</span></span><a href="#" class="b sm">Open</a></div>
+      <div class="ln"><span><b style="font-weight: 600">My schedule</b><br><span class="mu">This term's week</span></span><a href="#" class="b o sm">Open</a></div>
+      <div class="ln"><span><b style="font-weight: 600">Notifications</b><br><span class="mu">2 unread</span></span><a href="#" class="b o sm">Open</a></div>
+      <div class="se" style="margin-top: 14px">Search or jump to… <span class="m" style="float: right">Ctrl K</span></div>
+      <a href="#" class="b o" style="margin-top: auto; text-align: center">← Back to the previous page</a>
+    </section>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

@@ -16,8 +16,11 @@ import {
   ROLES,
   STUDENT_TYPES,
 } from '../../constants/enums.js';
+import { PROBATION_GPA_THRESHOLD } from '../../constants/rules.js';
+import { curriculumCodes } from '../../services/graduationAcademic.service.js';
 import { SEMESTER_OVERRIDES } from './courses.js';
 import { demoTerm } from './calendar.js';
+import { EXTRA_HOURS_GRADUATION_STUDENT_ID } from './users.js';
 
 const { PASSED, FAILED, UNATTENDED, IN_PROGRESS } = RESULT_STATUSES;
 
@@ -37,7 +40,10 @@ const GRADE_POINTS = {
   F: 5.0,
 };
 const GOOD_GRADES = ['A', 'A-', 'B+', 'B', 'B-', 'C+', 'A+', 'B'];
-const WEAK_GRADES = ['C', 'C-', 'D+', 'C+', 'D', 'C-'];
+// REQ-59: every graded attempt in a probation fixture must keep the weighted GPA at least 3.70.
+const PROBATION_PASSING_GRADES = ['D+', 'D'];
+const MAKEUP_GRADES = ['C', 'C+', 'B-'];
+export const EXTRA_HOURS_GRADUATION_REMAINING_COURSE = 'CSEN 1002';
 
 // The term a student took semester `k` in, counting back from the Spring before the current
 // Winter term. Winter and Spring of one academic year share its name.
@@ -73,8 +79,11 @@ const STORY = {
 function historyFor(student, coursesBySemester) {
   const { _id, studentProfile: profile } = student;
   const story = STORY[profile.advisingReason] ?? { failed: 0, unattended: 0, cleared: null };
-  const grades =
-    profile.academicStanding === ACADEMIC_STANDING.PROBATION ? WEAK_GRADES : GOOD_GRADES;
+  const isProbationFixture =
+    profile.academicStanding === ACADEMIC_STANDING.PROBATION ||
+    profile.advisingReason === ADVISING_REASONS.PROBATION;
+  const grades = isProbationFixture ? PROBATION_PASSING_GRADES : GOOD_GRADES;
+  const makeupGrades = isProbationFixture ? PROBATION_PASSING_GRADES : MAKEUP_GRADES;
   // A first-semester student is repeating semester 1, so their history is semester 1 itself
   let past = Array.from(
     { length: profile.currentSemester - 1 },
@@ -122,11 +131,16 @@ function historyFor(student, coursesBySemester) {
         results.push({
           ...base,
           period: story.cleared === FAILED ? RESULT_PERIODS.FIRST_MAKEUP : RESULT_PERIODS.SUMMER,
-          grade: pick(['C', 'C+', 'B-'], _id, course.code, 'retake'),
+          grade: pick(makeupGrades, profile.studentId, course.code, 'retake'),
           status: PASSED,
         });
       } else
-        results.push({ ...base, period, grade: pick(grades, _id, course.code), status: PASSED });
+        results.push({
+          ...base,
+          period,
+          grade: pick(grades, profile.studentId, course.code),
+          status: PASSED,
+        });
     });
   });
 
@@ -169,15 +183,42 @@ function summarize(results) {
   };
 }
 
+// A near-graduation transfer fixture has completed the degree curriculum except one course.
+function graduationFixtureHistory(student, courses) {
+  const profile = student.studentProfile;
+  const curriculum = new Set(curriculumCodes(profile.major));
+  const electives = courses
+    .filter(
+      (course) =>
+        course.majors.includes(profile.major) &&
+        course.type === COURSE_TYPES.ELECTIVE &&
+        course.creditHours === 4,
+    )
+    .sort((a, b) => a.code.localeCompare(b.code))
+    .slice(0, 4);
+  return [
+    ...courses.filter(
+      (course) =>
+        curriculum.has(course.code) && course.code !== EXTRA_HOURS_GRADUATION_REMAINING_COURSE,
+    ),
+    ...electives,
+  ].map((course) => ({
+    student: student._id,
+    course: course._id,
+    ...termOf(0),
+    status: PASSED,
+    grade: pick(GOOD_GRADES, profile.studentId, course.code),
+    creditHours: course.creditHours,
+  }));
+}
+
 export const courseResultsSeeder = {
   name: 'Course results',
 
   async run() {
     const [students, courses] = await Promise.all([
       User.find({ role: ROLES.STUDENT, 'studentProfile.studentType': STUDENT_TYPES.ADVISING }),
-      Course.find({ type: { $ne: COURSE_TYPES.ELECTIVE } }).select(
-        'code creditHours majors recommendedSemester',
-      ),
+      Course.find({}).select('code creditHours majors recommendedSemester type'),
     ]);
 
     await CourseResult.deleteMany({});
@@ -185,19 +226,37 @@ export const courseResultsSeeder = {
     for (const student of students) {
       const { major } = student.studentProfile;
       const coursesBySemester = {};
-      for (const course of courses.filter((c) => c.majors.includes(major))) {
+      for (const course of courses.filter(
+        (c) => c.majors.includes(major) && c.type !== COURSE_TYPES.ELECTIVE,
+      )) {
         const semester = semesterOf(course, major);
         (coursesBySemester[semester] ??= []).push(course);
       }
       for (const list of Object.values(coursesBySemester))
         list.sort((a, b) => a.code.localeCompare(b.code));
 
-      const results = historyFor(student, coursesBySemester);
+      const results =
+        student.studentProfile.studentId === EXTRA_HOURS_GRADUATION_STUDENT_ID
+          ? graduationFixtureHistory(student, courses)
+          : historyFor(student, coursesBySemester);
       await CourseResult.insertMany(results);
       const { gpa, completedHours } = summarize(results);
+      // REQ-59: the stored standing follows the calculated GPA, so the two never disagree
+      const standing =
+        gpa === null
+          ? student.studentProfile.academicStanding
+          : gpa >= PROBATION_GPA_THRESHOLD
+            ? ACADEMIC_STANDING.PROBATION
+            : ACADEMIC_STANDING.GOOD_STANDING;
       await User.updateOne(
         { _id: student._id },
-        { $set: { 'studentProfile.gpa': gpa, 'studentProfile.completedHours': completedHours } },
+        {
+          $set: {
+            'studentProfile.gpa': gpa,
+            'studentProfile.completedHours': completedHours,
+            'studentProfile.academicStanding': standing,
+          },
+        },
       );
       total += results.length;
     }

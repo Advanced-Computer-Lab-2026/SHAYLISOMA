@@ -1,30 +1,71 @@
-import CloseRounded from '@mui/icons-material/CloseRounded';
+import DescriptionRounded from '@mui/icons-material/DescriptionRounded';
+import EditCalendarRounded from '@mui/icons-material/EditCalendarRounded';
 import OpenInFullRounded from '@mui/icons-material/OpenInFullRounded';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Drawer from '@mui/material/Drawer';
-import IconButton from '@mui/material/IconButton';
 import Skeleton from '@mui/material/Skeleton';
 import Typography from '@mui/material/Typography';
 import { Link as RouterLink } from 'react-router-dom';
 import EmptyState from '../../../components/common/EmptyState';
 import ErrorState from '../../../components/common/ErrorState';
 import StatusChip from '../../../components/common/StatusChip';
+import { InkPanel, InkRow } from '../../../components/layout/surfaces';
+import { ROLES, STUDENT_TYPES } from '../../../constants/enums';
 import { labelFor } from '../../../constants/labels';
+import { useAuth } from '../../../hooks/useAuth';
 import { useFetch } from '../../../hooks/useFetch';
 import { FadeIn } from '../../../motion';
-import { glass } from '../../../theme/tokens';
-import { formatDateTime } from '../../../utils/format';
+import { displayFamily, gradient, monoFamily, palette } from '../../../theme/tokens';
+import { formatDateTime, initials } from '../../../utils/format';
 import AccountStatusAction from '../../users/components/AccountStatusAction';
 import AssignAdvisorAction from '../../advisors/components/AssignAdvisorAction';
 import { studentsApi } from '../api';
-import AdvisingRecordLinks from './AdvisingRecordLinks';
+
+const muted = 'rgba(255,255,255,.6)';
+
+// Buttons on the ink card: a light glass tint with white text (the theme's are for light cards)
+const inkButtons = {
+  display: 'grid',
+  gridTemplateColumns: '1fr 1fr',
+  gap: 1,
+  '& .MuiButton-root': {
+    width: '100%',
+    bgcolor: 'rgba(255,255,255,.16)',
+    color: '#FFFFFF',
+    border: 0,
+    '&:hover': { bgcolor: 'rgba(255,255,255,.24)', border: 0 },
+    '&.Mui-disabled': { color: muted },
+  },
+  '& .MuiButton-root.MuiButton-colorError': { color: '#FF6B72' },
+};
 
 /**
- * REQ-9: the selected student's details in a glass sheet that slides in from the right.
+ * REQ-9: the selected student as the page's black focal card, beside the list
+ * (docs/approved-designs/Students). `inline` puts it in the page's right column (desktop);
+ * otherwise it slides in from the right as a drawer (tablets and phones).
  * Same data and actions as the full details page (/students/:id), without leaving the list.
  */
-export default function StudentDrawer({ studentId, position, onClose, onUpdated }) {
+export default function StudentDrawer({ studentId, position, onClose, onUpdated, inline = false }) {
+  const body = studentId && (
+    <DrawerBody
+      key={studentId}
+      studentId={studentId}
+      position={position}
+      onClose={onClose}
+      onUpdated={onUpdated}
+    />
+  );
+  if (inline) {
+    return studentId ? (
+      <InkPanel
+        aria-label="Selected student"
+        sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, minHeight: 0, overflowY: 'auto' }}
+      >
+        {body}
+      </InkPanel>
+    ) : null;
+  }
   return (
     <Drawer
       anchor="right"
@@ -34,37 +75,32 @@ export default function StudentDrawer({ studentId, position, onClose, onUpdated 
       slotProps={{
         paper: {
           sx: {
-            ...glass.sheet,
             top: 16,
             right: 16,
-            bottom: 16,
+            bottom: 'auto',
             height: 'auto',
+            maxHeight: 'calc(100% - 32px)',
             width: 400,
             maxWidth: 'calc(100vw - 32px)',
             borderRadius: '24px',
-            p: 2.75,
+            bgcolor: palette.ink[900],
+            color: '#FFFFFF',
+            p: '20px 22px',
             boxSizing: 'border-box',
             display: 'flex',
             flexDirection: 'column',
-            gap: 2.25,
+            gap: 1.5,
           },
         },
       }}
     >
-      {studentId && (
-        <DrawerBody
-          key={studentId}
-          studentId={studentId}
-          position={position}
-          onClose={onClose}
-          onUpdated={onUpdated}
-        />
-      )}
+      {body}
     </Drawer>
   );
 }
 
 function DrawerBody({ studentId, position, onClose, onUpdated }) {
+  const { user } = useAuth();
   const {
     data: student,
     loading,
@@ -73,6 +109,7 @@ function DrawerBody({ studentId, position, onClose, onUpdated }) {
   } = useFetch(() => studentsApi.getById(studentId), [studentId]);
   const profile = student?.studentProfile;
   const advisor = profile?.assignedAdvisor;
+  const advising = profile?.studentType === STUDENT_TYPES.ADVISING;
 
   const updated = () => {
     reload();
@@ -81,33 +118,62 @@ function DrawerBody({ studentId, position, onClose, onUpdated }) {
 
   return (
     <>
-      <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.5 }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+        <Box
+          aria-hidden
+          sx={{
+            width: 52,
+            height: 52,
+            flexShrink: 0,
+            borderRadius: '50%',
+            background: gradient.progress,
+            display: 'grid',
+            placeItems: 'center',
+            fontFamily: displayFamily,
+            fontWeight: 700,
+            fontSize: 18,
+          }}
+        >
+          {student ? initials(student.fullName) : ''}
+        </Box>
         <Box sx={{ flex: 1, minWidth: 0 }}>
           {loading ? (
             <>
-              <Skeleton width="70%" height={30} />
-              <Skeleton width="90%" />
+              <Skeleton width="70%" height={28} sx={{ bgcolor: 'rgba(255,255,255,.12)' }} />
+              <Skeleton width="50%" sx={{ bgcolor: 'rgba(255,255,255,.12)' }} />
             </>
           ) : (
             <FadeIn variant="word">
-              <Typography variant="h5" component="h2">
+              <Typography
+                component="h2"
+                noWrap
+                sx={{
+                  fontFamily: displayFamily,
+                  fontWeight: 600,
+                  fontSize: 21,
+                  letterSpacing: '-0.03em',
+                }}
+              >
                 {student?.fullName ?? 'Student'}
               </Typography>
-              {student && (
-                <Typography variant="mono" component="p" sx={{ color: 'text.secondary', mt: 0.25 }}>
-                  {profile?.studentId} · {student.email}
-                </Typography>
-              )}
+              <Typography sx={{ fontFamily: monoFamily, fontSize: 13, color: muted }} noWrap>
+                {profile?.studentId ?? '—'}
+                {position && ` · ${position}`}
+              </Typography>
             </FadeIn>
           )}
         </Box>
-        <IconButton
+        <Button
+          size="small"
           onClick={onClose}
-          aria-label="Close"
-          sx={{ width: 30, height: 30, bgcolor: 'rgba(118,118,128,.14)' }}
+          sx={{
+            bgcolor: 'rgba(255,255,255,.16)',
+            color: '#FFFFFF',
+            '&:hover': { bgcolor: 'rgba(255,255,255,.24)' },
+          }}
         >
-          <CloseRounded sx={{ fontSize: 16 }} />
-        </IconButton>
+          Close
+        </Button>
       </Box>
 
       {error?.status === 404 || error?.status === 400 ? (
@@ -115,64 +181,69 @@ function DrawerBody({ studentId, position, onClose, onUpdated }) {
         <EmptyState
           title="Student not found"
           description="This student record may have been removed or the link may be invalid."
+          sx={{ py: 2, '& p': { color: '#FFFFFF' } }}
         />
       ) : error ? (
-        <ErrorState error={error} onRetry={reload} />
+        <Box sx={{ bgcolor: '#FFFFFF', color: 'text.primary', borderRadius: '16px' }}>
+          <ErrorState error={error} onRetry={reload} />
+        </Box>
       ) : loading ? (
         <Box sx={{ display: 'grid', gap: 1 }}>
           {[0, 1, 2, 3, 4, 5].map((row) => (
-            <Skeleton key={row} height={36} />
+            <Skeleton key={row} height={36} sx={{ bgcolor: 'rgba(255,255,255,.12)' }} />
           ))}
         </Box>
       ) : (
         <>
-          <FadeIn
-            delay={0.05}
+          <Box sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap' }}>
+            <Box
+              component="span"
+              sx={{
+                px: 1.25,
+                height: 24,
+                display: 'inline-flex',
+                alignItems: 'center',
+                borderRadius: 999,
+                fontSize: 12,
+                fontWeight: 600,
+                bgcolor: 'rgba(255,255,255,.14)',
+              }}
+            >
+              {labelFor(profile?.studentType)}
+            </Box>
+            <StatusChip status={profile?.academicStanding} size="small" />
+            <StatusChip status={student?.isActive ? 'ACTIVE' : 'INACTIVE'} size="small" />
+          </Box>
+
+          {/* Label / value rows; they share the card's height when it is stretched */}
+          <Box
             sx={{
-              ...glass.tile,
-              borderRadius: '16px',
-              p: 1.75,
+              flex: 1,
               display: 'flex',
               flexDirection: 'column',
-              gap: 0.75,
+              '& > div': { flex: '1 1 auto', alignItems: 'center' },
             }}
           >
-            <Typography variant="overline" component="p" sx={{ color: 'text.disabled' }}>
-              Scheduling workflow
-            </Typography>
-            <span>
-              <StatusChip status={profile?.workflowStatus} size="small" />
-            </span>
-            <Typography sx={{ fontSize: 13 }}>
-              Blocking step:{' '}
-              <Box component="b" sx={{ fontWeight: 500 }}>
-                {labelFor(profile?.blockingStep)}
-              </Box>
-            </Typography>
-            <Typography sx={{ fontSize: 12, color: 'text.disabled' }}>
-              Updated {formatDateTime(profile?.workflowUpdatedAt)}
-            </Typography>
-          </FadeIn>
-
-          <Box>
-            {[
-              ['Student type', labelFor(profile?.studentType)],
-              ['Major', labelFor(profile?.major)],
-              ['Current semester', profile?.currentSemester ?? '—'],
-              [
-                'Assigned Advisor',
+            <InkRow
+              label="Major · semester"
+              value={`${labelFor(profile?.major)} · ${profile?.currentSemester ?? '—'}`}
+            />
+            <InkRow
+              label="Advisor"
+              value={
                 advisor ? (
                   // REQ-15: the advisor's email is shown as text so it can be read and copied
-                  <Box key="adv" component="span" sx={{ display: 'block', minWidth: 0 }}>
+                  <Box component="span" sx={{ display: 'block' }}>
                     {advisor.fullName}
                     {advisor.email && (
                       <Box
                         component="span"
                         sx={{
                           display: 'block',
+                          fontFamily: monoFamily,
                           fontSize: 12,
                           fontWeight: 400,
-                          color: 'text.secondary',
+                          color: muted,
                           overflowWrap: 'anywhere',
                         }}
                       >
@@ -180,53 +251,64 @@ function DrawerBody({ studentId, position, onClose, onUpdated }) {
                       </Box>
                     )}
                   </Box>
+                ) : advising ? (
+                  'Not assigned yet'
                 ) : (
                   '—'
-                ),
-              ],
-              [
-                'Academic standing',
-                <StatusChip key="s" status={profile?.academicStanding} size="small" />,
-              ],
-              [
-                'Account status',
-                <StatusChip
-                  key="a"
-                  status={student?.isActive ? 'ACTIVE' : 'INACTIVE'}
-                  size="small"
-                />,
-              ],
-            ].map(([label, value], index) => (
-              <FadeIn
-                key={label}
-                delay={0.1 + index * 0.045}
-                sx={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  gap: 2,
-                  py: 1.25,
-                  px: 0.25,
-                  borderBottom: '1px solid rgba(0,0,0,.05)',
-                  fontSize: 13,
-                }}
-              >
-                <Box component="span" sx={{ color: 'text.secondary' }}>
-                  {label}
+                )
+              }
+              tone={advising && !advisor ? 'gold' : undefined}
+            />
+            <InkRow
+              label="Workflow"
+              value={<StatusChip status={profile?.workflowStatus} size="small" />}
+            />
+            <InkRow label="Waiting on" value={labelFor(profile?.blockingStep)} tone="gold" />
+            <InkRow label="Updated" value={formatDateTime(profile?.workflowUpdatedAt)} />
+            <InkRow
+              label="GUC email"
+              value={
+                <Box
+                  component="span"
+                  sx={{ fontFamily: monoFamily, fontWeight: 500, fontSize: 12.5 }}
+                >
+                  {student?.email}
                 </Box>
-                <Box component="span" sx={{ fontWeight: 500, textAlign: 'right' }}>
-                  {value}
-                </Box>
-              </FadeIn>
-            ))}
+              }
+            />
           </Box>
 
-          <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
+          <Box sx={inkButtons}>
+            {/* REQ-54–56, 58, 61: staff open an advising student's draft and history from here */}
+            {advising && user?.role === ROLES.COORDINATOR && (
+              <Button
+                component={RouterLink}
+                to={`/advising-schedules/${studentId}`}
+                startIcon={<EditCalendarRounded sx={{ fontSize: 16 }} />}
+                sx={{
+                  gridColumn: 'span 2',
+                  '&&.MuiButton-root': {
+                    bgcolor: palette.ember[500],
+                    color: palette.ink[900],
+                    '&:hover': { bgcolor: palette.ember[300] },
+                  },
+                }}
+              >
+                Build schedule
+              </Button>
+            )}
+            {advising && (
+              <Button
+                component={RouterLink}
+                to={`/student-transcript/${studentId}`}
+                startIcon={<DescriptionRounded sx={{ fontSize: 16 }} />}
+              >
+                View transcript
+              </Button>
+            )}
             <AssignAdvisorAction student={student} onUpdated={updated} />
             <AccountStatusAction account={student} onUpdated={updated} />
-            <AdvisingRecordLinks student={student} />
             <Button
-              variant="outlined"
               component={RouterLink}
               to={`/students/${studentId}`}
               startIcon={<OpenInFullRounded sx={{ fontSize: 16 }} />}
@@ -237,13 +319,14 @@ function DrawerBody({ studentId, position, onClose, onUpdated }) {
         </>
       )}
 
-      <Box sx={{ flex: 1 }} />
       <Box
         sx={{
           display: 'flex',
           justifyContent: 'space-between',
           fontSize: 12,
-          color: 'text.disabled',
+          color: muted,
+          pt: 1,
+          borderTop: '1px solid rgba(255,255,255,.1)',
         }}
       >
         <span>↑ ↓ next student · Esc close</span>

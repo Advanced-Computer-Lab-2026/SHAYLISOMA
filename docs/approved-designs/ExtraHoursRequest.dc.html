@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Request extra hours</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./ui.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&amp;family=Geist+Mono:wght@400;500&amp;family=Sora:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.pick{display:flex;align-items:center;gap:12px;padding:11px 14px;border-radius:14px;background:rgba(255,255,255,.8);margin-top:8px}
+.pick.on{background:#fff;box-shadow:inset 0 0 0 1.5px #111}
+.bx{width:20px;height:20px;border-radius:6px;box-shadow:inset 0 0 0 1.5px rgba(17,17,17,.3);display:grid;place-items:center;font-size:12px;font-weight:700;flex-shrink:0}
+.on .bx{background:#111;color:#fff;box-shadow:none}
+</style>
+</helmet>
+<div class="pg">
+  <nav class="nav" aria-label="Main">
+    <b>Advisa</b>
+    <a href="#" class="cta">+ Build a schedule</a>
+    <a href="#">Home</a><a href="#">Advising students</a><a href="#">Student schedules</a><a href="#">Slot-change requests</a><a href="#" class="on">Request extra hours</a><a href="#">Graduation plans</a><a href="#">Extra-hours history</a><a href="#">Inbox</a><a href="#">Notifications</a>
+  </nav>
+  <main class="mn">
+    <header class="hd">
+      <div><small>Home › Request extra hours</small><h1>Request extra hours</h1></div>
+      <div class="sp"><a href="#" class="b o">Past requests 7</a></div>
+    </header>
+    <div class="row fill">
+      <section class="c f1" style="display: flex; flex-direction: column">
+        <h2>1 · Who is it for</h2>
+        <div class="tile on" style="display: flex; align-items: center; gap: 12px; margin-top: 8px"><span class="av">FS</span><span class="f1"><b style="font-weight: 600">Farida Samir</b><br><span class="m mu">55-2001 · DMET · sem 7 · Probation</span></span><span class="mu">Allowed 21 · draft uses 21</span><a href="#" style="font-weight: 600">Change</a></div>
+
+        <h2 style="margin-top: 18px">2 · Which courses need the extra hours</h2>
+        <div class="mu">Only courses she is eligible for and that don't fit her allowance are listed.</div>
+        <div class="pick on"><span class="bx">✓</span><span class="f1"><b style="font-weight: 600">Advanced Media Lab</b><br><span class="m mu">DMET 706 · 3 hrs</span></span><span class="t gy">New course</span><span class="m">EGP 800 × 3</span></div>
+        <div class="pick on"><span class="bx">✓</span><span class="f1"><b style="font-weight: 600">Theory of Computation</b><br><span class="m mu">CSEN 502 · 2 of its 4 hrs over the limit</span></span><span class="t rd">Repeated</span><span class="m">EGP 1,000 × 2</span></div>
+        <div class="pick"><span class="bx"></span><span class="f1"><b>Video and Audio Technology</b><br><span class="m mu">DMET 703 · 4 hrs</span></span><span class="t gy">New course</span><span class="m mu">EGP 800 × 4</span></div>
+
+        <h2 style="margin-top: 18px">3 · Why</h2>
+        <div class="in on" style="margin-top: 8px; flex: 1">DMET 706 is only offered in winter and is a prerequisite for her bachelor project next spring.</div>
+        <div class="mu" style="margin-top: 6px">The coordinator and the student both read this.</div>
+      </section>
+      <aside class="col" style="width: 360px">
+        <section class="k">
+          <div class="mu">She would pay</div>
+          <div class="big" style="font-size: 40px">EGP 4,400</div>
+          <div class="mu" style="margin-bottom: 8px">for 5 extra credit hours · 26 in total</div>
+          <div class="ln"><span>3 new hours × EGP 800</span><b class="m">2,400</b></div>
+          <div class="ln"><span>2 repeated hours × EGP 1,000</span><b class="m">2,000</b></div>
+          <div class="ln"><span>Her wallet today</span><b class="m">EGP 1,500</b></div>
+          <a href="#" class="b g lg" style="display: block; text-align: center; margin-top: 12px">Send to the coordinator</a>
+        </section>
+        <section class="c f1">
+          <h2>What happens next</h2>
+          <div class="ln" style="margin-top: 6px"><span><span class="t bl">1</span> Coordinator approves or rejects</span></div>
+          <div class="ln"><span><span class="t gy">2</span> Farida chooses how to pay</span></div>
+          <div class="ln"><span><span class="t gy">3</span> Hours are added to her limit</span></div>
+          <div class="ln"><span><span class="t gy">4</span> You add the courses and process</span></div>
+          <div class="mu" style="margin-top: 8px">Her schedule stays at "Pending Approval" until step 1 is done.</div>
+        </section>
+      </aside>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

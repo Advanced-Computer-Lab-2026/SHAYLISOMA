@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Inbox</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./ui.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&amp;family=Geist+Mono:wght@400;500&amp;family=Sora:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.ml{flex:1;display:flex;flex-direction:column;justify-content:center;padding:11px 12px;border-radius:14px;margin:0 -8px;border-top:1px solid rgba(17,17,17,.06)}
+.ml.on{background:#111;color:#fff;border-top:0}.ml.on .mu{color:rgba(255,255,255,.7)}
+.col>.tile{flex:1}
+.ml{position:relative}
+.ml i{position:absolute;left:0;top:calc(50% - 4px);width:8px;height:8px;border-radius:50%;background:#E2001A;margin-right:6px}
+</style>
+</helmet>
+<div class="pg">
+  <nav class="nav" aria-label="Main">
+    <b>Advisa</b>
+    <a href="#" class="cta">+ Build a schedule</a>
+    <a href="#">Home</a><a href="#">Advising students</a><a href="#">Student schedules</a><a href="#">Slot-change requests</a><a href="#">Request extra hours</a><a href="#">Graduation plans</a><a href="#">Extra-hours history</a><a href="#" class="on">Inbox</a><a href="#">Notifications</a>
+  </nav>
+  <main class="mn">
+    <header class="hd">
+      <div><small>Home › Inbox</small><h1>Inbox</h1></div>
+      <div class="sp"><span class="se">Search emails</span><a href="#" class="b o">Mark all as read</a></div>
+    </header>
+    <div class="row fill">
+      <section class="c" style="width: 420px; box-sizing: border-box; display: flex; flex-direction: column; padding-bottom: 12px">
+        <div class="tabs" style="margin-bottom: 8px"><button type="button" class="on">All 13</button><button type="button">Unread 3</button><button type="button">Students assigned</button></div>
+        <div class="ml on"><b style="font-weight: 600">3 advising students assigned to you</b><br><span class="mu">Karim Mansour · Today, 08:30</span></div>
+        <div class="ml"><i></i><b style="font-weight: 600">Schedule reopened: Omar Khaled</b><br><span class="mu">Karim Mansour · Yesterday, 15:12</span></div>
+        <div class="ml"><i></i><b style="font-weight: 600">Extra-hours request rejected</b><br><span class="mu">Karim Mansour · 9 Oct, 16:02</span></div>
+        <div class="ml"><b>Graduation plan returned with a comment</b><br><span class="mu">Karim Mansour · 7 Oct, 12:40</span></div>
+        <div class="ml"><b>You were added to the advising system</b><br><span class="mu">Karim Mansour · 14 Sep, 09:00</span></div>
+        <div class="ml"><b>Advising deadline set for 29 Oct</b><br><span class="mu">Nadia El-Sayed · 12 Sep, 10:15</span></div>
+        <div class="ml"><b>Slot-change request needs your decision</b><span class="mu">Hana Wael · 21 Oct, 14:05</span></div>
+        <div class="ml"><b>Welcome to Winter 2026/2027 advising</b><span class="mu">Karim Mansour · 10 Sep, 09:00</span></div>
+        <div class="ft"><span>Showing 1–8 of 13</span><span>‹ <b>1</b> 2 3 ›</span></div>
+      </section>
+      <section class="c f1" style="display: flex; flex-direction: column; padding: 26px 30px">
+        <div class="mu">From <b style="color: #111">Karim Mansour</b>, Coordinator · <span class="m">coordinator.demo@guc.edu.eg</span> · Today, 08:30</div>
+        <div class="n" style="font-size: 28px; margin: 10px 0 16px">3 advising students assigned to you</div>
+        <div style="font-size: 15px; line-height: 1.6; max-width: 620px">Dear Mona,<br><br>These students are now yours for Winter 2026/2027. Each needs a schedule built and sent for review before the advising deadline on 29 Oct, 23:59.</div>
+        <div class="col" style="gap: 8px; margin-top: 18px; max-width: 620px; flex: 1">
+          <div class="tile" style="display: flex; align-items: center; gap: 12px"><span class="av">FS</span><span class="f1"><b style="font-weight: 600">Farida Samir</b><br><span class="m mu">55-2001 · Probation</span></span><a href="#" class="b sm">Build schedule</a></div>
+          <div class="tile" style="display: flex; align-items: center; gap: 12px"><span class="av">YA</span><span class="f1"><b style="font-weight: 600">Youssef Adel</b><br><span class="m mu">52-1187 · More than two failed</span></span><a href="#" class="b sm">Build schedule</a></div>
+          <div class="tile" style="display: flex; align-items: center; gap: 12px"><span class="av">NT</span><span class="f1"><b style="font-weight: 600">Nour El-Din Tarek</b><br><span class="m mu">58-3340 · Transfer</span></span><a href="#" class="b sm o">Continue draft</a></div>
+        </div>
+        <div class="ft"><span>Also sent to your GUC email</span><span><a href="#" class="b o sm">‹ Newer</a> <a href="#" class="b o sm">Older ›</a></span></div>
+      </section>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

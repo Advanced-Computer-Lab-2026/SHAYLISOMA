@@ -1,0 +1,33 @@
+{
+  "info": {
+    "name": "REQ-64 Mandatory-course removal request",
+    "description": "Set token to an active Advisor's bearer token, plus the selected Advising Student and a mandatory course ID.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5000/api" },
+    { "key": "token", "value": "" },
+    { "key": "studentId", "value": "" },
+    { "key": "courseId", "value": "" },
+    { "key": "reason", "value": "Explain the makeup or deferral circumstances." }
+  ],
+  "item": [
+    {
+      "name": "Submit mandatory-course removal request",
+      "request": {
+        "method": "POST",
+        "auth": {
+          "type": "bearer",
+          "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }]
+        },
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"studentId\": \"{{studentId}}\",\n  \"courseId\": \"{{courseId}}\",\n  \"reason\": \"{{reason}}\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/mandatory-course-removal-requests"
+      }
+    }
+  ]
+}

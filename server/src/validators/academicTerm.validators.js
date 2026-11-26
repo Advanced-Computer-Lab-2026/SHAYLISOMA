@@ -117,7 +117,10 @@ export const createAcademicTermSchema = z
     }
   });
 
-export const listAcademicTermsQuery = z.object({ ...paginationQuery });
+export const listAcademicTermsQuery = z.object({
+  ...paginationQuery,
+  search: z.string().trim().max(100).optional(),
+});
 
 // REQ-17: merged dates are checked against the stored term in the service.
 export const updateAcademicTermSchema = z

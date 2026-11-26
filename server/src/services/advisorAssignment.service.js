@@ -43,9 +43,12 @@ export async function assignAdvisor(studentId, advisorId) {
       throw new AppError(409, 'This Advisor changed. Refresh and try again');
     }
     const previousAdvisor = student.studentProfile.assignedAdvisor;
-    // REQ-14: choosing the current Advisor again does not end their assignment.
+    // REQ-14 / REQ-119: refuse reassigning the current Advisor so no no-op write or duplicate alert occurs.
     if (previousAdvisor && String(previousAdvisor) === String(advisorId)) {
-      return { _id: student._id };
+      throw new AppError(
+        409,
+        'This Advisor is already assigned to this student. Choose a different Advisor.',
+      );
     }
     const assignedAt = new Date();
     const history = Array.from(student.studentProfile.advisorHistory ?? [], (entry) =>

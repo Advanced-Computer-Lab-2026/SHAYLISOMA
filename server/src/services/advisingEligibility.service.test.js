@@ -5,6 +5,7 @@ import { AcademicTerm } from '../models/AcademicTerm.js';
 import { Course } from '../models/Course.js';
 import { CourseOffering } from '../models/CourseOffering.js';
 import { CourseResult } from '../models/CourseResult.js';
+import { MandatoryRemovalRequest } from '../models/MandatoryRemovalRequest.js';
 import { User } from '../models/User.js';
 import { getEligibleCourses } from './advisingEligibility.service.js';
 
@@ -54,11 +55,14 @@ const chain = (value) => {
   return query;
 };
 
-function setup(t) {
+function setup(t, approvedCourseIds = []) {
   t.mock.method(User, 'findOne', () => chain(student));
   t.mock.method(AcademicTerm, 'findOne', () => chain(term));
   t.mock.method(CourseResult, 'find', () =>
     chain([result(passed, 'PASSED'), result(taking, 'IN_PROGRESS'), result(failed, 'FAILED')]),
+  );
+  t.mock.method(MandatoryRemovalRequest, 'find', () =>
+    chain(approvedCourseIds.map((course) => ({ course }))),
   );
   const offeringFind = t.mock.method(CourseOffering, 'find', () =>
     chain([
@@ -126,4 +130,11 @@ test('REQ-70 only Advisors and Coordinators can view the eligible courses', asyn
   setup(t);
   for (const role of ['STUDENT', 'ADMIN'])
     await assert.rejects(getEligibleCourses('s1', { role }), { status: 403 });
+});
+
+test('REQ-69 an approved exception stops masking a failed course from eligibility', async (t) => {
+  setup(t, [failed._id]);
+
+  const data = await getEligibleCourses('s1', advisor);
+  assert.ok(data.eligible.some((entry) => entry.code === 'COMM 401'));
 });

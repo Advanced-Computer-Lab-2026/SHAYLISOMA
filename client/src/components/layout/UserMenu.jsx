@@ -9,8 +9,9 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { roleLabelOf } from '../../constants/labels';
 import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../hooks/useToast';
-import { glass, gradient } from '../../theme/tokens';
+import { gradient, liquid } from '../../theme/tokens';
 import { initials } from '../../utils/format';
+import { navBead, navHoverTile } from './shellGlass';
 
 /**
  * Initials avatar. `ring` adds the rotating blue → violet → teal ring (profile hero).
@@ -23,7 +24,7 @@ export function UserAvatar({ name, size = 30, ring = false }) {
         position: 'absolute',
         inset: 0,
         borderRadius: '50%',
-        background: 'linear-gradient(#F4F5F8, #DFE2E8)',
+        background: '#E8E8EB', // flat: no gradient, so the disc reads 2D
         border: ring ? '3px solid #FFFFFF' : 'none',
         display: 'grid',
         placeItems: 'center',
@@ -58,7 +59,7 @@ export function UserAvatar({ name, size = 30, ring = false }) {
 }
 
 /** Bottom of the rail: who's logged in (opens My profile, REQ-4) and Log out (REQ-3). */
-export function RailUser({ onNavigate }) {
+export function RailUser({ onNavigate, collapsed = false }) {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const { pathname } = useLocation();
@@ -97,27 +98,44 @@ export function RailUser({ onNavigate }) {
         aria-label={`My profile: ${user.fullName}, ${roleLabelOf(user)}`}
         aria-current={onProfile ? 'page' : undefined}
         sx={{
-          ...glass.tile,
+          ...liquid.tile,
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'flex-start',
           gap: 1.25,
-          p: '8px 8px 8px 8px',
+          // Same left inset as the rail rows, so the avatar lines up with their icons
+          py: 1,
+          pl: collapsed ? 0 : 1.25,
+          pr: collapsed ? 0 : 1,
+          ...(collapsed && { justifyContent: 'center' }),
           borderRadius: '14px',
           textAlign: 'left',
-          bgcolor: onProfile ? 'rgba(255,255,255,.95)' : 'rgba(255,255,255,.55)',
-          boxShadow: onProfile ? '0 1px 4px rgba(0,0,0,.06)' : glass.tile.boxShadow,
-          transition: 'background-color 200ms, box-shadow 200ms, transform 200ms',
-          '&:hover': {
-            bgcolor: 'rgba(255,255,255,.95)',
-            boxShadow: '0 4px 14px rgba(30,40,80,.08)',
-          },
+          // On My profile the tile is the rail's active bead
+          ...(onProfile && {
+            ...navBead,
+            position: 'relative',
+            inset: 'auto',
+            borderRadius: '14px',
+            color: '#FFFFFF',
+          }),
+          transition: 'background 200ms, border-color 200ms, transform 200ms',
+          '&:hover': onProfile
+            ? { background: navBead.background }
+            : { background: 'rgba(255,255,255,.92)', borderColor: 'rgba(17,17,17,.12)' },
+          '&:focus-visible': { outline: '2px solid', outlineColor: 'accent.500', outlineOffset: 2 },
           '&:hover .rail-user-arrow': { transform: 'translateX(2px)', color: 'text.primary' },
           '&:active': { transform: 'scale(.98)' },
         }}
       >
         <UserAvatar name={user.fullName} size={32} />
-        <Box sx={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
+        <Box
+          sx={{
+            flex: 1,
+            minWidth: 0,
+            display: collapsed ? 'none' : 'flex',
+            flexDirection: 'column',
+          }}
+        >
           <Typography
             component="span"
             sx={{
@@ -134,9 +152,9 @@ export function RailUser({ onNavigate }) {
           <Typography
             component="span"
             sx={{
-              fontSize: 11,
+              fontSize: 12,
               lineHeight: 1.3,
-              color: onProfile ? 'accent.600' : 'text.secondary',
+              color: onProfile ? 'ember.500' : 'text.secondary',
             }}
           >
             {onProfile ? 'Viewing my profile' : roleLabelOf(user)}
@@ -144,7 +162,12 @@ export function RailUser({ onNavigate }) {
         </Box>
         <ChevronRightRounded
           className="rail-user-arrow"
-          sx={{ fontSize: 18, color: 'text.disabled', transition: 'transform 200ms, color 200ms' }}
+          sx={{
+            display: collapsed ? 'none' : 'block',
+            fontSize: 18,
+            color: 'text.disabled',
+            transition: 'transform 200ms, color 200ms',
+          }}
         />
       </ButtonBase>
 
@@ -152,18 +175,29 @@ export function RailUser({ onNavigate }) {
       <ButtonBase
         onClick={handleLogout}
         disabled={leaving}
+        aria-label="Log out"
         sx={{
+          position: 'relative',
           display: 'flex',
           alignItems: 'center',
-          justifyContent: 'flex-start',
+          justifyContent: collapsed ? 'center' : 'flex-start',
           gap: 1.25,
-          height: 36,
-          px: 1.25,
-          borderRadius: '10px',
+          height: 38,
+          px: collapsed ? 0 : 1.25,
+          borderRadius: '12px',
           fontSize: 14,
           color: 'grey.700',
-          transition: 'background-color 150ms, color 150ms',
-          '&:hover': { bgcolor: 'rgba(255,59,48,.08)', color: '#C4140B' },
+          transition: 'color 150ms, transform 150ms',
+          // Hover: a flat red-tinted glass tile, like the rail rows above
+          '&::before': {
+            ...navHoverTile,
+            background: 'rgba(255,59,48,.08)',
+            borderColor: 'rgba(255,59,48,.14)',
+          },
+          '&:focus-visible': { outline: '2px solid', outlineColor: 'accent.500', outlineOffset: 2 },
+          '&:hover': { color: '#C4140B' },
+          '&:hover::before': { opacity: 1 },
+          '& > *': { position: 'relative' },
           '&:active': { transform: 'scale(.98)' },
         }}
       >
@@ -172,7 +206,7 @@ export function RailUser({ onNavigate }) {
         ) : (
           <LogoutRounded sx={{ fontSize: 18 }} />
         )}
-        {leaving ? 'Logging out…' : 'Log out'}
+        {!collapsed && <span>{leaving ? 'Logging out…' : 'Log out'}</span>}
       </ButtonBase>
     </Box>
   );

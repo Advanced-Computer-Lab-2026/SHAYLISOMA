@@ -244,7 +244,7 @@ test(
         await NotificationDelivery.deleteMany({});
         await Notification.deleteMany({});
         await assignAdvisor(advising._id, advisor._id);
-        await assignAdvisor(advising._id, advisor._id);
+        await assert.rejects(assignAdvisor(advising._id, advisor._id), { status: 409 });
         assert.equal(
           await NotificationDelivery.countDocuments({ eventType: 'ADVISOR_ASSIGNED' }),
           1,

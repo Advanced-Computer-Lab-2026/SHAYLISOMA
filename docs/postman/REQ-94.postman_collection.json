@@ -1,0 +1,298 @@
+{
+  "info": {
+    "name": "REQ-94 Owned settlement documents",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Read-only JSON/PDF scenarios for later testing. Use paid Wallet/Stripe records and a confirmed outstanding DeferredCharge created through REQ-91/92. Never label a deferral paid. No history listing or financial export."
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5000/api"
+    },
+    {
+      "key": "studentEmail",
+      "value": ""
+    },
+    {
+      "key": "studentPassword",
+      "value": ""
+    },
+    {
+      "key": "token",
+      "value": ""
+    },
+    {
+      "key": "requestId",
+      "value": ""
+    },
+    {
+      "key": "paymentId",
+      "value": ""
+    },
+    {
+      "key": "deferredChargeId",
+      "value": ""
+    },
+    {
+      "key": "incompletePaymentId",
+      "value": ""
+    },
+    {
+      "key": "documentId",
+      "value": ""
+    },
+    {
+      "key": "documentResource",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Log in as scenario actor",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{studentEmail}}\",\n  \"password\": \"{{studentPassword}}\"\n}"
+        },
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.response.to.have.status(200);",
+              "pm.collectionVariables.set('token', pm.response.json().data.tabToken);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Find completed document on own request",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/settlement-documents/requests/{{requestId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.response.to.have.status(200);",
+              "if (pm.response.code === 200) { const d = pm.response.json().data; pm.collectionVariables.set('documentId', d._id); pm.collectionVariables.set('documentResource', d.resource); if (d.kind === 'PAID_RECEIPT') pm.collectionVariables.set('paymentId', d._id); else pm.collectionVariables.set('deferredChargeId', d._id); }"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "View owned paid receipt JSON",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/settlement-documents/payments/{{paymentId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.response.to.have.status(200);",
+              "if (pm.response.code === 200) { const d = pm.response.json().data; pm.test('Completed paid receipt fields', () => { pm.expect(d.kind).to.eql('PAID_RECEIPT'); pm.expect(d.status).to.eql('PAID'); pm.expect(d.method).to.be.oneOf(['WALLET', 'STRIPE']); pm.expect(d.amount).to.be.above(0); pm.expect(d.transactionReference).to.be.a('string').and.not.empty; pm.expect(d.paidAt).to.be.a('string'); }); }"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Download owned paid receipt PDF (Send and Download)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/settlement-documents/payments/{{paymentId}}/pdf"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.response.to.have.status(200);",
+              "pm.expect(pm.response.headers.get('Content-Type')).to.include('application/pdf');",
+              "pm.expect(pm.response.headers.get('Content-Disposition')).to.include('payment-receipt-');",
+              "pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store');"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "View owned deferred confirmation JSON",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/settlement-documents/deferred-charges/{{deferredChargeId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.response.to.have.status(200);",
+              "if (pm.response.code === 200) { const d = pm.response.json().data; pm.test('Outstanding confirmation fields and wording', () => { pm.expect(d.kind).to.eql('DEFERRED_CONFIRMATION'); pm.expect(d.title).to.eql('Deferred-payment confirmation'); pm.expect(d.status).to.eql('OUTSTANDING'); pm.expect(d.amount).to.be.above(0); pm.expect(d.installment.reference).to.be.a('string').and.not.empty; pm.expect(d.installment.dueAt).to.be.a('string'); pm.expect(d.confirmedAt).to.be.a('string'); pm.expect(d).not.to.have.property('paidAt'); pm.expect(d).not.to.have.property('transactionReference'); }); }"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Download deferred confirmation PDF (Send and Download)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/settlement-documents/deferred-charges/{{deferredChargeId}}/pdf"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.response.to.have.status(200);",
+              "pm.expect(pm.response.headers.get('Content-Type')).to.include('application/pdf');",
+              "pm.expect(pm.response.headers.get('Content-Disposition')).to.include('deferred-confirmation-');"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject incomplete payment JSON",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/settlement-documents/payments/{{incompletePaymentId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.test('Expected rejection', () => pm.response.to.have.status(409));"]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject incomplete payment PDF",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/settlement-documents/payments/{{incompletePaymentId}}/pdf"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.test('Expected rejection', () => pm.response.to.have.status(409));"]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject another owner (retain original IDs, log in as another student)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/settlement-documents/payments/{{paymentId}}/pdf"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.test('Expected rejection', () => pm.response.to.have.status(404));"]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject forged amount query",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/settlement-documents/payments/{{paymentId}}?amount=1"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.test('Expected rejection', () => pm.response.to.have.status(400));"]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject forged deferred paid status query",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/settlement-documents/deferred-charges/{{deferredChargeId}}?status=PAID"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.test('Expected rejection', () => pm.response.to.have.status(400));"]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject malformed document ID",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/settlement-documents/payments/bad/pdf"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.test('Expected rejection', () => pm.response.to.have.status(400));"]
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,54 @@
+{
+  "info": {
+    "name": "REQ-90 Settlement option selection",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5000/api"
+    },
+    {
+      "key": "requestId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Select PAY_NOW",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"settlementOption\":\"PAY_NOW\"}"
+        },
+        "url": "{{baseUrl}}/extra-hours-review/mine/{{requestId}}/select-settlement-option",
+        "description": "Log in as the owning Advising Student first. Selection only; status remains AWAITING_PAYMENT_CHOICE."
+      }
+    },
+    {
+      "name": "Select NEXT_INSTALLMENT",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"settlementOption\":\"NEXT_INSTALLMENT\"}"
+        },
+        "url": "{{baseUrl}}/extra-hours-review/mine/{{requestId}}/select-settlement-option",
+        "description": "Log in as the owning Advising Student first. Selection only; status remains AWAITING_PAYMENT_CHOICE."
+      }
+    }
+  ]
+}

@@ -1,7 +1,9 @@
 .processed-schedule {
-  margin: 24px auto;
+  margin: 8px auto;
   padding: 16px;
   max-width: 1200px;
+  display: grid;
+  gap: 16px;
 }
 .processed-schedule table {
   width: 100%;
@@ -13,6 +15,13 @@
 }
 .processed-schedule-scroll-hint {
   display: none;
+}
+.processed-schedule-week {
+  margin: 16px 0 8px;
+}
+.processed-schedule h2 {
+  font-size: 1rem;
+  margin: 20px 0 8px;
 }
 .processed-schedule th,
 .processed-schedule td {
@@ -54,7 +63,32 @@
     font-size: 10pt;
   }
   .schedule-print-controls,
-  .processed-schedule-scroll-hint {
+  .processed-schedule-scroll-hint,
+  .processed-schedule .processed-schedule-eyebrow {
+    display: none !important;
+  }
+  /* Session chips print as plain text */
+  .processed-schedule .session-chip {
+    background: none !important;
+    color: black !important;
+    padding: 0 !important;
+    font-weight: inherit !important;
+    font-size: inherit !important;
+  }
+  /* The screen's glass card and tile print as plain paper */
+  .processed-schedule .processed-schedule-sheet,
+  .processed-schedule .processed-schedule-table {
+    background: none !important;
+    box-shadow: none !important;
+    border: 0 !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    padding: 0 !important;
+    border-radius: 0 !important;
+    transition: none !important;
+    color: black !important;
+  }
+  .processed-schedule .processed-schedule-sheet::after {
     display: none !important;
   }
   .processed-schedule-table {

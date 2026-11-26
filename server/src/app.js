@@ -4,6 +4,8 @@ import cookieParser from 'cookie-parser';
 import express from 'express';
 import { env } from './config/env.js';
 import './models/index.js'; // register every model before any populate()
+import { clearAuthCache } from './middleware/auth.js';
+import { compressResponses } from './middleware/compression.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 import apiRoutes from './routes/index.js';
 
@@ -14,8 +16,22 @@ export function createApp() {
   const app = express();
 
   app.disable('x-powered-by');
-  app.use(express.json({ limit: '1mb' }));
+  app.use(
+    express.json({
+      limit: '1mb',
+      verify(req, _res, buffer) {
+        // REQ-91: signature verification must use the original Stripe bytes.
+        if (req.originalUrl.split('?')[0] === '/api/extra-hours-payments/stripe-webhook')
+          req.stripeRawBody = Buffer.from(buffer);
+      },
+    }),
+  );
   app.use(cookieParser());
+  app.use(compressResponses);
+  app.use((req, _res, next) => {
+    if (req.method !== 'GET') clearAuthCache();
+    next();
+  });
 
   app.use('/api', apiRoutes);
   app.use('/api', notFoundHandler);

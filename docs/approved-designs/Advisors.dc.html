@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Advisors</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./ui.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&amp;family=Geist+Mono:wght@400;500&amp;family=Sora:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.wl{flex:1;display:flex;align-items:center;gap:12px;border-top:1px solid rgba(17,17,17,.06)}
+.wl span{width:120px;font-weight:600;font-size:13px}
+.wl b{width:24px;text-align:right}
+.wb{flex:1;display:flex;gap:3px;height:46%;min-height:14px;max-width:calc(100% - 180px)}
+.wb i{border-radius:6px}
+.lg{display:inline-block;width:10px;height:10px;border-radius:3px;margin:0 4px 0 8px;vertical-align:-1px}
+</style>
+</helmet>
+<div class="pg">
+  <nav class="nav" aria-label="Main">
+    <b>Advisa</b>
+    <a href="#">Home</a><a href="#">Pending work</a><a href="#">Students</a><a href="#" class="on">Advisors</a><a href="#">Schedule groups</a><a href="#">Student schedules</a><a href="#">Slot-change requests</a><a href="#">Extra-hours requests</a><a href="#">Graduation plans</a><a href="#">Exit-exam decisions</a><a href="#">Schedule history</a><a href="#">Financial records</a><a href="#">Notifications</a>
+  </nav>
+  <main class="mn">
+    <header class="hd">
+      <div><small>Home › Advisors</small><h1>Advisors</h1></div>
+      <div class="sp"><span class="se">Search advisors by name or GUC email</span><a href="#" class="b">+ Add advisor</a></div>
+    </header>
+    <div class="row fill">
+      <div class="col f1">
+      <section class="c" style="padding-bottom: 12px">
+        <table>
+          <thead><tr><th>Advisor</th><th>Students</th><th>Schedules done</th><th>Waiting on them</th><th>Added</th><th></th></tr></thead>
+          <tbody>
+            <tr><td><b>Mona Hassan</b><br><span class="m mu">advisor1.demo@guc.edu.eg</span></td><td>12</td><td><span class="pr"><i style="width: 25%"></i></span>3 of 12</td><td><span class="t or">6</span></td><td class="m mu">14 Sep 2026</td><td style="text-align: right"><a href="#" class="b o sm">Email</a> <a href="#" class="b r sm">Remove</a></td></tr>
+            <tr><td><b>Omar Fathy</b><br><span class="m mu">advisor2.demo@guc.edu.eg</span></td><td>11</td><td><span class="pr"><i style="width: 45%"></i></span>5 of 11</td><td><span class="t or">3</span></td><td class="m mu">14 Sep 2026</td><td style="text-align: right"><a href="#" class="b o sm">Email</a> <a href="#" class="b r sm">Remove</a></td></tr>
+            <tr class="sel"><td><b>Salma Adel</b><br><span class="m mu">advisor3.demo@guc.edu.eg</span></td><td>3</td><td><span class="pr"><i style="width: 33%"></i></span>1 of 3</td><td><span class="t gy">0</span></td><td class="m mu">20 Sep 2026</td><td style="text-align: right"><a href="#" class="b o sm">Email</a> <a href="#" class="b r sm">Remove</a></td></tr>
+            <tr><td><b>Tarek Younis</b><br><span class="m mu">advisor4.demo@guc.edu.eg</span></td><td>5</td><td><span class="pr"><i style="width: 0%"></i></span>0 of 5</td><td><span class="t rd">5 · not started</span></td><td class="m mu">2 Oct 2026</td><td style="text-align: right"><a href="#" class="b o sm">Email</a> <a href="#" class="b r sm">Remove</a></td></tr>
+          </tbody>
+        </table>
+        <div class="ft"><span>4 advisors in the advising system · 31 students</span><span>‹ <b>1</b> ›</span></div>
+      </section>
+      <section class="c" style="flex: 1; min-height: 0; display: flex; flex-direction: column">
+        <div style="display: flex; align-items: center; gap: 12px"><h2>Workload</h2><span class="mu"><span class="lg" style="background: rgba(17,17,17,.18)"></span>Not started <span class="lg" style="background: #FFC20E"></span>Draft <span class="lg" style="background: #F5A3AD"></span>With student <span class="lg" style="background: #E2001A"></span>Approval <span class="lg" style="background: #30D158"></span>Processed</span></div>
+        <div style="flex: 1; display: flex; flex-direction: column; margin-top: 8px">
+          <div class="wl"><span>Mona Hassan</span><div class="wb"><i style="flex: 4; background: rgba(17,17,17,.18)"></i><i style="flex: 2; background: #FFC20E"></i><i style="flex: 2; background: #F5A3AD"></i><i style="flex: 1; background: #E2001A"></i><i style="flex: 3; background: #30D158"></i></div><b>12</b></div>
+          <div class="wl"><span>Omar Fathy</span><div class="wb"><i style="flex: 1; background: rgba(17,17,17,.18)"></i><i style="flex: 2; background: #FFC20E"></i><i style="flex: 2; background: #F5A3AD"></i><i style="flex: 1; background: #E2001A"></i><i style="flex: 5; background: #30D158"></i></div><b>11</b></div>
+          <div class="wl"><span>Tarek Younis</span><div class="wb"><i style="flex: 5; background: rgba(17,17,17,.18)"></i></div><b>5</b></div>
+          <div class="wl"><span>Salma Adel</span><div class="wb"><i style="flex: 1; background: rgba(17,17,17,.18)"></i><i style="flex: 1; background: #FFC20E"></i><i style="flex: 1; background: #30D158"></i></div><b>3</b></div>
+        </div>
+      </section>
+      </div>
+      <aside class="col" style="width: 380px">
+        <section class="k">
+          <div class="mu">Remove from the advising system?</div>
+          <div class="n" style="margin: 6px 0 2px">Salma Adel</div>
+          <div class="m mu">advisor3.demo@guc.edu.eg</div>
+          <div style="border-radius: 14px; background: rgba(255,194,14,.16); color: #FFD76A; padding: 10px 12px; margin: 12px 0; font-size: 13px"><b>3 advising students will become unassigned.</b> Their history is kept.</div>
+          <div class="ln"><span>Dina Ashraf <span class="m mu">58-2219</span></span><span class="t gr">Processed</span></div>
+          <div class="ln"><span>Rana Khalil <span class="m mu">55-6402</span></span><span class="t gy">Draft</span></div>
+          <div class="ln"><span>Mostafa Adel <span class="m mu">55-3377</span></span><span class="t gy">Not started</span></div>
+          <div style="display: flex; gap: 8px; margin-top: 14px"><a href="#" class="b d" style="flex: 1; text-align: center">Cancel</a><a href="#" class="b" style="flex: 1.4; text-align: center; background: #E2001A">Remove advisor</a></div>
+        </section>
+        <section class="c nx">
+          <h2>After removing</h2>
+          <div class="mu" style="margin-top: 6px">She gets an email, loses the advising pages, and her 3 students show up under "Needs attention" on your home until you assign a new advisor.</div>
+          <a href="#" class="b o sm" style="margin-top: 10px">Reassign her students first</a>
+        </section>
+      </aside>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

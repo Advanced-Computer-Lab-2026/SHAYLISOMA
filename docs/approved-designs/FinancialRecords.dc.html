@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Financial records</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./ui.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&amp;family=Geist+Mono:wght@400;500&amp;family=Sora:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div class="pg">
+  <nav class="nav" aria-label="Main">
+    <b>Advisa</b>
+    <a href="#">Home</a><a href="#">Pending work</a><a href="#">Students</a><a href="#">Advisors</a><a href="#">Schedule groups</a><a href="#">Student schedules</a><a href="#">Slot-change requests</a><a href="#">Extra-hours requests</a><a href="#">Graduation plans</a><a href="#">Exit-exam decisions</a><a href="#">Schedule history</a><a href="#" class="on">Financial records</a><a href="#">Notifications</a>
+  </nav>
+  <main class="mn">
+    <header class="hd">
+      <div><small>Home › Financial records</small><h1>Extra-hours financial records</h1></div>
+      <div class="sp"><span class="se">Search by student ID or name</span><span class="fp">1 Sep – 23 Oct ▾</span><a href="#" class="b o">Export</a></div>
+    </header>
+    <div class="row">
+      <section class="k" style="width: 360px; box-sizing: border-box">
+        <div class="mu">Collected this term</div>
+        <div class="big" style="font-size: 40px">EGP 38,400</div>
+        <div class="bar"><i style="flex: 38; background: #30D158"></i><i style="flex: 12; background: #FFC20E"></i><i style="flex: 4; background: #F5A3AD"></i></div>
+        <div class="mu">of EGP 54,400 approved</div>
+      </section>
+      <section class="c f1"><div class="mu">Deferred to the next installment</div><div class="n" style="margin: 6px 0">EGP 12,000</div><div class="mu">5 students · due 2 Nov</div><a href="#" class="b o sm" style="margin-top: 10px">See deferred charges</a></section>
+      <section class="c f1"><div class="mu">Refunded to wallets</div><div class="n" style="margin: 6px 0">EGP 4,000</div><div class="mu">3 refunds after removed hours</div><a href="#" class="b o sm" style="margin-top: 10px">See refunds</a></section>
+      <section class="c f1"><div class="mu">Awaiting a payment choice</div><div class="n" style="margin: 6px 0">2 students</div><div class="mu">EGP 3,600 · oldest 4 days</div><a href="#" class="b sm" style="margin-top: 10px">Remind them</a></section>
+    </div>
+    <section class="c fill" style="display: flex; flex-direction: column; padding-bottom: 12px">
+      <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 6px"><div class="tabs"><button type="button" class="on">All 27</button><button type="button">Payments 16</button><button type="button">Deferred 5</button><button type="button">Refunds 3</button><button type="button">Settlement documents 3</button></div><span class="fp" style="margin-left: auto">Method ▾</span><span class="fp">Status ▾</span></div>
+      <table>
+        <thead><tr><th>Date</th><th>Student</th><th>For</th><th>Kind</th><th>Method</th><th>Status</th><th style="text-align: right">Amount</th></tr></thead>
+        <tbody>
+          <tr><td class="m mu">22 Oct, 12:10</td><td><b>Kareem Fawzy</b> <span class="m mu">52-7731</span></td><td>2 repeated hours · CSEN 502</td><td>Payment</td><td>Card</td><td><span class="t gr">Paid</span></td><td class="m" style="text-align: right">EGP 2,000</td></tr>
+          <tr><td class="m mu">21 Oct, 09:44</td><td><b>Laila Mostafa</b> <span class="m mu">52-4410</span></td><td>3 new hours · DMET 706</td><td>Payment</td><td>Wallet</td><td><span class="t gr">Paid</span></td><td class="m" style="text-align: right">EGP 2,400</td></tr>
+          <tr><td class="m mu">20 Oct, 17:02</td><td><b>Rana Khalil</b> <span class="m mu">55-6402</span></td><td>4 new hours · DMET 703</td><td>Deferred charge</td><td>Next installment</td><td><span class="t or">Due 2 Nov</span></td><td class="m" style="text-align: right">EGP 3,200</td></tr>
+          <tr><td class="m mu">19 Oct, 11:30</td><td><b>Hassan Tamer</b> <span class="m mu">49-1108</span></td><td>1 repeated hour removed</td><td>Refund</td><td>Wallet</td><td><span class="t gr">Refunded</span></td><td class="m" style="text-align: right; color: #1F7A3A">+ EGP 1,000</td></tr>
+          <tr><td class="m mu">18 Oct, 14:15</td><td><b>Amr Wael</b> <span class="m mu">49-3320</span></td><td>2 new hours · CSEN 909</td><td>Payment</td><td>Card</td><td><span class="t rd">Failed</span></td><td class="m" style="text-align: right">EGP 1,600</td></tr>
+          <tr><td class="m mu">17 Oct, 10:05</td><td><b>Noha Emad</b> <span class="m mu">52-9014</span></td><td>3 repeated hours · CSEN 601</td><td>Payment</td><td>Card</td><td><span class="t gr">Paid</span></td><td class="m" style="text-align: right">EGP 3,000</td></tr>
+          <tr><td class="m mu">16 Oct, 16:48</td><td><b>Mostafa Adel</b> <span class="m mu">55-3377</span></td><td>2 new hours · DMET 802</td><td>Deferred charge</td><td>Next installment</td><td><span class="t or">Due 2 Nov</span></td><td class="m" style="text-align: right">EGP 1,600</td></tr>
+        </tbody>
+      </table>
+      <div class="ft"><span>Showing 1–7 of 27</span><span>‹ <b>1</b> 2 3 4 ›</span></div>
+    </section>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

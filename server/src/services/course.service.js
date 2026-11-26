@@ -4,7 +4,7 @@ import { Slot } from '../models/Slot.js';
 import { StudentSchedule } from '../models/StudentSchedule.js';
 import { CourseResult } from '../models/CourseResult.js';
 import { AppError } from '../utils/AppError.js';
-import { paginate } from '../utils/query.js';
+import { paginate, searchFilter } from '../utils/query.js';
 
 // REQ-21: user-approved policy — block deletion while references exist.
 export async function deleteCourse(id) {
@@ -34,7 +34,9 @@ export async function deleteCourse(id) {
 
 // REQ-19
 export function listCourses(query) {
-  return paginate(Course, {}, { query: { ...query, sort: 'code' }, sortable: ['code'] });
+  // The catalogue's search box matches the course code or name
+  const filter = searchFilter(query.search, ['code', 'name']);
+  return paginate(Course, filter, { query: { ...query, sort: 'code' }, sortable: ['code'] });
 }
 
 // REQ-19
