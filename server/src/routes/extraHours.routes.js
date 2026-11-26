@@ -37,7 +37,12 @@ router.get(
   controller.list,
 );
 // REQ-120
-router.get('/reversal-options', requireRole(ROLES.ADVISOR), requireAdvisingMember, controller.reversalOptions);
+router.get(
+  '/reversal-options',
+  requireRole(ROLES.ADVISOR),
+  requireAdvisingMember,
+  controller.reversalOptions,
+);
 // REQ-84
 router.get(
   '/:id',
@@ -46,6 +51,12 @@ router.get(
   controller.get,
 );
 // REQ-120
-router.post('/:id/request-reversal', requireRole(ROLES.ADVISOR), requireAdvisingMember,
-  validate(idParamsSchema, 'params'), validate(financialReversalBody), controller.requestReversal);
+router.post(
+  '/:id/request-reversal',
+  requireRole(ROLES.ADVISOR),
+  requireAdvisingMember,
+  validate(idParamsSchema, 'params'),
+  validate(financialReversalBody),
+  controller.requestReversal,
+);
 export default router;

@@ -466,7 +466,12 @@ export async function completeSwapRequest(viewer, requestId, now = null) {
       // REQ-117: each participant receives their own completion alert.
       for (const studentId of [viewer._id, request.requester]) {
         await publishNotificationEvent(
-          { type: 'SWAP_COMPLETED', studentId: String(studentId), resourceId: String(request._id), transitionId: 'completed' },
+          {
+            type: 'SWAP_COMPLETED',
+            studentId: String(studentId),
+            resourceId: String(request._id),
+            transitionId: 'completed',
+          },
           { session },
         );
       }
@@ -534,19 +539,27 @@ export async function submitSwapRequest(viewer, { desiredGroupIds }, now = new D
 
   try {
     return await SwapRequest.db.transaction(async (session) => {
-      const [request] = await SwapRequest.create([
-      {
-        requester: viewer._id,
-        term: term._id,
-        status: SWAP_STATUSES.OPEN,
-        scheduleVersion: schedule.version,
-        requesterSchedule: snapshotFromSchedule(schedule),
-        desiredGroups: selected.map(snapshotFromTemplate),
-      },
-      ], { session });
+      const [request] = await SwapRequest.create(
+        [
+          {
+            requester: viewer._id,
+            term: term._id,
+            status: SWAP_STATUSES.OPEN,
+            scheduleVersion: schedule.version,
+            requesterSchedule: snapshotFromSchedule(schedule),
+            desiredGroups: selected.map(snapshotFromTemplate),
+          },
+        ],
+        { session },
+      );
       // REQ-117: acknowledge the request without disclosing it to classmates.
       await publishNotificationEvent(
-        { type: 'SWAP_OPENED', studentId: String(viewer._id), resourceId: String(request._id), transitionId: 'opened' },
+        {
+          type: 'SWAP_OPENED',
+          studentId: String(viewer._id),
+          resourceId: String(request._id),
+          transitionId: 'opened',
+        },
         { session },
       );
       return request;

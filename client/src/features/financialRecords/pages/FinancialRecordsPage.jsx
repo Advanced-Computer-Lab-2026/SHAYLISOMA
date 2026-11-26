@@ -15,14 +15,32 @@ export default function FinancialRecordsPage() {
     <FinancialRecordsList staff>
       <DetailsCard title="Pending reversal requests" items={[]}>
         <Stack spacing={1}>
-          {loading ? <LoadingState variant="details" /> : error ? <ErrorState error={error} onRetry={reload} />
-            : !data?.length ? <Typography variant="body2">No reversal requests awaiting review.</Typography>
-            : data.map(({ _id, student, reversalRequest }) => (
-              <Stack key={_id} direction="row" spacing={2} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
-                <Typography variant="body2">{student?.fullName} · {reversalRequest.reason}</Typography>
-                <Button component={Link} to={`/extra-hours-financial-records/${reversalRequest.resource}/${reversalRequest.record}`}>Review request</Button>
+          {loading ? (
+            <LoadingState variant="details" />
+          ) : error ? (
+            <ErrorState error={error} onRetry={reload} />
+          ) : !data?.length ? (
+            <Typography variant="body2">No reversal requests awaiting review.</Typography>
+          ) : (
+            data.map(({ _id, student, reversalRequest }) => (
+              <Stack
+                key={_id}
+                direction="row"
+                spacing={2}
+                sx={{ alignItems: 'center', flexWrap: 'wrap' }}
+              >
+                <Typography variant="body2">
+                  {student?.fullName} · {reversalRequest.reason}
+                </Typography>
+                <Button
+                  component={Link}
+                  to={`/extra-hours-financial-records/${reversalRequest.resource}/${reversalRequest.record}`}
+                >
+                  Review request
+                </Button>
               </Stack>
-            ))}
+            ))
+          )}
         </Stack>
       </DetailsCard>
     </FinancialRecordsList>

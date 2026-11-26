@@ -1,5 +1,9 @@
 import * as service from '../services/financialRecord.service.js';
-import { reverseFinancialRecord, listPendingReversals, declineReversal } from '../services/financialReversal.service.js';
+import {
+  reverseFinancialRecord,
+  listPendingReversals,
+  declineReversal,
+} from '../services/financialReversal.service.js';
 // REQ-97
 export async function mine(req, res) {
   res.json(await service.listMyFinancialHistory(req.user, req.valid.query));

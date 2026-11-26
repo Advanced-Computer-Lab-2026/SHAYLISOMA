@@ -27,7 +27,15 @@ export function createPaymentService({
 } = {}) {
   // REQ-117
   function notify(payment, type, session) {
-    return publish({type, studentId: String(payment.student), resourceId: String(payment._id), transitionId: payment.status}, {session});
+    return publish(
+      {
+        type,
+        studentId: String(payment.student),
+        resourceId: String(payment._id),
+        transitionId: payment.status,
+      },
+      { session },
+    );
   }
   async function owned(viewer, id) {
     assertStudent(viewer);
@@ -316,7 +324,11 @@ export function createPaymentService({
       // Durable success is committed BEFORE activation. A failure retains the reservation.
       return transaction((dbSession) => activate(captured ?? payment, dbSession));
     }
-    if (session.status === 'expired') return closeUnpaid(payment, failed ? 'FAILED' : 'CANCELLED');
+    if (session.status === 'expired') {
+      const gatewayFailed =
+        failed || (!cancel && payment.events?.some((e) => e.type === 'GATEWAY_FAILED'));
+      return closeUnpaid(payment, gatewayFailed ? 'FAILED' : 'CANCELLED');
+    }
     return payment;
   }
   async function reconcile(viewer, id, cancel = false) {

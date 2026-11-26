@@ -60,3 +60,7 @@ export const financialReversalBody = z
 export const executeFinancialReversalBody = financialReversalBody.extend({
   reversalRequestId: objectId.optional(),
 });
+
+export const declineFinancialReversalBody = financialReversalBody.extend({
+  reversalRequestId: objectId,
+});

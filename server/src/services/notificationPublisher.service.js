@@ -80,12 +80,15 @@ export async function publishNotificationEvent(input, { session = null } = {}) {
     const coordinatorLink = {
       EXTRA_HOURS_SUBMITTED: `/extra-hours-review/${event.resourceId}`,
       MANDATORY_REMOVAL_SUBMITTED: '/mandatory-course-removal-requests',
-      FINANCIAL_REVERSAL_SUBMITTED: event.financialResource &&
+      FINANCIAL_REVERSAL_SUBMITTED:
+        event.financialResource &&
         `/extra-hours-financial-records/${event.financialResource}/${event.resourceId}`,
     }[event.type];
     const link =
       recipient.role === 'STUDENT'
-        ? (typeof studentLink === 'function' ? studentLink(event.resourceId) : studentLink ?? null)
+        ? typeof studentLink === 'function'
+          ? studentLink(event.resourceId)
+          : (studentLink ?? null)
         : recipient.role === 'ADVISOR'
           ? `/advising-students/${student._id}`
           : (coordinatorLink ?? `/students/${student._id}`);
@@ -97,7 +100,10 @@ export async function publishNotificationEvent(input, { session = null } = {}) {
         eventType: event.type,
         payload: {
           title: definition.title,
-          message: event.type === 'GRADUATION_PLAN_REJECTED' ? 'The Coordinator returned your plan to your Advisor for revision.' : `${definition.title} for ${student.fullName} (${student.studentProfile.studentId}).`,
+          message:
+            event.type === 'GRADUATION_PLAN_REJECTED'
+              ? 'The Coordinator returned your plan to your Advisor for revision.'
+              : `${definition.title} for ${student.fullName} (${student.studentProfile.studentId}).`,
           link,
           studentId: String(student._id),
           ...(recipient.role === 'ADVISOR' && { expectedAdvisorId: String(recipient._id) }),

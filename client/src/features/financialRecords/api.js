@@ -4,8 +4,11 @@ import { staffFinancialParams } from './staffQuery';
 export const financialRecordsApi = {
   mine: (page) => http.get('/extra-hours-financial-records/mine', { params: { page, limit: 20 } }),
   pendingReversals: () => http.get('/extra-hours-financial-records/pending-reversals'),
-  declineReversal: (resource, id, reason) =>
-    http.post(`/extra-hours-financial-records/${resource}/${id}/decline-reversal`, { reason }),
+  declineReversal: (resource, id, reason, reversalRequestId) =>
+    http.post(`/extra-hours-financial-records/${resource}/${id}/decline-reversal`, {
+      reason,
+      reversalRequestId,
+    }),
   // REQ-101
   details: (resource, id) =>
     http.get(

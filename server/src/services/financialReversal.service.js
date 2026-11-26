@@ -24,66 +24,79 @@ async function reversalContext(resource, id, session) {
   const requestStatus = isRefund ? 'PAID' : 'DEFERRED_TO_NEXT_INSTALLMENT';
   const reversedStatus = isRefund ? 'REFUNDED' : 'CANCELLED';
 
-    const record = await Model.findById(id).session(session);
-    if (!record) throw new AppError(404, 'Financial record not found');
-    if (record.status !== status || !record.activatedAt)
-      throw new AppError(409, 'This charge is not eligible for reversal');
+  const record = await Model.findById(id).session(session);
+  if (!record) throw new AppError(404, 'Financial record not found');
+  if (record.status !== status || !record.activatedAt)
+    throw new AppError(409, 'This charge is not eligible for reversal');
 
-    const request = await ExtraHoursRequest.findOne({
-      _id: record.request,
+  const request = await ExtraHoursRequest.findOne({
+    _id: record.request,
+    student: record.student,
+    term: record.term,
+    schedule: record.schedule,
+    decision: 'APPROVED',
+    settlementStatus: requestStatus,
+    settlementOption: record.settlementOption,
+  })
+    .select('+reversalRequest')
+    .session(session);
+  if (!request) throw new AppError(409, 'The approved request is not eligible for reversal');
+
+  if (!(await AcademicTerm.exists({ _id: record.term, isCurrent: true }).session(session)))
+    throw manualReview();
+
+  const schedule = await StudentSchedule.findOne({
+    _id: record.schedule,
+    student: record.student,
+    term: record.term,
+    processedAt: null,
+  }).session(session);
+  const student = await User.findById(record.student).session(session);
+  const workflow = student?.studentProfile?.workflowStatus;
+  if (!schedule || !editable.includes(workflow)) throw manualReview();
+
+  const courseIds = new Set(record.addedCourses.map(String));
+  const additions = schedule.items.filter((item) => courseIds.has(String(item.course)));
+  // Legacy settlements store the pre-activation version. Subsequent edits break provenance.
+  if (
+    (courseIds.size && schedule.version !== record.scheduleVersion + 1) ||
+    additions.length !== courseIds.size ||
+    additions.some((item) => item.slots.length)
+  )
+    throw manualReview();
+
+  if (
+    await ExtraHoursRequest.exists({
+      _id: { $ne: request._id },
       student: record.student,
       term: record.term,
-      schedule: record.schedule,
-      decision: 'APPROVED',
-      settlementStatus: requestStatus,
-      settlementOption: record.settlementOption,
-    }).select('+reversalRequest').session(session);
-    if (!request) throw new AppError(409, 'The approved request is not eligible for reversal');
+      settlementStatus: { $in: settled },
+      'courses.course': { $in: record.addedCourses },
+    }).session(session)
+  )
+    throw manualReview();
 
-    if (!(await AcademicTerm.exists({ _id: record.term, isCurrent: true }).session(session)))
-      throw manualReview();
-
-    const schedule = await StudentSchedule.findOne({
-      _id: record.schedule,
+  if (
+    await Payment.exists({
       student: record.student,
       term: record.term,
-      processedAt: null,
-    }).session(session);
-    const student = await User.findById(record.student).session(session);
-    const workflow = student?.studentProfile?.workflowStatus;
-    if (!schedule || !editable.includes(workflow)) throw manualReview();
+      inFlight: true,
+    }).session(session)
+  )
+    throw manualReview();
 
-    const courseIds = new Set(record.addedCourses.map(String));
-    const additions = schedule.items.filter((item) => courseIds.has(String(item.course)));
-    // Legacy settlements store the pre-activation version. Subsequent edits break provenance.
-    if (
-      (courseIds.size && schedule.version !== record.scheduleVersion + 1) ||
-      additions.length !== courseIds.size ||
-      additions.some((item) => item.slots.length)
-    )
-      throw manualReview();
-
-    if (
-      await ExtraHoursRequest.exists({
-        _id: { $ne: request._id },
-        student: record.student,
-        term: record.term,
-        settlementStatus: { $in: settled },
-        'courses.course': { $in: record.addedCourses },
-      }).session(session)
-    )
-      throw manualReview();
-
-    if (
-      await Payment.exists({
-        student: record.student,
-        term: record.term,
-        inFlight: true,
-      }).session(session)
-    )
-      throw manualReview();
-
-  return { isRefund, Model, status, requestStatus, reversedStatus, record, request, schedule, student, workflow };
+  return {
+    isRefund,
+    Model,
+    status,
+    requestStatus,
+    reversedStatus,
+    record,
+    request,
+    schedule,
+    student,
+    workflow,
+  };
 }
 
 function staffOnly(viewer) {
@@ -96,36 +109,60 @@ export async function requestFinancialReversal(viewer, id, { reason }) {
   if (viewer?.role !== ROLES.ADVISOR || !viewer.advisorProfile?.isInAdvisingSystem)
     throw new AppError(403, 'Only Advisors in the advising system can request a reversal');
   return ExtraHoursRequest.db.transaction(async (session) => {
-    const request = await ExtraHoursRequest.findById(id).select('+reversalRequest').session(session);
-    const student = request && await User.findOne({
-      _id: request.student, role: ROLES.STUDENT, isActive: true,
-      'studentProfile.studentType': 'ADVISING',
-      'studentProfile.assignedAdvisor': viewer._id,
-    }).session(session);
+    const request = await ExtraHoursRequest.findById(id)
+      .select('+reversalRequest')
+      .session(session);
+    const student =
+      request &&
+      (await User.findOne({
+        _id: request.student,
+        role: ROLES.STUDENT,
+        isActive: true,
+        'studentProfile.studentType': 'ADVISING',
+        'studentProfile.assignedAdvisor': viewer._id,
+      }).session(session));
     if (!student) throw new AppError(404, 'Extra-hours request not found');
     if (request.reversalRequest?.status === 'PENDING')
       throw new AppError(409, 'A reversal request is already pending');
     const resource = request.settlementStatus === 'PAID' ? 'payments' : 'deferred-charges';
     const model = resource === 'payments' ? Payment : DeferredCharge;
-    const record = await model.findOne({
-      request: id, student: student._id, status: resource === 'payments' ? 'PAID' : 'OUTSTANDING',
-    }).session(session);
+    const record = await model
+      .findOne({
+        request: id,
+        student: student._id,
+        status: resource === 'payments' ? 'PAID' : 'OUTSTANDING',
+      })
+      .session(session);
     if (!record) throw new AppError(409, 'This request has no charge eligible for reversal');
     await reversalContext(resource, record._id, session);
     const updated = await ExtraHoursRequest.findOneAndUpdate(
       { _id: id, __v: request.__v, 'reversalRequest.status': { $ne: 'PENDING' } },
-      { $set: { reversalRequest: {
-        resource, record: record._id, advisor: viewer._id, reason,
-        submittedAt: new Date(), status: 'PENDING',
-      } }, $inc: { __v: 1 } },
+      {
+        $set: {
+          reversalRequest: {
+            resource,
+            record: record._id,
+            advisor: viewer._id,
+            reason,
+            submittedAt: new Date(),
+            status: 'PENDING',
+          },
+        },
+        $inc: { __v: 1 },
+      },
       { session, returnDocument: 'after', runValidators: true },
     ).select('+reversalRequest');
     if (!updated) throw new AppError(409, 'This request changed. Reload it and try again');
-    await publishNotificationEvent({
-      type: 'FINANCIAL_REVERSAL_SUBMITTED', studentId: String(student._id),
-      resourceId: String(record._id), financialResource: resource,
-      transitionId: String(updated.reversalRequest._id),
-    }, { session });
+    await publishNotificationEvent(
+      {
+        type: 'FINANCIAL_REVERSAL_SUBMITTED',
+        studentId: String(student._id),
+        resourceId: String(record._id),
+        financialResource: resource,
+        transitionId: String(updated.reversalRequest._id),
+      },
+      { session },
+    );
     return updated.reversalRequest;
   });
 }
@@ -133,20 +170,30 @@ export async function requestFinancialReversal(viewer, id, { reason }) {
 export async function listPendingReversals(viewer) {
   staffOnly(viewer);
   return ExtraHoursRequest.find({ 'reversalRequest.status': 'PENDING' })
-    .select('student reversalRequest').populate('student', 'fullName studentProfile.studentId')
-    .sort({ 'reversalRequest.submittedAt': 1 }).lean();
+    .select('student reversalRequest')
+    .populate('student', 'fullName studentProfile.studentId')
+    .sort({ 'reversalRequest.submittedAt': 1 })
+    .lean();
 }
 
-export async function declineReversal(viewer, resource, id, { reason }) {
+export async function declineReversal(viewer, resource, id, { reason, reversalRequestId }) {
   staffOnly(viewer);
   const request = await ExtraHoursRequest.findOneAndUpdate(
-    { 'reversalRequest.record': id, 'reversalRequest.resource': resource, 'reversalRequest.status': 'PENDING' },
-    { $set: {
-      'reversalRequest.status': 'DECLINED',
-      'reversalRequest.resolvedBy': viewer._id,
-      'reversalRequest.resolvedAt': new Date(),
-      'reversalRequest.resolutionReason': reason,
-    }, $inc: { __v: 1 } },
+    {
+      'reversalRequest._id': reversalRequestId,
+      'reversalRequest.record': id,
+      'reversalRequest.resource': resource,
+      'reversalRequest.status': 'PENDING',
+    },
+    {
+      $set: {
+        'reversalRequest.status': 'DECLINED',
+        'reversalRequest.resolvedBy': viewer._id,
+        'reversalRequest.resolvedAt': new Date(),
+        'reversalRequest.resolutionReason': reason,
+      },
+      $inc: { __v: 1 },
+    },
     { returnDocument: 'after', runValidators: true },
   ).select('+reversalRequest');
   if (!request) throw new AppError(409, 'This reversal request is no longer pending');
@@ -160,11 +207,24 @@ export async function reverseFinancialRecord(viewer, resource, id, { reason, rev
 
   return ExtraHoursRequest.db.transaction(async (session) => {
     const context = await reversalContext(resource, id, session);
-    const { isRefund, Model, status, requestStatus, reversedStatus, record, request, schedule, student, workflow } = context;
-    if (reversalRequestId && (
-      request.reversalRequest?.status !== 'PENDING' ||
-      String(request.reversalRequest._id) !== reversalRequestId
-    )) throw new AppError(409, 'This reversal request is no longer pending');
+    const {
+      isRefund,
+      Model,
+      status,
+      requestStatus,
+      reversedStatus,
+      record,
+      request,
+      schedule,
+      student,
+      workflow,
+    } = context;
+    if (
+      reversalRequestId &&
+      (request.reversalRequest?.status !== 'PENDING' ||
+        String(request.reversalRequest._id) !== reversalRequestId)
+    )
+      throw new AppError(409, 'This reversal request is no longer pending');
     const at = new Date();
     const updated = await ExtraHoursRequest.updateOne(
       { _id: request._id, settlementStatus: requestStatus },
@@ -253,8 +313,13 @@ export async function reverseFinancialRecord(viewer, resource, id, { reason, rev
     if (!result.modifiedCount) throw new AppError(409, 'The charge changed during reversal');
     // REQ-117
     await publishNotificationEvent(
-      {type: isRefund ? 'REFUND_COMPLETED' : 'DEFERRED_CHARGE_CANCELLED', studentId: String(record.student), resourceId: String(record._id), transitionId: reversedStatus},
-      {session},
+      {
+        type: isRefund ? 'REFUND_COMPLETED' : 'DEFERRED_CHARGE_CANCELLED',
+        studentId: String(record.student),
+        resourceId: String(record._id),
+        transitionId: reversedStatus,
+      },
+      { session },
     );
     return { _id: record._id, status: reversedStatus };
   });
@@ -265,13 +330,18 @@ export async function listAdvisorReversals(viewer) {
   if (viewer?.role !== ROLES.ADVISOR || !viewer.advisorProfile?.isInAdvisingSystem)
     throw new AppError(403, 'Only Advisors in the advising system can request a reversal');
   const students = await User.find({
-    role: ROLES.STUDENT, isActive: true, 'studentProfile.studentType': 'ADVISING',
+    role: ROLES.STUDENT,
+    isActive: true,
+    'studentProfile.studentType': 'ADVISING',
     'studentProfile.assignedAdvisor': viewer._id,
   }).distinct('_id');
   return ExtraHoursRequest.find({
     student: { $in: students },
     decision: 'APPROVED',
     settlementStatus: { $in: settled },
-  }).select('student settlementStatus totalCost reversalRequest')
-    .populate('student', 'fullName studentProfile.studentId').sort({ updatedAt: -1 }).lean();
+  })
+    .select('student settlementStatus totalCost reversalRequest')
+    .populate('student', 'fullName studentProfile.studentId')
+    .sort({ updatedAt: -1 })
+    .lean();
 }

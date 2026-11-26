@@ -42,35 +42,67 @@ export default function AdvisorReversalRequests() {
   return (
     <DetailsCard title="Request a charge reversal" items={[]}>
       <Stack spacing={2}>
-        {loading ? <LoadingState variant="details" /> : error ? (
+        {loading ? (
+          <LoadingState variant="details" />
+        ) : error ? (
           <ErrorState error={error} onRetry={reload} />
         ) : !data?.length ? (
-          <Typography variant="body2">No paid or deferred requests for your assigned students.</Typography>
-        ) : data.map((request) => (
-          <Stack key={request._id} direction="row" spacing={2} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
-            <Typography variant="body2">
-              {request.student?.fullName} · {formatMoney(request.totalCost)} · {request.settlementStatus === 'PAID' ? 'Paid' : 'Deferred'}
-            </Typography>
-            {request.reversalRequest?.status === 'PENDING' ? (
-              <Typography variant="body2">Awaiting staff review</Typography>
-            ) : (
-              <Button disabled={isSubmitting} onClick={() => {
-                setSelected(request._id);
-                setReason('');
-                setFailure('');
-              }}>Request reversal</Button>
-            )}
-          </Stack>
-        ))}
+          <Typography variant="body2">
+            No paid or deferred requests for your assigned students.
+          </Typography>
+        ) : (
+          data.map((request) => (
+            <Stack
+              key={request._id}
+              direction="row"
+              spacing={2}
+              sx={{ alignItems: 'center', flexWrap: 'wrap' }}
+            >
+              <Typography variant="body2">
+                {request.student?.fullName} · {formatMoney(request.totalCost)} ·{' '}
+                {request.settlementStatus === 'PAID' ? 'Paid' : 'Deferred'}
+              </Typography>
+              {request.reversalRequest?.status === 'PENDING' ? (
+                <Typography variant="body2">Awaiting staff review</Typography>
+              ) : (
+                <Button
+                  disabled={isSubmitting}
+                  onClick={() => {
+                    setSelected(request._id);
+                    setReason('');
+                    setFailure('');
+                  }}
+                >
+                  Request reversal
+                </Button>
+              )}
+            </Stack>
+          ))
+        )}
         {selected && (
           <Stack component="form" spacing={2} onSubmit={submit}>
             {failure && <Alert severity="error">{failure}</Alert>}
-            <TextField required multiline label="Reason for reversal" value={reason}
-              slotProps={{ htmlInput: { maxLength: 500 } }} disabled={isSubmitting}
-              onChange={(event) => setReason(event.target.value)} />
+            <TextField
+              required
+              multiline
+              label="Reason for reversal"
+              value={reason}
+              slotProps={{ htmlInput: { maxLength: 500 } }}
+              disabled={isSubmitting}
+              onChange={(event) => setReason(event.target.value)}
+            />
             <Stack direction="row" spacing={1}>
-              <Button onClick={() => setSelected(null)} disabled={isSubmitting}>Back</Button>
-              <Button type="submit" variant="contained" loading={isSubmitting} disabled={!reason.trim()}>Submit request</Button>
+              <Button onClick={() => setSelected(null)} disabled={isSubmitting}>
+                Back
+              </Button>
+              <Button
+                type="submit"
+                variant="contained"
+                loading={isSubmitting}
+                disabled={!reason.trim()}
+              >
+                Submit request
+              </Button>
             </Stack>
           </Stack>
         )}

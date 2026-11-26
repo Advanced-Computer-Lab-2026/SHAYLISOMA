@@ -35,7 +35,7 @@ function ReversalAction({ record, resource, onReversed }) {
   const isCancellation = record.kind === 'DEFERRED_CHARGE' && record.status === 'OUTSTANDING';
 
   const pending = record.reversalRequest?.status === 'PENDING';
-  if (!isRefund && !isCancellation && !pending) return null;
+  if (!isRefund && !isCancellation && !record.reversalRequest) return null;
 
   const reverseTitle = isRefund ? 'Refund to wallet' : 'Cancel deferred charge';
   const isDeclining = action === 'decline';
@@ -53,10 +53,19 @@ function ReversalAction({ record, resource, onReversed }) {
     setFailure('');
     try {
       if (isDeclining)
-        await financialRecordsApi.declineReversal(resource, record._id, reason.trim());
+        await financialRecordsApi.declineReversal(
+          resource,
+          record._id,
+          reason.trim(),
+          record.reversalRequest._id,
+        );
       else
-        await financialRecordsApi.reverse(resource, record._id, reason.trim(),
-          pending ? record.reversalRequest._id : undefined);
+        await financialRecordsApi.reverse(
+          resource,
+          record._id,
+          reason.trim(),
+          pending ? record.reversalRequest._id : undefined,
+        );
       setAction(null);
       toast.success(isDeclining ? 'Reversal request declined' : 'Charge reversed');
       onReversed();
@@ -68,36 +77,47 @@ function ReversalAction({ record, resource, onReversed }) {
   }
 
   return (
-    <DetailsCard title="Reverse charge" items={record.reversalRequest ? [
-      { label: 'Reversal request', value: labelFor(record.reversalRequest.status) },
-      { label: 'Advisor reason', value: record.reversalRequest.reason },
-      { label: 'Staff response', value: record.reversalRequest.resolutionReason },
-    ] : []}>
-      <Button
-        variant="outlined"
-        onClick={() => setAction('reverse')}
-        sx={{ borderColor: 'text.secondary', '&:hover': { borderColor: 'primary.main' } }}
-      >
-        {reverseTitle}
-      </Button>
+    <DetailsCard
+      title="Reverse charge"
+      items={
+        record.reversalRequest
+          ? [
+              { label: 'Reversal request', value: labelFor(record.reversalRequest.status) },
+              { label: 'Advisor reason', value: record.reversalRequest.reason },
+              { label: 'Staff response', value: record.reversalRequest.resolutionReason },
+            ]
+          : []
+      }
+    >
+      {(isRefund || isCancellation) && (
+        <Button
+          variant="outlined"
+          onClick={() => setAction('reverse')}
+          sx={{ borderColor: 'text.secondary', '&:hover': { borderColor: 'primary.main' } }}
+        >
+          {reverseTitle}
+        </Button>
+      )}
       {pending && <Button onClick={() => setAction('decline')}>Decline request</Button>}
       <Dialog open={Boolean(action)} onClose={closePreview} aria-labelledby="reversal-action-title">
         <DialogTitle id="reversal-action-title">{title}</DialogTitle>
         <DialogContent>
           <Stack spacing={2}>
             {failure && <Alert severity="error">{failure}</Alert>}
-            {!isDeclining && <>
-            <DialogContentText>
-              {isRefund
-                ? 'The original payment would be credited to the student wallet once.'
-                : 'The charge would be removed from the next installment without a wallet credit.'}
-            </DialogContentText>
-            <DialogContentText>
-              The reversal would revoke the associated extra hours and remove verified unapplied
-              course additions. Cases involving assigned slots or a processed schedule would go to
-              manual review.
-            </DialogContentText>
-            </>}
+            {!isDeclining && (
+              <>
+                <DialogContentText>
+                  {isRefund
+                    ? 'The original payment would be credited to the student wallet once.'
+                    : 'The charge would be removed from the next installment without a wallet credit.'}
+                </DialogContentText>
+                <DialogContentText>
+                  The reversal would revoke the associated extra hours and remove verified unapplied
+                  course additions. Cases involving assigned slots or a processed schedule would go
+                  to manual review.
+                </DialogContentText>
+              </>
+            )}
             <TextField
               required
               fullWidth

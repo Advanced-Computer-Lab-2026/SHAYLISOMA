@@ -5,7 +5,7 @@ import { validate } from '../middleware/validate.js';
 import {
   financialRecordsQuery,
   financialRecordParams,
-  financialReversalBody,
+  declineFinancialReversalBody,
   executeFinancialReversalBody,
   financialRecordDetailQuery,
   staffFinancialRecordsQuery,
@@ -32,9 +32,18 @@ router.get(
   controller.list,
 );
 // REQ-120
-router.get('/pending-reversals', requireRole(ROLES.COORDINATOR, ROLES.ADMIN), controller.pendingReversals);
-router.post('/:resource/:id/decline-reversal', requireRole(ROLES.COORDINATOR, ROLES.ADMIN),
-  validate(financialRecordParams, 'params'), validate(financialReversalBody), controller.decline);
+router.get(
+  '/pending-reversals',
+  requireRole(ROLES.COORDINATOR, ROLES.ADMIN),
+  controller.pendingReversals,
+);
+router.post(
+  '/:resource/:id/decline-reversal',
+  requireRole(ROLES.COORDINATOR, ROLES.ADMIN),
+  validate(financialRecordParams, 'params'),
+  validate(declineFinancialReversalBody),
+  controller.decline,
+);
 // REQ-101
 router.get(
   '/:resource/:id',

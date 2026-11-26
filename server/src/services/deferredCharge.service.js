@@ -137,7 +137,15 @@ export function createDeferredChargeService({
           session,
         );
         // REQ-117
-        await publish({type: 'DEFERRED_CHARGE_CREATED',studentId: String(charge.student),resourceId: String(charge._id),transitionId: 'confirmed'}, {session});
+        await publish(
+          {
+            type: 'DEFERRED_CHARGE_CREATED',
+            studentId: String(charge.student),
+            resourceId: String(charge._id),
+            transitionId: 'confirmed',
+          },
+          { session },
+        );
         return charge;
       });
     } catch (error) {

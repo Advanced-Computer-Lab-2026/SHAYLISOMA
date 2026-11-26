@@ -152,7 +152,14 @@ test('REQ-83–85 real HTTP routes, stored request reload, search, authorization
         throw new Error('P6 must not mutate existing records');
       });
   }
-  t.mock.method(ExtraHoursRequest, 'create', async (input) => {
+  t.mock.method(ExtraHoursRequest.db, 'transaction', async (work) => work({}));
+  const originalFindOne = User.findOne.bind(User);
+  t.mock.method(User, 'findOne', (filter) =>
+    filter.role === 'STUDENT' && filter._id && Object.keys(filter).length === 2
+      ? { session: async () => null }
+      : originalFindOne(filter),
+  );
+  t.mock.method(ExtraHoursRequest, 'create', async ([input]) => {
     const document = new ExtraHoursRequest({
       ...input,
       _id: id(100 + records.length),
@@ -161,7 +168,7 @@ test('REQ-83–85 real HTTP routes, stored request reload, search, authorization
     await document.validate();
     const stored = document.toJSON();
     records.push(stored);
-    return document;
+    return [document];
   });
   const matching = (filter) =>
     records.filter(
