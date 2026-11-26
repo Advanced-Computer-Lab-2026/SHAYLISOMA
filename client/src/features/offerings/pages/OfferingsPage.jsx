@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import AddRounded from '@mui/icons-material/AddRounded';
 import EventNoteRounded from '@mui/icons-material/EventNoteRounded';
+import { alpha } from '@mui/material/styles';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Link from '@mui/material/Link';
@@ -9,17 +10,11 @@ import MenuItem from '@mui/material/MenuItem';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import PageLayout from '../../../components/layout/PageLayout';
-import DenseTable from '../../../components/layout/DenseTable';
-import {
-  BarSlot,
-  InkPanel,
-  InkRow,
-  NameCode,
-  Panel,
-  PanelBar,
-  PillTabs,
-  Progress,
-} from '../../../components/layout/surfaces';
+import Pagination from '@mui/material/Pagination';
+import EmptyState from '../../../components/common/EmptyState';
+import ErrorState from '../../../components/common/ErrorState';
+import LoadingState from '../../../components/common/LoadingState';
+import { BarSlot, NameCode, Panel, PillTabs, Progress } from '../../../components/layout/surfaces';
 import { rowRule } from '../../../components/layout/surfaceTokens';
 import FilterBar from '../../../components/common/FilterBar';
 import StatusChip from '../../../components/common/StatusChip';
@@ -28,11 +23,10 @@ import { optionsFor } from '../../../constants/labels';
 import { useFetch } from '../../../hooks/useFetch';
 import { useToast } from '../../../hooks/useToast';
 import { pillFieldSx } from '../../../theme/fieldProps';
-import { displayFamily, monoFamily, palette, tones } from '../../../theme/tokens';
+import { monoFamily, tones } from '../../../theme/tokens';
 import { offeringsApi } from '../api';
 import { academicTermsApi } from '../../academicTerms/api';
 import { coursesApi } from '../../courses/api';
-import { SessionPill } from '../../courses/components/SessionPills';
 import OfferingForm from '../components/OfferingForm';
 import {
   SESSION_TYPES,
@@ -47,13 +41,12 @@ const semesterOptions = Array.from({ length: 10 }, (_, i) => ({
   value: String(i + 1),
   label: `Semester ${i + 1}`,
 }));
+const GROUP_LABELS = { LECTURE: 'Lec', TUTORIAL: 'Tut', LAB: 'Lab' };
 const TYPE_PLURAL = { LECTURE: 'lectures', TUTORIAL: 'tutorials', LAB: 'labs' };
 
 // REQ-22
 // REQ-23
 // REQ-27
-// The term's offerings with their groups and seats; the black card counts what is published and
-// what still blocks publishing; the groups close to full are listed under it.
 export default function OfferingsPage() {
   const navigate = useNavigate();
   const toast = useToast();
@@ -70,8 +63,16 @@ export default function OfferingsPage() {
   const [version, setVersion] = useState(0);
 
   // useFetch unwraps the API response: it returns { data: result.data, meta: result.meta }
-  const { data: terms } = useFetch(() => academicTermsApi.list(), []);
-  const { data: courses } = useFetch(() => coursesApi.listAll(), []);
+  const {
+    data: terms,
+    error: termsError,
+    reload: reloadTerms,
+  } = useFetch(() => academicTermsApi.list(), []);
+  const {
+    data: courses,
+    error: coursesError,
+    reload: reloadCourses,
+  } = useFetch(() => coursesApi.listAll(), []);
   const currentTerm = (terms ?? []).find((term) => term.isCurrent);
   // The current term until another (or "All terms") is chosen
   const termId = filters.term ?? currentTerm?._id ?? '';
@@ -121,9 +122,7 @@ export default function OfferingsPage() {
     (status === 'MISSING' && offering.readiness === 'MISSING');
   const visible = byGroup.filter((offering) => statusMatch(offering, filters.status));
 
-  const published = rows.filter((offering) => offering.isPublished).length;
   const ready = rows.filter((offering) => offering.readiness === 'READY');
-  const missing = rows.filter((offering) => offering.readiness === 'MISSING').length;
 
   // Groups with few seats left, fullest first
   const nearlyFull = rows
@@ -182,9 +181,13 @@ export default function OfferingsPage() {
       render: (offering) => (
         <NameCode
           name={offering.courseName || offering.courseCode || '—'}
-          code={[offering.courseName ? offering.courseCode : '', termId ? '' : offering.termName]
-            .filter(Boolean)
-            .join(' · ')}
+          extra={
+            <Typography variant="mono" component="div" sx={{ color: 'text.secondary' }}>
+              {[offering.courseName ? offering.courseCode : '', offering.termName]
+                .filter(Boolean)
+                .join(' · ')}
+            </Typography>
+          }
         />
       ),
     },
@@ -206,36 +209,32 @@ export default function OfferingsPage() {
       headerName: 'Groups',
       render: (offering) => {
         if (!offering.slots) return <Muted>{offering.slots === null ? '—' : '…'}</Muted>;
+        if (offering.slots.length === 0) return <Muted>No groups</Muted>;
         const absent = missingTypes(offering.courseInfo, offering.slots);
         return (
-          <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5, maxWidth: 110 }}>
+          <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
             {SESSION_TYPES.map(([type, label]) => {
               const count = offering.slots.filter((slot) => slot.type === type).length;
-              if (count)
-                return (
-                  <SessionPill key={type} type={type} title={`${label} groups`}>
-                    {count}
-                  </SessionPill>
-                );
-              if (absent.includes(type))
-                return (
-                  <Box
-                    key={type}
-                    component="span"
-                    sx={{
-                      borderRadius: '7px',
-                      px: 0.75,
-                      fontSize: 12,
-                      lineHeight: '20px',
-                      color: 'text.secondary',
-                      border: '1px solid rgba(17,17,17,.3)',
-                      whiteSpace: 'nowrap',
-                    }}
-                  >
-                    {label.slice(0, 3)} 0
-                  </Box>
-                );
-              return null;
+              if (!count && !absent.includes(type)) return null;
+              return (
+                <Box
+                  key={type}
+                  component="span"
+                  title={label + ' groups'}
+                  sx={{
+                    px: 0.75,
+                    border: '1px solid',
+                    borderColor: 'divider',
+                    borderRadius: '999px',
+                    bgcolor: 'action.hover',
+                    color: count ? 'text.primary' : 'text.secondary',
+                    fontSize: 12,
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  {GROUP_LABELS[type]} {count}
+                </Box>
+              );
             })}
           </Box>
         );
@@ -248,8 +247,8 @@ export default function OfferingsPage() {
         const { capacity, taken } = seatsOf(offering.slots ?? []);
         if (!capacity) return <Muted>—</Muted>;
         return (
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-            <Progress value={taken / capacity} sx={{ width: 64, flexShrink: 0 }} />
+          <Box sx={{ display: 'grid', gap: 0.5 }}>
+            <Progress value={taken / capacity} sx={{ width: '100%', maxWidth: 72 }} />
             <Box component="span" sx={{ fontFamily: monoFamily, fontSize: 13 }}>
               {taken} / {capacity}
             </Box>
@@ -263,11 +262,20 @@ export default function OfferingsPage() {
       // The same chip as the offering's details page
       render: (offering) =>
         offering.readiness === 'MISSING' ? (
-          <StatusChip
-            size="small"
-            status="PENDING"
-            label={needsText(missingTypes(offering.courseInfo, offering.slots))}
-          />
+          <Box>
+            <StatusChip
+              size="small"
+              status="PENDING"
+              label="Cannot publish"
+              sx={{ whiteSpace: 'normal', height: 'auto', minHeight: 24 }}
+            />
+            <Typography
+              variant="caption"
+              sx={{ display: 'block', mt: 0.25, color: 'text.secondary' }}
+            >
+              {needsText(missingTypes(offering.courseInfo, offering.slots))}
+            </Typography>
+          </Box>
         ) : (
           <StatusChip
             size="small"
@@ -278,63 +286,41 @@ export default function OfferingsPage() {
     },
     {
       field: 'actions',
-      headerName: '',
+      headerName: 'Actions',
       align: 'right',
-      render: (offering) => {
-        const stop = (event) => event.stopPropagation();
-        if (offering.readiness === 'MISSING')
-          return (
+      render: (offering) => (
+        <Box
+          sx={{
+            display: 'flex',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: 0.5,
+            justifyContent: { lg: 'flex-end' },
+          }}
+        >
+          {offering.readiness === 'READY' && (
             <Button
               size="small"
-              variant="contained"
-              onClick={(event) => {
-                stop(event);
-                navigate(`/course-offerings/${offering._id}`);
-              }}
-              onKeyDown={stop}
-            >
-              Add group
-            </Button>
-          );
-        if (offering.readiness === 'READY')
-          return (
-            <Button
-              size="small"
-              variant="contained"
-              sx={{
-                bgcolor: palette.ember[500],
-                color: palette.ink[900],
-                '&:hover': { bgcolor: palette.ember[300] },
-              }}
+              variant="outlined"
               loading={publishing === offering._id}
-              disabled={Boolean(publishing)}
-              onClick={(event) => {
-                stop(event);
-                publish([offering]);
-              }}
-              onKeyDown={stop}
+              disabled={Boolean(publishing) || slotsLoading}
+              onClick={() => publish([offering])}
             >
               Publish
             </Button>
-          );
-        return (
+          )}
           <Button
             size="small"
             variant="outlined"
-            onClick={(event) => {
-              stop(event);
-              navigate(`/course-offerings/${offering._id}`);
-            }}
-            onKeyDown={stop}
+            onClick={() => navigate('/course-offerings/' + offering._id)}
           >
             Open
           </Button>
-        );
-      },
+        </Box>
+      ),
     },
   ];
 
-  const termLabel = termId ? (terms ?? []).find((t) => t._id === termId)?.name : 'All terms';
   const tabs = [
     { value: '', label: 'All' },
     { value: 'PUBLISHED', label: 'Published' },
@@ -345,6 +331,8 @@ export default function OfferingsPage() {
     count: byGroup.filter((offering) => statusMatch(offering, tab.value)).length,
   }));
 
+  const loadError = termsError || coursesError || error;
+
   return (
     <PageLayout
       title="Course offerings"
@@ -352,239 +340,178 @@ export default function OfferingsPage() {
       breadcrumbs={[{ label: 'Home', to: '/' }, { label: 'Course offerings' }]}
       showSearch={false}
       actions={
-        <>
-          <BarSlot sx={{ minWidth: { md: 260 } }}>
-            <FilterBar
-              values={{ search: filters.search }}
-              onChange={(next) => setFilters({ ...filters, search: next.search })}
-              searchPlaceholder="Search by course code or name"
-            />
-          </BarSlot>
-          <TextField
-            select
-            size="small"
-            value={termId}
-            onChange={(event) => setFilters({ ...filters, term: event.target.value })}
-            sx={{ ...pillFieldSx, minWidth: 180 }}
-            slotProps={{
-              select: {
-                displayEmpty: true,
-                inputProps: { 'aria-label': 'Academic term' },
-              },
-            }}
-          >
-            <MenuItem value="">All terms</MenuItem>
-            {(terms ?? []).map((term) => (
-              <MenuItem key={term._id} value={term._id}>
-                {term.name}
-              </MenuItem>
-            ))}
-          </TextField>
-          <Button
-            variant="contained"
-            startIcon={<AddRounded />}
-            onClick={() => setIsCreating(true)}
-          >
-            Create offering
-          </Button>
-        </>
+        <Button
+          variant="contained"
+          startIcon={<AddRounded />}
+          onClick={() => setIsCreating(true)}
+          disabled={!courses || !terms}
+        >
+          Create offering
+        </Button>
       }
     >
-      <Box
-        sx={{
-          display: 'grid',
-          gap: 2,
-          alignItems: 'start',
-          gridTemplateColumns: { xs: '1fr', lg: 'minmax(0, 1fr) 300px' },
-        }}
-      >
-        <Panel flush aria-label="Course offerings">
-          <PanelBar
-            end={
-              <BarSlot>
-                <FilterBar
-                  values={filters}
-                  onChange={(next) =>
-                    setFilters({
-                      ...filters,
-                      major: next.major,
-                      semester: next.semester,
-                      status: next.status,
-                    })
-                  }
-                  showSearch={false}
-                  actionFilterNames={['status']}
-                  filters={[
-                    { name: 'major', label: 'Major', options: optionsFor(MAJORS), minWidth: 110 },
-                    {
-                      name: 'semester',
-                      label: 'Semester',
-                      options: semesterOptions,
-                      minWidth: 130,
-                    },
-                  ]}
-                />
-              </BarSlot>
-            }
+      <Panel flush aria-label="Course offerings">
+        <Box sx={{ px: { xs: 1.5, sm: 2.5 }, pt: 1.5, pb: 1, display: 'grid', gap: 1 }}>
+          <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1 }}>
+            <BarSlot sx={{ flex: '1 1 260px', minWidth: 0 }}>
+              <FilterBar
+                values={{ search: filters.search }}
+                onChange={(next) => setFilters({ ...filters, search: next.search })}
+                searchPlaceholder="Search by course code or name"
+              />
+            </BarSlot>
+            <TextField
+              select
+              size="small"
+              value={termId}
+              onChange={(event) => setFilters({ ...filters, term: event.target.value })}
+              sx={{ ...pillFieldSx, minWidth: 160, maxWidth: '100%' }}
+              slotProps={{
+                select: { displayEmpty: true, inputProps: { 'aria-label': 'Academic term' } },
+              }}
+            >
+              <MenuItem value="">All terms</MenuItem>
+              {(terms ?? []).map((term) => (
+                <MenuItem key={term._id} value={term._id}>
+                  {term.name}
+                </MenuItem>
+              ))}
+            </TextField>
+            <BarSlot>
+              <FilterBar
+                values={filters}
+                onChange={(next) =>
+                  setFilters({
+                    ...filters,
+                    major: next.major,
+                    semester: next.semester,
+                    status: next.status,
+                  })
+                }
+                showSearch={false}
+                actionFilterNames={['status']}
+                filters={[
+                  { name: 'major', label: 'Major', options: optionsFor(MAJORS), minWidth: 110 },
+                  { name: 'semester', label: 'Semester', options: semesterOptions, minWidth: 120 },
+                ]}
+              />
+            </BarSlot>
+          </Box>
+          <Box
+            sx={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              gap: 1,
+              minWidth: 0,
+            }}
           >
             <PillTabs
               label="Publication"
               value={filters.status}
               onChange={(status) => setFilters({ ...filters, status })}
               items={tabs}
+              sx={{ maxWidth: '100%', flexWrap: 'wrap' }}
             />
-          </PanelBar>
-          <DenseTable
-            key={`${termId}|${filters.search}|${filters.status}|${filters.major}|${filters.semester}`}
+            {ready.length > 0 && (
+              <Button
+                size="small"
+                variant="outlined"
+                disabled={!!publishing || slotsLoading}
+                loading={publishing === 'all'}
+                onClick={() => publish(ready)}
+              >
+                Publish ready ({ready.length})
+              </Button>
+            )}
+          </Box>
+          {!loading && !loadError && courses && terms && (
+            <Typography variant="body2" role="status" sx={{ color: 'text.secondary' }}>
+              {visible.length} matching {visible.length === 1 ? 'offering' : 'offerings'}
+            </Typography>
+          )}
+        </Box>
+        {loadError ? (
+          <Box sx={{ p: 2 }}>
+            <ErrorState
+              error={loadError}
+              onRetry={termsError ? reloadTerms : coursesError ? reloadCourses : reload}
+            />
+          </Box>
+        ) : loading || !courses || !terms ? (
+          <LoadingState variant="table" />
+        ) : (
+          <OfferingRows
+            key={[termId, filters.search, filters.status, filters.major, filters.semester].join(
+              '|',
+            )}
             columns={columns}
             rows={visible}
-            loading={loading || !courses || !terms}
-            error={error}
-            onRetry={reload}
-            onRowClick={(offering) => navigate(`/course-offerings/${offering._id}`)}
-            emptyIcon={EventNoteRounded}
-            emptyTitle="No offerings found"
-            emptyDescription={
-              filters.search || filters.status || filters.major || filters.semester
-                ? 'Try a different search, or clear the filters.'
-                : 'No course offerings for this term yet. Create one, or duplicate a past term.'
-            }
+            filtered={Boolean(
+              filters.search || filters.status || filters.major || filters.semester,
+            )}
           />
-        </Panel>
-        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
-          <InkPanel aria-label="Publication">
-            <Typography sx={{ fontSize: 13, color: 'rgba(255,255,255,.72)' }}>
-              {termId && termId === currentTerm?._id
-                ? 'Published this term'
-                : `Published · ${termLabel || '—'}`}
-            </Typography>
-            <Box
-              sx={{
-                fontFamily: displayFamily,
-                fontWeight: 600,
-                fontSize: 34,
-                letterSpacing: '-0.04em',
-                lineHeight: 1.15,
-              }}
-            >
-              {published}
-              <Box
-                component="span"
-                sx={{ fontSize: 15, fontWeight: 500, color: 'rgba(255,255,255,.6)', ml: 0.75 }}
-              >
-                of {rows.length}
-              </Box>
-            </Box>
-            <Box
-              aria-hidden
-              sx={{ display: 'flex', gap: '3px', height: 10, my: 1.5, borderRadius: 99 }}
-            >
-              {[
-                [published, palette.successSolid],
-                [ready.length, palette.ember[500]],
-                [missing, palette.accent[600]],
-                [
-                  Math.max(0, rows.length - published - ready.length - missing),
-                  'rgba(255,255,255,.16)',
-                ],
-              ]
-                .filter(([count]) => count > 0)
-                .map(([count, color]) => (
-                  <Box key={color} sx={{ flex: count, bgcolor: color, borderRadius: 99 }} />
-                ))}
-              {!rows.length && (
-                <Box sx={{ flex: 1, bgcolor: 'rgba(255,255,255,.16)', borderRadius: 99 }} />
-              )}
-            </Box>
-            <InkRow
-              label="Ready to publish"
-              tone="gold"
-              value={
-                <Box component="span" sx={{ display: 'inline-flex', gap: 1, alignItems: 'center' }}>
-                  {slotsLoading && !ready.length ? '…' : ready.length}
-                  {ready.length > 0 && (
-                    <Link
-                      component="button"
-                      type="button"
-                      disabled={Boolean(publishing)}
-                      onClick={() => publish(ready)}
-                      sx={{ color: palette.ember[500], fontWeight: 600, fontSize: 13 }}
-                    >
-                      {publishing === 'all'
-                        ? 'Publishing…'
-                        : ready.length === 1
-                          ? 'Publish it'
-                          : ready.length === 2
-                            ? 'Publish both'
-                            : `Publish all ${ready.length}`}
-                    </Link>
-                  )}
-                </Box>
-              }
-            />
-            <InkRow
-              label="Missing a group"
-              value={slotsLoading && !missing ? '…' : missing}
-              tone={missing ? 'red' : undefined}
-            />
-          </InkPanel>
-          <Panel aria-label="Nearly full">
-            <Typography component="h2" sx={{ fontSize: 16, fontWeight: 600, mb: 0.75 }}>
-              Nearly full
-            </Typography>
-            {nearlyFull.length ? (
-              nearlyFull.map(({ offering, type, left }) => {
-                const tone = left === 0 ? tones.red : tones.orange;
-                return (
+        )}
+      </Panel>
+      {nearlyFull.length > 0 && (
+        <Panel component="details" sx={{ mt: 2 }}>
+          <Typography
+            component="summary"
+            variant="body2"
+            sx={{ cursor: 'pointer', fontWeight: 600 }}
+          >
+            Nearly full groups
+          </Typography>
+          {nearlyFull.length ? (
+            nearlyFull.map(({ offering, type, left }) => {
+              const tone = left === 0 ? tones.red : tones.orange;
+              return (
+                <Box
+                  key={`${offering._id}-${type}`}
+                  sx={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 1,
+                    py: 1,
+                    borderTop: rowRule,
+                    fontSize: 14,
+                  }}
+                >
+                  <Link
+                    component="button"
+                    type="button"
+                    onClick={() => navigate(`/course-offerings/${offering._id}`)}
+                    sx={{ color: 'text.primary', textAlign: 'left' }}
+                  >
+                    {offering.courseCode || 'Offering'} · {TYPE_PLURAL[type]}
+                  </Link>
                   <Box
-                    key={`${offering._id}-${type}`}
+                    component="span"
                     sx={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      gap: 1,
-                      py: 1,
-                      borderTop: rowRule,
-                      fontSize: 14,
+                      px: 1.25,
+                      py: 0.25,
+                      borderRadius: 999,
+                      fontSize: 12,
+                      fontWeight: 600,
+                      bgcolor: tone.bg,
+                      color: tone.fg,
+                      whiteSpace: 'nowrap',
                     }}
                   >
-                    <Link
-                      component="button"
-                      type="button"
-                      onClick={() => navigate(`/course-offerings/${offering._id}`)}
-                      sx={{ color: 'text.primary', textAlign: 'left' }}
-                    >
-                      {offering.courseCode || 'Offering'} · {TYPE_PLURAL[type]}
-                    </Link>
-                    <Box
-                      component="span"
-                      sx={{
-                        px: 1.25,
-                        py: 0.25,
-                        borderRadius: 999,
-                        fontSize: 12,
-                        fontWeight: 600,
-                        bgcolor: tone.bg,
-                        color: tone.fg,
-                        whiteSpace: 'nowrap',
-                      }}
-                    >
-                      {left} left
-                    </Box>
+                    {left} left
                   </Box>
-                );
-              })
-            ) : (
-              <Typography sx={{ fontSize: 14, py: 1, borderTop: rowRule }}>
-                {slotsLoading ? 'Checking the groups…' : 'No group is close to full.'}
-              </Typography>
-            )}
-            <Typography sx={{ fontSize: 13, color: 'text.secondary', pt: 1, borderTop: rowRule }}>
-              Advisors can&apos;t place students in a full group. Add a group or raise its capacity.
+                </Box>
+              );
+            })
+          ) : (
+            <Typography sx={{ fontSize: 14, py: 1, borderTop: rowRule }}>
+              {slotsLoading ? 'Checking the groups…' : 'No group is close to full.'}
             </Typography>
-          </Panel>
-        </Box>
-      </Box>
+          )}
+        </Panel>
+      )}
       {isCreating && (
         <OfferingForm
           open={isCreating}
@@ -604,5 +531,118 @@ function Muted({ children }) {
     <Box component="span" sx={{ color: 'text.secondary' }}>
       {children}
     </Box>
+  );
+}
+
+const pageSize = 10;
+const rowLayout = {
+  display: 'grid',
+  alignItems: 'center',
+  gridTemplateColumns: {
+    xs: 'minmax(0, 1fr) minmax(0, 1fr)',
+    lg: 'minmax(0, 2.2fr) minmax(0, 1.45fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 0.85fr) minmax(0, 1.2fr) minmax(0, 1.55fr)',
+  },
+  gap: { xs: 1, lg: 1.25 },
+  px: { xs: 1.5, sm: 2.5 },
+  borderTop: rowRule,
+};
+
+function OfferingRows({ columns, rows, filtered }) {
+  const [page, setPage] = useState(1);
+  if (!rows.length)
+    return (
+      <EmptyState
+        icon={EventNoteRounded}
+        title="No offerings found"
+        description={
+          filtered
+            ? 'Try a different search or clear the filters.'
+            : 'Create an offering or duplicate a past term.'
+        }
+      />
+    );
+  const pages = Math.ceil(rows.length / pageSize);
+  const current = Math.min(page, pages);
+  const start = (current - 1) * pageSize;
+  return (
+    <>
+      <Box
+        aria-hidden
+        sx={{ ...rowLayout, display: { xs: 'none', lg: 'grid' }, py: 1, color: 'text.secondary' }}
+      >
+        {columns.map((column) => (
+          <Typography
+            key={column.field}
+            variant="caption"
+            sx={{ fontWeight: 600, textTransform: 'uppercase', textAlign: column.align }}
+          >
+            {column.headerName}
+          </Typography>
+        ))}
+      </Box>
+      <Box component="ul" aria-label="Offering results" sx={{ m: 0, p: 0, listStyle: 'none' }}>
+        {rows.slice(start, start + pageSize).map((offering) => (
+          <Box
+            component="li"
+            key={offering._id}
+            sx={({ palette }) => ({
+              ...rowLayout,
+              py: 1.25,
+              borderColor: alpha(palette.text.primary, 0.12),
+              '&:nth-of-type(even)': { bgcolor: alpha(palette.text.primary, 0.025) },
+              '&&:hover, &&:focus-within': { bgcolor: 'action.focus' },
+            })}
+          >
+            {columns.map((column) => (
+              <Box
+                key={column.field}
+                sx={{
+                  minWidth: 0,
+                  overflowWrap: 'anywhere',
+                  fontSize: 13,
+                  gridColumn: column.field === 'course' ? { xs: '1 / -1', lg: 'auto' } : undefined,
+                }}
+              >
+                {column.field !== 'course' && column.field !== 'actions' && (
+                  <Typography
+                    variant="caption"
+                    component="span"
+                    sx={{ display: { xs: 'block', lg: 'none' }, color: 'text.secondary' }}
+                  >
+                    {column.headerName}
+                  </Typography>
+                )}
+                {column.render(offering)}
+              </Box>
+            ))}
+          </Box>
+        ))}
+      </Box>
+      <Box
+        sx={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          flexWrap: 'wrap',
+          gap: 1,
+          px: { xs: 1.5, sm: 2.5 },
+          py: 0.75,
+          borderTop: rowRule,
+        }}
+      >
+        <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+          Showing {start + 1}–{Math.min(start + pageSize, rows.length)} of {rows.length}
+        </Typography>
+        {pages > 1 && (
+          <Pagination
+            size="small"
+            aria-label="Offering pages"
+            count={pages}
+            page={current}
+            onChange={(_, next) => setPage(next)}
+          />
+        )}
+      </Box>
+    </>
   );
 }

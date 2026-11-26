@@ -81,14 +81,15 @@ export default function AppShell() {
             component="aside"
             sx={{
               ...railGlass,
-              position: 'sticky',
+              position: 'fixed',
               top: gap,
-              alignSelf: 'start',
+              left: gap,
+              width: railWidth,
+              transition: 'width 260ms cubic-bezier(0.65, 0, 0.2, 1)',
               height: `calc(${layout.screenHeight} - ${layout.shellGap * 2}px)`,
               boxSizing: 'border-box',
               borderRadius: `${radius.rail}px`,
-              overflowY: 'auto',
-              overflowX: 'hidden',
+              overflow: 'hidden',
             }}
           >
             <Sidebar collapsed={collapsed} onToggle={toggleRail} />
@@ -105,7 +106,8 @@ export default function AppShell() {
                   // More white under the glass: the drawer floats over page content
                   background: 'rgba(255,255,255,.86)',
                   position: 'fixed',
-                  width: 260,
+                  width: 'min(260px, calc(100vw - 24px))',
+                  overflow: 'hidden',
                   m: 1.5,
                   height: 'calc(100% - 24px)',
                   borderRadius: `${radius.rail}px`,
@@ -120,6 +122,7 @@ export default function AppShell() {
         <Box
           component="main"
           sx={{
+            gridColumn: { md: 2 },
             minWidth: 0,
             width: '100%',
             // With the rail closed the page may use the width it freed
