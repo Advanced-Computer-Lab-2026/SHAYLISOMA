@@ -263,7 +263,22 @@ export default function ScheduleActivityHistory({ studentId }) {
       type="date"
       label={label}
       value={filters[name]}
-      onChange={(event) => updateFilters({ ...filters, [name]: event.target.value })}
+      onChange={(event) => {
+        const nextFilters = { ...filters, [name]: event.target.value };
+        if (
+          nextFilters.fromDate &&
+          nextFilters.toDate &&
+          nextFilters.toDate < nextFilters.fromDate
+        ) {
+          toast.warning(
+            name === 'toDate'
+              ? 'End date cannot be before the start date. Choose an end date on or after the selected start date.'
+              : 'Start date cannot be after the end date. Choose a start date on or before the selected end date.',
+          );
+          return;
+        }
+        updateFilters(nextFilters);
+      }}
       slotProps={{ inputLabel: { shrink: true }, htmlInput: { 'aria-label': `${label} date` } }}
       sx={{ ...pillFieldSx, width: 160 }}
     />
