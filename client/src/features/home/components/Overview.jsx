@@ -1100,8 +1100,9 @@ export function PeopleTiles({ items, columns = 3, loading, empty, more }) {
             minHeight: 0,
             overflow: 'hidden',
             borderRadius: '14px',
-            bgcolor: '#F4F3F4',
-            borderLeft: `4px solid ${item.urgent ? palette.accent[600] : 'transparent'}`,
+            // an urgent tile is tinted and outlined all round (not a stripe down one side)
+            bgcolor: item.urgent ? palette.accent[50] : '#F4F3F4',
+            boxShadow: item.urgent ? `inset 0 0 0 1.5px ${palette.accent[200]}` : 'none',
             p: '12px 14px',
             display: 'flex',
             flexDirection: 'column',
