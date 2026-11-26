@@ -1,57 +1,75 @@
-import { useState } from 'react';
+import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
-import ConfirmDialog from '../../../components/common/ConfirmDialog';
-import { useAuth } from '../../../hooks/useAuth';
+import Typography from '@mui/material/Typography';
 import { useToast } from '../../../hooks/useToast';
 import { extraHoursHistoryApi } from '../api';
 
 // REQ-96: visibility is a convenience; the server atomically enforces the same restrictions.
-export default function WithdrawRequestAction({ request, onChanged }) {
-  const { user } = useAuth();
+export default function WithdrawRequestAction({
+  request,
+  eligible,
+  confirming,
+  onConfirmingChange,
+  saving,
+  onSavingChange,
+  onClose,
+  onChanged,
+}) {
   const toast = useToast();
-  const [open, setOpen] = useState(false);
-  const [saving, setSaving] = useState(false);
-  if (
-    user?.role !== 'ADVISOR' ||
-    request?.advisor?._id !== user._id ||
-    request?.decision !== 'PENDING' ||
-    request.coordinator ||
-    request.decidedAt ||
-    request.settlementOption ||
-    request.settlementStatus !== 'NOT_APPLICABLE'
-  )
-    return null;
 
   async function withdraw() {
-    setSaving(true);
+    if (!eligible || !confirming || saving) return;
+    onSavingChange(true);
+    let succeeded = false;
     try {
       const result = await extraHoursHistoryApi.withdraw(request._id);
       toast.success(result.message);
-      setOpen(false);
-      onChanged();
+      succeeded = true;
     } catch (error) {
       toast.error(error);
-      setOpen(false);
-      onChanged();
     } finally {
-      setSaving(false);
+      onSavingChange(false);
+      onChanged(succeeded);
     }
   }
+  if (eligible && confirming) {
+    return (
+      <Box sx={{ display: 'grid', gap: 1, width: '100%' }}>
+        <Typography role="status" variant="body2" sx={{ color: 'text.secondary' }}>
+          Withdrawing marks this request as Withdrawn and prevents approval. Its history stays
+          available.
+        </Typography>
+        <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1, flexWrap: 'wrap' }}>
+          <Button variant="contained" onClick={withdraw} loading={saving}>
+            Confirm withdrawal
+          </Button>
+          <Button variant="outlined" onClick={() => onConfirmingChange(false)} disabled={saving}>
+            Cancel
+          </Button>
+        </Box>
+      </Box>
+    );
+  }
+
   return (
     <>
-      <Button variant="outlined" onClick={() => setOpen(true)}>
-        Withdraw request
+      <Button variant="outlined" onClick={onClose}>
+        Close
       </Button>
-      <ConfirmDialog
-        open={open}
-        title="Withdraw extra-hours request?"
-        message="This request will be marked Withdrawn and cannot be approved. Its history will be preserved."
-        confirmLabel="Withdraw request"
-        destructive
-        loading={saving}
-        onClose={() => setOpen(false)}
-        onConfirm={withdraw}
-      />
+      {eligible && (
+        <Button
+          variant="text"
+          onClick={() => onConfirmingChange(true)}
+          sx={{
+            color: 'text.secondary',
+            textDecoration: 'underline',
+            textUnderlineOffset: '0.15em',
+            '&:hover': { bgcolor: 'action.hover' },
+          }}
+        >
+          Withdraw request
+        </Button>
+      )}
     </>
   );
 }

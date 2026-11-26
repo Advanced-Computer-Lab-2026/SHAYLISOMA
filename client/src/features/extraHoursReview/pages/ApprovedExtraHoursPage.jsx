@@ -1,165 +1,242 @@
-import { useState } from 'react';
-import { Link as RouterLink, useSearchParams } from 'react-router-dom';
+﻿import { useCallback, useState } from 'react';
+import { Link as RouterLink, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
+import Dialog from '@mui/material/Dialog';
+import DialogActions from '@mui/material/DialogActions';
+import DialogContent from '@mui/material/DialogContent';
+import DialogTitle from '@mui/material/DialogTitle';
 import PageLayout from '../../../components/layout/PageLayout';
 import DenseTable from '../../../components/layout/DenseTable';
-import { NameCode, Panel, PanelBar } from '../../../components/layout/surfaces';
-import StatusChip from '../../../components/common/StatusChip';
+import ErrorState from '../../../components/common/ErrorState';
+import LoadingState from '../../../components/common/LoadingState';
+import { NameCode, Panel } from '../../../components/layout/surfaces';
 import { labelFor } from '../../../constants/labels';
 import { useFetch } from '../../../hooks/useFetch';
-import { monoFamily } from '../../../theme/tokens';
 import { formatDate, formatMoney } from '../../../utils/format';
 import { extraHoursReviewApi } from '../api';
-import CostExplanation from '../components/CostExplanation';
 import PaymentPanel from '../components/PaymentPanel';
+import RequestCostDetails from '../components/RequestCostDetails';
 
 const WAITING = 'AWAITING_PAYMENT_CHOICE';
+
+function settlementAction(request) {
+  switch (request.settlementStatus) {
+    case WAITING:
+      return request.settlementOption ? 'Manage payment' : 'Choose payment option';
+    case 'PAID':
+      return 'View payment';
+    case 'DEFERRED_TO_NEXT_INSTALLMENT':
+      return 'View deferral';
+    default:
+      return null;
+  }
+}
 
 const columns = [
   {
     field: 'term',
-    headerName: 'Term',
-    render: (row) => (
-      <Box component="span" sx={{ fontWeight: 600 }}>
-        {labelFor(row.term?.season)} {row.term?.academicYear}
-      </Box>
-    ),
+    headerName: 'Academic term',
+    render: (row) => [labelFor(row.term?.season), row.term?.academicYear].filter(Boolean).join(' '),
   },
   {
     field: 'courses',
-    headerName: 'Courses',
+    headerName: 'Approved courses',
     wrap: true,
-    render: (row) =>
-      row.courses.length === 1 ? (
-        <NameCode name={row.courses[0].name} code={row.courses[0].code} />
+    minWidth: 145,
+    render: ({ courses = [] }) =>
+      courses.length === 1 ? (
+        <NameCode name={courses[0].name} code={courses[0].code} />
       ) : (
         <NameCode
-          name={`${row.courses.length} courses`}
-          code={row.courses.map((course) => course.code).join(', ')}
+          name={`${courses.length} courses`}
+          code={courses.map((course) => course.code).join(', ')}
         />
       ),
   },
-  {
-    field: 'requestedHours',
-    headerName: 'Extra hours',
-    align: 'right',
-    numeric: true,
-    render: (row) => <b>{row.requestedHours}</b>,
-  },
+  { field: 'requestedHours', headerName: 'Extra hours', align: 'right', numeric: true },
   {
     field: 'totalCost',
     headerName: 'Total cost',
     align: 'right',
+    numeric: true,
     render: (row) => (
-      <Box component="span" sx={{ fontFamily: monoFamily, fontSize: 13 }}>
+      <Box component="strong" sx={{ fontWeight: 600 }}>
         {formatMoney(row.totalCost)}
       </Box>
     ),
   },
   {
-    field: 'settlementStatus',
-    headerName: 'Payment',
-    render: (row) => (
-      <StatusChip
-        size="small"
-        status={row.settlementStatus}
-        label={row.settlementStatus === WAITING ? 'Choose how to pay' : undefined}
-      />
-    ),
-  },
-  {
     field: 'decidedAt',
     headerName: 'Approved',
-    render: (row) => (
-      <Box component="span" sx={{ fontSize: 13, color: 'text.secondary' }}>
-        {formatDate(row.decidedAt)}
-      </Box>
-    ),
+    numeric: true,
+    render: (row) => formatDate(row.decidedAt),
+  },
+  {
+    field: 'settlementStatus',
+    headerName: 'Settlement status',
+    wrap: true,
+    render: (row) => labelFor(row.settlementStatus),
   },
 ];
 
-// REQ-88: only the authenticated Advising Student's approved requests.
-// One screen (docs/approved-designs/ApprovedExtraHours): the approved requests and why the picked
-// one costs what it does on the left; how to pay for it (black) on the right. The picked request
-// is kept in the URL as ?request=; the full record stays one click away.
+function ApprovedRequestDialog({ id, mode, onClose, onChanged }) {
+  const details = useFetch(() => extraHoursReviewApi.mineById(id), [id]);
+  const reloadDetails = details.reload;
+  const refresh = useCallback(() => {
+    reloadDetails();
+    onChanged();
+  }, [reloadDetails, onChanged]);
+  const request = details.data;
+  const action = request && settlementAction(request);
+  const isSettlement = mode === 'settlement';
+
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      fullWidth
+      maxWidth="sm"
+      aria-labelledby="approved-request-title"
+      slotProps={{
+        paper: {
+          sx: {
+            m: { xs: 1, sm: 4 },
+            width: { xs: 'calc(100% - 16px)', sm: 'calc(100% - 64px)' },
+            maxHeight: { xs: 'calc(100% - 16px)', sm: 'calc(100% - 64px)' },
+          },
+        },
+      }}
+    >
+      <DialogTitle id="approved-request-title">
+        {isSettlement ? action || 'Settlement details' : 'Approved request details'}
+      </DialogTitle>
+      <DialogContent dividers>
+        {details.error ? (
+          <ErrorState error={details.error} onRetry={reloadDetails} />
+        ) : !request ? (
+          <LoadingState variant="details" rows={4} />
+        ) : isSettlement ? (
+          <PaymentPanel request={request} onChanged={refresh} />
+        ) : (
+          <RequestCostDetails request={request} />
+        )}
+      </DialogContent>
+      <DialogActions sx={{ flexWrap: 'wrap', rowGap: 0.75 }}>
+        <Button variant="outlined" onClick={onClose}>
+          {isSettlement && request?.settlementStatus === WAITING ? 'Cancel' : 'Close'}
+        </Button>
+      </DialogActions>
+    </Dialog>
+  );
+}
+
+// REQ-88: list and details remain scoped to the signed-in Advising Student by the existing API.
 export default function ApprovedExtraHoursPage() {
   const [page, setPage] = useState(1);
+  const [dialog, setDialog] = useState(null);
+  const navigate = useNavigate();
+  const { id } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
+  // Hosted checkout returns to the request route. Mount the existing payment component there
+  // so it can reconcile or cancel the returned attempt with the original query parameters.
+  const [linkedMode] = useState(() => (searchParams.has('payment') ? 'settlement' : 'details'));
+  const linkedId = id ?? searchParams.get('request');
+  const active = dialog ?? (linkedId ? { id: linkedId, mode: linkedMode } : null);
   const { data, meta, loading, error, reload } = useFetch(
     () => extraHoursReviewApi.mine({ page }),
     [page],
   );
-  const rows = data ?? [];
-  const waiting = rows.filter((row) => row.settlementStatus === WAITING);
-  // The picked request, else the one waiting for a payment choice, else the newest
-  const selected =
-    rows.find((row) => String(row._id) === searchParams.get('request')) ?? waiting[0] ?? rows[0];
-  const pick = (row) =>
-    setSearchParams(
-      (params) => {
-        const next = new URLSearchParams(params);
-        next.set('request', String(row._id));
-        return next;
-      },
-      { replace: true },
-    );
+
+  function closeDialog() {
+    setDialog(null);
+    if (id) {
+      navigate('/approved-extra-hours', { replace: true });
+    } else if (linkedId) {
+      const next = new URLSearchParams(searchParams);
+      next.delete('request');
+      setSearchParams(next, { replace: true });
+    }
+  }
+
+  const actions = {
+    field: 'actions',
+    headerName: 'Actions',
+    render: (request) => {
+      const action = settlementAction(request);
+      return (
+        <Box
+          sx={{ display: 'flex', flexWrap: { xs: 'wrap', lg: 'nowrap' }, gap: 0.75, minWidth: 155 }}
+        >
+          <Button
+            size="small"
+            variant="outlined"
+            onClick={() => setDialog({ id: request._id, mode: 'details' })}
+          >
+            View details
+          </Button>
+          {action && (
+            <Button
+              size="small"
+              variant={request.settlementStatus === WAITING ? 'contained' : 'outlined'}
+              onClick={() => setDialog({ id: request._id, mode: 'settlement' })}
+            >
+              {action}
+            </Button>
+          )}
+        </Box>
+      );
+    },
+  };
 
   return (
     <PageLayout
       title="Approved extra hours"
       breadcrumbs={[{ label: 'Home', to: '/' }, { label: 'Approved extra hours' }]}
       actions={
-        <>
-          {waiting.length > 0 && (
-            <StatusChip
-              status={WAITING}
-              label={`${waiting.length} payment ${waiting.length === 1 ? 'choice' : 'choices'} waiting`}
-            />
-          )}
-          <Button component={RouterLink} to="/" variant="outlined">
-            Back to Home
-          </Button>
-        </>
+        <Button component={RouterLink} to="/" variant="outlined">
+          Back to Home
+        </Button>
       }
     >
-      <Box
-        className={selected ? 'page-fill' : undefined}
+      <Panel
+        flush
+        aria-label="Approved requests"
         sx={{
-          display: 'grid',
-          gap: 2,
-          gridTemplateColumns: { xs: '1fr', lg: selected ? 'minmax(0, 1fr) 380px' : '1fr' },
-          gridTemplateRows: { lg: 'minmax(0, 1fr)' },
+          '& :is(th, td)': { px: 1.5, py: 1.5 },
+          '& thead th': {
+            color: 'text.secondary',
+            fontSize: '0.875rem',
+            fontWeight: 600,
+            letterSpacing: '0.025em',
+            textTransform: 'uppercase',
+            whiteSpace: 'normal',
+          },
         }}
       >
-        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0, minHeight: 0 }}>
-          <Panel flush sx={{ flex: '0 1 auto', minHeight: 0 }}>
-            <PanelBar end="Your advisor asked, the coordinator approved">
-              <Box component="h2" sx={{ m: 0, fontSize: 16, fontWeight: 600 }}>
-                Approved requests
-              </Box>
-            </PanelBar>
-            <DenseTable
-              rows={data}
-              loading={loading}
-              error={error}
-              onRetry={reload}
-              total={meta?.total ?? 0}
-              page={page}
-              onPageChange={setPage}
-              onRowClick={pick}
-              selectedId={selected?._id}
-              emptyTitle="No approved extra-hours requests"
-              emptyDescription="Your requests will appear here after Coordinator approval."
-              columns={columns}
-            />
-          </Panel>
-          {selected && (
-            <CostExplanation request={selected} sx={{ flex: '1 1 0', minHeight: 220 }} />
-          )}
-        </Box>
-        {selected && <PaymentPanel key={selected._id} request={selected} onChanged={reload} />}
-      </Box>
+        <DenseTable
+          rows={data}
+          loading={loading}
+          error={error}
+          onRetry={reload}
+          total={meta?.total}
+          page={page}
+          serverPageSize={meta?.limit ?? 20}
+          onPageChange={setPage}
+          emptyTitle="No approved extra-hours requests"
+          emptyDescription="Your requests will appear here after Coordinator approval."
+          columns={[...columns, actions]}
+        />
+      </Panel>
+      {active && (
+        <ApprovedRequestDialog
+          key={active.id}
+          id={active.id}
+          mode={active.mode}
+          onClose={closeDialog}
+          onChanged={reload}
+        />
+      )}
     </PageLayout>
   );
 }
