@@ -13,7 +13,6 @@ import ConfirmDialog from '../../../components/common/ConfirmDialog';
 import EmptyState from '../../../components/common/EmptyState';
 import ErrorState from '../../../components/common/ErrorState';
 import {
-  BarSlot,
   InkNumber,
   InkPanel,
   InkRow,
@@ -163,32 +162,6 @@ export default function ScheduleTemplatesPage() {
       showSearch={false}
       actions={
         <>
-          <BarSlot>
-            <FilterBar
-              showSearch={false}
-              values={filters}
-              onChange={changeFilters}
-              filters={[
-                {
-                  name: 'term',
-                  label: 'Academic term',
-                  options: (options.data?.terms ?? []).map((t) => ({
-                    value: t._id,
-                    label: t.name,
-                  })),
-                },
-                {
-                  name: 'semester',
-                  label: 'Semester',
-                  minWidth: 130,
-                  options: Array.from({ length: 10 }, (_, i) => ({
-                    value: i + 1,
-                    label: `Semester ${i + 1}`,
-                  })),
-                },
-              ]}
-            />
-          </BarSlot>
           <Button
             variant="contained"
             startIcon={<AddRounded />}
@@ -218,6 +191,30 @@ export default function ScheduleTemplatesPage() {
           aria-label="Schedule groups"
           sx={{ display: 'flex', flexDirection: 'column', minHeight: 0, pb: 1.5 }}
         >
+          <FilterBar
+            showSearch={false}
+            values={filters}
+            onChange={changeFilters}
+            filters={[
+              {
+                name: 'term',
+                label: 'Academic term',
+                options: (options.data?.terms ?? []).map((t) => ({
+                  value: t._id,
+                  label: t.name,
+                })),
+              },
+              {
+                name: 'semester',
+                label: 'Semester',
+                minWidth: 130,
+                options: Array.from({ length: 10 }, (_, i) => ({
+                  value: i + 1,
+                  label: `Semester ${i + 1}`,
+                })),
+              },
+            ]}
+          />
           <PillTabs
             label="Major"
             value={major}

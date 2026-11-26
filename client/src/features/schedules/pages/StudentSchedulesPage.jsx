@@ -6,7 +6,7 @@ import StatusChip from '../../../components/common/StatusChip';
 import PageLayout from '../../../components/layout/PageLayout';
 import DenseTable from '../../../components/layout/DenseTable';
 import FilterBar from '../../../components/common/FilterBar';
-import { BarSlot, NameCode, Panel, PanelBar, PillTabs } from '../../../components/layout/surfaces';
+import { NameCode, Panel, PanelBar, PillTabs } from '../../../components/layout/surfaces';
 import { MAJORS, ROLES, STUDENT_TYPES } from '../../../constants/enums';
 import { optionsFor, labelFor } from '../../../constants/labels';
 import { useAuth } from '../../../hooks/useAuth';
@@ -16,8 +16,7 @@ import { schedulesApi } from '../api';
 import ScheduleRowActions from '../components/ScheduleRowActions';
 
 // REQ-31: this roster is a schedule-view entry point, not the REQ-50 advising editor.
-// The dense roster of the Students board: the search in the header, student-type tabs and the
-// major filter on top of a table that fills the screen.
+// Keep the roster search, major filter and student-type tabs with the schedule results.
 export default function StudentSchedulesPage() {
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -52,32 +51,17 @@ export default function StudentSchedulesPage() {
             : 'Read-only weekly schedules for the current academic term.'
       }
       showSearch={false}
-      actions={
-        <BarSlot sx={{ minWidth: { md: 320 } }}>
-          <FilterBar
-            values={{ search: filters.search }}
-            onChange={(next) => update({ ...filters, search: next.search })}
-            searchPlaceholder="Search by student ID, name or email"
-          />
-        </BarSlot>
-      }
     >
       <Panel flush aria-label="Students">
-        <PanelBar
-          end={
-            <BarSlot>
-              <FilterBar
-                values={filters}
-                onChange={(next) =>
-                  update({ ...filters, major: next.major, studentType: next.studentType })
-                }
-                showSearch={false}
-                actionFilterNames={isAdvisor ? [] : ['studentType']}
-                filters={[{ name: 'major', label: 'Major', options: optionsFor(MAJORS) }]}
-              />
-            </BarSlot>
-          }
-        >
+        <FilterBar
+          sx={{ mx: 2.25, mt: 1.5, mb: 0 }}
+          values={filters}
+          onChange={update}
+          clearValues={isAdvisor ? undefined : { studentType: '' }}
+          searchPlaceholder="Search by student ID, name or email"
+          filters={[{ name: 'major', label: 'Major', options: optionsFor(MAJORS) }]}
+        />
+        <PanelBar>
           {isAdvisor ? (
             <Box component="span" sx={{ fontSize: 14, fontWeight: 600, px: 1 }}>
               Advising Students

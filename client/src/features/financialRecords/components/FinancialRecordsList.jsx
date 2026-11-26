@@ -6,14 +6,7 @@ import Typography from '@mui/material/Typography';
 import PageLayout from '../../../components/layout/PageLayout';
 import DenseTable from '../../../components/layout/DenseTable';
 import StatusChip from '../../../components/common/StatusChip';
-import {
-  BarSlot,
-  InkPanel,
-  NameCode,
-  Panel,
-  PanelBar,
-  PillTabs,
-} from '../../../components/layout/surfaces';
+import { InkPanel, NameCode, Panel, PanelBar, PillTabs } from '../../../components/layout/surfaces';
 import { labelFor } from '../../../constants/labels';
 import { useFetch } from '../../../hooks/useFetch';
 import { useToast } from '../../../hooks/useToast';
@@ -236,16 +229,6 @@ export default function FinancialRecordsList({ staff = false }) {
       actions={
         <>
           {staff && (
-            <BarSlot>
-              <FinancialRecordFilters
-                part="header"
-                values={filters}
-                onChange={updateFilters}
-                error={error}
-              />
-            </BarSlot>
-          )}
-          {staff && (
             <Button
               variant="contained"
               onClick={exportRecords}
@@ -372,23 +355,20 @@ export default function FinancialRecordsList({ staff = false }) {
 
       <Panel flush aria-label="Financial records">
         {staff && (
-          <PanelBar
-            end={
-              <BarSlot>
-                <FinancialRecordFilters part="bar" values={filters} onChange={updateFilters} />
-              </BarSlot>
-            }
-          >
-            <PillTabs
-              label="Settlement option"
-              value={filters.settlementOption}
-              onChange={(settlementOption) => updateFilters({ ...filters, settlementOption })}
-              items={optionTabs.map((tab) => ({
-                ...tab,
-                count: tab.value === filters.settlementOption ? meta?.total : undefined,
-              }))}
-            />
-          </PanelBar>
+          <>
+            <FinancialRecordFilters values={filters} onChange={updateFilters} error={error} />
+            <PanelBar>
+              <PillTabs
+                label="Settlement option"
+                value={filters.settlementOption}
+                onChange={(settlementOption) => updateFilters({ ...filters, settlementOption })}
+                items={optionTabs.map((tab) => ({
+                  ...tab,
+                  count: tab.value === filters.settlementOption ? meta?.total : undefined,
+                }))}
+              />
+            </PanelBar>
+          </>
         )}
         <DenseTable
           columns={columns}

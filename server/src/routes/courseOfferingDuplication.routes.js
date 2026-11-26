@@ -8,6 +8,15 @@ import * as controller from '../controllers/courseOfferingDuplication.controller
 const router = Router();
 
 // REQ-24
+router.get(
+  '/preview',
+  requireAuth,
+  requireRole(ROLES.ADMIN),
+  validate(duplicateCourseOfferingsSchema, 'query'),
+  controller.preview,
+);
+
+// REQ-24
 router.post(
   '/',
   requireAuth,

@@ -5,7 +5,6 @@ import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Stack from '@mui/material/Stack';
-import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import DataTable from '../../../components/common/DataTable';
 import FilterBar from '../../../components/common/FilterBar';
@@ -147,33 +146,15 @@ export default function MandatoryRemovalRequestsPage() {
             options: (advisors ?? []).map((advisor) => ({
               value: advisor._id,
               label: `${advisor.fullName} · ${advisor.email}`,
+              short: advisor.fullName,
             })),
           },
           { name: 'status', label: 'Status', options: statusOptions },
+          { type: 'dateRange', label: 'Submitted', from: 'fromDate', to: 'toDate' },
         ]}
-        actionFilterNames={['fromDate', 'toDate']}
         resultCount={meta?.total}
         resultLabel="requests"
-        actions={
-          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1}>
-            <TextField
-              size="small"
-              type="date"
-              label="From date"
-              value={filters.fromDate}
-              onChange={(event) => updateFilters({ ...filters, fromDate: event.target.value })}
-              slotProps={{ inputLabel: { shrink: true }, htmlInput: { 'aria-label': 'From date' } }}
-            />
-            <TextField
-              size="small"
-              type="date"
-              label="To date"
-              value={filters.toDate}
-              onChange={(event) => updateFilters({ ...filters, toDate: event.target.value })}
-              slotProps={{ inputLabel: { shrink: true }, htmlInput: { 'aria-label': 'To date' } }}
-            />
-          </Stack>
-        }
+        fieldErrors={error?.fieldErrors}
       />
       {advisorsError && (
         <Alert

@@ -4,13 +4,12 @@ import Dialog from '@mui/material/Dialog';
 import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
 import DialogTitle from '@mui/material/DialogTitle';
-import MenuItem from '@mui/material/MenuItem';
-import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { useTheme } from '@mui/material/styles';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { useId, useRef, useState } from 'react';
 import ErrorState from '../../../../components/common/ErrorState';
+import FilterBar from '../../../../components/common/FilterBar';
 import LoadingState from '../../../../components/common/LoadingState';
 import StatusChip from '../../../../components/common/StatusChip';
 import { rowRule } from '../../../../components/layout/surfaceTokens';
@@ -131,52 +130,31 @@ export default function EligibleCoursesCard({
             .filter(Boolean)
             .join(' · ')}
         </Typography>
-        <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1 }}>
-          <TextField
-            label="Search courses"
-            placeholder="Search by course name or code"
-            size="small"
-            value={search}
-            onChange={(event) => {
-              setSearch(event.target.value);
-              scrollToTop();
-            }}
-            sx={{ flex: '1 1 230px', minWidth: 0, maxWidth: { sm: 430 } }}
-          />
-          {types.length > 1 && (
-            <TextField
-              select
-              size="small"
-              label="Course type"
-              value={type}
-              slotProps={{ select: { displayEmpty: true } }}
-              onChange={(event) => {
-                setType(event.target.value);
-                scrollToTop();
-              }}
-              sx={{ minWidth: 135 }}
-            >
-              <MenuItem value="">All types</MenuItem>
-              {types.map((value) => (
-                <MenuItem key={value} value={value}>
-                  {labelFor(value)}
-                </MenuItem>
-              ))}
-            </TextField>
-          )}
-          {(search || type) && (
-            <Button
-              size="small"
-              onClick={() => {
-                setSearch('');
-                setType('');
-                scrollToTop();
-              }}
-            >
-              Clear filters
-            </Button>
-          )}
-        </Box>
+        <FilterBar
+          sx={{ mb: 0 }}
+          values={{ search, type }}
+          onChange={(next) => {
+            setSearch(next.search);
+            setType(next.type);
+            scrollToTop();
+          }}
+          searchDelay={0}
+          searchLabel="Search courses"
+          searchPlaceholder="Search by course name or code"
+          clearValues={{ type: '' }}
+          filters={
+            types.length > 1
+              ? [
+                  {
+                    name: 'type',
+                    label: 'Course type',
+                    emptyLabel: 'All types',
+                    options: types.map((value) => ({ value, label: labelFor(value) })),
+                  },
+                ]
+              : []
+          }
+        />
         {blockedReason ? (
           <Typography variant="body2" sx={{ mt: 1, color: 'warning.main' }}>
             {blockedReason}

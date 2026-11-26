@@ -9,7 +9,6 @@ import Button from '@mui/material/Button';
 import FormControl from '@mui/material/FormControl';
 import FormControlLabel from '@mui/material/FormControlLabel';
 import FormLabel from '@mui/material/FormLabel';
-import MenuItem from '@mui/material/MenuItem';
 import Pagination from '@mui/material/Pagination';
 import Radio from '@mui/material/Radio';
 import RadioGroup from '@mui/material/RadioGroup';
@@ -20,6 +19,7 @@ import ConfirmDialog from '../../../components/common/ConfirmDialog';
 import EmptyState from '../../../components/common/EmptyState';
 import ErrorState from '../../../components/common/ErrorState';
 import LoadingState from '../../../components/common/LoadingState';
+import FilterBar from '../../../components/common/FilterBar';
 import StatusChip from '../../../components/common/StatusChip';
 import { Facts, NameCode, Panel } from '../../../components/layout/surfaces';
 import { formatDate, formatDateTime } from '../../../utils/format';
@@ -99,10 +99,12 @@ function ExitDashboard({ params, setParams }) {
   const page = Math.min(Math.max(parseInt(params.get('page'), 10) || 1, 1), Math.max(pageCount, 1));
   const rows = matches.slice((page - 1) * pageSize, page * pageSize);
 
-  function updateFilter(field, value) {
+  function updateFilters(values) {
     const next = new URLSearchParams(params);
-    if (value) next.set(field, value);
-    else next.delete(field);
+    for (const [field, value] of Object.entries(values)) {
+      if (value) next.set(field, value);
+      else next.delete(field);
+    }
     next.delete('page');
     setParams(next, { replace: true });
   }
@@ -138,37 +140,21 @@ function ExitDashboard({ params, setParams }) {
             />
           </Panel>
           <Panel aria-label="Exit-exam request list">
-            <Box
-              sx={{
-                display: 'grid',
-                gap: 1.5,
-                gridTemplateColumns: { xs: '1fr', sm: 'minmax(0, 360px) minmax(0, 160px)' },
-                mb: 1,
-              }}
-            >
-              <TextField
-                size="small"
-                label="Search requests"
-                placeholder="Student name, ID or course code"
-                value={search}
-                onChange={(event) => updateFilter('search', event.target.value)}
-              />
-              <TextField
-                select
-                size="small"
-                label="Status"
-                value={status}
-                slotProps={{ inputLabel: { shrink: true }, select: { displayEmpty: true } }}
-                onChange={(event) => updateFilter('status', event.target.value)}
-              >
-                <MenuItem value="">All</MenuItem>
-                {STATUSES.map((value) => (
-                  <MenuItem key={value} value={value}>
-                    {labelFor(value)}
-                  </MenuItem>
-                ))}
-              </TextField>
-            </Box>
+            <FilterBar
+              values={{ search, status }}
+              onChange={updateFilters}
+              searchDelay={0}
+              searchLabel="Search requests"
+              searchPlaceholder="Student name, ID or course code"
+              filters={[
+                {
+                  name: 'status',
+                  label: 'Status',
+                  emptyLabel: 'All',
+                  options: STATUSES.map((value) => ({ value, label: labelFor(value) })),
+                },
+              ]}
+            />
             <Typography variant="body2" role="status" sx={secondary}>
               {matches.length} {matches.length === 1 ? 'request' : 'requests'}
             </Typography>
