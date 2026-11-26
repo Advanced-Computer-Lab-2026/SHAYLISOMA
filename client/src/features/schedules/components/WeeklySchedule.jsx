@@ -7,6 +7,7 @@ import useMediaQuery from '@mui/material/useMediaQuery';
 import { labelFor } from '../../../constants/labels';
 import { FadeIn } from '../../../motion';
 import { monoFamily, sessionTone } from '../../../theme/tokens';
+import ScheduleLegend from './ScheduleLegend';
 import {
   weeklyMeetings,
   currentCairoDay,
@@ -24,7 +25,6 @@ const DEFAULT_LANE_HEIGHT = 72;
 const LANE_GAP = 6;
 const DAY_OFF_HEIGHT = 56;
 const CELL_INSET = 4; // half the 8px gap between slot cells
-const SESSION_TYPES = ['LECTURE', 'TUTORIAL', 'LAB'];
 
 // The five GUC teaching slots (docs/approved-designs/Schedule.dc.html)
 const SLOTS = [
@@ -343,19 +343,7 @@ export default function WeeklySchedule({
               {[...daysOff.map(labelFor), 'Friday'].join(', ')}
             </Box>
           </Typography>
-          {/* Session colours: the same in every timetable */}
-          <Stack direction="row" spacing={1.75} aria-hidden>
-            {SESSION_TYPES.map((type) => (
-              <Stack key={type} direction="row" spacing={0.75} sx={{ alignItems: 'center' }}>
-                <Box
-                  sx={{ width: 12, height: 12, borderRadius: '4px', bgcolor: sessionTone(type).bg }}
-                />
-                <Typography sx={{ fontSize: '0.8125rem', color: 'text.secondary' }}>
-                  {labelFor(type)}
-                </Typography>
-              </Stack>
-            ))}
-          </Stack>
+          <ScheduleLegend />
         </Stack>
       )}
       {phone ? (
