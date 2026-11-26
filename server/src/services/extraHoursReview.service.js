@@ -1,3 +1,4 @@
+import { publishNotificationEvent } from './notificationPublisher.service.js';
 import { ExtraHoursRequest } from '../models/ExtraHoursRequest.js';
 import { User } from '../models/User.js';
 import { AcademicTerm } from '../models/AcademicTerm.js';
@@ -151,6 +152,7 @@ export async function decideExtraHoursRequest(viewer, id, input) {
   )
     throw new AppError(409, 'Only pending, unsettled requests can be decided. Reload the request');
   if (input.decision === 'APPROVED') await confirmEligibilityAndCost(request, viewer);
+  await ExtraHoursRequest.db.transaction(async (session) => {
   // REQ-95: history and decision share one atomic write and one timestamp.
   const decidedAt = new Date();
   const updated = await ExtraHoursRequest.findOneAndUpdate(
@@ -183,13 +185,16 @@ export async function decideExtraHoursRequest(viewer, id, input) {
         },
       },
     },
-    { returnDocument: 'after', runValidators: true },
+    { returnDocument: 'after', runValidators: true, session },
   );
   if (!updated)
     throw new AppError(
       409,
       'This request changed while you were reviewing it. Reload before trying again',
     );
+    // REQ-117
+    await publishNotificationEvent({type: input.decision === 'APPROVED' ? 'EXTRA_HOURS_APPROVED' : 'EXTRA_HOURS_REJECTED',studentId: String(request.student),resourceId: String(id),transitionId: 'decided'}, {session});
+  });
   return getReviewRequest(viewer, id);
 }
 

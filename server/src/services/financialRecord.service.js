@@ -1,3 +1,4 @@
+import { ExtraHoursRequest } from '../models/ExtraHoursRequest.js';
 import mongoose from 'mongoose';
 import { Payment } from '../models/Payment.js';
 import { DeferredCharge } from '../models/DeferredCharge.js';
@@ -168,5 +169,11 @@ export async function getFinancialRecord(viewer, resource, id) {
       ? { type, at, actor, reason, ...(walletTransaction && { walletTransaction }) }
       : { type, at },
   );
+  const request = await ExtraHoursRequest.findOne({
+    _id: record.request,
+    'reversalRequest.record': record._id,
+    'reversalRequest.resource': resource,
+  }).select('reversalRequest').lean();
+  if (request) record.reversalRequest = request.reversalRequest;
   return record;
 }

@@ -30,6 +30,10 @@ router.get(
   validate(staffFinancialRecordsQuery, 'query'),
   controller.list,
 );
+// REQ-120
+router.get('/pending-reversals', requireRole(ROLES.COORDINATOR, ROLES.ADMIN), controller.pendingReversals);
+router.post('/:resource/:id/decline-reversal', requireRole(ROLES.COORDINATOR, ROLES.ADMIN),
+  validate(financialRecordParams, 'params'), validate(financialReversalBody), controller.decline);
 // REQ-101
 router.get(
   '/:resource/:id',

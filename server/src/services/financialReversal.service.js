@@ -1,3 +1,4 @@
+import { publishNotificationEvent } from './notificationPublisher.service.js';
 import { ROLES } from '../constants/enums.js';
 import { AcademicTerm } from '../models/AcademicTerm.js';
 import { Payment } from '../models/Payment.js';
@@ -16,18 +17,13 @@ function manualReview() {
   return new AppError(409, 'This schedule requires manual review before reversal');
 }
 
-// REQ-102: one staff action records cancellation and atomically reverses the settlement.
-export async function reverseFinancialRecord(viewer, resource, id, { reason }) {
-  if (![ROLES.COORDINATOR, ROLES.ADMIN].includes(viewer?.role))
-    throw new AppError(403, 'Only Coordinators and Administrators can reverse charges');
-
+async function reversalContext(resource, id, session) {
   const isRefund = resource === 'payments';
   const Model = isRefund ? Payment : DeferredCharge;
   const status = isRefund ? 'PAID' : 'OUTSTANDING';
   const requestStatus = isRefund ? 'PAID' : 'DEFERRED_TO_NEXT_INSTALLMENT';
   const reversedStatus = isRefund ? 'REFUNDED' : 'CANCELLED';
 
-  return Model.db.transaction(async (session) => {
     const record = await Model.findById(id).session(session);
     if (!record) throw new AppError(404, 'Financial record not found');
     if (record.status !== status || !record.activatedAt)
@@ -87,11 +83,95 @@ export async function reverseFinancialRecord(viewer, resource, id, { reason }) {
     )
       throw manualReview();
 
+  return { isRefund, Model, status, requestStatus, reversedStatus, record, request, schedule, student, workflow };
+}
+
+function staffOnly(viewer) {
+  if (![ROLES.COORDINATOR, ROLES.ADMIN].includes(viewer?.role))
+    throw new AppError(403, 'Only Coordinators and Administrators can review reversals');
+}
+
+// REQ-120: notify Coordinators on submission, with no balance or schedule change.
+export async function requestFinancialReversal(viewer, id, { reason }) {
+  return ExtraHoursRequest.db.transaction(async (session) => {
+    const request = await ExtraHoursRequest.findById(id).session(session);
+    const student = request && await User.findOne({
+      _id: request.student, role: ROLES.STUDENT, isActive: true,
+      'studentProfile.studentType': 'ADVISING',
+      'studentProfile.assignedAdvisor': viewer._id,
+    }).session(session);
+    if (!student) throw new AppError(404, 'Extra-hours request not found');
+    if (request.reversalRequest?.status === 'PENDING')
+      throw new AppError(409, 'A reversal request is already pending');
+    const resource = request.settlementStatus === 'PAID' ? 'payments' : 'deferred-charges';
+    const model = resource === 'payments' ? Payment : DeferredCharge;
+    const record = await model.findOne({
+      request: id, student: student._id, status: resource === 'payments' ? 'PAID' : 'OUTSTANDING',
+    }).session(session);
+    if (!record) throw new AppError(409, 'This request has no charge eligible for reversal');
+    await reversalContext(resource, record._id, session);
+    const updated = await ExtraHoursRequest.findOneAndUpdate(
+      { _id: id, __v: request.__v, 'reversalRequest.status': { $ne: 'PENDING' } },
+      { $set: { reversalRequest: {
+        resource, record: record._id, advisor: viewer._id, reason,
+        submittedAt: new Date(), status: 'PENDING',
+      } }, $inc: { __v: 1 } },
+      { session, returnDocument: 'after', runValidators: true },
+    );
+    if (!updated) throw new AppError(409, 'This request changed. Reload it and try again');
+    await publishNotificationEvent({
+      type: 'FINANCIAL_REVERSAL_SUBMITTED', studentId: String(student._id),
+      resourceId: String(record._id), financialResource: resource,
+      transitionId: String(updated.reversalRequest._id),
+    }, { session });
+    return updated.reversalRequest;
+  });
+}
+
+export async function listPendingReversals(viewer) {
+  staffOnly(viewer);
+  return ExtraHoursRequest.find({ 'reversalRequest.status': 'PENDING' })
+    .select('student reversalRequest').populate('student', 'fullName studentProfile.studentId')
+    .sort({ 'reversalRequest.submittedAt': 1 }).lean();
+}
+
+export async function declineReversal(viewer, resource, id, { reason }) {
+  staffOnly(viewer);
+  const request = await ExtraHoursRequest.findOneAndUpdate(
+    { 'reversalRequest.record': id, 'reversalRequest.resource': resource, 'reversalRequest.status': 'PENDING' },
+    { $set: {
+      'reversalRequest.status': 'DECLINED',
+      'reversalRequest.resolvedBy': viewer._id,
+      'reversalRequest.resolvedAt': new Date(),
+      'reversalRequest.resolutionReason': reason,
+    }, $inc: { __v: 1 } },
+    { returnDocument: 'after', runValidators: true },
+  );
+  if (!request) throw new AppError(409, 'This reversal request is no longer pending');
+  return request.reversalRequest;
+}
+
+// REQ-102: one staff action records cancellation and atomically reverses the settlement.
+export async function reverseFinancialRecord(viewer, resource, id, { reason }) {
+  if (![ROLES.COORDINATOR, ROLES.ADMIN].includes(viewer?.role))
+    throw new AppError(403, 'Only Coordinators and Administrators can reverse charges');
+
+  return ExtraHoursRequest.db.transaction(async (session) => {
+    const context = await reversalContext(resource, id, session);
+    const { isRefund, Model, status, requestStatus, reversedStatus, record, request, schedule, student, workflow } = context;
     const at = new Date();
     const updated = await ExtraHoursRequest.updateOne(
       { _id: request._id, settlementStatus: requestStatus },
       {
-        $set: { settlementStatus: reversedStatus },
+        $set: {
+          settlementStatus: reversedStatus,
+          ...(request.reversalRequest?.status === 'PENDING' && {
+            'reversalRequest.status': 'COMPLETED',
+            'reversalRequest.resolvedBy': viewer._id,
+            'reversalRequest.resolvedAt': at,
+            'reversalRequest.resolutionReason': reason,
+          }),
+        },
         $inc: { __v: 1 },
         $push: {
           history: {
@@ -165,6 +245,11 @@ export async function reverseFinancialRecord(viewer, resource, id, { reason }) {
       { session, runValidators: true },
     );
     if (!result.modifiedCount) throw new AppError(409, 'The charge changed during reversal');
+    // REQ-117
+    await publishNotificationEvent(
+      {type: isRefund ? 'REFUND_COMPLETED' : 'DEFERRED_CHARGE_CANCELLED', studentId: String(record.student), resourceId: String(record._id), transitionId: reversedStatus},
+      {session},
+    );
     return { _id: record._id, status: reversedStatus };
   });
 }

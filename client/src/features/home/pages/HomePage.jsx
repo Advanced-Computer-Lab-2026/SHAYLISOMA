@@ -126,7 +126,7 @@ function studentActions(type, status, swapOpen) {
   );
   if (type === 'ADVISING') {
     if (status === 'READY_FOR_STUDENT_REVIEW') {
-      return [link('Accept', '/my-schedule'), link('Request a change', '/my-schedule', 'soft')];
+      return [link('Review schedule', '/my-schedule'), link('Request a change', '/slot-change-requests', 'soft')];
     }
     if (status === 'AWAITING_PAYMENT_CHOICE') return link('Choose how to pay', '/my-schedule');
     if (['NOT_STARTED', 'DRAFT', 'REOPENED'].includes(status)) {
