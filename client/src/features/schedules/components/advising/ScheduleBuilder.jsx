@@ -98,10 +98,21 @@ function StepTitle({ step, children, end, dark = false }) {
       >
         {step}
       </Box>
-      <Typography component="h2" sx={{ fontSize: 15, fontWeight: 600, whiteSpace: 'nowrap' }}>
+      {/* a long course name shortens with "…" and never runs under the action on the right */}
+      <Typography
+        component="h2"
+        sx={{
+          fontSize: 15,
+          fontWeight: 600,
+          minWidth: 0,
+          whiteSpace: 'nowrap',
+          overflow: 'hidden',
+          textOverflow: 'ellipsis',
+        }}
+      >
         {children}
       </Typography>
-      <Box sx={{ ml: 'auto', display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}>
+      <Box sx={{ ml: 'auto', display: 'flex', alignItems: 'center', gap: 1, flexShrink: 0 }}>
         {end}
       </Box>
     </Box>
@@ -857,7 +868,7 @@ export default function ScheduleBuilder({
                           flexDirection: 'column',
                           justifyContent: 'space-between',
                           borderRadius: '10px',
-                          p: '5px 8px 5px 11px',
+                          p: '5px 8px',
                           fontSize: 12,
                           fontWeight: 600,
                           lineHeight: 1.2,
@@ -867,7 +878,8 @@ export default function ScheduleBuilder({
                             : {
                                 bgcolor: alpha(tone.bg, placedSlot.type === 'LECTURE' ? 0.1 : 0.28),
                                 color: placedSlot.type === 'LAB' ? tone.fg : '#004499',
-                                boxShadow: `inset 4px 0 0 ${tone.bg}`,
+                                // a full outline in the session colour, not a stripe down one side
+                                boxShadow: `inset 0 0 0 1.5px ${alpha(tone.bg, 0.6)}`,
                               }),
                           ...(collides && {
                             boxShadow: `inset 0 0 0 2px ${palette.accent[500]}, 0 0 0 4px ${alpha(palette.accent[500], 0.22)}`,
@@ -876,16 +888,13 @@ export default function ScheduleBuilder({
                       >
                         <Box
                           component="span"
-                          title={item.course.name}
-                          sx={{
-                            overflow: 'hidden',
-                            display: '-webkit-box',
-                            WebkitBoxOrient: 'vertical',
-                            // a cell shared with other blocks or open groups has room for one line
-                            WebkitLineClamp: placed.length + options.length > 1 ? 1 : 2,
-                          }}
+                          // The cell is too narrow for a course name (it was cut mid-word), so the
+                          // block carries the code; the name is beside it in the course list and
+                          // on hover
+                          title={`${item.course.code} · ${item.course.name}`}
+                          sx={{ fontFamily: monoFamily, whiteSpace: 'nowrap' }}
                         >
-                          {item.course.name}
+                          {item.course.code}
                         </Box>
                         <Box
                           component="span"

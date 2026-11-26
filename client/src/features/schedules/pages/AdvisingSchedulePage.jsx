@@ -399,6 +399,8 @@ export default function AdvisingSchedulePage() {
         .filter(Boolean)
         .join(' · ')}
       breadcrumbs={breadcrumbs}
+      // the header already carries the student picker and the view switch; search stays on Ctrl K
+      showSearch={false}
       actions={
         <>
           {(myStudents.data ?? []).length > 1 && (

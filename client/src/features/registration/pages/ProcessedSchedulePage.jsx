@@ -58,6 +58,25 @@ export default function ProcessedSchedulePage() {
   }
   return (
     <main className="processed-schedule">
+      {/* Where this page sits: never rely on the browser's Back (hidden when printing) */}
+      <Box
+        component="nav"
+        aria-label="Breadcrumb"
+        className="schedule-print-controls"
+        sx={{ display: 'flex', gap: 0.75, mb: 1, fontSize: 13, color: 'text.secondary' }}
+      >
+        <Box component={RouterLink} to="/" sx={{ color: 'inherit' }}>
+          Home
+        </Box>
+        <span aria-hidden>›</span>
+        <Box component={RouterLink} to="/my-schedule" sx={{ color: 'inherit' }}>
+          My schedule
+        </Box>
+        <span aria-hidden>›</span>
+        <Box component="span" sx={{ color: 'text.primary' }}>
+          Processed schedule
+        </Box>
+      </Box>
       <Stack direction="row" spacing={1.5} className="schedule-print-controls">
         <Button
           component={RouterLink}
@@ -135,6 +154,8 @@ export default function ProcessedSchedulePage() {
             {/* The same week grid as My schedule, so the processed schedule reads as a timetable */}
             <div className="processed-schedule-week">
               <WeeklySchedule
+                wrapNames
+                laneHeight={92}
                 // the print payload carries no slot ids, and the grid needs one per block
                 items={data.items.map((item, itemIndex) => ({
                   ...item,

@@ -136,12 +136,12 @@ export default function RegisteredCourseDetailsPage() {
 
   return (
     <PageLayout
-      title="Assigned course details"
-      subtitle="Your assigned lecture, tutorial and lab meetings. Times are in Cairo time."
+      title={data?.course?.name ?? 'Assigned course details'}
+      subtitle={`${data?.course?.code ? `${data.course.code} · ` : ''}Your assigned lecture, tutorial and lab meetings. Times are in Cairo time.`}
       breadcrumbs={[
         { label: 'Home', to: '/' },
         { label: 'Registered courses', to: '/registered-courses' },
-        { label: 'Assigned course details' },
+        { label: data?.course?.code ?? 'Assigned course details' },
       ]}
     >
       {loading ? (
@@ -167,22 +167,39 @@ export default function RegisteredCourseDetailsPage() {
           sx={{
             display: 'grid',
             gap: 2,
-            gridTemplateColumns: { xs: '1fr', lg: 'minmax(0, 1fr) 420px' },
+            gridTemplateColumns: { xs: '1fr', lg: 'minmax(0, 1fr) 340px' },
             gridTemplateRows: { lg: 'minmax(0, 1fr)' },
           }}
         >
-          <Panel
-            sx={{ minHeight: 0, overflowY: 'auto', alignSelf: { lg: 'start' }, maxHeight: '100%' }}
-          >
-            <Typography component="h2" sx={{ fontSize: 16, fontWeight: 600, mb: 1.25 }}>
-              Your meetings
-            </Typography>
-            {sections.map((section) => (
-              <SessionSection key={section.type} {...section} phone={phone} />
-            ))}
-          </Panel>
-
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0, minHeight: 0 }}>
+            <Panel sx={{ flexShrink: 0 }}>
+              <Typography component="h2" sx={{ fontSize: 16, fontWeight: 600, mb: 1.25 }}>
+                Your meetings
+              </Typography>
+              {sections.map((section) => (
+                <SessionSection key={section.type} {...section} phone={phone} />
+              ))}
+            </Panel>
+            {schedule && !phone && (
+              <Panel sx={{ flex: 1, minHeight: 200, display: 'flex', flexDirection: 'column' }}>
+                <Stack direction="row" sx={{ alignItems: 'center', mb: 1 }}>
+                  <Typography component="h2" sx={{ fontSize: 16, fontWeight: 600 }}>
+                    In your week
+                  </Typography>
+                  <Button component={RouterLink} to="/my-schedule" size="small" sx={{ ml: 'auto' }}>
+                    My schedule
+                  </Button>
+                </Stack>
+                <WeekBand
+                  items={schedule.items}
+                  highlightCourse={data.course._id}
+                  label={`${data.course.code} in your week`}
+                />
+              </Panel>
+            )}
+          </Box>
+
+          <Box sx={{ minWidth: 0, alignSelf: { lg: 'start' } }}>
             <InkPanel>
               <Typography sx={{ fontFamily: monoFamily, fontSize: 13, color: '#A6A6A6' }}>
                 {data.course.code}
@@ -216,23 +233,6 @@ export default function RegisteredCourseDetailsPage() {
                 )}
               </Box>
             </InkPanel>
-            {schedule && !phone && (
-              <Panel sx={{ flex: 1, minHeight: 200, display: 'flex', flexDirection: 'column' }}>
-                <Stack direction="row" sx={{ alignItems: 'center', mb: 1 }}>
-                  <Typography component="h2" sx={{ fontSize: 16, fontWeight: 600 }}>
-                    In your week
-                  </Typography>
-                  <Button component={RouterLink} to="/my-schedule" size="small" sx={{ ml: 'auto' }}>
-                    My schedule
-                  </Button>
-                </Stack>
-                <WeekBand
-                  items={schedule.items}
-                  highlightCourse={data.course._id}
-                  label={`${data.course.code} in your week`}
-                />
-              </Panel>
-            )}
           </Box>
         </Box>
       )}
