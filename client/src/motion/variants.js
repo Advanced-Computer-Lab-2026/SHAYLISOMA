@@ -68,5 +68,8 @@ export const staggerContainer = (stagger = STAGGER, delayChildren = 0) => ({
 export const shakeKeyframes = { x: [0, -8, 8, -4, 4, 0] };
 export const shakeTransition = { duration: 0.35, ease: 'easeInOut' };
 
-// Route changes (PageTransition)
-export const pageVariants = fadeUp;
+// Route changes (PageTransition): immediate visibility with a crisp 140ms settle
+export const pageVariants = {
+  hidden: { opacity: 0.75, y: 3 },
+  visible: { opacity: 1, y: 0, transition: { duration: 0.14, ease: ease.standard } },
+};

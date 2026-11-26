@@ -3,6 +3,7 @@ import { AcademicTerm } from '../models/AcademicTerm.js';
 import { Course } from '../models/Course.js';
 import { CourseOffering } from '../models/CourseOffering.js';
 import { ExitExamRequest } from '../models/ExitExamRequest.js';
+import { Notification } from '../models/Notification.js';
 import { Slot } from '../models/Slot.js';
 import { User } from '../models/User.js';
 import { getAdvisingSummary } from './advisingEligibility.service.js';
@@ -11,7 +12,6 @@ import * as advisorStudentsService from './advisorStudents.service.js';
 import { getEligibleSwapGroups } from './eligibleSwapGroups.service.js';
 import * as extraHoursReviewService from './extraHoursReview.service.js';
 import * as graduationPlanService from './graduationPlan.service.js';
-import * as notificationService from './notification.service.js';
 import * as profileService from './profile.service.js';
 import * as scheduleTemplateService from './scheduleTemplate.service.js';
 import { getCurrentSchedule } from './scheduleView.service.js';
@@ -177,12 +177,39 @@ async function getAdvisorHome(user) {
   const isMember = user.advisorProfile?.isInAdvisingSystem === true;
   const emptyList = { data: [], meta: { total: 0 } };
 
-  const [term, emailsRes, mineRes, slotsRes, plansRes] = await Promise.all([
+  const studentsFocusPromise = isMember
+    ? advisorStudentsService
+        .listAdvisingStudents({ advisor: user._id, limit: 100 })
+        .then(async (mineRes) => {
+          const students = mineRes.data ?? [];
+          const toBuild = students
+            .filter((s) => TO_BUILD.includes(statusOf(s)))
+            .sort(
+              (a, b) =>
+                TO_BUILD.indexOf(statusOf(a)) - TO_BUILD.indexOf(statusOf(b)) ||
+                oldestFirst(a, b),
+            );
+          const toProcess = students.filter((s) => TO_PROCESS.includes(statusOf(s)));
+          const first = toBuild[0] ?? toProcess.sort(oldestFirst)[0] ?? null;
+
+          let firstSummary = null;
+          let firstPreference = null;
+          if (first) {
+            const [summary, prefs] = await Promise.all([
+              getAdvisingSummary(String(first._id), user).catch(() => null),
+              getStudentPreferences(user, String(first._id)).catch(() => null),
+            ]);
+            firstSummary = summary;
+            firstPreference = prefs?.preference ?? null;
+          }
+          return { students, first, firstSummary, firstPreference };
+        })
+    : Promise.resolve({ students: [], first: null, firstSummary: null, firstPreference: null });
+
+  const [term, emailsRes, studentsFocus, slotsRes, plansRes] = await Promise.all([
     currentKeyDates(),
     advisorEmailService.listAdvisorEmails(user._id, { page: 1 }),
-    isMember
-      ? advisorStudentsService.listAdvisingStudents({ advisor: user._id, limit: 100 })
-      : Promise.resolve(emptyList),
+    studentsFocusPromise,
     isMember
       ? slotChangeRequestService.listStaffSlotChangeRequests(user, {
           status: 'PENDING',
@@ -192,67 +219,60 @@ async function getAdvisorHome(user) {
     isMember ? graduationPlanService.listPlans(user, { limit: 100 }) : Promise.resolve(emptyList),
   ]);
 
-  const students = mineRes.data ?? [];
-  const toBuild = students
-    .filter((s) => TO_BUILD.includes(statusOf(s)))
-    .sort(
-      (a, b) => TO_BUILD.indexOf(statusOf(a)) - TO_BUILD.indexOf(statusOf(b)) || oldestFirst(a, b),
-    );
-  const toProcess = students.filter((s) => TO_PROCESS.includes(statusOf(s)));
-  const first = toBuild[0] ?? toProcess.sort(oldestFirst)[0] ?? null;
-
-  let firstSummary = null;
-  let firstPreference = null;
-  if (isMember && first) {
-    const [summary, prefs] = await Promise.all([
-      getAdvisingSummary(String(first._id), user).catch(() => null),
-      getStudentPreferences(user, String(first._id)).catch(() => null),
-    ]);
-    firstSummary = summary;
-    firstPreference = prefs?.preference ?? null;
-  }
-
   return {
     role: ROLES.ADVISOR,
     term,
     emails: emailsRes.data,
     emailTotal: emailsRes.meta?.total ?? emailsRes.data.length,
-    students,
+    students: studentsFocus.students,
     slots: slotsRes.data,
     slotTotal: slotsRes.meta?.total ?? slotsRes.data.length,
     plans: plansRes.data,
-    firstId: first ? String(first._id) : null,
-    firstSummary,
-    firstPreference,
+    firstId: studentsFocus.first ? String(studentsFocus.first._id) : null,
+    firstSummary: studentsFocus.firstSummary,
+    firstPreference: studentsFocus.firstPreference,
   };
 }
 
 async function getStudentHome(user) {
   const advising = user.studentProfile?.studentType === STUDENT_TYPES.ADVISING;
 
-  const [term, profile, schedule, unreadRes, recentRes, eligible, wallet, txRes, prefs] =
-    await Promise.all([
-      currentKeyDates(),
-      profileService.getMyProfile(user._id),
-      getCurrentSchedule(user._id, user).catch(() => null),
-      notificationService.listMyNotifications(user._id, { status: 'unread', limit: 3 }),
-      notificationService.listMyNotifications(user._id, { limit: 10 }),
-      advising ? Promise.resolve(null) : getEligibleSwapGroups(user).catch(() => null),
-      advising ? walletService.getMyBalance(user._id).catch(() => null) : Promise.resolve(null),
-      advising
-        ? walletService.listMyTransactions(user._id, { limit: 1 }).catch(() => ({ data: [] }))
-        : Promise.resolve({ data: [] }),
-      advising ? getMyPreferences(user).catch(() => null) : Promise.resolve(null),
-    ]);
+  const [
+    term,
+    profile,
+    schedule,
+    unread,
+    recent,
+    unreadCount,
+    eligible,
+    wallet,
+    txRes,
+    prefs,
+  ] = await Promise.all([
+    currentKeyDates(),
+    profileService.getMyProfile(user._id),
+    getCurrentSchedule(user._id, user).catch(() => null),
+    Notification.find({ user: user._id, isRead: false })
+      .sort({ createdAt: -1, _id: -1 })
+      .limit(3),
+    Notification.find({ user: user._id }).sort({ createdAt: -1, _id: -1 }).limit(10),
+    Notification.countDocuments({ user: user._id, isRead: false }),
+    advising ? Promise.resolve(null) : getEligibleSwapGroups(user).catch(() => null),
+    advising ? walletService.getMyBalance(user._id).catch(() => null) : Promise.resolve(null),
+    advising
+      ? walletService.listMyTransactions(user._id, { limit: 1 }).catch(() => ({ data: [] }))
+      : Promise.resolve({ data: [] }),
+    advising ? getMyPreferences(user).catch(() => null) : Promise.resolve(null),
+  ]);
 
   return {
     role: ROLES.STUDENT,
     term,
     profile,
     schedule,
-    unread: unreadRes.data,
-    unreadMeta: unreadRes.meta,
-    recent: recentRes.data,
+    unread,
+    unreadMeta: { page: 1, limit: 3, total: unreadCount, unreadCount },
+    recent,
     eligibleGroups: eligible?.groups ?? [],
     wallet,
     latestTx: txRes.data?.[0] ?? null,
