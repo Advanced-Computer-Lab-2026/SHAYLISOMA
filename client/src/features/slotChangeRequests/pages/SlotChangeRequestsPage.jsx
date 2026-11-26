@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Box, Button, Pagination, Stack, Typography, useMediaQuery } from '@mui/material';
 import { Link as RouterLink, useSearchParams } from 'react-router-dom';
 import PageLayout from '../../../components/layout/PageLayout';
@@ -142,6 +142,24 @@ export default function SlotChangeRequestsPage() {
   }
 
   const options = useFetch(() => slotChangeRequestsApi.options());
+  const { reload: reloadOptions } = options;
+  const selectedSlotPending = options.data?.slots?.some(
+    (slot) => slot._id === pickedSlot && slot.hasPendingRequest,
+  );
+
+  // A staff decision can arrive while the student is still looking at the warning.
+  useEffect(() => {
+    const refreshWhenVisible = () => {
+      if (document.visibilityState === 'visible') reloadOptions();
+    };
+    window.addEventListener('focus', refreshWhenVisible);
+    const timer = selectedSlotPending ? window.setInterval(refreshWhenVisible, 15_000) : undefined;
+    return () => {
+      window.removeEventListener('focus', refreshWhenVisible);
+      window.clearInterval(timer);
+    };
+  }, [reloadOptions, selectedSlotPending]);
+
   const requests = useFetch(
     () =>
       slotChangeRequestsApi.list({
@@ -179,6 +197,7 @@ export default function SlotChangeRequestsPage() {
       updateList(tab, page - 1, sort);
     }
     requests.reload();
+    reloadOptions();
   }
   // The week rings the class being asked about: the one picked in the form, else the newest pending
   const pending = rows.find((r) => r.status === REQUEST_STATUSES.PENDING);
