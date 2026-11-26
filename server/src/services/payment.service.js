@@ -31,10 +31,13 @@ export function createPaymentService({
   }
   async function activate(payment, session) {
     const current = await Payment.findById(payment._id).session(session);
-    if (current.status === 'PAID') return current;
+    if (['PAID', 'REFUNDED'].includes(current.status)) return current;
     if (current.status !== 'PAID_ACTIVATION_PENDING' && current.method !== 'WALLET')
       throw new AppError(409, 'A verified successful payment is required');
     const c = await context(current.student, current.request, session);
+    return settle(current, c, session);
+  }
+  async function settle(current, c, session) {
     if (c.schedule.version !== current.scheduleVersion || c.request.totalCost !== current.amount)
       throw new AppError(409, 'The paid request changed. Activation requires reconciliation');
     await activateSettlement(
@@ -52,6 +55,7 @@ export function createPaymentService({
         $set: {
           status: 'PAID',
           inFlight: false,
+          paidAt: current.paidAt,
           activatedAt: new Date(),
           activatedHours: c.request.requestedHours,
           addedCourses: c.missingIds,
@@ -181,12 +185,8 @@ export function createPaymentService({
             { session },
           );
           created.paidAt = new Date();
-          await Payment.updateOne(
-            { _id: created._id },
-            { $set: { paidAt: created.paidAt } },
-            { session },
-          );
-          return activate(created, session);
+          // The wallet reservation and activation use the same validated transaction snapshot.
+          return settle(created, c, session);
         }
         // Serialize against REQ-90 selection and against staff workflow changes before redirect.
         const reserved = await ExtraHoursRequest.findOneAndUpdate(
@@ -260,7 +260,10 @@ export function createPaymentService({
     });
   }
   async function reconcileRecord(payment, cancel = false, failed = false) {
-    if (payment.method !== 'STRIPE' || ['PAID', 'FAILED', 'CANCELLED'].includes(payment.status))
+    if (
+      payment.method !== 'STRIPE' ||
+      ['PAID', 'FAILED', 'CANCELLED', 'REFUNDED'].includes(payment.status)
+    )
       return payment;
     if (payment.status === 'PAID_ACTIVATION_PENDING')
       return transaction((session) => activate(payment, session));

@@ -17,7 +17,13 @@ const detailFields = {
     $map: {
       input: { $ifNull: ['$events', []] },
       as: 'event',
-      in: { type: '$$event.type', at: '$$event.at' },
+      in: {
+        type: '$$event.type',
+        at: '$$event.at',
+        reason: '$$event.reason',
+        actor: '$$event.actor',
+        walletTransaction: '$$event.walletTransaction',
+      },
     },
   },
 };
@@ -156,5 +162,11 @@ export async function getFinancialRecord(viewer, resource, id) {
     true,
   );
   if (!result.data.length) throw new AppError(404, 'Financial record not found');
-  return result.data[0];
+  const record = result.data[0];
+  record.events = record.events.map(({ type, at, actor, reason, walletTransaction }) =>
+    actor
+      ? { type, at, actor, reason, ...(walletTransaction && { walletTransaction }) }
+      : { type, at },
+  );
+  return record;
 }

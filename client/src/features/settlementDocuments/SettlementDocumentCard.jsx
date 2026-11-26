@@ -79,7 +79,12 @@ export default function SettlementDocumentCard({ requestId, bare = false }) {
           </Alert>
         )}
         {failure && <Alert severity="error">{failure}</Alert>}
-        <Button variant="outlined" disabled={downloading} onClick={download}>
+        <Button
+          variant="outlined"
+          disabled={downloading}
+          onClick={download}
+          sx={{ borderColor: 'text.secondary', '&:hover': { borderColor: 'primary.main' } }}
+        >
           {downloading
             ? 'Preparing PDF...'
             : paid

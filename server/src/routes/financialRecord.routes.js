@@ -5,6 +5,7 @@ import { validate } from '../middleware/validate.js';
 import {
   financialRecordsQuery,
   financialRecordParams,
+  financialReversalBody,
   financialRecordDetailQuery,
   staffFinancialRecordsQuery,
 } from '../validators/financialRecord.validators.js';
@@ -36,5 +37,13 @@ router.get(
   validate(financialRecordParams, 'params'),
   validate(financialRecordDetailQuery, 'query'),
   controller.details,
+);
+// REQ-102
+router.post(
+  '/:resource/:id/reverse',
+  requireRole(ROLES.COORDINATOR, ROLES.ADMIN),
+  validate(financialRecordParams, 'params'),
+  validate(financialReversalBody),
+  controller.reverse,
 );
 export default router;

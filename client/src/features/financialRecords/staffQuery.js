@@ -3,6 +3,7 @@ export const FINANCIAL_RECORD_STATUSES = Object.freeze([
   'PENDING',
   'PAID_ACTIVATION_PENDING',
   'PAID',
+  'REFUNDED',
   'FAILED',
   'CANCELLED',
   'OUTSTANDING',

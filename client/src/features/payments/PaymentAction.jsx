@@ -22,6 +22,7 @@ export default function PaymentAction({ request, onPaid, bare = false }) {
   } = useFetch(() => paymentsApi.latest(request._id), [request._id]);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState('');
+  const [isStatusUnknown, setIsStatusUnknown] = useState(false);
   const [retryOpen, setRetryOpen] = useState(false);
   const toast = useToast();
   useEffect(() => {
@@ -50,6 +51,25 @@ export default function PaymentAction({ request, onPaid, bare = false }) {
       mounted = false;
     };
   }, [onPaid, reload]);
+  async function checkPaymentStatus() {
+    setBusy(true);
+    try {
+      const { data: latest } = await paymentsApi.latest(request._id);
+      if (latest?.status === 'PAID') {
+        toast.success('Payment successful. Approved hours and courses are active');
+        onPaid();
+        setIsStatusUnknown(false);
+      } else if (latest?.status === 'FAILED' || latest?.status === 'CANCELLED') {
+        setIsStatusUnknown(false);
+      }
+      reload();
+    } catch {
+      // Keep the status check available while the server is unreachable.
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function perform(action) {
     setBusy(true);
     setFailure('');
@@ -66,8 +86,14 @@ export default function PaymentAction({ request, onPaid, bare = false }) {
         window.location.assign(result.data.checkoutUrl);
     } catch (error) {
       setFailure(error.message);
-      toast.error(error);
-      reload();
+      if (error.timedOut || error.status === 0) {
+        setFailure('');
+        setIsStatusUnknown(true);
+        await checkPaymentStatus();
+      } else {
+        toast.error(error);
+        reload();
+      }
     } finally {
       setBusy(false);
     }
@@ -85,6 +111,18 @@ export default function PaymentAction({ request, onPaid, bare = false }) {
           Stripe uses Test Mode. Use test cards only on the Stripe checkout page.
         </Alert>
         {(failure || error) && <Alert severity="error">{failure || error.message}</Alert>}
+        {isStatusUnknown && (
+          <Alert
+            severity="info"
+            action={
+              <Button disabled={busy} onClick={checkPaymentStatus}>
+                Check status
+              </Button>
+            }
+          >
+            The payment result is still being checked. Check its status before paying again.
+          </Alert>
+        )}
         {payment && (
           <Typography variant="body2">
             {labelFor(payment.method)} · {labelFor(payment.status)} · {payment.reference}
@@ -95,7 +133,7 @@ export default function PaymentAction({ request, onPaid, bare = false }) {
             Payment was received. Activation is awaiting reconciliation. Do not pay again.
           </Alert>
         )}
-        {canPay && !payment?.active && (
+        {canPay && !payment?.active && !isStatusUnknown && (
           <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1}>
             <Button
               variant="contained"
