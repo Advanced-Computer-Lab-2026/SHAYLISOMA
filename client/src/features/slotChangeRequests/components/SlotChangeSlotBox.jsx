@@ -1,6 +1,8 @@
+import CalendarTodayRounded from '@mui/icons-material/CalendarTodayRounded';
+import EventSeatOutlined from '@mui/icons-material/EventSeatOutlined';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import { monoFamily, tones } from '../../../theme/tokens';
+import { glass, monoFamily, radius, tones } from '../../../theme/tokens';
 import { meetingLine, slotName } from '../slotLabels';
 
 // One side of the comparison: where the student is now, or where she would move
@@ -15,29 +17,55 @@ export default function SlotChangeSlotBox({
     <Box
       sx={{
         minWidth: 0,
-        borderRadius: '16px',
-        p: '12px 16px',
-        bgcolor: replacement ? tones.green.bg : 'action.hover',
+        ...glass.tile,
+        borderRadius: `${radius.tile}px`,
+        px: 1.5,
+        py: 1,
+        bgcolor: replacement ? (slot ? tones.success.bg : 'action.hover') : tones.info.bg,
         color: 'text.primary',
       }}
     >
-      <Typography sx={{ fontSize: 12.5, opacity: 0.8 }}>{label}</Typography>
+      <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+        {label}
+      </Typography>
       {slot ? (
         <>
-          <Typography sx={{ fontWeight: 600, fontSize: 16 }}>{slotName(slot)}</Typography>
+          <Typography variant="body1" sx={{ fontWeight: 600 }}>
+            {slotName(slot)}
+          </Typography>
           {(slot.meetings ?? []).map((meeting, index) => (
-            <Typography key={index} sx={{ fontSize: 14, overflowWrap: 'anywhere' }}>
+            <Typography
+              key={index}
+              variant="body2"
+              sx={{ display: 'flex', alignItems: 'baseline', gap: 0.75, overflowWrap: 'anywhere' }}
+            >
+              <CalendarTodayRounded
+                fontSize="inherit"
+                sx={{ flexShrink: 0, alignSelf: 'center' }}
+              />
               {meetingLine(meeting)}
             </Typography>
           ))}
           {seats && (
-            <Typography sx={{ fontFamily: monoFamily, fontSize: 13, opacity: 0.8 }}>
+            <Typography
+              variant="body2"
+              sx={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 0.75,
+                fontFamily: monoFamily,
+                color: 'text.secondary',
+              }}
+            >
+              <EventSeatOutlined fontSize="inherit" />
               {seats}
             </Typography>
           )}
         </>
       ) : (
-        <Typography sx={{ fontSize: 14, opacity: 0.8, mt: 0.5 }}>{empty}</Typography>
+        <Typography variant="body2" sx={{ color: 'text.secondary', mt: 0.5 }}>
+          {empty}
+        </Typography>
       )}
     </Box>
   );

@@ -1,19 +1,17 @@
 import ArrowForwardRounded from '@mui/icons-material/ArrowForwardRounded';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
 import Typography from '@mui/material/Typography';
 import { useId } from 'react';
-import { Link as RouterLink } from 'react-router-dom';
 import ErrorState from '../../../components/common/ErrorState';
 import LoadingState from '../../../components/common/LoadingState';
-import StatusChip from '../../../components/common/StatusChip';
 import { Panel } from '../../../components/layout/surfaces';
 import { rowRule } from '../../../components/layout/surfaceTokens';
 import { REQUEST_STATUSES } from '../../../constants/enums';
 import { labelFor } from '../../../constants/labels';
 import { useFetch } from '../../../hooks/useFetch';
-import { formatDateTime } from '../../../utils/format';
 import { slotChangeRequestsApi } from '../api';
+import SlotChangePreferenceNote from './SlotChangePreferenceNote';
+import SlotChangeReviewHeader from './SlotChangeReviewHeader';
 import SlotChangeSlotBox from './SlotChangeSlotBox';
 import WithdrawRequestButton from './WithdrawRequestButton';
 
@@ -48,7 +46,6 @@ export default function StudentSlotChangeReview({ requestId, detailsPath, onChan
   const course = data.originalSlot?.course;
   const pending = data.status === REQUEST_STATUSES.PENDING;
   const approved = data.status === REQUEST_STATUSES.APPROVED;
-  const term = data.term ? [labelFor(data.term.season), data.term.academicYear].join(' ') : '';
   const noteSx = { mt: 0.5, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' };
 
   function changed() {
@@ -59,48 +56,14 @@ export default function StudentSlotChangeReview({ requestId, detailsPath, onChan
   return (
     <Box sx={{ minWidth: 0, containerType: 'inline-size' }}>
       <Panel flush aria-labelledby={headingId}>
-        <Box
-          sx={{
-            display: 'flex',
-            alignItems: 'center',
-            flexWrap: 'wrap',
-            gap: 1.5,
-            p: { xs: 2, md: 2.5 },
-            borderBottom: rowRule,
-          }}
-        >
-          <Box sx={{ flex: '1 1 220px', minWidth: 0 }}>
-            <Typography
-              id={headingId}
-              component="h2"
-              variant="h6"
-              sx={{ overflowWrap: 'anywhere' }}
-            >
-              {course?.name ?? course?.code ?? 'Slot-change request'}
-            </Typography>
-            <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-              {[course?.code, term].filter(Boolean).join(' · ')}
-            </Typography>
-          </Box>
-          <Box
-            sx={{
-              display: 'flex',
-              alignItems: { xs: 'start', sm: 'end' },
-              flexDirection: 'column',
-              gap: 0.5,
-            }}
-          >
-            <StatusChip status={data.status} />
-            <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-              Submitted {formatDateTime(data.createdAt)} (Cairo)
-            </Typography>
-          </Box>
-          {detailsPath && (
-            <Button size="small" component={RouterLink} to={detailsPath}>
-              Full details
-            </Button>
-          )}
-        </Box>
+        <SlotChangeReviewHeader
+          headingId={headingId}
+          title={course?.name ?? course?.code ?? 'Slot-change request'}
+          badge={course?.code?.slice(0, 2)}
+          course={course}
+          request={data}
+          detailsPath={detailsPath}
+        />
         <Box sx={{ p: { xs: 2, md: 2.5 }, display: 'grid', gap: 2 }}>
           <Box component="section" aria-label="Requested change">
             <Typography component="h3" variant="h6" sx={{ mb: 1 }}>
@@ -137,15 +100,11 @@ export default function StudentSlotChangeReview({ requestId, detailsPath, onChan
                       ? 'Awaiting review.'
                       : 'No replacement was applied.'
                 }
-                replacement={approved && Boolean(data.replacementSlot)}
+                replacement
               />
             </Box>
           </Box>
-          <RequestNote title="Your preference note">
-            <Typography variant="body2" sx={noteSx}>
-              {data.preferenceNote || 'No preference note provided.'}
-            </Typography>
-          </RequestNote>
+          <SlotChangePreferenceNote title="Your preference note" note={data.preferenceNote} />
           <RequestNote title="Advisor / Coordinator response">
             {data.respondedBy && (
               <Typography variant="body2" sx={{ mt: 0.5, color: 'text.secondary' }}>

@@ -6,7 +6,6 @@ import Dialog from '@mui/material/Dialog';
 import DialogContent from '@mui/material/DialogContent';
 import DialogTitle from '@mui/material/DialogTitle';
 import IconButton from '@mui/material/IconButton';
-import Typography from '@mui/material/Typography';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { useSearchParams } from 'react-router-dom';
 import ErrorState from '../../../components/common/ErrorState';
@@ -14,12 +13,10 @@ import FilterBar from '../../../components/common/FilterBar';
 import LoadingState from '../../../components/common/LoadingState';
 import StatusChip from '../../../components/common/StatusChip';
 import PageLayout from '../../../components/layout/PageLayout';
-import { Panel } from '../../../components/layout/surfaces';
 import { REQUEST_STATUSES } from '../../../constants/enums';
 import { labelFor } from '../../../constants/labels';
 import { useFetch } from '../../../hooks/useFetch';
 import { formatShortDateTime } from '../../../utils/format';
-import WeekBand from '../../registration/components/WeekBand';
 import { schedulesApi } from '../../schedules/api';
 import { slotChangeRequestsApi } from '../api';
 import SlotChangeRequestForm from '../components/SlotChangeRequestForm';
@@ -63,14 +60,13 @@ function summarize(row) {
   };
 }
 
-function NewRequestDialog({ onClose, onSubmitted, pendingSlot, schedule }) {
+function NewRequestDialog({ onClose, onSubmitted }) {
   const [pickedSlot, setPickedSlot] = useState('');
   const fullScreen = useMediaQuery((theme) => theme.breakpoints.down('sm'));
   const options = useFetch(() => slotChangeRequestsApi.options());
   const { reload } = options;
   const selectedSlot = options.data?.slots?.find((slot) => slot._id === pickedSlot);
   const hasPendingRequest = selectedSlot?.hasPendingRequest;
-  const highlightedSlot = pickedSlot ? selectedSlot : pendingSlot;
 
   // Recheck when a staff decision could unblock the class while the form is open.
   useEffect(() => {
@@ -91,7 +87,7 @@ function NewRequestDialog({ onClose, onSubmitted, pendingSlot, schedule }) {
       onClose={onClose}
       fullWidth
       fullScreen={fullScreen}
-      maxWidth="md"
+      maxWidth="sm"
       aria-labelledby="new-slot-change-title"
     >
       <DialogTitle
@@ -117,18 +113,6 @@ function NewRequestDialog({ onClose, onSubmitted, pendingSlot, schedule }) {
             onRecheck={reload}
             onSlotChange={setPickedSlot}
           />
-        )}
-        {schedule && !fullScreen && (
-          <Panel>
-            <Typography component="h2" variant="h6" sx={{ mb: 1 }}>
-              Your week
-            </Typography>
-            <WeekBand
-              items={schedule.items}
-              highlightSlot={highlightedSlot?._id}
-              label="Your current week"
-            />
-          </Panel>
         )}
       </DialogContent>
     </Dialog>
@@ -269,12 +253,7 @@ export default function SlotChangeRequestsPage() {
         )}
       </SlotChangeQueueLayout>
       {isFormOpen && (
-        <NewRequestDialog
-          onClose={() => setIsFormOpen(false)}
-          onSubmitted={submitted}
-          pendingSlot={pending?.originalSlot}
-          schedule={week.data?.schedule}
-        />
+        <NewRequestDialog onClose={() => setIsFormOpen(false)} onSubmitted={submitted} />
       )}
     </PageLayout>
   );

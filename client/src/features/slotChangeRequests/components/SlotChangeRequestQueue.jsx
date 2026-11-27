@@ -11,7 +11,7 @@ import StatusChip from '../../../components/common/StatusChip';
 import { Pager } from '../../../components/layout/DenseTable';
 import { Panel } from '../../../components/layout/surfaces';
 import { rowRule } from '../../../components/layout/surfaceTokens';
-import { palette } from '../../../theme/tokens';
+import { palette, radius, tones } from '../../../theme/tokens';
 
 export function SlotChangeQueueLayout({ children }) {
   return (
@@ -19,7 +19,7 @@ export function SlotChangeQueueLayout({ children }) {
       sx={{
         display: 'grid',
         gap: 2,
-        gridTemplateColumns: { xs: 'minmax(0, 1fr)', lg: 'minmax(0, 3fr) minmax(0, 7fr)' },
+        gridTemplateColumns: { xs: 'minmax(0, 1fr)', lg: 'minmax(250px, 2fr) minmax(0, 5fr)' },
         alignItems: 'start',
       }}
     >
@@ -48,9 +48,35 @@ export default function SlotChangeRequestQueue({
 }) {
   return (
     <Panel flush aria-label="Slot-change requests" sx={{ minWidth: 0 }}>
-      <Typography component="h2" variant="h6" sx={{ px: 2, py: 1.5, borderBottom: rowRule }}>
-        Requests
-      </Typography>
+      <Box
+        sx={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          px: 2,
+          py: 1.5,
+          borderBottom: rowRule,
+        }}
+      >
+        <Typography component="h2" variant="h6">
+          Requests
+        </Typography>
+        {!loading && !error && (
+          <Typography
+            component="span"
+            variant="caption"
+            aria-label={`${total} total requests`}
+            sx={{
+              px: 1,
+              borderRadius: `${radius.pill}px`,
+              bgcolor: tones.neutral.bg,
+              fontWeight: 600,
+            }}
+          >
+            {total.toLocaleString('en-US')}
+          </Typography>
+        )}
+      </Box>
       {error ? (
         <ErrorState error={error} onRetry={reload} sx={{ m: 2 }} />
       ) : loading ? (
@@ -98,13 +124,12 @@ export default function SlotChangeRequestQueue({
                     gap: 0.5,
                     textAlign: 'left',
                     font: 'inherit',
-                    px: 1.5,
-                    py: 1.25,
-                    borderRadius: '12px',
+                    p: 1,
+                    borderRadius: `${radius.tile}px`,
                     border: '1px solid transparent',
-                    borderColor: active ? 'ember.500' : 'transparent',
-                    bgcolor: active ? 'ember.50' : 'transparent',
-                    '&:hover': { bgcolor: active ? 'ember.50' : 'action.hover' },
+                    borderColor: active ? 'accent.300' : 'transparent',
+                    bgcolor: active ? 'accent.50' : 'transparent',
+                    '&:hover': { bgcolor: active ? 'accent.50' : 'action.hover' },
                     '&.Mui-focusVisible': {
                       outline: `2px solid ${palette.accent[600]}`,
                       outlineOffset: 2,
@@ -129,7 +154,7 @@ export default function SlotChangeRequestQueue({
                     {badge}
                   </Box>
                   <Box sx={{ flex: 1, minWidth: 0, ml: 0.5 }}>
-                    <Typography sx={{ fontWeight: 600, fontSize: 15, overflowWrap: 'anywhere' }}>
+                    <Typography variant="body2" sx={{ fontWeight: 600, overflowWrap: 'anywhere' }}>
                       {title}
                     </Typography>
                     <Typography
@@ -143,7 +168,10 @@ export default function SlotChangeRequestQueue({
                     </Typography>
                   </Box>
                   <StatusChip status={row.status} size="small" sx={{ flexShrink: 0 }} />
-                  <ChevronRightRounded sx={{ flexShrink: 0, color: 'text.secondary' }} />
+                  <ChevronRightRounded
+                    fontSize="small"
+                    sx={{ flexShrink: 0, color: 'text.secondary' }}
+                  />
                 </ButtonBase>
               </Box>
             );
@@ -151,13 +179,13 @@ export default function SlotChangeRequestQueue({
         </Box>
       )}
 
-      {!error && !loading && rows.length > 0 && (
+      {!error && !loading && rows.length > 0 && pages > 1 && (
         <Box
           sx={{
             mt: 'auto',
             display: 'flex',
             alignItems: 'center',
-            justifyContent: 'space-between',
+            justifyContent: 'flex-end',
             gap: 1.5,
             flexWrap: 'wrap',
             px: 2,
@@ -167,10 +195,7 @@ export default function SlotChangeRequestQueue({
             color: 'text.secondary',
           }}
         >
-          <span>
-            {total.toLocaleString('en-US')} request{total === 1 ? '' : 's'}
-          </span>
-          {pages > 1 && <Pager page={page} pages={pages} onChange={onPageChange} />}
+          <Pager page={page} pages={pages} onChange={onPageChange} />
         </Box>
       )}
     </Panel>

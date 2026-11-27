@@ -23,7 +23,7 @@ function summarize(row) {
   const slot = row.originalSlot;
   const subtitle = [
     row.student?.studentProfile?.studentId,
-    slot?.course?.name ?? slot?.course?.code,
+    slot?.course?.code ?? slot?.course?.name,
     !slot && 'Slot information is unavailable.',
   ]
     .filter(Boolean)
