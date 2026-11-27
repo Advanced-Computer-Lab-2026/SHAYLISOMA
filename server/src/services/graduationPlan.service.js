@@ -306,8 +306,26 @@ export async function getPlan(id, viewer, session = null) {
   if (!plan) throw new AppError(404, 'Graduation plan not found');
   return plan;
 }
+// REQ-103 (Product Manager): "only one active graduation plan" per student. A draft, a submitted
+// and an accepted plan are all active (a rejected plan is returned as a draft, so it still is);
+// only deleting the draft frees the student for a new plan.
+const ACTIVE_PLAN_STATUSES = ['DRAFT', 'SUBMITTED', 'ACCEPTED'];
+
 export async function createPlan(input, viewer) {
   const ctx = await context(input.student, viewer);
+  const active = await GraduationPlan.findOne({
+    student: input.student,
+    status: { $in: ACTIVE_PLAN_STATUSES },
+  })
+    .select('status advisor')
+    .lean();
+  if (active)
+    throw new AppError(
+      409,
+      String(active.advisor) === String(viewer._id)
+        ? `${ctx.student.fullName} already has a graduation plan (${active.status.toLowerCase()}). Open it from your list instead of creating another`
+        : `${ctx.student.fullName} already has a graduation plan from another Advisor (${active.status.toLowerCase()})`,
+    );
   assertReferences(ctx, input);
   if (input.exitExamRequest) await exitCourse(ctx, { ...input, advisor: viewer._id }, null);
   return GraduationPlan.create({ ...input, advisor: viewer._id });
