@@ -5,14 +5,7 @@ import Typography from '@mui/material/Typography';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { Link as RouterLink, useSearchParams } from 'react-router-dom';
 import PageLayout from '../../../components/layout/PageLayout';
-import {
-  Chip,
-  InkNumber,
-  InkPanel,
-  InkRow,
-  NameCode,
-  Panel,
-} from '../../../components/layout/surfaces';
+import { Chip, NameCode, Panel } from '../../../components/layout/surfaces';
 import { rowRule } from '../../../components/layout/surfaceTokens';
 import EmptyState from '../../../components/common/EmptyState';
 import LoadingState from '../../../components/common/LoadingState';
@@ -44,6 +37,51 @@ function DetailsButton({ course, size = 'small' }) {
     >
       View details
     </Button>
+  );
+}
+
+function CreditSummary({ total, schedule, meetings }) {
+  const details = [
+    schedule?.template && ['Tutorial', tutorialLabel(schedule.template)],
+    schedule && ['Days off', [...daysWithoutMeetings(meetings).map(labelFor), 'Friday'].join(', ')],
+  ].filter(Boolean);
+
+  return (
+    <Panel aria-label="Registered credit hours" sx={{ background: palette.ember[50], p: 2.5 }}>
+      <Typography component="h2" variant="body2" sx={{ fontWeight: 600 }}>
+        Registered credit hours
+      </Typography>
+      <Typography component="p" variant="h3" sx={{ color: 'accent.700', my: 0.5 }}>
+        {total}
+      </Typography>
+      {details.length > 0 && (
+        <Box component="dl" sx={{ m: 0 }}>
+          {details.map(([label, value]) => (
+            <Box
+              key={label}
+              sx={{
+                display: 'grid',
+                gridTemplateColumns: 'minmax(72px, auto) minmax(0, 1fr)',
+                gap: 1,
+                borderTop: rowRule,
+                py: 0.75,
+              }}
+            >
+              <Typography component="dt" variant="body2" sx={{ color: 'text.secondary' }}>
+                {label}
+              </Typography>
+              <Typography
+                component="dd"
+                variant="body2"
+                sx={{ m: 0, fontWeight: 600, textAlign: 'right', overflowWrap: 'anywhere' }}
+              >
+                {value}
+              </Typography>
+            </Box>
+          ))}
+        </Box>
+      )}
+    </Panel>
   );
 }
 
@@ -88,7 +126,7 @@ export default function RegisteredCoursesPage() {
       breadcrumbs={[{ label: 'Home', to: '/' }, { label: 'Registered courses' }]}
       actions={
         data && (
-          <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+          <Stack direction="row" sx={{ alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
             {schedule?.processedAt && <StatusChip status="PROCESSED" label="Processed schedule" />}
             {data.term?.name && <Chip>{data.term.name}</Chip>}
             <Button component={RouterLink} to="/my-schedule" variant="outlined" size="small">
@@ -111,13 +149,11 @@ export default function RegisteredCoursesPage() {
       ) : phone ? (
         // Phones: the total, then one stacked row per course so no column hides off-screen.
         <Stack spacing={2}>
-          <InkPanel>
-            <InkNumber
-              label="Registered credit hours"
-              value={data.totalCreditHours ?? 0}
-              suffix="credit hours"
-            />
-          </InkPanel>
+          <CreditSummary
+            total={data.totalCreditHours ?? 0}
+            schedule={schedule}
+            meetings={meetings}
+          />
           <StackedRows
             label="Registered courses"
             rows={courses}
@@ -147,8 +183,7 @@ export default function RegisteredCoursesPage() {
               display: 'grid',
               gap: 2.5,
               gridTemplateColumns: { xs: '1fr', lg: 'minmax(0, 1fr) minmax(390px, 34%)' },
-              alignItems: 'stretch',
-              minHeight: { lg: 520 },
+              alignItems: 'start',
             }}
           >
             {/* The term's courses: click one to see its assigned classes. */}
@@ -168,7 +203,7 @@ export default function RegisteredCoursesPage() {
                   Click a course to see its classes
                 </Typography>
               </Box>
-              <Box sx={{ flex: 1, minHeight: 0, maxHeight: { lg: 620 }, overflowY: 'auto', mx: -1.25 }}>
+              <Box sx={{ flex: 1, minHeight: 0, mx: -1.25 }}>
                 <Box
                   component="table"
                   aria-label="Registered courses"
@@ -277,29 +312,15 @@ export default function RegisteredCoursesPage() {
             </Panel>
 
             <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
-              <InkPanel sx={{ p: 3 }}>
-                <InkNumber
-                  label="Registered credit hours"
-                  value={data.totalCreditHours ?? 0}
-                  suffix="credit hours"
-                />
-                <Box sx={{ mt: 1.25 }}>
-                  {schedule?.template && (
-                    <InkRow label="Tutorial" value={tutorialLabel(schedule.template)} />
-                  )}
-                  {schedule && (
-                    <InkRow
-                      label="Days off"
-                      value={[...daysWithoutMeetings(meetings).map(labelFor), 'Friday'].join(', ')}
-                      tone="gold"
-                    />
-                  )}
-                </Box>
-              </InkPanel>
+              <CreditSummary
+                total={data.totalCreditHours ?? 0}
+                schedule={schedule}
+                meetings={meetings}
+              />
 
               {/* REQ-33: the picked course's classes; the full details are one click away */}
               {selected && (
-                <Panel sx={{ flex: 1, p: 3 }}>
+                <Panel sx={{ p: 2.5, background: palette.accent[50] }}>
                   <Box
                     sx={{
                       display: 'flex',
@@ -310,13 +331,17 @@ export default function RegisteredCoursesPage() {
                   >
                     <Typography
                       component="h2"
-                      sx={{ fontSize: 16, fontWeight: 600, minWidth: 0 }}
-                      noWrap
+                      sx={{ fontSize: 16, fontWeight: 600, minWidth: 0, overflowWrap: 'anywhere' }}
                     >
                       {selected.name || 'Name unavailable'}
                     </Typography>
                     <Typography
-                      sx={{ fontFamily: monoFamily, fontSize: 12, color: 'text.secondary' }}
+                      sx={{
+                        fontFamily: monoFamily,
+                        fontSize: 12,
+                        color: 'text.secondary',
+                        flexShrink: 0,
+                      }}
                     >
                       {selected.code}
                     </Typography>
@@ -379,7 +404,6 @@ export default function RegisteredCoursesPage() {
               )}
             </Box>
           </Box>
-
         </>
       )}
     </PageLayout>
