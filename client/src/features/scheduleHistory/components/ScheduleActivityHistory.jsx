@@ -1,4 +1,7 @@
 import { useState } from 'react';
+import dayjs from 'dayjs';
+import timezone from 'dayjs/plugin/timezone';
+import utc from 'dayjs/plugin/utc';
 import DownloadRounded from '@mui/icons-material/DownloadRounded';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
@@ -20,6 +23,7 @@ import {
   PanelTitle,
 } from '../../../components/layout/surfaces';
 import { rowRule } from '../../../components/layout/surfaceTokens';
+import { TIMEZONE } from '../../../constants/app';
 import { labelFor } from '../../../constants/labels';
 import { useFetch } from '../../../hooks/useFetch';
 import { useToast } from '../../../hooks/useToast';
@@ -34,6 +38,9 @@ const ACTIONS = [
   { value: 'reopened', label: 'Reopened' },
 ];
 const WEEK_DAYS = ['Sat', 'Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
+
+dayjs.extend(utc);
+dayjs.extend(timezone);
 
 const actionLabel = (action) => action[0].toUpperCase() + action.slice(1);
 const eventTitle = (item) =>
@@ -134,10 +141,8 @@ function downloadCsv(rows) {
 
 // The Saturday that starts this teaching week, as YYYY-MM-DD (the API's date filter format)
 function weekStart() {
-  const date = new Date();
-  date.setDate(date.getDate() - ((date.getDay() + 1) % 7));
-  const pad = (n) => String(n).padStart(2, '0');
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+  const date = dayjs().tz(TIMEZONE);
+  return date.subtract((date.day() + 1) % 7, 'day').format('YYYY-MM-DD');
 }
 
 // REQ-123–126: shared by the global history page and selected advising student details.
@@ -167,7 +172,7 @@ export default function ScheduleActivityHistory({ studentId }) {
   const week = useFetch(
     () =>
       isGlobal
-        ? scheduleHistoryApi.list({ fromDate: fromThisWeek, limit: EXPORT_PAGE_SIZE, page: 1 })
+        ? scheduleHistoryApi.listAll({ fromDate: fromThisWeek })
         : Promise.resolve({ data: null }),
     [isGlobal, fromThisWeek],
   );
@@ -277,9 +282,7 @@ export default function ScheduleActivityHistory({ studentId }) {
             sx={{ mx: 2.25, mt: 1.5, mb: 0 }}
             values={filters}
             onChange={updateFilters}
-            chipFilters={[
-              { name: 'search', label: 'Search', formatValue: (value) => value },
-            ]}
+            chipFilters={[{ name: 'search', label: 'Search', formatValue: (value) => value }]}
             filters={[
               { name: 'action', label: 'Action', options: ACTIONS },
               { type: 'dateRange', label: 'Date', from: 'fromDate', to: 'toDate' },
@@ -339,12 +342,13 @@ export default function ScheduleActivityHistory({ studentId }) {
 // The page's black card: this week's processing, day by day (from the records the API returns)
 function ThisWeekCard({ week }) {
   const rows = week.data ?? [];
-  const complete = rows.length >= (week.meta?.total ?? 0);
+  const complete = !week.loading && week.data !== null && rows.length === (week.meta?.total ?? 0);
   const processed = rows.filter((row) => row.action === 'processed');
   const reopened = rows.filter((row) => row.action === 'reopened').length;
   const byDay = WEEK_DAYS.map(
     (_, index) =>
-      processed.filter((row) => (new Date(row.occurredAt).getDay() + 1) % 7 === index).length,
+      processed.filter((row) => (dayjs(row.occurredAt).tz(TIMEZONE).day() + 1) % 7 === index)
+        .length,
   );
   const most = Math.max(...byDay);
   const busiest = most ? WEEK_DAYS[byDay.indexOf(most)] : null;
@@ -359,14 +363,14 @@ function ThisWeekCard({ week }) {
             value={week.loading && !week.data ? '—' : processed.length}
             suffix="schedules processed"
           />
-          {complete && rows.length > 0 && (
+          {rows.length > 0 && (
             <>
               <Box
                 role="img"
                 aria-label={WEEK_DAYS.map((day, i) => `${day} ${byDay[i]}`).join(', ')}
                 sx={{ display: 'flex', alignItems: 'flex-end', gap: 0.75, height: 44, mt: 1.5 }}
               >
-                {byDay.slice(0, 6).map((count, index) => (
+                {byDay.map((count, index) => (
                   <Box
                     key={WEEK_DAYS[index]}
                     title={`${WEEK_DAYS[index]}: ${count}`}
@@ -381,7 +385,7 @@ function ThisWeekCard({ week }) {
                 ))}
               </Box>
               <Typography sx={{ fontSize: 13, color: 'rgba(255,255,255,.72)', mt: 0.75, mb: 1 }}>
-                Sat to Thu{busiest ? ` · busiest on ${busiest}` : ''}
+                Sat to Fri{busiest ? ` · busiest on ${busiest}` : ''}
               </Typography>
             </>
           )}
@@ -426,8 +430,7 @@ function MostActiveCard({ week }) {
           >
             <span>{name}</span>
             <b>
-              {count}
-              {index === 0 ? (count === 1 ? ' action' : ' actions') : ''}
+              {count} {count === 1 ? 'action' : 'actions'}
             </b>
           </Box>
         ))
