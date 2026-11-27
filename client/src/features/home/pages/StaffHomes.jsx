@@ -1032,8 +1032,9 @@ export function AdminHome({ user, term, home }) {
             },
             ...SESSION_TYPES.map(([type, , name]) => ({
               key: type,
-              header: labelFor(type),
+              header: labelFor(type) + 's',
               width: '72px',
+              align: 'center',
               render: (r) => {
                 const session = r.sessions.find((s) => s.name === name);
                 return <GroupCount type={type} needed={session.needed} value={session.value} />;

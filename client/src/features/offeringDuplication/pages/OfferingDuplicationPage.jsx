@@ -302,7 +302,7 @@ function GroupCounts({ groups }) {
 
 const groupColumns = SESSION_TYPES.map(([type, label]) => ({
   field: type.toLowerCase(),
-  headerName: label,
+  headerName: label + 's',
   width: 80,
   minWidth: 72,
   align: 'center',

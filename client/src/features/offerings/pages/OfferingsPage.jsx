@@ -61,9 +61,7 @@ export default function OfferingsPage() {
     semester: '',
   });
   const [isCreating, setIsCreating] = useState(false);
-  const [isDuplicating, setIsDuplicating] = useState(
-    () => searchParams.get('duplicate') === '1',
-  );
+  const [isDuplicating, setIsDuplicating] = useState(() => searchParams.get('duplicate') === '1');
   const [saving, setSaving] = useState(false);
   const [publishing, setPublishing] = useState('');
   const [version, setVersion] = useState(0);
@@ -220,42 +218,37 @@ export default function OfferingsPage() {
       render: (offering) =>
         offering.eligibleGroups?.map((g) => `${g.major} ${g.semester}`).join(', ') || '—',
     },
-    {
-      field: 'groups',
-      headerName: 'Groups',
+    ...SESSION_TYPES.map(([type, label]) => ({
+      field: type.toLowerCase(),
+      headerName: label + 's',
+      align: 'center',
       render: (offering) => {
         if (!offering.slots) return <Muted>{offering.slots === null ? '—' : '…'}</Muted>;
-        if (offering.slots.length === 0) return <Muted>No groups</Muted>;
-        const absent = missingTypes(offering.courseInfo, offering.slots);
+        if (offering.slots.length === 0) return <Muted>—</Muted>;
+        const count = offering.slots.filter((slot) => slot.type === type).length;
+        if (!count && !missingTypes(offering.courseInfo, offering.slots).includes(type)) {
+          return <Muted>—</Muted>;
+        }
         return (
-          <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
-            {SESSION_TYPES.map(([type, label]) => {
-              const count = offering.slots.filter((slot) => slot.type === type).length;
-              if (!count && !absent.includes(type)) return null;
-              return (
-                <Box
-                  key={type}
-                  component="span"
-                  title={label + ' groups'}
-                  sx={{
-                    px: 0.75,
-                    border: '1px solid',
-                    borderColor: 'divider',
-                    borderRadius: '999px',
-                    bgcolor: 'action.hover',
-                    color: count ? 'text.primary' : 'text.secondary',
-                    fontSize: 12,
-                    whiteSpace: 'nowrap',
-                  }}
-                >
-                  {GROUP_LABELS[type]} {count}
-                </Box>
-              );
-            })}
+          <Box
+            component="span"
+            title={label + ' groups'}
+            sx={{
+              px: 0.75,
+              border: '1px solid',
+              borderColor: 'divider',
+              borderRadius: '999px',
+              bgcolor: 'action.hover',
+              color: count ? 'text.primary' : 'text.secondary',
+              fontSize: 12,
+              whiteSpace: 'nowrap',
+            }}
+          >
+            {GROUP_LABELS[type]} {count}
           </Box>
         );
       },
-    },
+    })),
     {
       field: 'seats',
       headerName: 'Seats taken',
@@ -551,7 +544,7 @@ const rowLayout = {
   alignItems: 'center',
   gridTemplateColumns: {
     xs: 'minmax(0, 1fr) minmax(0, 1fr)',
-    lg: 'minmax(0, 2.2fr) minmax(0, 1.45fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 0.85fr) minmax(0, 1.2fr) minmax(0, 1.55fr)',
+    lg: 'minmax(0, 2.2fr) minmax(0, 1.45fr) minmax(0, 1fr) repeat(3, minmax(0, 0.85fr)) minmax(0, 0.85fr) minmax(0, 1.2fr) minmax(0, 1.55fr)',
   },
   gap: { xs: 1, lg: 1.25 },
   px: { xs: 1.5, sm: 2.5 },
@@ -611,6 +604,7 @@ function OfferingRows({ columns, rows, filtered }) {
                   minWidth: 0,
                   overflowWrap: 'anywhere',
                   fontSize: 13,
+                  textAlign: column.align,
                   gridColumn: column.field === 'course' ? { xs: '1 / -1', lg: 'auto' } : undefined,
                 }}
               >

@@ -73,8 +73,8 @@ export default function CourseGroupsTable({
       >
         <Box>Course</Box>
         {COMPONENTS.map((type) => (
-          <Box key={type} sx={{ pl: 0.5 }}>
-            {labelFor(type)}
+          <Box key={type} sx={{ textAlign: 'center' }}>
+            {labelFor(type)}s
           </Box>
         ))}
         <Box sx={{ textAlign: 'right' }}>Hrs</Box>
