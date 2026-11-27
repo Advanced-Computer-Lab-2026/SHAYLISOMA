@@ -13,6 +13,21 @@ try {
   process.exit(1);
 }
 
+// npm sets this for the workspace's dev script. Keep normal starts and builds read-only here.
+if (
+  env.NODE_ENV === 'development' &&
+  process.env.npm_lifecycle_event === 'dev' &&
+  env.SEED_PASSWORD
+) {
+  console.info('Checking Person 5 and Person 10 demo logins...');
+  try {
+    const { syncDemoFixtures } = await import('./seed/demoFixtureSync.js');
+    await syncDemoFixtures(env.SEED_PASSWORD);
+  } catch (error) {
+    console.warn('Demo login sync incomplete:', error.message);
+  }
+}
+
 const app = createApp();
 
 app.listen(env.PORT, () => {
