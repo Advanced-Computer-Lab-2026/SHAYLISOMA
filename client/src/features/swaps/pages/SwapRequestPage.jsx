@@ -1,4 +1,7 @@
 import CheckRounded from '@mui/icons-material/CheckRounded';
+import DeleteOutlineRounded from '@mui/icons-material/DeleteOutlineRounded';
+import InfoOutlined from '@mui/icons-material/InfoOutlined';
+import SwapHorizRounded from '@mui/icons-material/SwapHorizRounded';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import ButtonBase from '@mui/material/ButtonBase';
@@ -19,6 +22,7 @@ import { formatDateTime } from '../../../utils/format';
 import { registrationApi } from '../../registration/api';
 import { welcomeApi } from '../../welcome/api';
 import { swapApi } from '../api';
+import ActiveSwapComparison from '../components/ActiveSwapComparison';
 import GroupComparison from '../components/GroupComparison';
 import RequestSwapComparison from '../components/RequestSwapComparison';
 import { cohortLabel, groupTitle, sessionSummary, sharedGroupNumbers } from '../swapGroups';
@@ -39,13 +43,6 @@ const STATUS_NOTE = {
 const HISTORY_PREVIEW = 3;
 
 const overline = { display: 'block', fontSize: 12, fontWeight: 500, color: 'text.secondary' };
-const disclosure = {
-  cursor: 'pointer',
-  fontSize: 13,
-  fontWeight: 600,
-  py: 1,
-  '&:focus-visible': { outline: '2px solid', outlineColor: 'accent.500', borderRadius: 1 },
-};
 
 function SectionHeading({ children, end, description }) {
   return (
@@ -286,65 +283,55 @@ export default function SwapRequestPage() {
 
             {openRequest ? (
               <Box aria-labelledby="active-request-title" component="section">
-                <Box
-                  sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1, mb: 0.5 }}
-                >
-                  <Typography
-                    id="active-request-title"
-                    component="h2"
-                    sx={{ fontSize: 16, fontWeight: 600 }}
+                <Box sx={{ display: 'flex', alignItems: 'flex-start', flexWrap: 'wrap', gap: 1.5 }}>
+                  <Box
+                    sx={{
+                      p: 0.75,
+                      display: 'flex',
+                      bgcolor: 'accent.100',
+                      color: 'accent.700',
+                      borderRadius: 1.5,
+                    }}
                   >
-                    My active request
-                  </Typography>
-                  <StatusChip status={SWAP_STATUSES.OPEN} size="small" />
-                </Box>
-                <Typography
-                  sx={{
-                    fontSize: { xs: 22, sm: 24 },
-                    fontWeight: 700,
-                    letterSpacing: '-0.02em',
-                    overflowWrap: 'anywhere',
-                  }}
-                >
-                  {groupTitle(openRequest.requesterSchedule)} →{' '}
-                  {desiredText(openRequest.desiredGroups)}
-                </Typography>
-                <Typography variant="body2" sx={{ color: 'text.secondary', mt: 0.25 }}>
-                  {termLabel(openRequest.term)} · posted {formatDateTime(openRequest.createdAt)}
-                </Typography>
-
-                <Box
-                  sx={{
-                    mt: 1.5,
-                    display: 'flex',
-                    flexWrap: 'wrap',
-                    alignItems: 'flex-end',
-                    justifyContent: 'space-between',
-                    gap: 1.5,
-                  }}
-                >
-                  <Box sx={{ flex: '1 1 360px', minWidth: 0 }}>
-                    <Typography sx={{ fontSize: 13.5, fontWeight: 600 }}>
-                      What happens next
-                    </Typography>
-                    <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-                      When a student in {desiredText(openRequest.desiredGroups)} with exactly your
-                      courses accepts, your whole schedules swap straight away and you are notified.
-                      If nobody accepts before the swap deadline, the request expires.
-                    </Typography>
-                    <Typography
-                      variant="body2"
-                      sx={{ color: 'text.primary', fontWeight: 600, mt: 0.75 }}
+                    <SwapHorizRounded fontSize="small" />
+                  </Box>
+                  <Box sx={{ flex: '1 1 190px', minWidth: 0 }}>
+                    <Box
+                      sx={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        flexWrap: 'wrap',
+                        gap: 1,
+                        mb: 0.5,
+                      }}
                     >
-                      Only one request can be open at a time. To ask for other groups, withdraw this
-                      one first.
+                      <Typography id="active-request-title" component="h2" variant="h6">
+                        My active request
+                      </Typography>
+                      <StatusChip status={SWAP_STATUSES.OPEN} size="small" />
+                    </Box>
+                    <Typography
+                      sx={{
+                        fontSize: { xs: 22, sm: 24 },
+                        fontWeight: 700,
+                        letterSpacing: '-0.02em',
+                        overflowWrap: 'anywhere',
+                      }}
+                    >
+                      {groupTitle(openRequest.requesterSchedule)} →{' '}
+                      {desiredText(openRequest.desiredGroups)}
+                    </Typography>
+                    <Typography variant="body2" sx={{ color: 'text.secondary', mt: 0.25 }}>
+                      {termLabel(openRequest.term)} · posted {formatDateTime(openRequest.createdAt)}
                     </Typography>
                   </Box>
                   {/* REQ-39: the one action on an Open request */}
                   <Button
                     variant="outlined"
                     color="error"
-                    sx={{ color: 'error.main', borderColor: 'divider' }}
+                    size="small"
+                    startIcon={<DeleteOutlineRounded />}
+                    sx={{ color: 'error.main', borderColor: 'divider', ml: 'auto' }}
                     disabled={saving}
                     onClick={() => setWithdrawing(openRequest._id)}
                   >
@@ -352,26 +339,39 @@ export default function SwapRequestPage() {
                   </Button>
                 </Box>
 
-                <Box component="details" sx={{ mt: 1.5, borderTop: rowRule }}>
-                  <Box component="summary" sx={disclosure}>
-                    See what would change
+                <Box
+                  sx={{
+                    display: 'flex',
+                    alignItems: 'flex-start',
+                    gap: 1,
+                    p: 1.25,
+                    mt: 1.5,
+                    bgcolor: 'accent.50',
+                    borderRadius: 1.5,
+                  }}
+                >
+                  <InfoOutlined fontSize="small" sx={{ color: 'accent.700', flexShrink: 0 }} />
+                  <Box sx={{ minWidth: 0 }}>
+                    <Typography component="h3" variant="body2" sx={{ fontWeight: 600 }}>
+                      What happens next?
+                    </Typography>
+                    <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+                      When a student in {desiredText(openRequest.desiredGroups)} with exactly your
+                      courses accepts, your whole schedules swap straight away and you are notified.
+                      If nobody accepts before the swap deadline, the request expires.
+                    </Typography>
                   </Box>
-                  {openRequest.desiredGroups.map((group) => (
-                    <Box key={`${openRequest._id}-${group.template}`} sx={{ pb: 1 }}>
-                      {openRequest.desiredGroups.length > 1 && (
-                        <Typography sx={{ fontSize: 13, fontWeight: 600, mb: 0.5 }}>
-                          If you move to {groupTitle(group)}
-                        </Typography>
-                      )}
-                      <RequestSwapComparison
-                        current={current ?? openRequest.requesterSchedule}
-                        desired={group}
-                        desiredTitle={groupTitle(group)}
-                        chosen
-                      />
-                    </Box>
-                  ))}
                 </Box>
+                <Typography variant="body2" sx={{ mt: 1, fontWeight: 500 }}>
+                  Only one request can be open at a time. To ask for other groups, withdraw this one
+                  first.
+                </Typography>
+
+                <ActiveSwapComparison
+                  key={openRequest._id}
+                  current={current ?? openRequest.requesterSchedule}
+                  desiredGroups={openRequest.desiredGroups}
+                />
               </Box>
             ) : (
               <Box aria-labelledby="request-swap-title" component="section">
