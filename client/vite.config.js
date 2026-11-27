@@ -16,6 +16,10 @@ export default defineConfig(({ command }) => {
   if (command === 'serve' && process.env.SEED_PASSWORD) {
     process.env.VITE_DEMO_PASSWORD = process.env.SEED_PASSWORD;
   }
+  // Dev server only: the owner of a real test-student inbox can point the Lena tile at it
+  if (command === 'serve' && process.env.LENA_LOGIN_EMAIL) {
+    process.env.VITE_LENA_LOGIN_EMAIL = process.env.LENA_LOGIN_EMAIL;
+  }
 
   return {
     plugins: [react()],

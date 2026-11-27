@@ -1,4 +1,5 @@
 import bcrypt from 'bcryptjs';
+import { env } from '../config/env.js';
 import { ROLES, SEASONS } from '../constants/enums.js';
 import { AcademicTerm, User } from '../models/index.js';
 import { addGraduationPlanFixtures, graduationTermsSeeder } from './data/graduationTerms.js';
@@ -122,6 +123,14 @@ export async function syncDemoFixtures(password) {
     } catch (error) {
       failures.push('Person ' + group + ': ' + error.message);
     }
+  }
+  // Lena and Adam test students (docs/testing/LENA-ADAM-TEST-STUDENTS.md): add-only, never
+  // changes an existing account, password or email, and never lets REQ-118 reach a real inbox.
+  try {
+    const { installStudentFixtures } = await import('./studentFixtureInstall.js');
+    console.info(await installStudentFixtures({ env, password }));
+  } catch (error) {
+    failures.push('Test students: ' + error.message);
   }
   if (failures.length) throw new Error(failures.join('\n'));
 }
