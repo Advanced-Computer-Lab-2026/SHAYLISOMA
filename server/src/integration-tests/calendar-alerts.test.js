@@ -394,6 +394,12 @@ test(
         const deadline = new Date('2030-11-04T20:00:00Z');
         await AcademicTerm.updateOne({ _id: term._id }, { $set: { advisingDeadline: deadline } });
         await queueAdvisingAlerts(now);
+        assert.equal(
+          await NotificationDelivery.countDocuments({ eventType: 'ADVISING_DEADLINE' }),
+          0,
+        );
+        await env.createAdvisingSchedule();
+        await queueAdvisingAlerts(now);
         await queueAdvisingAlerts(now);
         assert.equal(
           await NotificationDelivery.countDocuments({ eventType: 'ADVISING_DEADLINE' }),
@@ -426,6 +432,19 @@ test(
         );
         await drainNotificationDeliveries({ now: new Date('2030-11-02T10:00:00Z') });
         assert.equal(await Notification.countDocuments({ type: 'ADVISING_DEADLINE' }), 2);
+        await queueAdvisingAlerts(new Date('2030-11-07T10:00:00Z'));
+        assert.equal(
+          await NotificationDelivery.countDocuments({ eventType: 'ADVISING_DEADLINE' }),
+          6,
+        );
+        await StudentSchedule.updateOne(
+          { student: advising._id, term: term._id },
+          { $set: { processedAt: new Date() } },
+        );
+        await AcademicTerm.updateOne(
+          { _id: term._id },
+          { $set: { advisingDeadline: new Date('2030-11-10T20:00:00Z') } },
+        );
         await queueAdvisingAlerts(new Date('2030-11-07T10:00:00Z'));
         assert.equal(
           await NotificationDelivery.countDocuments({ eventType: 'ADVISING_DEADLINE' }),
