@@ -250,11 +250,30 @@ export function MetricRow({ children, lead = false, count, sx }) {
 export function InkNumber({ value, suffix, format, label }) {
   return (
     <Box>
-      {label && <Typography sx={{ fontSize: 13, color: '#A6A6A6' }}>{label}</Typography>}
-      <Box sx={{ ...numberSx, fontSize: 40, color: '#FFFFFF', lineHeight: 1.1 }}>
+      {label && (
+        <Typography sx={{ fontSize: 13, color: 'var(--advisa-ink-card-muted, #A6A6A6)' }}>
+          {label}
+        </Typography>
+      )}
+      <Box
+        sx={{
+          ...numberSx,
+          fontSize: 40,
+          color: 'var(--advisa-ink-card-fg, #FFFFFF)',
+          lineHeight: 1.1,
+        }}
+      >
         {typeof value === 'number' ? <AnimatedNumber value={value} format={format} /> : value}
         {suffix && (
-          <Box component="span" sx={{ fontSize: 17, color: '#A6A6A6', fontWeight: 500, ml: 0.75 }}>
+          <Box
+            component="span"
+            sx={{
+              fontSize: 17,
+              color: 'var(--advisa-ink-card-muted, #A6A6A6)',
+              fontWeight: 500,
+              ml: 0.75,
+            }}
+          >
             {suffix}
           </Box>
         )}

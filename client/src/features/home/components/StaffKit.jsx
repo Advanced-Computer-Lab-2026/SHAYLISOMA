@@ -251,11 +251,17 @@ export function InkStatus({ label, value, suffix, segments, rows, loading, delay
         boxShadow: '0 6px 18px rgba(30,40,80,.05)',
       }
     : {};
-  const muted = light ? LIGHT_CARD.muted : ON_DARK;
-  const rule = light ? LIGHT_CARD.rule : '1px solid rgba(255,255,255,.1)';
+  const muted = light ? LIGHT_CARD.muted : 'var(--advisa-ink-card-muted, rgba(255,255,255,.72))';
+  const rule = light
+    ? LIGHT_CARD.rule
+    : '1px solid var(--advisa-ink-card-rule, rgba(255,255,255,.1))';
   // a segment made for the dark card (translucent white) needs a visible tone on the light one
   const segmentColor = (segment) =>
-    light && String(segment.color).startsWith('rgba(255,255,255') ? LIGHT_CARD.idle : segment.color;
+    String(segment.color).startsWith('rgba(255,255,255')
+      ? light
+        ? LIGHT_CARD.idle
+        : 'var(--advisa-ink-card-tint, ' + segment.color + ')'
+      : segment.color;
   return (
     <Card {...drop(delay)} sx={{ display: 'flex', flexDirection: 'column', ...cardSx }}>
       <Typography sx={{ fontSize: 12.5, color: muted }}>{label}</Typography>
@@ -269,7 +275,12 @@ export function InkStatus({ label, value, suffix, segments, rows, loading, delay
         }}
       >
         {loading ? (
-          <Skeleton width={90} sx={light ? undefined : { bgcolor: 'rgba(255,255,255,.14)' }} />
+          <Skeleton
+            width={90}
+            sx={
+              light ? undefined : { bgcolor: 'var(--advisa-ink-card-tint, rgba(255,255,255,.14))' }
+            }
+          />
         ) : (
           <>
             <AnimatedNumber value={value} />
@@ -280,7 +291,9 @@ export function InkStatus({ label, value, suffix, segments, rows, loading, delay
                 fontWeight: 500,
                 fontSize: 15,
                 letterSpacing: 0,
-                color: light ? LIGHT_CARD.muted : 'rgba(255,255,255,.6)',
+                color: light
+                  ? LIGHT_CARD.muted
+                  : 'var(--advisa-ink-card-muted, rgba(255,255,255,.6))',
                 ml: 0.75,
               }}
             >
@@ -306,7 +319,9 @@ export function InkStatus({ label, value, suffix, segments, rows, loading, delay
               sx={{
                 flex: 1,
                 borderRadius: 99,
-                bgcolor: light ? LIGHT_CARD.track : 'rgba(255,255,255,.14)',
+                bgcolor: light
+                  ? LIGHT_CARD.track
+                  : 'var(--advisa-ink-card-tint, rgba(255,255,255,.14))',
               }}
             />
           )}
