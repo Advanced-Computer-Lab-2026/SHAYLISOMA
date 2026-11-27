@@ -11,7 +11,7 @@ import SearchPill from '../../../components/layout/SearchPill';
 import { InkPanel, Panel } from '../../../components/layout/surfaces';
 import { rowRule } from '../../../components/layout/surfaceTokens';
 import { AnimatedNumber } from '../../../motion';
-import { displayFamily, monoFamily, palette, tones } from '../../../theme/tokens';
+import { displayFamily, glass, monoFamily, palette, tones } from '../../../theme/tokens';
 import { formatShortDateTime, greeting } from '../../../utils/format';
 import { keyDateTiles } from '../../welcome/welcomeData';
 import { HOME_PAGE_SIZE, ageLabel, daysSince, dropAt } from '../staffData';
@@ -23,15 +23,9 @@ import { PillLink, Tag } from './Overview';
 
 const GAP = 1.75; // 14px, the boards' gap between cards
 const SIDE = 360;
-const ON_DARK = 'rgba(255,255,255,.72)';
-// Secondary text on a solid hero colour: brighter than ON_DARK so small text stays ≥ 4.5:1
-const ON_SOLID = 'rgba(255,255,255,.86)';
-// The light status card (`InkStatus light`): one flat lavender, charcoal text, no gradient
+// Secondary tokens for the light status card (`InkStatus light`, rendered on white glass)
 const LIGHT_CARD = {
-  bg: '#F1EEFA',
-  border: '1px solid rgba(91,47,184,.12)',
   text: '#2B2B30',
-  muted: '#5E5E66',
   rule: '1px solid rgba(17,17,17,.08)',
   track: 'rgba(17,17,17,.08)',
   idle: 'rgba(17,17,17,.2)', // the "not started" segment, visible on the light card
@@ -134,7 +128,7 @@ export function StaffFrame({ header, top, main, aside, fill = false, side = SIDE
   );
 }
 
-/** The top row: the red hero beside the black card */
+/** The top row pairs the next action with its status summary */
 export function TopRow({ children, side = SIDE }) {
   return (
     <Box
@@ -149,24 +143,17 @@ export function TopRow({ children, side = SIDE }) {
   );
 }
 
-/**
- * The hero defaults to deep blue. Pass a custom solid colour to use brighter secondary text.
- */
-export function RedHero({ eyebrow, title, detail, actions, note, end, loading, children, solid }) {
-  const muted = solid ? ON_SOLID : ON_DARK;
+export function RedHero({ eyebrow, title, detail, actions, note, end, loading, children }) {
+  const muted = 'text.secondary';
   return (
     <Box
       {...drop(0)}
       sx={{
         minWidth: 0,
         borderRadius: '24px',
-        p: solid ? { xs: '20px', md: '22px 26px' } : '24px 26px',
-        color: '#FFFFFF',
-        ...(solid
-          ? { backgroundColor: solid, boxShadow: '0 10px 28px rgba(30,40,110,.16)' }
-          : {
-              background: palette.accent[700],
-            }),
+        ...glass.card,
+        p: { xs: '20px', md: '22px 26px' },
+        color: 'text.primary',
         display: 'flex',
         flexDirection: 'column',
       }}
@@ -186,7 +173,7 @@ export function RedHero({ eyebrow, title, detail, actions, note, end, loading, c
               mb: detail ? 0.75 : 0,
             }}
           >
-            {loading ? <Skeleton width="60%" sx={{ bgcolor: 'rgba(255,255,255,.2)' }} /> : title}
+            {loading ? <Skeleton width="60%" /> : title}
           </Typography>
           {detail && !loading && (
             <Typography sx={{ fontSize: 13.5, color: muted }}>{detail}</Typography>
@@ -201,7 +188,7 @@ export function RedHero({ eyebrow, title, detail, actions, note, end, loading, c
             flexWrap: 'wrap',
             alignItems: 'center',
             gap: 1.25,
-            mt: solid ? 2 : 2.5,
+            mt: 2,
           }}
         >
           {actions}
@@ -215,11 +202,11 @@ export function RedHero({ eyebrow, title, detail, actions, note, end, loading, c
   );
 }
 
-/** The hero's buttons: one white main action, the rest clear */
+/** The hero's primary and secondary actions */
 export function HeroButton({ primary = false, children, ...props }) {
   return (
     <PillLink
-      tone={primary ? 'white' : 'glass'}
+      tone={primary ? 'ink' : 'soft'}
       size={primary ? 14 : 13}
       sx={{
         px: primary ? 3 : 2.5,
@@ -234,28 +221,26 @@ export function HeroButton({ primary = false, children, ...props }) {
 }
 
 /**
- * The black card: a small label, "3 of 12 processed", a bar split by status and one row per
+ * The status card: a small label, "3 of 12 processed", a bar split by status and one row per
  * status. `segments`: [{ key, value, color }] · `rows`: [{ label, value, end? }]
  */
 export function InkStatus({ label, value, suffix, segments, rows, loading, delay = 0.06, light }) {
   const shown = (segments ?? []).filter((segment) => segment.value > 0);
-  // `light`: the same card as one flat lavender with charcoal text (no black, no gradient)
+  // `light`: the same card as a white glass panel with dark text
   const Card = light ? Box : InkPanel;
   const cardSx = light
     ? {
+        ...glass.card,
         borderRadius: '24px',
         p: '20px 22px',
-        bgcolor: LIGHT_CARD.bg,
         color: LIGHT_CARD.text,
-        border: LIGHT_CARD.border,
-        boxShadow: '0 6px 18px rgba(30,40,80,.05)',
       }
     : {};
-  const muted = light ? LIGHT_CARD.muted : ON_DARK;
-  const rule = light ? LIGHT_CARD.rule : '1px solid rgba(255,255,255,.1)';
+  const muted = 'text.secondary';
+  const rule = LIGHT_CARD.rule;
   // a segment made for the dark card (translucent white) needs a visible tone on the light one
   const segmentColor = (segment) =>
-    light && String(segment.color).startsWith('rgba(255,255,255') ? LIGHT_CARD.idle : segment.color;
+    String(segment.color).startsWith('rgba(255,255,255') ? LIGHT_CARD.idle : segment.color;
   return (
     <Card {...drop(delay)} sx={{ display: 'flex', flexDirection: 'column', ...cardSx }}>
       <Typography sx={{ fontSize: 12.5, color: muted }}>{label}</Typography>
@@ -269,7 +254,7 @@ export function InkStatus({ label, value, suffix, segments, rows, loading, delay
         }}
       >
         {loading ? (
-          <Skeleton width={90} sx={light ? undefined : { bgcolor: 'rgba(255,255,255,.14)' }} />
+          <Skeleton width={90} />
         ) : (
           <>
             <AnimatedNumber value={value} />
@@ -280,7 +265,7 @@ export function InkStatus({ label, value, suffix, segments, rows, loading, delay
                 fontWeight: 500,
                 fontSize: 15,
                 letterSpacing: 0,
-                color: light ? LIGHT_CARD.muted : 'rgba(255,255,255,.6)',
+                color: muted,
                 ml: 0.75,
               }}
             >
@@ -306,7 +291,7 @@ export function InkStatus({ label, value, suffix, segments, rows, loading, delay
               sx={{
                 flex: 1,
                 borderRadius: 99,
-                bgcolor: light ? LIGHT_CARD.track : 'rgba(255,255,255,.14)',
+                bgcolor: LIGHT_CARD.track,
               }}
             />
           )}

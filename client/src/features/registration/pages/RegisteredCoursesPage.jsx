@@ -52,7 +52,7 @@ function CreditSummary({ total, schedule, meetings }) {
   ].filter(Boolean);
 
   return (
-    <Panel aria-label="Registered credit hours" sx={{ background: palette.ember[50], p: 2.5 }}>
+    <Panel aria-label="Registered credit hours" sx={{ p: 2.5 }}>
       <Typography component="h2" variant="body2" sx={{ fontWeight: 600 }}>
         Registered credit hours
       </Typography>
@@ -344,7 +344,7 @@ export default function RegisteredCoursesPage() {
 
               {/* REQ-33: the picked course's classes; the full details are one click away */}
               {selected && (
-                <Panel sx={{ p: 2.5, background: palette.accent[50] }}>
+                <Panel sx={{ p: 2.5 }}>
                   <Box
                     sx={{
                       display: 'flex',

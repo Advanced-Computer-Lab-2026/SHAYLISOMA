@@ -235,7 +235,6 @@ export default function UsersPage() {
         flush
         aria-label="Users"
         sx={{
-          ...glass.sheet,
           '& th': { fontWeight: 600, letterSpacing: '0.025em', textTransform: 'uppercase' },
           '& :is(th, td)': { verticalAlign: 'middle' },
         }}

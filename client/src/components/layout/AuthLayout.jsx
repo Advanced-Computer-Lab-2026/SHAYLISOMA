@@ -74,9 +74,6 @@ export default function AuthLayout({
             animate="visible"
             sx={{
               ...glass.card,
-              boxShadow:
-                'inset 0 1.5px 1px rgba(255,255,255,1), inset 0 -1px 1px rgba(255,255,255,.55), inset 0 0 24px rgba(255,255,255,.28), 0 30px 60px rgba(30,40,80,.14)',
-              border: '1px solid rgba(255,255,255,.85)',
               borderRadius: `${radius.card}px`,
               p: { xs: 2.75, sm: 3.5 },
               '@media (max-height: 700px)': { py: 3 },

@@ -559,7 +559,7 @@ function SwapCard({ term, status, hasSchedule, courses, classes, notes, groups }
   const deadline = term?.swapDeadline;
   const open = deadline && daysUntil(deadline) >= 0;
   return (
-    <HomeCard delay={0.18} sx={{ flex: 1, gap: 1.25, background: 'accent.50' }}>
+    <HomeCard delay={0.18} sx={{ flex: 1, gap: 1.25 }}>
       <Box
         sx={{
           display: 'flex',

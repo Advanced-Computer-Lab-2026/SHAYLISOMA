@@ -16,17 +16,17 @@ import StatusChip from '../../../components/common/StatusChip';
 import HistoryRail from '../../../components/common/HistoryRail';
 import { InkNumber, InkPanel, Panel } from '../../../components/layout/surfaces';
 import { labelFor } from '../../../constants/labels';
-import { displayFamily, progressColor, monoFamily, palette } from '../../../theme/tokens';
+import { displayFamily, glass, progressColor, monoFamily, palette } from '../../../theme/tokens';
 import { formatDate, formatDateTime, initials } from '../../../utils/format';
 import { useToast } from '../../../hooks/useToast';
 import { graduationApi } from '../api';
 import { termName } from '../planLabels';
 
-const inkRule = '1px solid rgba(255,255,255,.1)';
+const inkRule = '1px solid var(--advisa-ink-card-rule, rgba(255,255,255,.1))';
 const isProject = (course) => /bachelor/i.test(course?.name ?? '');
 
 /** One course in a term column: the name, the code in mono beside it. */
-export function PlanCourse({ name, code, dark = false, repeat = false, onRemove, removeLabel }) {
+export function PlanCourse({ name, code, repeat = false, onRemove, removeLabel }) {
   const project = isProject({ name });
   return (
     <Box
@@ -41,11 +41,7 @@ export function PlanCourse({ name, code, dark = false, repeat = false, onRemove,
         py: 0.75,
         borderRadius: '12px',
         fontSize: 13.5,
-        bgcolor: project
-          ? palette.ember[500]
-          : dark
-            ? 'rgba(255,255,255,.1)'
-            : 'rgba(17,17,17,.045)',
+        bgcolor: project ? palette.ember[500] : 'action.hover',
         color: project ? palette.ink[900] : 'inherit',
         border: repeat ? `1.5px solid ${palette.accent[600]}` : '1.5px solid transparent',
       }}
@@ -80,7 +76,7 @@ export function PlanCourse({ name, code, dark = false, repeat = false, onRemove,
 }
 
 /** A term column: title, a chip, a sub line, then its courses sharing the height, then a footer. */
-export function TermColumn({ title, chip, sub, dark = false, children, footer }) {
+export function TermColumn({ title, chip, sub, children, footer }) {
   return (
     <Box
       component="section"
@@ -93,9 +89,8 @@ export function TermColumn({ title, chip, sub, dark = false, children, footer })
         gap: 0.75,
         p: 1.5,
         borderRadius: '18px',
-        bgcolor: dark ? palette.ink[900] : 'rgba(255,255,255,.7)',
-        color: dark ? '#FFFFFF' : 'text.primary',
-        border: dark ? 'none' : '1px solid rgba(17,17,17,.06)',
+        ...glass.card,
+        color: 'text.primary',
       }}
     >
       <Box>
@@ -107,7 +102,10 @@ export function TermColumn({ title, chip, sub, dark = false, children, footer })
         </Box>
         {sub && (
           <Typography
-            sx={{ fontSize: 12.5, color: dark ? 'rgba(255,255,255,.7)' : 'text.secondary' }}
+            sx={{
+              fontSize: 12.5,
+              color: 'text.secondary',
+            }}
           >
             {sub}
           </Typography>
@@ -169,7 +167,6 @@ function PlanTerms({ snapshot, plan }) {
         return (
           <TermColumn
             key={id}
-            dark={last}
             title={term ? termName(term) : id}
             sub={`${items.length} course${items.length === 1 ? '' : 's'} · ${hoursOf(items, plan.courseDetails)} hrs${last ? ' · graduation' : ''}`}
           >
@@ -179,7 +176,6 @@ function PlanTerms({ snapshot, plan }) {
                 return (
                   <PlanCourse
                     key={item.course}
-                    dark={last}
                     name={course?.name}
                     code={course?.code ?? item.course}
                   />
@@ -207,7 +203,7 @@ function InkLine({ label, children }) {
         borderTop: inkRule,
       }}
     >
-      <Box component="span" sx={{ color: 'rgba(255,255,255,.72)' }}>
+      <Box component="span" sx={{ color: 'var(--advisa-ink-card-muted, rgba(255,255,255,.72))' }}>
         {label}
       </Box>
       <Box component="b" sx={{ fontWeight: 600, textAlign: 'right', minWidth: 0 }}>
@@ -382,7 +378,9 @@ export default function PlanReview({ plan, isCoordinator, reload, onDecided, act
             </InkLine>
           </Box>
           {plan.status === 'ACCEPTED' && (
-            <Typography sx={{ fontSize: 13, color: '#30D158', mt: 1 }}>
+            <Typography
+              sx={{ fontSize: 13, color: 'var(--advisa-ink-card-success, #30D158)', mt: 1 }}
+            >
               The Coordinator confirmed that the student can complete the remaining graduation
               requirements within one year.
             </Typography>

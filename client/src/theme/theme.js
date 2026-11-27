@@ -121,6 +121,13 @@ export const theme = createTheme({
         body: {
           backgroundColor: palette.background,
           color: palette.text.primary,
+          '--advisa-ink-card-fg': palette.text.primary,
+          '--advisa-ink-card-muted': palette.text.secondary,
+          '--advisa-ink-card-rule': palette.divider,
+          '--advisa-ink-card-tint': palette.ink[100],
+          '--advisa-ink-card-error': palette.error,
+          '--advisa-ink-card-accent': palette.accent[700],
+          '--advisa-ink-card-success': palette.success,
           fontFeatureSettings: '"ss01", "cv11"',
         },
         'body::before': {

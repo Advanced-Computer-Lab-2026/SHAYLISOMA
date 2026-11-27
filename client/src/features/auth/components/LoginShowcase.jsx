@@ -131,7 +131,6 @@ export default function LoginShowcase({ typed = 0, solved = false }) {
       <Box
         sx={{
           ...glass.card,
-          border: '1px solid rgba(255,255,255,.85)',
           borderRadius: '24px',
           p: '16px 16px 18px',
         }}

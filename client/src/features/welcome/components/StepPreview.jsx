@@ -13,9 +13,6 @@ export default function StepPreview({ pv, minHeight, order }) {
     <Box
       sx={{
         ...glass.card,
-        // the card rim, with a deeper drop shadow than other cards
-        boxShadow:
-          'inset 0 1.5px 1px rgba(255,255,255,1), inset 0 -1px 1px rgba(255,255,255,.55), inset 0 0 24px rgba(255,255,255,.28), 0 20px 50px rgba(30,40,80,.10)',
         order,
         position: 'relative',
         overflow: 'hidden',

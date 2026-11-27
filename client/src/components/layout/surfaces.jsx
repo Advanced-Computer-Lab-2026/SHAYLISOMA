@@ -7,7 +7,15 @@ import ButtonBase from '@mui/material/ButtonBase';
 import CircularProgress from '@mui/material/CircularProgress';
 import Typography from '@mui/material/Typography';
 import { AnimatedNumber } from '../../motion';
-import { displayFamily, progressColor, monoFamily, palette, tones } from '../../theme/tokens';
+import {
+  displayFamily,
+  glass,
+  radius,
+  progressColor,
+  monoFamily,
+  palette,
+  tones,
+} from '../../theme/tokens';
 import { TILE, rowRule } from './surfaceTokens';
 
 const hairline = '1px solid rgba(17,17,17,.07)';
@@ -20,11 +28,8 @@ export function Panel({ children, flush = false, sx, component = 'section', ...r
       {...rest}
       sx={{
         position: 'relative',
-        borderRadius: '24px',
-        background: 'rgba(255,255,255,.65)',
-        backdropFilter: 'blur(12px) saturate(160%)',
-        WebkitBackdropFilter: 'blur(12px) saturate(160%)',
-        border: hairline,
+        borderRadius: `${radius.card}px`,
+        ...glass.card,
         minWidth: 0,
         ...(flush
           ? { display: 'flex', flexDirection: 'column', overflow: 'hidden' }
@@ -37,7 +42,7 @@ export function Panel({ children, flush = false, sx, component = 'section', ...r
   );
 }
 
-/** The page's one black focal card. */
+/** A focal card with the shared white glass surface. */
 export function InkPanel({ children, sx, component = 'section', ...rest }) {
   return (
     <Box
@@ -45,16 +50,11 @@ export function InkPanel({ children, sx, component = 'section', ...rest }) {
       {...rest}
       sx={{
         position: 'relative',
-        borderRadius: '24px',
-        bgcolor: 'var(--advisa-ink-card-bg, ' + palette.ink[900] + ')',
+        borderRadius: `${radius.card}px`,
+        ...glass.card,
         color: 'var(--advisa-ink-card-fg, #FFFFFF)',
-        boxShadow: 'inset 0 0 0 1px var(--advisa-ink-card-rule, transparent)',
         p: '20px 22px',
         minWidth: 0,
-        '& a:not(.MuiButtonBase-root)': { color: palette.ember[500] },
-        // Status pills are tinted for light cards; on black they get a white backing so the
-        // label stays readable
-        '& .status-chip': { backgroundColor: '#FFFFFF !important' },
         ...sx,
       }}
     >
@@ -67,11 +67,11 @@ export function InkPanel({ children, sx, component = 'section', ...rest }) {
 export function InkRow({ label, value, tone }) {
   const color =
     tone === 'gold'
-      ? palette.ember[500]
+      ? palette.ember[700]
       : tone === 'green'
-        ? '#30D158'
+        ? palette.success
         : tone === 'red'
-          ? '#FF6B72'
+          ? palette.error
           : 'var(--advisa-ink-card-fg, #FFFFFF)';
   return (
     <Box
@@ -250,11 +250,30 @@ export function MetricRow({ children, lead = false, count, sx }) {
 export function InkNumber({ value, suffix, format, label }) {
   return (
     <Box>
-      {label && <Typography sx={{ fontSize: 13, color: '#A6A6A6' }}>{label}</Typography>}
-      <Box sx={{ ...numberSx, fontSize: 40, color: '#FFFFFF', lineHeight: 1.1 }}>
+      {label && (
+        <Typography sx={{ fontSize: 13, color: 'var(--advisa-ink-card-muted, #A6A6A6)' }}>
+          {label}
+        </Typography>
+      )}
+      <Box
+        sx={{
+          ...numberSx,
+          fontSize: 40,
+          color: 'var(--advisa-ink-card-fg, #FFFFFF)',
+          lineHeight: 1.1,
+        }}
+      >
         {typeof value === 'number' ? <AnimatedNumber value={value} format={format} /> : value}
         {suffix && (
-          <Box component="span" sx={{ fontSize: 17, color: '#A6A6A6', fontWeight: 500, ml: 0.75 }}>
+          <Box
+            component="span"
+            sx={{
+              fontSize: 17,
+              color: 'var(--advisa-ink-card-muted, #A6A6A6)',
+              fontWeight: 500,
+              ml: 0.75,
+            }}
+          >
             {suffix}
           </Box>
         )}

@@ -379,19 +379,34 @@ function ThisWeekCard({ week }) {
                       height: `${Math.max(18, most ? (count / most) * 100 : 0)}%`,
                       borderRadius: 99,
                       bgcolor:
-                        count && count === most ? palette.ember[500] : 'rgba(255,255,255,.22)',
+                        count && count === most
+                          ? palette.ember[500]
+                          : 'var(--advisa-ink-card-tint, rgba(255,255,255,.22))',
                     }}
                   />
                 ))}
               </Box>
-              <Typography sx={{ fontSize: 13, color: 'rgba(255,255,255,.72)', mt: 0.75, mb: 1 }}>
+              <Typography
+                sx={{
+                  fontSize: 13,
+                  color: 'var(--advisa-ink-card-muted, rgba(255,255,255,.72))',
+                  mt: 0.75,
+                  mb: 1,
+                }}
+              >
                 Sat to Fri{busiest ? ` · busiest on ${busiest}` : ''}
               </Typography>
             </>
           )}
           <InkRow label="Reopened" value={week.data ? reopened : '—'} tone="gold" />
           {!complete && (
-            <Typography sx={{ fontSize: 12, color: 'rgba(255,255,255,.6)', mt: 0.5 }}>
+            <Typography
+              sx={{
+                fontSize: 12,
+                color: 'var(--advisa-ink-card-muted, rgba(255,255,255,.6))',
+                mt: 0.5,
+              }}
+            >
               Counts cover the latest {rows.length} of {week.meta?.total} records this week.
             </Typography>
           )}

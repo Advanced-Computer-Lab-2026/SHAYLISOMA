@@ -6,7 +6,7 @@ import ErrorState from '../../../components/common/ErrorState';
 import StatusChip from '../../../components/common/StatusChip';
 import { labelFor } from '../../../constants/labels';
 import { useToast } from '../../../hooks/useToast';
-import { displayFamily, monoFamily, palette, sessionTone } from '../../../theme/tokens';
+import { displayFamily, glass, monoFamily, sessionTone } from '../../../theme/tokens';
 import {
   formatDate,
   formatMoney,
@@ -125,7 +125,6 @@ const SCHEDULE_TABS = [
 ];
 const scheduleUrl = (student) => `/advising-schedules/${student._id}`;
 // Advisor Home: a flat royal-blue hero and a light lavender count card (no gradients, no black)
-const ADVISOR_HERO = '#3856D8';
 
 export function AdvisorHome({ user, term, isMember, home }) {
   const [tab, setTab] = useState('mine');
@@ -157,7 +156,6 @@ export function AdvisorHome({ user, term, isMember, home }) {
         top={
           <TopRow>
             <RedHero
-              solid={ADVISOR_HERO}
               eyebrow="No advising students are assigned to you"
               title="You're not in the advising system"
               detail="Ask a coordinator to add you. Your students then appear here."
@@ -301,7 +299,6 @@ export function AdvisorHome({ user, term, isMember, home }) {
       top={
         <TopRow>
           <RedHero
-            solid={ADVISOR_HERO}
             loading={home.loading}
             eyebrow={eyebrow}
             title={heroTitle}
@@ -799,7 +796,7 @@ function GroupCount({ type, needed, value }) {
   );
 }
 
-/** A setup tile inside the red hero (white when it is the step to do now) */
+/** A setup tile that highlights the current step */
 function SetupTile({ label, value, sub, focus }) {
   return (
     <Box
@@ -808,8 +805,8 @@ function SetupTile({ label, value, sub, focus }) {
         minWidth: 0,
         borderRadius: '16px',
         p: '12px 14px',
-        bgcolor: focus ? '#FFFFFF' : 'rgba(255,255,255,.14)',
-        color: focus ? palette.ink[900] : '#FFFFFF',
+        ...glass.tile,
+        ...(focus && { borderColor: 'accent.500' }),
       }}
     >
       <Typography sx={{ fontSize: 13 }}>{label}</Typography>
@@ -978,7 +975,6 @@ export function AdminHome({ user, term, home }) {
       fill={rows.length >= 5}
       top={
         <RedHero
-          solid={palette.accent[600]}
           loading={setupLoading}
           eyebrow="Term setup"
           title={heroTitle}

@@ -155,8 +155,8 @@ export default function ErrorBoard({ code, title, line, heading, sub }) {
                 key={index}
                 sx={{
                   borderRadius: '10px',
-                  bgcolor: cell === 'empty' ? 'transparent' : (cell ?? 'rgba(255,255,255,.1)'),
-                  border: cell === 'empty' ? '1.5px solid rgba(255,255,255,.5)' : 'none',
+                  bgcolor: cell === 'empty' ? 'transparent' : (cell ?? 'action.hover'),
+                  border: cell === 'empty' ? '1.5px solid var(--advisa-ink-card-rule)' : 'none',
                 }}
               />
             ))}
@@ -174,7 +174,7 @@ export default function ErrorBoard({ code, title, line, heading, sub }) {
           >
             {title}
           </Typography>
-          <Typography sx={{ mt: 1.25, fontSize: 14, color: 'rgba(255,255,255,.72)' }}>
+          <Typography sx={{ mt: 1.25, fontSize: 14, color: 'text.secondary' }}>
             Error {code} · {line}
           </Typography>
         </InkPanel>

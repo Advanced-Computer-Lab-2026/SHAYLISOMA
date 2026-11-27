@@ -148,23 +148,28 @@ export const radius = {
   block: 9,
 };
 
+// The one white-glass surface every page uses (cards, panels, the rail)
+export const glassFill = 'rgba(255,255,255,.65)';
+export const glassBlur = 'blur(12px) saturate(160%)';
+export const glassHairline = '1px solid rgba(17,17,17,.07)';
+
 // Glass recipes. Never nest more than two glass levels.
 export const glassInset =
   'inset 0 1.5px 1px rgba(255,255,255,1), inset 0 -1px 1px rgba(255,255,255,.55), inset 0 0 24px rgba(255,255,255,.28)';
 export const glass = {
-  // Cards, the rail, page sections
+  // Cards, the rail, page sections — same recipe as Panel, flat
   card: {
-    background: 'var(--advisa-decoration-fill, rgba(255,255,255,.40))',
-    backdropFilter: 'blur(12px) saturate(160%)',
-    WebkitBackdropFilter: 'blur(12px) saturate(160%)',
-    border: '1px solid rgba(255,255,255,.65)',
-    boxShadow: `${glassInset}, 0 10px 30px rgba(30,40,80,.06)`,
+    background: glassFill,
+    backdropFilter: glassBlur,
+    WebkitBackdropFilter: glassBlur,
+    border: glassHairline,
+    boxShadow: 'none',
   },
   // Search box, filter selects, small floating controls
   pill: {
-    background: 'var(--advisa-decoration-fill, rgba(255,255,255,.55))',
-    backdropFilter: 'blur(12px) saturate(160%)',
-    WebkitBackdropFilter: 'blur(12px) saturate(160%)',
+    background: glassFill,
+    backdropFilter: glassBlur,
+    WebkitBackdropFilter: glassBlur,
     border: '1px solid rgba(255,255,255,.8)',
     boxShadow: 'inset 0 1px 1px rgba(255,255,255,.9), 0 4px 14px rgba(30,40,80,.06)',
   },
@@ -186,7 +191,7 @@ export const glass = {
 };
 
 // `liquid` is the name the redesigned pages use for their surfaces. It is the same Liquid Glass
-// as `glass` above (frosted, bright rim, soft shadow). `liquid.card` sets position: relative, so
+// as `glass` above (frosted white glass, hairline edge, flat). `liquid.card` sets position: relative, so
 // put your own `position` after the spread.
 export const liquidInset = glassInset;
 export const liquid = {

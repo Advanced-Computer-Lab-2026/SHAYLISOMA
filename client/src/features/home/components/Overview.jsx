@@ -10,6 +10,7 @@ import { labelFor } from '../../../constants/labels';
 import { MotionCard, dropIn } from '../../../motion';
 import {
   displayFamily,
+  glass,
   progressColor,
   monoFamily,
   palette,
@@ -54,6 +55,7 @@ export function HomeCard({ delay = 0, children, sx, ...props }) {
       initial="hidden"
       animate="visible"
       sx={{
+        ...glass.card,
         minWidth: 0,
         minHeight: 0,
         borderRadius: RADIUS,
@@ -61,7 +63,6 @@ export function HomeCard({ delay = 0, children, sx, ...props }) {
         display: 'flex',
         flexDirection: 'column',
         color: 'text.primary',
-        background: 'rgba(255,255,255,.64)',
         ...sx,
       }}
       {...props}
@@ -279,7 +280,7 @@ export function HomeFrame({ header, top, main, todo, side, bottom }) {
   );
 }
 
-/** The red → dark hero: the one thing to do now, with its buttons */
+/** The dashboard hero: the one thing to do now, with its buttons */
 export function HeroCard({ badge, line, title, actions, loading }) {
   return (
     <HomeCard
@@ -288,10 +289,6 @@ export function HeroCard({ badge, line, title, actions, loading }) {
         overflow: 'hidden',
         p: '18px',
         minHeight: 124,
-        color: '#FFFFFF',
-        border: 'none',
-        background: palette.accent[700],
-        backdropFilter: 'none',
       }}
     >
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
@@ -312,7 +309,7 @@ export function HeroCard({ badge, line, title, actions, loading }) {
         >
           !
         </Box>
-        {badge && <Tag tone="onRed">{badge}</Tag>}
+        {badge && <Tag tone="red">{badge}</Tag>}
       </Box>
       <Typography sx={{ mt: 'auto', pt: 1.5, fontSize: 13, opacity: 0.85 }}>{line}</Typography>
       <Typography
@@ -325,7 +322,7 @@ export function HeroCard({ badge, line, title, actions, loading }) {
           lineHeight: 1.25,
         }}
       >
-        {loading ? <Skeleton width="70%" sx={{ bgcolor: 'rgba(255,255,255,.2)' }} /> : title}
+        {loading ? <Skeleton width="70%" /> : title}
       </Typography>
       {actions && <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, mt: 1.25 }}>{actions}</Box>}
     </HomeCard>
@@ -409,10 +406,7 @@ export function FigureCard({ icon: Icon, tag, tagTone = 'grey', label, value, mo
 export function TodoCard({ title = 'To do', items, loading, empty, delay = 0.1 }) {
   const open = items.filter((item) => !item.done).length;
   return (
-    <HomeCard
-      delay={delay}
-      sx={{ flexShrink: 0, background: palette.ember[50], p: '16px 20px 6px' }}
-    >
+    <HomeCard delay={delay} sx={{ flexShrink: 0, p: '16px 20px 6px' }}>
       <CardTitle
         title={title}
         right={!loading && <Tag tone="red">{open ? `${open} open` : 'All done'}</Tag>}
@@ -796,7 +790,7 @@ export function KeyDatesStrip({ term, delay = 0.25 }) {
   const dates = keyDateTiles(term);
   const next = dates.find((item) => item.highlight);
   return (
-    <HomeCard delay={delay} sx={{ p: '12px 20px', flexShrink: 0, background: palette.ember[50] }}>
+    <HomeCard delay={delay} sx={{ p: '12px 20px', flexShrink: 0 }}>
       <CardTitle
         title="Key dates"
         right={
