@@ -2,10 +2,15 @@
 import { Link as RouterLink, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
+import Alert from '@mui/material/Alert';
+import CircularProgress from '@mui/material/CircularProgress';
 import Dialog from '@mui/material/Dialog';
 import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
 import DialogTitle from '@mui/material/DialogTitle';
+import IconButton from '@mui/material/IconButton';
+import Typography from '@mui/material/Typography';
+import CloseRounded from '@mui/icons-material/CloseRounded';
 import PageLayout from '../../../components/layout/PageLayout';
 import DenseTable from '../../../components/layout/DenseTable';
 import ErrorState from '../../../components/common/ErrorState';
@@ -14,6 +19,7 @@ import { NameCode, Panel } from '../../../components/layout/surfaces';
 import { labelFor } from '../../../constants/labels';
 import { useFetch } from '../../../hooks/useFetch';
 import { formatDate, formatMoney } from '../../../utils/format';
+import { glass } from '../../../theme/tokens';
 import { extraHoursReviewApi } from '../api';
 import PaymentPanel from '../components/PaymentPanel';
 import RequestCostDetails from '../components/RequestCostDetails';
@@ -81,6 +87,8 @@ const columns = [
 ];
 
 function ApprovedRequestDialog({ id, mode, onClose, onChanged }) {
+  const [params] = useSearchParams();
+  const [receiptActions, setReceiptActions] = useState(null);
   const details = useFetch(() => extraHoursReviewApi.mineById(id), [id]);
   const reloadDetails = details.reload;
   const refresh = useCallback(() => {
@@ -90,13 +98,18 @@ function ApprovedRequestDialog({ id, mode, onClose, onChanged }) {
   const request = details.data;
   const action = request && settlementAction(request);
   const isSettlement = mode === 'settlement';
+  const isPaid = isSettlement && request?.settlementStatus === 'PAID';
+  const isDeferred = isSettlement && request?.settlementStatus === 'DEFERRED_TO_NEXT_INSTALLMENT';
+  const isManaging = isSettlement && request?.settlementStatus === WAITING;
+  const hasSplitLayout = isPaid || isDeferred || isManaging;
+  const isCheckoutReturn = isSettlement && /^[a-f0-9]{24}$/i.test(params.get('payment') ?? '');
 
   return (
     <Dialog
       open
       onClose={onClose}
       fullWidth
-      maxWidth="sm"
+      maxWidth={hasSplitLayout ? 'md' : 'sm'}
       aria-labelledby="approved-request-title"
       slotProps={{
         paper: {
@@ -108,24 +121,76 @@ function ApprovedRequestDialog({ id, mode, onClose, onChanged }) {
         },
       }}
     >
-      <DialogTitle id="approved-request-title">
-        {isSettlement ? action || 'Settlement details' : 'Approved request details'}
+      <DialogTitle
+        id="approved-request-title"
+        component={hasSplitLayout ? 'div' : 'h2'}
+        sx={hasSplitLayout ? { pb: 2 } : undefined}
+      >
+        {hasSplitLayout ? (
+          <Box
+            sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2 }}
+          >
+            <Box>
+              <Typography component="h2" variant="inherit" sx={{ m: 0 }}>
+                {isPaid ? 'Payment details' : action}
+              </Typography>
+              <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+                Extra credit hours · {labelFor(request.term?.season)} {request.term?.academicYear}
+              </Typography>
+            </Box>
+            <IconButton aria-label="Close payment details" onClick={onClose} size="small">
+              <CloseRounded fontSize="small" />
+            </IconButton>
+          </Box>
+        ) : isSettlement ? (
+          action || 'Settlement details'
+        ) : (
+          'Approved request details'
+        )}
       </DialogTitle>
-      <DialogContent dividers>
+      <DialogContent
+        dividers
+        sx={hasSplitLayout ? { p: 0, borderTop: glass.card.border } : undefined}
+      >
         {details.error ? (
           <ErrorState error={details.error} onRetry={reloadDetails} />
         ) : !request ? (
-          <LoadingState variant="details" rows={4} />
+          isCheckoutReturn ? (
+            <Alert
+              severity="info"
+              role="status"
+              icon={<CircularProgress size={16} color="inherit" />}
+            >
+              {params.get('paymentCancelled') === '1'
+                ? 'Checking your checkout…'
+                : 'Verifying your payment…'}
+            </Alert>
+          ) : (
+            <LoadingState variant="details" rows={4} />
+          )
         ) : isSettlement ? (
-          <PaymentPanel request={request} onChanged={refresh} />
+          <PaymentPanel request={request} onChanged={refresh} receiptActions={receiptActions} />
         ) : (
           <RequestCostDetails request={request} />
         )}
       </DialogContent>
       <DialogActions sx={{ flexWrap: 'wrap', rowGap: 0.75 }}>
+        {(isPaid || isDeferred) && (
+          <Typography variant="body2" sx={{ color: 'text.secondary', mr: 'auto' }}>
+            {isPaid
+              ? 'Keep this receipt for your records.'
+              : 'Keep this confirmation for your records.'}
+          </Typography>
+        )}
+        {isManaging && (
+          <Typography variant="body2" sx={{ color: 'text.secondary', mr: 'auto' }}>
+            Your payment is processed securely.
+          </Typography>
+        )}
         <Button variant="outlined" onClick={onClose}>
           {isSettlement && request?.settlementStatus === WAITING ? 'Cancel' : 'Close'}
         </Button>
+        {(isPaid || isDeferred) && <Box ref={setReceiptActions} />}
       </DialogActions>
     </Dialog>
   );

@@ -3,14 +3,17 @@ import { Link as RouterLink, useLocation, useNavigate } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Typography from '@mui/material/Typography';
+import DownloadRounded from '@mui/icons-material/DownloadRounded';
+import HomeOutlined from '@mui/icons-material/HomeOutlined';
+import RefreshRounded from '@mui/icons-material/RefreshRounded';
 import PageLayout from '../../../components/layout/PageLayout';
 import DenseTable from '../../../components/layout/DenseTable';
 import StatusChip from '../../../components/common/StatusChip';
-import { InkPanel, NameCode, Panel, PanelBar, PillTabs } from '../../../components/layout/surfaces';
+import { InkPanel, NameCode, Panel } from '../../../components/layout/surfaces';
 import { labelFor } from '../../../constants/labels';
 import { useFetch } from '../../../hooks/useFetch';
 import { useToast } from '../../../hooks/useToast';
-import { displayFamily, monoFamily, palette, sessionTone } from '../../../theme/tokens';
+import { displayFamily, monoFamily, palette, radius, sessionTone } from '../../../theme/tokens';
 import {
   collectFinancialRecords,
   financialRecordsCsv,
@@ -121,12 +124,39 @@ const columns = [
   },
 ];
 
-// The settlement option is the table's tab row (REQ-99 criterion)
-const optionTabs = [
-  { value: '', label: 'All' },
-  { value: 'PAY_NOW', label: 'Payments' },
-  { value: 'NEXT_INSTALLMENT', label: 'Deferred charges' },
-];
+const staffColumns = columns.map((column) => {
+  switch (column.field) {
+    case 'request':
+      return { ...column, headerName: 'Request ID' };
+    case 'reference':
+      return { ...column, headerName: 'Transaction / Deferred-charge reference', wrap: true };
+    case 'kind':
+      return {
+        ...column,
+        headerName: 'Settlement option',
+        render: (row) => (
+          <Box>
+            <Box
+              component="span"
+              sx={{
+                px: 0.75,
+                py: 0.25,
+                bgcolor: 'accent.50',
+                color: 'accent.700',
+                borderRadius: `${radius.block}px`,
+                fontWeight: 600,
+              }}
+            >
+              {labelFor(row.settlementOption)}
+            </Box>
+            <Box sx={{ ...secondary, mt: 0.25 }}>{methodText(row) ?? labelFor(row.kind)}</Box>
+          </Box>
+        ),
+      };
+    default:
+      return column;
+  }
+});
 
 // Every record behind the totals: the staff list through the same checked collector as the CSV
 // export (same criteria), or the student's own pages
@@ -219,6 +249,8 @@ export default function FinancialRecordsList({ staff = false, children }) {
   const title = staff ? 'Extra-hours financial records' : 'My extra-hours financial history';
   const scope =
     staff && Object.values(filters).some(Boolean) ? 'matching the filters' : 'all records';
+  const CollectedPanel = staff ? Panel : InkPanel;
+  const collectedCaption = staff ? 'text.secondary' : 'rgba(255,255,255,.72)';
 
   return (
     <PageLayout
@@ -229,8 +261,24 @@ export default function FinancialRecordsList({ staff = false, children }) {
       actions={
         <>
           {staff && (
+            <>
+              <Button component={RouterLink} to="/" variant="outlined" startIcon={<HomeOutlined />}>
+                Back to Home
+              </Button>
+              <Button
+                variant="outlined"
+                onClick={refresh}
+                disabled={loading}
+                startIcon={<RefreshRounded />}
+              >
+                Refresh
+              </Button>
+            </>
+          )}
+          {staff && (
             <Button
               variant="contained"
+              startIcon={<DownloadRounded />}
               onClick={exportRecords}
               loading={isExporting}
               disabled={loading || Boolean(error) || isExporting || !meta?.total}
@@ -238,33 +286,40 @@ export default function FinancialRecordsList({ staff = false, children }) {
               Export
             </Button>
           )}
-          <Button variant="outlined" onClick={refresh} disabled={loading}>
-            Refresh
-          </Button>
-          <Button component={RouterLink} to="/" variant="outlined">
-            Back to Home
-          </Button>
+          {!staff && (
+            <>
+              <Button variant="outlined" onClick={refresh} disabled={loading}>
+                Refresh
+              </Button>
+              <Button component={RouterLink} to="/" variant="outlined">
+                Back to Home
+              </Button>
+            </>
+          )}
         </>
       }
     >
-      {/* A row of totals, led by the black card */}
       <Box
         sx={{
           display: 'grid',
           gap: 2,
           mb: 2,
-          gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr', lg: '1.45fr 1fr 1fr 1fr' },
+          gridTemplateColumns: {
+            xs: '1fr',
+            sm: '1fr 1fr',
+            [staff ? 'md' : 'lg']: '1.35fr 1fr 1fr 1fr',
+          },
         }}
       >
-        <InkPanel>
-          <Typography sx={{ fontSize: 13, color: 'rgba(255,255,255,.72)' }}>
+        <CollectedPanel>
+          <TotalLabel color={staff ? 'success.main' : undefined} textColor={collectedCaption}>
             Collected · {scope}
-          </Typography>
+          </TotalLabel>
           <Typography
             sx={{
               fontFamily: displayFamily,
               fontWeight: 700,
-              fontSize: 36,
+              fontSize: staff ? 30 : 36,
               letterSpacing: '-0.04em',
               lineHeight: 1.2,
             }}
@@ -273,28 +328,52 @@ export default function FinancialRecordsList({ staff = false, children }) {
           </Typography>
           {totals && totals.all > 0 && (
             <>
-              <Box
-                role="img"
-                aria-label="Paid, awaiting payment and deferred shares"
-                sx={{ display: 'flex', gap: '4px', height: 8, mt: 1.25 }}
-              >
-                {[
-                  [totals.paid, palette.successSolid],
-                  [totals.pending.amount, palette.ember[500]],
-                  [totals.deferred.amount, sessionTone('TUTORIAL').bg],
-                ]
-                  .filter(([amount]) => amount > 0)
-                  .map(([amount, color]) => (
-                    <Box key={color} sx={{ flex: amount, bgcolor: color, borderRadius: 99 }} />
-                  ))}
-              </Box>
-              <Typography sx={{ fontSize: 13, color: 'rgba(255,255,255,.72)', mt: 1 }}>
+              {staff ? (
+                <Box
+                  role="progressbar"
+                  aria-label="Share collected"
+                  aria-valuenow={Math.round((totals.paid / totals.all) * 100)}
+                  sx={{
+                    bgcolor: 'divider',
+                    borderRadius: 99,
+                    height: 8,
+                    mt: 1.25,
+                    overflow: 'hidden',
+                  }}
+                >
+                  <Box
+                    sx={{
+                      width: `${(totals.paid / totals.all) * 100}%`,
+                      height: '100%',
+                      bgcolor: 'success.main',
+                      borderRadius: 99,
+                    }}
+                  />
+                </Box>
+              ) : (
+                <Box
+                  role="img"
+                  aria-label="Paid, awaiting payment and deferred shares"
+                  sx={{ display: 'flex', gap: '4px', height: 8, mt: 1.25 }}
+                >
+                  {[
+                    [totals.paid, palette.successSolid],
+                    [totals.pending.amount, palette.ember[500]],
+                    [totals.deferred.amount, sessionTone('TUTORIAL').bg],
+                  ]
+                    .filter(([amount]) => amount > 0)
+                    .map(([amount, color]) => (
+                      <Box key={color} sx={{ flex: amount, bgcolor: color, borderRadius: 99 }} />
+                    ))}
+                </Box>
+              )}
+              <Typography sx={{ fontSize: 13, color: collectedCaption, mt: 1 }}>
                 of {formatMoney(totals.all)} in these records
               </Typography>
             </>
           )}
           {everything.error && (
-            <Typography sx={{ fontSize: 13, color: 'rgba(255,255,255,.72)', mt: 0.5 }}>
+            <Typography sx={{ fontSize: 13, color: collectedCaption, mt: 0.5 }}>
               Totals couldn't be loaded.{' '}
               <Box
                 component="button"
@@ -306,8 +385,9 @@ export default function FinancialRecordsList({ staff = false, children }) {
               </Box>
             </Typography>
           )}
-        </InkPanel>
+        </CollectedPanel>
         <TotalCard
+          color={staff ? 'secondary.main' : undefined}
           label="Deferred to the next installment"
           value={totals ? formatMoney(totals.deferred.amount) : '—'}
           sub={
@@ -318,7 +398,8 @@ export default function FinancialRecordsList({ staff = false, children }) {
             staff && (
               <Button
                 size="small"
-                variant="outlined"
+                variant="text"
+                sx={{ px: 0, color: 'accent.700' }}
                 onClick={() => updateFilters({ ...filters, settlementOption: 'NEXT_INSTALLMENT' })}
               >
                 See deferred charges
@@ -327,11 +408,13 @@ export default function FinancialRecordsList({ staff = false, children }) {
           }
         />
         <TotalCard
+          color={staff ? 'warning.main' : undefined}
           label="Awaiting payment"
           value={totals ? formatMoney(totals.pending.amount) : '—'}
           sub={totals && `${totals.pending.count} pending or activating`}
         />
         <TotalCard
+          color={staff ? 'error.main' : undefined}
           label="Failed or cancelled"
           value={
             totals
@@ -343,7 +426,8 @@ export default function FinancialRecordsList({ staff = false, children }) {
             staff && (
               <Button
                 size="small"
-                variant="outlined"
+                variant="text"
+                sx={{ px: 0, color: 'accent.700' }}
                 onClick={() => updateFilters({ ...filters, status: 'FAILED' })}
               >
                 See failed
@@ -353,25 +437,30 @@ export default function FinancialRecordsList({ staff = false, children }) {
         />
       </Box>
 
-      <Panel flush aria-label="Financial records">
+      <Panel
+        flush
+        aria-label="Financial records"
+        sx={
+          staff
+            ? {
+                '& table': { minWidth: 760, fontSize: 14 },
+                '& thead th': {
+                  py: 1.25,
+                  fontSize: 11,
+                  letterSpacing: '0.04em',
+                  textTransform: 'uppercase',
+                  whiteSpace: 'normal',
+                },
+                '& tbody td': { py: 1, height: 48 },
+              }
+            : undefined
+        }
+      >
         {staff && (
-          <>
-            <FinancialRecordFilters values={filters} onChange={updateFilters} error={error} />
-            <PanelBar>
-              <PillTabs
-                label="Settlement option"
-                value={filters.settlementOption}
-                onChange={(settlementOption) => updateFilters({ ...filters, settlementOption })}
-                items={optionTabs.map((tab) => ({
-                  ...tab,
-                  count: tab.value === filters.settlementOption ? meta?.total : undefined,
-                }))}
-              />
-            </PanelBar>
-          </>
+          <FinancialRecordFilters values={filters} onChange={updateFilters} error={error} />
         )}
         <DenseTable
-          columns={columns}
+          columns={staff ? staffColumns : columns}
           rows={data}
           onRowClick={
             staff
@@ -409,10 +498,34 @@ export default function FinancialRecordsList({ staff = false, children }) {
 }
 
 /** A glass total: label, a big Sora figure, one line under it, and an optional action. */
-function TotalCard({ label, value, sub, action }) {
+function TotalLabel({ children, color, textColor = 'text.secondary' }) {
+  return (
+    <Typography
+      sx={{
+        display: 'flex',
+        alignItems: 'center',
+        gap: 0.75,
+        fontSize: color ? 12 : 13,
+        color: textColor,
+        ...(color && { textTransform: 'uppercase', letterSpacing: '0.04em', fontWeight: 600 }),
+      }}
+    >
+      {color && (
+        <Box
+          component="span"
+          aria-hidden
+          sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: color, flexShrink: 0 }}
+        />
+      )}
+      {children}
+    </Typography>
+  );
+}
+
+function TotalCard({ label, value, sub, action, color }) {
   return (
     <Panel sx={{ display: 'flex', flexDirection: 'column', gap: 0.25 }}>
-      <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>{label}</Typography>
+      <TotalLabel color={color}>{label}</TotalLabel>
       <Typography
         sx={{ fontFamily: displayFamily, fontWeight: 700, fontSize: 26, letterSpacing: '-0.03em' }}
       >
