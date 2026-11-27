@@ -123,16 +123,16 @@ test(
           prerequisites: [],
         }),
       );
+    const courseResults = courses.map((course) => ({
+      course: course._id,
+      academicYear: '2025/2026',
+      period: 'WINTER',
+      grade: course === failed ? 'F' : 'A',
+      status: course === failed ? 'FAILED' : 'PASSED',
+      creditHours: course.creditHours,
+    }));
     await CourseResult.insertMany(
-      courses.map((course) => ({
-        student: advising._id,
-        course: course._id,
-        academicYear: '2025/2026',
-        period: 'WINTER',
-        grade: course === failed ? 'F' : 'A',
-        status: course === failed ? 'FAILED' : 'PASSED',
-        creditHours: course.creditHours,
-      })),
+      courseResults.map((result) => ({ ...result, student: advising._id })),
     );
     const base = '/graduation-plans';
     const body = { student: String(advising._id), terms: [], items: [] };
@@ -227,7 +227,25 @@ test(
       await request(`${base}/${draft._id}`, advisor, 'PATCH', { terms, items: [], version: 4 }),
       409,
     );
-    const disposable = expectStatus(await request(base, advisor, 'POST', body), 201);
+    const duplicate = await request(base, advisor, 'POST', body);
+    expectStatus(duplicate, 409);
+    assert.match(duplicate.message, /already has a graduation plan \(submitted\)/);
+
+    const otherStudent = await models.User.create({
+      fullName: 'Disposable Draft Student',
+      email: 'disposable.draft@student.guc.edu.eg',
+      passwordHash: advising.passwordHash,
+      role: 'STUDENT',
+      studentProfile: {
+        studentId: '65-7103',
+        studentType: 'ADVISING',
+        major: 'CS',
+        currentSemester: 10,
+        gpa: 2,
+      },
+    });
+    const otherBody = { ...body, student: String(otherStudent._id) };
+    const disposable = expectStatus(await request(base, advisor, 'POST', otherBody), 201);
     expectStatus(
       await request(`${base}/${disposable._id}`, advisor, 'DELETE', { version: 2 }),
       409,
@@ -243,8 +261,15 @@ test(
     assert.ok(await Notification.exists({ user: advisor._id, type: 'EXIT_EXAM_DECISION' }));
     assert.ok(await Notification.exists({ user: advising._id, type: 'EXIT_EXAM_DECISION' }));
 
-    // A separate fixture isolates rejection and simultaneous versioned decisions.
-    const pending = await ExitExamRequest.create({ ...exitBody, advisor: advisor._id });
+    // Use the student whose draft was deleted so the original submitted plan stays in place.
+    await CourseResult.insertMany(
+      courseResults.map((result) => ({ ...result, student: otherStudent._id })),
+    );
+    const pending = await ExitExamRequest.create({
+      ...exitBody,
+      student: otherStudent._id,
+      advisor: advisor._id,
+    });
     const decisions = await Promise.all(
       [1, 2].map(() =>
         request(`${base}/exit-exams/${pending._id}/decide`, coordinator, 'POST', {
@@ -258,7 +283,7 @@ test(
     const rejected = await ExitExamRequest.findById(pending._id);
     assert.equal(rejected.status, 'REJECTED');
     assert.ok(rejected.decidedAt);
-    const regular = expectStatus(await request(base, advisor, 'POST', body), 201);
+    const regular = expectStatus(await request(base, advisor, 'POST', otherBody), 201);
     expectStatus(
       await request(`${base}/${regular._id}`, advisor, 'PATCH', {
         terms,
