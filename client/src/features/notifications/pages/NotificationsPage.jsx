@@ -11,23 +11,38 @@ import ErrorState from '../../../components/common/ErrorState';
 import LoadingState from '../../../components/common/LoadingState';
 import { Pager } from '../../../components/layout/DenseTable';
 import PageLayout from '../../../components/layout/PageLayout';
-import { InkPanel, Panel, PanelBar, PillTabs } from '../../../components/layout/surfaces';
+import { Panel, PanelBar, PillTabs } from '../../../components/layout/surfaces';
 import { rowRule } from '../../../components/layout/surfaceTokens';
 import { useFetch } from '../../../hooks/useFetch';
 import { useToast } from '../../../hooks/useToast';
 import { AnimatedNumber } from '../../../motion';
-import { displayFamily, palette } from '../../../theme/tokens';
+import { displayFamily } from '../../../theme/tokens';
+import { formatRelative } from '../../../utils/format';
 import { announceNotificationsChanged, notificationsApi, onNotificationsChanged } from '../api';
 import NotificationDialog from '../components/NotificationDialog';
 import NotificationItem from '../components/NotificationItem';
-import { linkLabel } from '../notificationLinks';
 
 const PAGE_SIZE = 10;
-const WAITING_SIZE = 5;
+// The overview shows only the newest unread notification; the list holds every one
+const WAITING_SIZE = 1;
+
+// Both cards are solid (no glass gradient): a near-white list and a light lavender overview
+const SURFACE = {
+  list: { background: '#F8F9FC', backdropFilter: 'none', WebkitBackdropFilter: 'none' },
+  overview: {
+    background: '#F1EEFA',
+    backdropFilter: 'none',
+    WebkitBackdropFilter: 'none',
+    border: '1px solid rgba(73,104,216,.14)',
+    boxShadow: '0 6px 18px rgba(30,40,80,.05)',
+  },
+};
+const INK = '#202431';
+const ACCENT_TEXT = '#3F5BC9'; // #4968D8 deepened to keep 4.5:1 for small text on #F1EEFA
 
 // REQ-5, REQ-117, REQ-119, REQ-120, REQ-121
-// One screen (docs/approved-designs/Notifications): the list with one action per row on the
-// left; what is waiting on you (black) on the right.
+// One screen: the list (every notification, one row each, actions always visible) on the left;
+// a compact overview of what is unread on the right, without repeating the list.
 export default function NotificationsPage() {
   const toast = useToast();
   const navigate = useNavigate();
@@ -47,6 +62,7 @@ export default function NotificationsPage() {
   // so a fast double click would send the same request twice; this lock stops it at once
   const inFlight = useRef(new Set());
   const [opened, setOpened] = useState(null);
+  const listRef = useRef(null);
 
   const { data, meta, loading, error, reload } = useFetch(
     () => notificationsApi.list({ status, page, limit: PAGE_SIZE }),
@@ -64,7 +80,7 @@ export default function NotificationsPage() {
 
   const unreadCount = meta?.unreadCount ?? 0;
   const pageCount = meta ? Math.ceil(meta.total / meta.limit) : 0;
-  const actionable = (waiting.data ?? []).filter((notification) => notification.link);
+  const newest = waiting.data?.[0] ?? null;
 
   const changeStatus = (next) => {
     setSearchParams((previous) => {
@@ -74,6 +90,12 @@ export default function NotificationsPage() {
       params.delete('page');
       return params;
     });
+  };
+
+  // "Show unread": filter the list and move focus to it (no new state, just the existing tab)
+  const showUnread = () => {
+    changeStatus('unread');
+    requestAnimationFrame(() => listRef.current?.focus());
   };
 
   const markAsRead = async (notification) => {
@@ -150,7 +172,13 @@ export default function NotificationsPage() {
       >
         <Panel
           flush
-          sx={{ minHeight: 0, opacity: loading && data ? 0.6 : 1, transition: 'opacity 150ms' }}
+          aria-label="Notifications"
+          sx={{
+            ...SURFACE.list,
+            minHeight: 0,
+            opacity: loading && data ? 0.6 : 1,
+            transition: 'opacity 150ms',
+          }}
         >
           <PanelBar
             end={meta && `${meta.total} ${meta.total === 1 ? 'notification' : 'notifications'}`}
@@ -181,28 +209,31 @@ export default function NotificationsPage() {
               title={status === 'unread' ? "You're all caught up" : 'No notifications yet'}
               description={
                 status === 'unread'
-                  ? 'You have no unread notifications.'
-                  : 'Updates about your schedule and requests will show up here.'
+                  ? 'Nothing unread. Earlier notifications stay under All.'
+                  : 'Updates about schedules, requests and your account appear here as they happen.'
               }
-              sx={{ py: 4 }}
+              action={
+                status === 'unread' ? (
+                  <Button variant="outlined" size="small" onClick={() => changeStatus('all')}>
+                    Show all notifications
+                  </Button>
+                ) : undefined
+              }
+              sx={{ py: 3 }}
             />
           ) : (
             <Box
               component="ul"
-              sx={{
-                listStyle: 'none',
-                m: 0,
-                p: 0,
-              }}
+              ref={listRef}
+              tabIndex={-1}
+              aria-label={status === 'unread' ? 'Unread notifications' : 'All notifications'}
+              sx={{ listStyle: 'none', m: 0, p: 0, '&:focus': { outline: 'none' } }}
             >
               {data.map((notification, index) => (
                 <Box
                   component="li"
                   key={notification._id}
-                  sx={{
-                    minHeight: 64,
-                    borderTop: index > 0 ? rowRule : 0,
-                  }}
+                  sx={{ borderTop: index > 0 ? rowRule : 0 }}
                 >
                   <NotificationItem
                     notification={notification}
@@ -240,84 +271,102 @@ export default function NotificationsPage() {
           )}
         </Panel>
 
-        {/* What only the user can do right now: unread notifications that lead somewhere */}
-        <InkPanel
-          aria-label="Waiting on you"
-          sx={{
-            alignSelf: 'start',
-            maxHeight: { lg: '100%' },
-            display: 'flex',
-            flexDirection: 'column',
-            minHeight: 0,
-          }}
+        {/* A compact overview: how many are unread, the newest one, and the way to all of them */}
+        <Panel
+          aria-labelledby="unread-overview-title"
+          sx={{ ...SURFACE.overview, alignSelf: 'start', p: '18px 20px', color: INK }}
         >
-          <Typography sx={{ fontSize: 12.5, color: 'rgba(255,255,255,.7)' }}>
-            Waiting on you
+          <Typography
+            id="unread-overview-title"
+            component="h2"
+            sx={{ fontSize: 13, fontWeight: 500, color: 'text.secondary' }}
+          >
+            Unread
           </Typography>
           <Box
             sx={{
               fontFamily: displayFamily,
-              fontWeight: 700,
-              fontSize: 40,
-              letterSpacing: '-0.04em',
+              fontWeight: 600,
+              fontSize: 34,
+              letterSpacing: '-0.03em',
               lineHeight: 1.15,
+              color: INK,
             }}
           >
-            <AnimatedNumber value={unreadCount} />
+            {loading && !meta ? '—' : <AnimatedNumber value={unreadCount} />}
           </Box>
-          <Typography sx={{ fontSize: 13, color: 'rgba(255,255,255,.7)', mb: 1 }}>
+          <Typography variant="body2" sx={{ color: 'text.secondary' }}>
             {unreadCount
-              ? `Unread ${unreadCount === 1 ? 'notification' : 'notifications'}; the newest that need you are below`
+              ? `${unreadCount === 1 ? 'Notification' : 'Notifications'} you have not opened yet.`
               : 'Nothing new. You are all caught up.'}
           </Typography>
-          <Box sx={{ minHeight: 0, overflowY: 'auto' }}>
-            {actionable.map((notification) => (
+
+          {newest && (
+            <Box sx={{ mt: 1.5, pt: 1.5, borderTop: '1px solid rgba(17,17,17,.08)' }}>
+              <Typography sx={{ fontSize: 12, fontWeight: 500, color: 'text.secondary' }}>
+                Newest
+              </Typography>
               <Box
-                key={notification._id}
+                component="button"
+                type="button"
+                onClick={() => open(newest)}
+                aria-label={`Open the newest unread notification: ${newest.title}`}
                 sx={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: 1.5,
-                  py: 1,
-                  borderTop: '1px solid rgba(255,255,255,.1)',
+                  display: 'block',
+                  width: '100%',
+                  mt: 0.5,
+                  p: 0,
+                  border: 0,
+                  bgcolor: 'transparent',
+                  font: 'inherit',
+                  textAlign: 'left',
+                  cursor: 'pointer',
+                  borderRadius: '8px',
+                  color: INK,
+                  '&:hover .overview-title': { color: ACCENT_TEXT },
+                  '&:focus-visible': {
+                    outline: '2px solid',
+                    outlineColor: 'accent.500',
+                    outlineOffset: 2,
+                  },
                 }}
               >
-                <Box sx={{ minWidth: 0 }}>
-                  <Typography sx={{ fontSize: 14, fontWeight: 500 }} noWrap>
-                    {notification.title}
-                  </Typography>
-                  <Typography sx={{ fontSize: 12.5, color: 'rgba(255,255,255,.6)' }}>
-                    {linkLabel(notification.link)}
-                  </Typography>
-                </Box>
-                <Box
-                  component="button"
-                  type="button"
-                  onClick={() => go(notification)}
-                  aria-label={`Open ${notification.title}`}
-                  sx={{
-                    flexShrink: 0,
-                    border: 0,
-                    cursor: 'pointer',
-                    font: 'inherit',
-                    fontSize: 13,
-                    fontWeight: 600,
-                    px: 2,
-                    height: 32,
-                    borderRadius: 999,
-                    bgcolor: palette.ember[500],
-                    color: palette.ink[900],
-                    '&:hover': { bgcolor: palette.ember[300] },
-                    '&:focus-visible': { outline: '2px solid #FFFFFF', outlineOffset: 2 },
-                  }}
+                <Typography
+                  className="overview-title"
+                  component="span"
+                  sx={{ display: 'block', fontSize: 14, fontWeight: 600, overflowWrap: 'anywhere' }}
                 >
-                  Open
-                </Box>
+                  {newest.title}
+                </Typography>
+                <Typography
+                  component="span"
+                  variant="mono"
+                  sx={{ display: 'block', fontSize: 12, color: 'text.secondary', mt: 0.25 }}
+                >
+                  {formatRelative(newest.createdAt)}
+                </Typography>
               </Box>
-            ))}
-          </Box>
-        </InkPanel>
+            </Box>
+          )}
+
+          {unreadCount > 0 && (
+            <Button
+              fullWidth
+              variant="outlined"
+              onClick={showUnread}
+              disabled={status === 'unread'}
+              sx={{
+                mt: 1.75,
+                color: ACCENT_TEXT,
+                borderColor: 'rgba(73,104,216,.35)',
+                bgcolor: 'rgba(255,255,255,.7)',
+                '&:hover': { borderColor: '#4968D8', bgcolor: '#FFFFFF' },
+              }}
+            >
+              {status === 'unread' ? 'Showing unread' : `Show ${unreadCount} unread`}
+            </Button>
+          )}
+        </Panel>
       </Box>
 
       <NotificationDialog notification={opened} onClose={() => setOpened(null)} />

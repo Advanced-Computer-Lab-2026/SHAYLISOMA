@@ -6,7 +6,7 @@ import DoneRounded from '@mui/icons-material/DoneRounded';
 import IconButton from '@mui/material/IconButton';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
-import { palette, tones } from '../../../theme/tokens';
+import { tones } from '../../../theme/tokens';
 import { linkLabel } from '../notificationLinks';
 import { formatDateTime, formatRelative, formatShortDateTime } from '../../../utils/format';
 
@@ -157,6 +157,9 @@ export default function NotificationItem({
   );
 }
 
+// The unread marker on the page rows (the bell keeps its own look)
+const UNREAD_DOT = '#4968D8';
+
 const visuallyHidden = {
   position: 'absolute',
   width: '1px',
@@ -172,24 +175,27 @@ const when = (date) =>
     : formatShortDateTime(date);
 
 /**
- * The Notifications page row (docs/approved-designs/Notifications): a dot (red when unread), the
- * title over the message, the time, then the one action: "Go to …" when the notification points
- * somewhere (solid while unread), and a tick to mark it read. The row fills its share of the list.
+ * The Notifications page row: title, then the message (wrapping in full), then the time. Unread
+ * rows carry a small accent dot, a bolder title and a faint wash; read rows are plain. Actions sit
+ * on the right (below on phones), always visible and always the same style: "Mark as read" as a
+ * quiet text button while unread, and "Go to …" as an outlined pill when the notification points
+ * somewhere. Clicking the text opens the notification in full.
  */
 function PageRow({ notification, onOpen, onMarkAsRead, onGo, busy }) {
   const { title, message, isRead, createdAt, link } = notification;
   return (
     <Box
       sx={{
-        height: '100%',
         display: 'flex',
-        alignItems: 'center',
-        gap: 1.5,
-        px: { xs: 1.5, sm: '22px' },
-        py: 1.25,
-        bgcolor: isRead ? 'transparent' : 'rgba(10,132,255,.05)',
+        flexWrap: { xs: 'wrap', sm: 'nowrap' },
+        alignItems: 'flex-start',
+        columnGap: 1.5,
+        rowGap: 1,
+        px: { xs: 1.75, sm: '22px' },
+        py: 1.5,
+        bgcolor: isRead ? 'transparent' : 'rgba(73,104,216,.05)',
         transition: 'background-color 200ms',
-        '&:hover': { bgcolor: isRead ? 'rgba(255,255,255,.55)' : 'rgba(10,132,255,.08)' },
+        '&:hover': { bgcolor: isRead ? 'rgba(17,17,17,.025)' : 'rgba(73,104,216,.08)' },
       }}
     >
       {/* A div, not a <button>: a button may not contain paragraphs */}
@@ -199,35 +205,41 @@ function PageRow({ notification, onOpen, onMarkAsRead, onGo, busy }) {
         aria-label={`Open ${isRead ? '' : 'unread notification: '}${title}`}
         onClick={() => onOpen(notification)}
         sx={{
-          flex: 1,
+          flex: '1 1 260px',
           minWidth: 0,
           display: 'flex',
-          alignItems: 'center',
+          alignItems: 'flex-start',
           justifyContent: 'flex-start',
-          gap: 1.75,
+          gap: 1.5,
           textAlign: 'left',
-          borderRadius: 2,
-          '&.Mui-focusVisible': { outline: '2px solid', outlineColor: 'accent.500' },
+          borderRadius: '10px',
+          '&.Mui-focusVisible': {
+            outline: '2px solid',
+            outlineColor: 'accent.500',
+            outlineOffset: 2,
+          },
         }}
       >
+        {/* the unread marker: a small dot (plus the hidden "Unread:" for screen readers) */}
         <Box
           aria-hidden
           sx={{
             width: 8,
             height: 8,
+            mt: '7px',
             borderRadius: '50%',
             flexShrink: 0,
-            bgcolor: isRead ? palette.ink[300] : palette.accent[600],
+            bgcolor: isRead ? 'transparent' : UNREAD_DOT,
           }}
         />
         <Box sx={{ minWidth: 0, flex: 1 }}>
           <Typography
             sx={{
-              fontSize: 15,
-              fontWeight: 600,
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              whiteSpace: 'nowrap',
+              fontSize: 14.5,
+              lineHeight: 1.35,
+              fontWeight: isRead ? 500 : 600,
+              color: 'text.primary',
+              overflowWrap: 'anywhere',
             }}
           >
             {!isRead && (
@@ -237,53 +249,65 @@ function PageRow({ notification, onOpen, onMarkAsRead, onGo, busy }) {
             )}
             {title}
           </Typography>
-          <Typography
-            sx={{
-              fontSize: 13,
-              color: 'text.secondary',
-              mt: 0.25,
-              display: '-webkit-box',
-              WebkitLineClamp: 2,
-              WebkitBoxOrient: 'vertical',
-              overflow: 'hidden',
-              overflowWrap: 'anywhere',
-            }}
-          >
-            {message}
-          </Typography>
+          {message && (
+            <Typography
+              sx={{
+                fontSize: 13,
+                lineHeight: 1.45,
+                color: 'text.secondary',
+                mt: 0.25,
+                overflowWrap: 'anywhere',
+              }}
+            >
+              {message}
+            </Typography>
+          )}
+          <Tooltip title={formatDateTime(createdAt)}>
+            <Typography
+              component="span"
+              variant="mono"
+              sx={{ display: 'inline-block', fontSize: 12, color: 'text.secondary', mt: 0.5 }}
+            >
+              {when(createdAt)}
+            </Typography>
+          </Tooltip>
         </Box>
-        <Tooltip title={formatDateTime(createdAt)}>
-          <Typography
-            component="span"
-            sx={{ fontSize: 13, color: 'text.secondary', flexShrink: 0, whiteSpace: 'nowrap' }}
-          >
-            {when(createdAt)}
-          </Typography>
-        </Tooltip>
       </ButtonBase>
-      {!isRead && (
-        <Tooltip title="Mark as read">
-          <span>
-            <IconButton
-              aria-label={`Mark ${title} as read`}
+
+      {(!isRead || (link && onGo)) && (
+        <Box
+          sx={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 1,
+            flexShrink: 0,
+            // phones: the actions line up under the text, after the dot
+            pl: { xs: 2.5, sm: 0 },
+          }}
+        >
+          {!isRead && (
+            <Button
+              size="small"
               onClick={() => onMarkAsRead(notification)}
               disabled={busy}
-              size="small"
+              startIcon={busy ? <CircularProgress size={14} color="inherit" /> : <DoneRounded />}
+              aria-label={`Mark ${title} as read`}
+              sx={{ whiteSpace: 'nowrap', color: 'text.secondary' }}
             >
-              {busy ? <CircularProgress size={16} color="inherit" /> : <DoneRounded />}
-            </IconButton>
-          </span>
-        </Tooltip>
-      )}
-      {link && onGo && (
-        <Button
-          variant={isRead ? 'outlined' : 'contained'}
-          size="small"
-          onClick={() => onGo(notification)}
-          sx={{ flexShrink: 0, whiteSpace: 'nowrap' }}
-        >
-          {linkLabel(link)}
-        </Button>
+              Mark as read
+            </Button>
+          )}
+          {link && onGo && (
+            <Button
+              variant="outlined"
+              size="small"
+              onClick={() => onGo(notification)}
+              sx={{ whiteSpace: 'nowrap' }}
+            >
+              {linkLabel(link)}
+            </Button>
+          )}
+        </Box>
       )}
     </Box>
   );

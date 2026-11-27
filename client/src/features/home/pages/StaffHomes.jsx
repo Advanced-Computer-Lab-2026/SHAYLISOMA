@@ -124,6 +124,8 @@ const SCHEDULE_TABS = [
   { value: 'done', label: 'Processed', statuses: PROCESSED },
 ];
 const scheduleUrl = (student) => `/advising-schedules/${student._id}`;
+// Advisor Home: a flat royal-blue hero and a light lavender count card (no gradients, no black)
+const ADVISOR_HERO = '#3856D8';
 
 export function AdvisorHome({ user, term, isMember, home }) {
   const [tab, setTab] = useState('mine');
@@ -155,6 +157,7 @@ export function AdvisorHome({ user, term, isMember, home }) {
         top={
           <TopRow>
             <RedHero
+              solid={ADVISOR_HERO}
               eyebrow="No advising students are assigned to you"
               title="You're not in the advising system"
               detail="Ask a coordinator to add you. Your students then appear here."
@@ -168,6 +171,7 @@ export function AdvisorHome({ user, term, isMember, home }) {
               ]}
             />
             <InkStatus
+              light
               label="Inbox"
               loading={home.loading}
               value={emailTotal}
@@ -220,6 +224,7 @@ export function AdvisorHome({ user, term, isMember, home }) {
   const preference = firstMatches ? data?.firstPreference : undefined;
   const detail = first
     ? [
+        first.studentProfile?.studentId,
         first.studentProfile?.advisingReason && labelFor(first.studentProfile.advisingReason),
         profile?.academicStanding &&
           profile.academicStanding !== first.studentProfile?.advisingReason &&
@@ -233,7 +238,7 @@ export function AdvisorHome({ user, term, isMember, home }) {
         .filter(Boolean)
         .join(' · ')
     : undefined;
-  const firstName = first?.fullName;
+  const firstName = first?.fullName?.split(' ')[0];
   const heroTitle = !first
     ? 'Nothing is waiting on you'
     : HERO_VERB[firstStatus]
@@ -296,6 +301,7 @@ export function AdvisorHome({ user, term, isMember, home }) {
       top={
         <TopRow>
           <RedHero
+            solid={ADVISOR_HERO}
             loading={home.loading}
             eyebrow={eyebrow}
             title={heroTitle}
@@ -313,6 +319,7 @@ export function AdvisorHome({ user, term, isMember, home }) {
             ].filter(Boolean)}
           />
           <InkStatus
+            light
             loading={home.loading}
             label={`Your ${plural(students.length, 'student')}`}
             value={processed}

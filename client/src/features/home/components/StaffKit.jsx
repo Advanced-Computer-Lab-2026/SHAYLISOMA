@@ -24,6 +24,18 @@ import { PillLink, Tag } from './Overview';
 const GAP = 1.75; // 14px, the boards' gap between cards
 const SIDE = 360;
 const ON_DARK = 'rgba(255,255,255,.72)';
+// Secondary text on a solid hero colour: brighter than ON_DARK so small text stays ≥ 4.5:1
+const ON_SOLID = 'rgba(255,255,255,.86)';
+// The light status card (`InkStatus light`): one flat lavender, charcoal text, no gradient
+const LIGHT_CARD = {
+  bg: '#F1EEFA',
+  border: '1px solid rgba(91,47,184,.12)',
+  text: '#2B2B30',
+  muted: '#5E5E66',
+  rule: '1px solid rgba(17,17,17,.08)',
+  track: 'rgba(17,17,17,.08)',
+  idle: 'rgba(17,17,17,.2)', // the "not started" segment, visible on the light card
+};
 
 const drop = (delay) => ({
   component: motion.section,
@@ -137,24 +149,33 @@ export function TopRow({ children, side = SIDE }) {
   );
 }
 
-/** The red → dark hero: a small line, the big title, a detail line, then buttons */
-export function RedHero({ eyebrow, title, detail, actions, note, end, loading, children }) {
+/**
+ * The hero: a small line, the big title, a detail line, then buttons. By default the blue →
+ * violet gradient; `solid` (a colour) gives one flat colour instead, with no gradient at all, and
+ * slightly brighter secondary text so it keeps 4.5:1 contrast on that colour.
+ */
+export function RedHero({ eyebrow, title, detail, actions, note, end, loading, children, solid }) {
+  const muted = solid ? ON_SOLID : ON_DARK;
   return (
     <Box
       {...drop(0)}
       sx={{
         minWidth: 0,
         borderRadius: '24px',
-        p: '24px 26px',
+        p: solid ? { xs: '20px', md: '22px 26px' } : '24px 26px',
         color: '#FFFFFF',
-        background: `linear-gradient(135deg, ${palette.accent[600]} 0%, #5B5BE6 60%, #5B2FB8 100%)`,
+        ...(solid
+          ? { backgroundColor: solid, boxShadow: '0 10px 28px rgba(30,40,110,.16)' }
+          : {
+              background: `linear-gradient(135deg, ${palette.accent[600]} 0%, #5B5BE6 60%, #5B2FB8 100%)`,
+            }),
         display: 'flex',
         flexDirection: 'column',
       }}
     >
       <Box sx={{ display: 'flex', alignItems: 'flex-end', flexWrap: 'wrap', gap: 1.75 }}>
         <Box sx={{ flex: 1, minWidth: 0 }}>
-          <Typography sx={{ fontSize: 12.5, color: ON_DARK }}>{eyebrow}</Typography>
+          <Typography sx={{ fontSize: 12.5, color: muted }}>{eyebrow}</Typography>
           <Typography
             component="h2"
             sx={{
@@ -170,16 +191,24 @@ export function RedHero({ eyebrow, title, detail, actions, note, end, loading, c
             {loading ? <Skeleton width="60%" sx={{ bgcolor: 'rgba(255,255,255,.2)' }} /> : title}
           </Typography>
           {detail && !loading && (
-            <Typography sx={{ fontSize: 13.5, color: ON_DARK }}>{detail}</Typography>
+            <Typography sx={{ fontSize: 13.5, color: muted }}>{detail}</Typography>
           )}
         </Box>
         {end}
       </Box>
       {(actions || note) && (
-        <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1.25, mt: 2.5 }}>
+        <Box
+          sx={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            gap: 1.25,
+            mt: solid ? 2 : 2.5,
+          }}
+        >
           {actions}
           {note && (
-            <Typography sx={{ ml: 'auto', fontSize: 12.5, color: ON_DARK }}>{note}</Typography>
+            <Typography sx={{ ml: 'auto', fontSize: 12.5, color: muted }}>{note}</Typography>
           )}
         </Box>
       )}
@@ -210,11 +239,28 @@ export function HeroButton({ primary = false, children, ...props }) {
  * The black card: a small label, "3 of 12 processed", a bar split by status and one row per
  * status. `segments`: [{ key, value, color }] · `rows`: [{ label, value, end? }]
  */
-export function InkStatus({ label, value, suffix, segments, rows, loading, delay = 0.06 }) {
+export function InkStatus({ label, value, suffix, segments, rows, loading, delay = 0.06, light }) {
   const shown = (segments ?? []).filter((segment) => segment.value > 0);
+  // `light`: the same card as one flat lavender with charcoal text (no black, no gradient)
+  const Card = light ? Box : InkPanel;
+  const cardSx = light
+    ? {
+        borderRadius: '24px',
+        p: '20px 22px',
+        bgcolor: LIGHT_CARD.bg,
+        color: LIGHT_CARD.text,
+        border: LIGHT_CARD.border,
+        boxShadow: '0 6px 18px rgba(30,40,80,.05)',
+      }
+    : {};
+  const muted = light ? LIGHT_CARD.muted : ON_DARK;
+  const rule = light ? LIGHT_CARD.rule : '1px solid rgba(255,255,255,.1)';
+  // a segment made for the dark card (translucent white) needs a visible tone on the light one
+  const segmentColor = (segment) =>
+    light && String(segment.color).startsWith('rgba(255,255,255') ? LIGHT_CARD.idle : segment.color;
   return (
-    <InkPanel {...drop(delay)} sx={{ display: 'flex', flexDirection: 'column' }}>
-      <Typography sx={{ fontSize: 12.5, color: ON_DARK }}>{label}</Typography>
+    <Card {...drop(delay)} sx={{ display: 'flex', flexDirection: 'column', ...cardSx }}>
+      <Typography sx={{ fontSize: 12.5, color: muted }}>{label}</Typography>
       <Box
         sx={{
           fontFamily: displayFamily,
@@ -225,7 +271,7 @@ export function InkStatus({ label, value, suffix, segments, rows, loading, delay
         }}
       >
         {loading ? (
-          <Skeleton width={90} sx={{ bgcolor: 'rgba(255,255,255,.14)' }} />
+          <Skeleton width={90} sx={light ? undefined : { bgcolor: 'rgba(255,255,255,.14)' }} />
         ) : (
           <>
             <AnimatedNumber value={value} />
@@ -236,7 +282,7 @@ export function InkStatus({ label, value, suffix, segments, rows, loading, delay
                 fontWeight: 500,
                 fontSize: 15,
                 letterSpacing: 0,
-                color: 'rgba(255,255,255,.6)',
+                color: light ? LIGHT_CARD.muted : 'rgba(255,255,255,.6)',
                 ml: 0.75,
               }}
             >
@@ -254,11 +300,17 @@ export function InkStatus({ label, value, suffix, segments, rows, loading, delay
             shown.map((segment) => (
               <Box
                 key={segment.key}
-                sx={{ flex: segment.value, borderRadius: 99, bgcolor: segment.color }}
+                sx={{ flex: segment.value, borderRadius: 99, bgcolor: segmentColor(segment) }}
               />
             ))
           ) : (
-            <Box sx={{ flex: 1, borderRadius: 99, bgcolor: 'rgba(255,255,255,.14)' }} />
+            <Box
+              sx={{
+                flex: 1,
+                borderRadius: 99,
+                bgcolor: light ? LIGHT_CARD.track : 'rgba(255,255,255,.14)',
+              }}
+            />
           )}
         </Box>
       )}
@@ -274,7 +326,7 @@ export function InkStatus({ label, value, suffix, segments, rows, loading, delay
               gap: 1.25,
               py: '9px',
               fontSize: 14,
-              borderTop: '1px solid rgba(255,255,255,.1)',
+              borderTop: rule,
             }}
           >
             <span>{row.label}</span>
@@ -285,7 +337,7 @@ export function InkStatus({ label, value, suffix, segments, rows, loading, delay
           </Box>
         ))}
       </Box>
-    </InkPanel>
+    </Card>
   );
 }
 
