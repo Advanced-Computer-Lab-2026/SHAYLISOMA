@@ -236,20 +236,30 @@ export default function FilterBar({
           }}
         >
           {draft &&
-            filters.flatMap((field) =>
+            filters.map((field) =>
               field.type === 'dateRange' ? (
-                [
-                  [field.from, field.fromLabel ?? 'From date'],
-                  [field.to, field.toLabel ?? 'To date'],
-                ].map(([name, label]) => (
-                  <FilterField
-                    key={name}
-                    field={{ ...field, name, label, type: 'date' }}
-                    values={draft}
-                    error={draftErrors[name] ?? fieldErrors[name]}
-                    onChange={setDraft}
-                  />
-                ))
+                <Box
+                  key={`${field.from}-${field.to}`}
+                  sx={{
+                    display: 'grid',
+                    gap: 1.5,
+                    gridColumn: '1 / -1',
+                    gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: 'repeat(2, minmax(0, 1fr))' },
+                  }}
+                >
+                  {[
+                    [field.from, field.fromLabel ?? 'From date'],
+                    [field.to, field.toLabel ?? 'To date'],
+                  ].map(([name, label]) => (
+                    <FilterField
+                      key={name}
+                      field={{ ...field, name, label, type: 'date' }}
+                      values={draft}
+                      error={draftErrors[name] ?? fieldErrors[name]}
+                      onChange={setDraft}
+                    />
+                  ))}
+                </Box>
               ) : (
                 <FilterField
                   key={field.name}

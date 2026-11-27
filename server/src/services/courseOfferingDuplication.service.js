@@ -228,10 +228,14 @@ async function duplicateOnce(input) {
       });
     }
 
-    const conflictedIds = new Set();
+    // Only count drafts this operation created. A clash with an unchanged target offering warns
+    // about one new draft, not two offerings.
+    const copiedWithConflicts = new Set();
     for (const { offeringId, clashesWith } of conflicts) {
-      conflictedIds.add(offeringId);
-      if (createdIds.has(clashesWith.offeringId)) conflictedIds.add(clashesWith.offeringId);
+      const createdOfferingId = createdIds.get(offeringId);
+      const createdClashingOfferingId = createdIds.get(clashesWith.offeringId);
+      if (createdOfferingId) copiedWithConflicts.add(createdOfferingId);
+      if (createdClashingOfferingId) copiedWithConflicts.add(createdClashingOfferingId);
     }
 
     return {
@@ -239,7 +243,7 @@ async function duplicateOnce(input) {
       targetTerm: { season: targetTerm.season, academicYear: targetTerm.academicYear },
       summary: { copied: copied.length, skipped: skipped.length, conflicts: conflicts.length },
       copied,
-      copiedWithConflicts: conflictedIds.size,
+      copiedWithConflicts: copiedWithConflicts.size,
       skipped,
       conflicts: conflicts.map((conflict) => ({
         ...conflict,

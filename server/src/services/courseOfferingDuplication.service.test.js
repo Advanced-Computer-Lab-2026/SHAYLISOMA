@@ -3,7 +3,10 @@ import test from 'node:test';
 import { AcademicTerm } from '../models/AcademicTerm.js';
 import { CourseOffering } from '../models/CourseOffering.js';
 import { Slot } from '../models/Slot.js';
-import { duplicateCourseOfferings } from './courseOfferingDuplication.service.js';
+import {
+  duplicateCourseOfferings,
+  previewCourseOfferingDuplication,
+} from './courseOfferingDuplication.service.js';
 
 const sourceTermId = '000000000000000000000001';
 const targetTermId = '000000000000000000000002';
@@ -48,7 +51,13 @@ function fixtures(t) {
     course,
     term: sourceTermId,
     instructors: index < 2 ? ['Dr Shared'] : ['Dr Other'],
-    eligibleGroups: [{ major: 'CS', semester: 1 }],
+    eligibleGroups:
+      index === 0
+        ? [
+            { major: 'CS', semester: 1 },
+            { major: 'DMET', semester: 2 },
+          ]
+        : [{ major: 'CS', semester: index + 1 }],
     isPublished: index !== 0,
   }));
   const targetOffering = {
@@ -59,17 +68,63 @@ function fixtures(t) {
     eligibleGroups: [{ major: 'CS', semester: 1 }],
     isPublished: true,
   };
-  const sourceSlots = sourceOfferings.map((offering, index) => ({
-    _id: `source-slot-${index}`,
-    offering: offering._id,
-    course: offering.course,
-    term: sourceTermId,
-    type: 'LECTURE',
-    groupNumber: 1,
-    meetings: [{ day: 'MON', startTime: '09:00', endTime: '10:00', room: index ? 'R2' : 'R1' }],
-    capacity: 25,
-    assignedCount: 18,
-  }));
+  const sourceSlots = [
+    {
+      _id: 'source-slot-lecture',
+      offering: sourceOfferingIds[0],
+      course: courses[0],
+      term: sourceTermId,
+      type: 'LECTURE',
+      groupNumber: 1,
+      meetings: [{ day: 'MON', startTime: '09:00', endTime: '10:00', room: 'R1' }],
+      capacity: 25,
+      assignedCount: 18,
+    },
+    {
+      _id: 'source-slot-tutorial',
+      offering: sourceOfferingIds[0],
+      course: courses[0],
+      term: sourceTermId,
+      type: 'TUTORIAL',
+      groupNumber: 2,
+      meetings: [{ day: 'WED', startTime: '11:00', endTime: '12:30', room: 'R2' }],
+      capacity: 20,
+      assignedCount: 7,
+    },
+    {
+      _id: 'source-slot-lab',
+      offering: sourceOfferingIds[0],
+      course: courses[0],
+      term: sourceTermId,
+      type: 'LAB',
+      groupNumber: 3,
+      meetings: [{ day: 'THU', startTime: '13:00', endTime: '14:30', room: 'R3' }],
+      capacity: 15,
+      assignedCount: 2,
+    },
+    {
+      _id: 'source-slot-shared-instructor',
+      offering: sourceOfferingIds[1],
+      course: courses[1],
+      term: sourceTermId,
+      type: 'LECTURE',
+      groupNumber: 1,
+      meetings: [{ day: 'MON', startTime: '09:00', endTime: '10:00', room: 'R4' }],
+      capacity: 25,
+      assignedCount: 9,
+    },
+    {
+      _id: 'source-slot-existing-offering',
+      offering: sourceOfferingIds[2],
+      course: courses[2],
+      term: sourceTermId,
+      type: 'LECTURE',
+      groupNumber: 1,
+      meetings: [{ day: 'FRI', startTime: '10:00', endTime: '11:30', room: 'R5' }],
+      capacity: 30,
+      assignedCount: 12,
+    },
+  ];
   const existingTargetSlot = {
     _id: 'target-slot',
     offering: targetOfferingId,
@@ -108,20 +163,21 @@ function fixtures(t) {
     return result;
   });
 
-  return { createdOfferings, createdSlots };
+  return { createdOfferings, createdSlots, targetOffering };
 }
 
-test('REQ-24 copies drafts, skips existing courses, resets seats and reports conflicts', async (t) => {
-  const { createdOfferings, createdSlots } = fixtures(t);
+test('REQ-24 copies complete unpublished drafts, skips existing courses and reports conflicts', async (t) => {
+  const { createdOfferings, createdSlots, targetOffering } = fixtures(t);
   const result = await duplicateCourseOfferings({ sourceTermId, targetTermId });
 
   assert.deepEqual(result.summary, { copied: 2, skipped: 1, conflicts: 2 });
   assert.equal(result.copied.length, 2);
+  assert.equal(result.copiedWithConflicts, 2);
   assert.equal(result.skipped[0].course, 'CSEN 103');
-  assert.deepEqual(
-    result.conflicts.map((conflict) => conflict.type).sort(),
-    ['INSTRUCTOR', 'ROOM'],
-  );
+  assert.deepEqual(result.conflicts.map((conflict) => conflict.type).sort(), [
+    'INSTRUCTOR',
+    'ROOM',
+  ]);
   assert.match(
     result.conflicts.find((conflict) => conflict.type === 'ROOM').clashesWith.course,
     /CSEN 103/,
@@ -130,18 +186,106 @@ test('REQ-24 copies drafts, skips existing courses, resets seats and reports con
     result.conflicts.find((conflict) => conflict.type === 'INSTRUCTOR').instructor,
     /Dr Shared/,
   );
-  assert.equal(createdOfferings.every((offering) => offering.isPublished === false), true);
-  assert.equal(createdSlots.every((slot) => slot.assignedCount === 0), true);
-  assert.equal(createdSlots.every((slot) => slot.capacity === 25), true);
-  assert.equal(createdSlots[0].meetings[0].room, 'R1');
+  assert.deepEqual(
+    createdOfferings.map(({ course, term, instructors, eligibleGroups, isPublished }) => ({
+      course,
+      term,
+      instructors,
+      eligibleGroups,
+      isPublished,
+    })),
+    [
+      {
+        course: 'course-1',
+        term: targetTermId,
+        instructors: ['Dr Shared'],
+        eligibleGroups: [
+          { major: 'CS', semester: 1 },
+          { major: 'DMET', semester: 2 },
+        ],
+        isPublished: false,
+      },
+      {
+        course: 'course-2',
+        term: targetTermId,
+        instructors: ['Dr Shared'],
+        eligibleGroups: [{ major: 'CS', semester: 2 }],
+        isPublished: false,
+      },
+    ],
+  );
+  assert.deepEqual(
+    createdSlots.map(({ type, groupNumber, meetings, capacity, assignedCount }) => ({
+      type,
+      groupNumber,
+      meetings,
+      capacity,
+      assignedCount,
+    })),
+    [
+      {
+        type: 'LECTURE',
+        groupNumber: 1,
+        meetings: [{ day: 'MON', startTime: '09:00', endTime: '10:00', room: 'R1' }],
+        capacity: 25,
+        assignedCount: 0,
+      },
+      {
+        type: 'TUTORIAL',
+        groupNumber: 2,
+        meetings: [{ day: 'WED', startTime: '11:00', endTime: '12:30', room: 'R2' }],
+        capacity: 20,
+        assignedCount: 0,
+      },
+      {
+        type: 'LAB',
+        groupNumber: 3,
+        meetings: [{ day: 'THU', startTime: '13:00', endTime: '14:30', room: 'R3' }],
+        capacity: 15,
+        assignedCount: 0,
+      },
+      {
+        type: 'LECTURE',
+        groupNumber: 1,
+        meetings: [{ day: 'MON', startTime: '09:00', endTime: '10:00', room: 'R4' }],
+        capacity: 25,
+        assignedCount: 0,
+      },
+    ],
+  );
+  assert.equal(
+    createdSlots.every((slot) => !Object.hasOwn(slot, 'remainingCapacity')),
+    true,
+  );
+  assert.equal(targetOffering.isPublished, true);
+  assert.deepEqual(targetOffering.instructors, ['Dr Other']);
+});
+
+test('REQ-24 preview shows copy and conflict outcomes without creating records', async (t) => {
+  const { createdOfferings, createdSlots } = fixtures(t);
+  const preview = await previewCourseOfferingDuplication({ sourceTermId, targetTermId });
+
+  assert.equal(preview.rows.length, 3);
+  assert.equal(preview.rows[0].skipped, false);
+  assert.deepEqual(preview.rows[0].groups, ['LECTURE', 'TUTORIAL', 'LAB']);
+  assert.deepEqual(preview.rows[0].instructors, ['Dr Shared']);
+  assert.deepEqual(preview.rows[0].eligibleGroups, [
+    { major: 'CS', semester: 1 },
+    { major: 'DMET', semester: 2 },
+  ]);
+  assert.equal(preview.rows[0].conflicts.length, 2);
+  assert.equal(preview.rows[1].conflicts.length, 1);
+  assert.equal(preview.rows[2].skipped, true);
+  assert.equal(createdOfferings.length, 0);
+  assert.equal(createdSlots.length, 0);
 });
 
 test('REQ-24 rejects copying a term into itself', async (t) => {
   fixtures(t);
-  await assert.rejects(
-    duplicateCourseOfferings({ sourceTermId, targetTermId: sourceTermId }),
-    { status: 400, message: 'Source and target terms must be different' },
-  );
+  await assert.rejects(duplicateCourseOfferings({ sourceTermId, targetTermId: sourceTermId }), {
+    status: 400,
+    message: 'Source and target terms must be different',
+  });
 });
 
 test('REQ-24 rejects a source term that is not earlier than the target', async (t) => {

@@ -1,5 +1,6 @@
 ﻿import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Dialog from '@mui/material/Dialog';
@@ -10,20 +11,25 @@ import MenuItem from '@mui/material/MenuItem';
 import Select from '@mui/material/Select';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
+import ArrowForwardRounded from '@mui/icons-material/ArrowForwardRounded';
+import CheckCircleRounded from '@mui/icons-material/CheckCircleRounded';
 import CloseRounded from '@mui/icons-material/CloseRounded';
+import ContentCopyRounded from '@mui/icons-material/ContentCopyRounded';
+import LayersRounded from '@mui/icons-material/LayersRounded';
+import WarningAmberRounded from '@mui/icons-material/WarningAmberRounded';
 import EmptyState from '../../../components/common/EmptyState';
 import ErrorState from '../../../components/common/ErrorState';
 import FilterBar from '../../../components/common/FilterBar';
 import LoadingState from '../../../components/common/LoadingState';
 import DenseTable from '../../../components/layout/DenseTable';
 import PageLayout from '../../../components/layout/PageLayout';
-import { InkPanel, NameCode, Panel, PanelBar, PillTabs } from '../../../components/layout/surfaces';
+import { NameCode, Panel, PanelBar, PillTabs } from '../../../components/layout/surfaces';
 import { rowRule } from '../../../components/layout/surfaceTokens';
 import { MAJORS } from '../../../constants/enums';
 import { labelFor, optionsFor } from '../../../constants/labels';
 import { useFetch } from '../../../hooks/useFetch';
 import { useToast } from '../../../hooks/useToast';
-import { displayFamily, tones } from '../../../theme/tokens';
+import { displayFamily, glass, palette, tones } from '../../../theme/tokens';
 import { SessionPill } from '../../courses/components/SessionPills';
 import { offeringsApi } from '../../offerings/api';
 import { SESSION_TYPES } from '../../offerings/components/offeringReadiness';
@@ -53,12 +59,10 @@ function defaultTerms(terms) {
   return { source: source?._id ?? '', target: target?._id ?? '' };
 }
 
-function TermSelect({ label, value, terms, onChange, disabled, disabledReason, count, dark }) {
+function TermSelect({ label, value, terms, onChange, disabled, disabledReason, count }) {
   return (
     <>
-      <Typography sx={{ fontSize: 13, color: dark ? 'grey.300' : 'text.secondary' }}>
-        {label}
-      </Typography>
+      <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>{label}</Typography>
       <Select
         value={value}
         onChange={(event) => onChange(event.target.value)}
@@ -81,7 +85,7 @@ function TermSelect({ label, value, terms, onChange, disabled, disabledReason, c
           color: 'inherit',
           '& .MuiSelect-select': { py: 0 },
           '& .MuiSelect-icon': { color: 'inherit' },
-          ...(dark && { '& .MuiSelect-select:focus': { bgcolor: 'transparent' } }),
+          '& .MuiSelect-select:focus': { bgcolor: 'transparent' },
         }}
       >
         {terms.map((term) => (
@@ -92,12 +96,87 @@ function TermSelect({ label, value, terms, onChange, disabled, disabledReason, c
           </MenuItem>
         ))}
       </Select>
-      {value && (
-        <Typography sx={{ fontSize: 13, color: dark ? 'grey.300' : 'text.secondary' }}>
-          {count}
-        </Typography>
-      )}
+      {value && <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>{count}</Typography>}
     </>
+  );
+}
+
+const summaryVisuals = {
+  source: { Icon: LayersRounded, color: palette.ember[700], tint: 'rgba(167,139,250,.16)' },
+  green: { Icon: CheckCircleRounded, color: tones.green.fg, tint: tones.green.bg },
+  orange: { Icon: WarningAmberRounded, color: tones.orange.fg, tint: tones.orange.bg },
+  gray: { Icon: ContentCopyRounded, color: tones.gray.fg, tint: tones.gray.bg },
+};
+
+function DuplicationSummary({ items }) {
+  return (
+    <Box
+      component="dl"
+      aria-label="Duplication preview summary"
+      sx={{
+        ...glass.card,
+        m: 0,
+        display: 'grid',
+        gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', sm: 'repeat(4, minmax(0, 1fr))' },
+        overflow: 'hidden',
+        borderRadius: 3,
+      }}
+    >
+      {items.map(({ key, label, count, tone }, index) => {
+        const visual = summaryVisuals[tone];
+        const Icon = visual.Icon;
+        return (
+          <Box
+            key={key}
+            sx={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 1.25,
+              minWidth: 0,
+              p: { xs: 1.5, sm: 2 },
+              borderLeft: { xs: index % 2 ? rowRule : 'none', sm: index ? rowRule : 'none' },
+              borderTop: { xs: index > 1 ? rowRule : 'none', sm: 'none' },
+            }}
+          >
+            <Box
+              aria-hidden
+              sx={{
+                display: 'grid',
+                placeItems: 'center',
+                width: 34,
+                height: 34,
+                flex: '0 0 auto',
+                borderRadius: 2,
+                bgcolor: visual.tint,
+                color: visual.color,
+              }}
+            >
+              <Icon fontSize="small" />
+            </Box>
+            <Box sx={{ minWidth: 0 }}>
+              <Typography
+                component="dt"
+                sx={{ fontSize: 12, fontWeight: 600, color: 'text.secondary' }}
+              >
+                {label}
+              </Typography>
+              <Typography
+                component="dd"
+                sx={{
+                  m: 0,
+                  color: visual.color,
+                  fontSize: 23,
+                  fontWeight: 700,
+                  fontVariantNumeric: 'tabular-nums',
+                }}
+              >
+                {count}
+              </Typography>
+            </Box>
+          </Box>
+        );
+      })}
+    </Box>
   );
 }
 
@@ -194,6 +273,18 @@ function ConflictDetails({ conflicts }) {
   );
 }
 
+function GroupCountBadge({ groups, type, label }) {
+  const count = groups.filter((group) => group === type).length;
+  return (
+    <Box sx={{ display: 'flex', justifyContent: 'center' }}>
+      <SessionPill type={type} title={`${count} ${label.toLowerCase()} groups`}>
+        {count}
+      </SessionPill>
+    </Box>
+  );
+}
+
+// Conflict details retain the compact combined display; the preview table uses separate columns.
 function GroupCounts({ groups }) {
   return (
     <Stack direction="row" spacing={0.5}>
@@ -209,28 +300,36 @@ function GroupCounts({ groups }) {
   );
 }
 
+const groupColumns = SESSION_TYPES.map(([type, label]) => ({
+  field: type.toLowerCase(),
+  headerName: label,
+  width: 80,
+  minWidth: 72,
+  align: 'center',
+  numeric: true,
+  render: ({ groups }) => <GroupCountBadge groups={groups} type={type} label={label} />,
+}));
+
 const columns = [
   {
     field: 'course',
     headerName: 'Course',
     wrap: true,
-    minWidth: 180,
+    minWidth: 230,
     render: ({ course }) => <NameCode name={course.name} code={course.code} />,
   },
-  {
-    field: 'groups',
-    headerName: 'Groups',
-    render: ({ groups }) => <GroupCounts groups={groups} />,
-  },
+  ...groupColumns,
   {
     field: 'instructors',
     headerName: 'Instructors',
     wrap: true,
+    minWidth: 170,
     render: ({ instructors }) => instructors?.join(', ') || '—',
   },
   {
     field: 'status',
     headerName: 'Duplication status',
+    minWidth: 180,
     render: (row) => {
       const status = rowStatus(row);
       const tone = tones[statuses[status].tone];
@@ -335,10 +434,7 @@ export default function OfferingDuplicationPage({ embedded = false, open = true,
     ...status,
     count: counts[value],
   }));
-  const tabs = [
-    { value: 'all', label: 'All', count: rows.length },
-    ...statusItems.filter(({ value }) => value !== 'clashing'),
-  ];
+  const tabs = [{ value: 'all', label: 'All', count: rows.length }, ...statusItems];
   const search = filters.search.trim().toLowerCase();
   const visible = rows.filter(
     (row) =>
@@ -346,7 +442,7 @@ export default function OfferingDuplicationPage({ embedded = false, open = true,
       (!search || `${row.course.code} ${row.course.name}`.toLowerCase().includes(search)) &&
       (!filters.major || row.eligibleGroups.some(({ major }) => major === filters.major)),
   );
-  const visibleClashes = view === 'all' ? visible.filter((row) => row.conflicts.length > 0) : [];
+  const visibleClashes = visible.filter((row) => row.conflicts.length > 0);
   const isLoadingCounts = previewLoading || (!current && !previewError);
   const describeCount = (count) =>
     previewError
@@ -378,213 +474,272 @@ export default function OfferingDuplicationPage({ embedded = false, open = true,
     }
   }
 
-  const content = (
-      loading ? (
-        <LoadingState variant="details" rows={3} />
-      ) : error ? (
-        <ErrorState error={error} onRetry={reload} />
-      ) : !termList.length ? (
-        <EmptyState
-          title="No academic terms yet"
-          description="Create academic terms before duplicating course offerings."
-        />
-      ) : (
-        <Stack spacing={2}>
-          <Box
-            sx={{
-              display: 'grid',
-              gap: 2,
-              gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: 'repeat(2, minmax(0, 1fr))' },
-            }}
+  const content = loading ? (
+    <LoadingState variant="details" rows={3} />
+  ) : error ? (
+    <ErrorState error={error} onRetry={reload} />
+  ) : !termList.length ? (
+    <EmptyState
+      title="No academic terms yet"
+      description="Create academic terms before duplicating course offerings."
+    />
+  ) : (
+    <Stack spacing={2}>
+      <Box
+        sx={{
+          display: 'grid',
+          gap: 2,
+          alignItems: 'center',
+          gridTemplateColumns: {
+            xs: 'minmax(0, 1fr)',
+            sm: 'minmax(0, 1fr) auto minmax(0, 1fr)',
+          },
+        }}
+      >
+        <Panel
+          sx={{
+            background: 'linear-gradient(135deg, rgba(243,238,255,.92), rgba(255,255,255,.58))',
+            borderColor: 'rgba(167,139,250,.42)',
+          }}
+        >
+          <TermSelect
+            label="Source term"
+            value={sourceTermId}
+            terms={termList}
+            onChange={(id) => pick('source', id)}
+            disabled={isDuplicating}
+            disabledReason={(term) =>
+              targetTerm && !meetsBefore(term, targetTerm) && 'Must be before the target term'
+            }
+            count={describeCount(current?.rows?.length ?? current?.sourceCount)}
+          />
+        </Panel>
+        <Box
+          aria-hidden
+          sx={{
+            display: { xs: 'none', sm: 'grid' },
+            placeItems: 'center',
+            width: 32,
+            height: 32,
+            borderRadius: '50%',
+            bgcolor: 'rgba(243,238,255,.72)',
+            color: palette.ember[700],
+            border: '1px solid rgba(167,139,250,.35)',
+          }}
+        >
+          <ArrowForwardRounded />
+        </Box>
+        <Panel
+          sx={{
+            background: 'linear-gradient(135deg, rgba(232,255,239,.92), rgba(255,255,255,.58))',
+            borderColor: 'rgba(48,209,88,.32)',
+          }}
+        >
+          <TermSelect
+            label="Target term"
+            value={targetTermId}
+            terms={termList}
+            onChange={(id) => pick('target', id)}
+            disabled={isDuplicating}
+            disabledReason={(term) =>
+              sourceTerm && !meetsBefore(sourceTerm, term) && 'Must be after the source term'
+            }
+            count={describeCount(current?.targetCount)}
+          />
+        </Panel>
+      </Box>
+
+      <Alert severity="info" sx={{ alignItems: 'flex-start' }}>
+        <Typography variant="body2">
+          <b>Will copy:</b> offered courses, instructors, eligible majors and semesters, and
+          lecture, tutorial, and lab groups with their days, times, rooms, and maximum capacities.
+        </Typography>
+        <Typography variant="body2" sx={{ mt: 0.5 }}>
+          <b>Will not copy:</b> enrolled students, assigned-student counts, remaining-capacity
+          values, schedule assignments, swap or change requests, publication state, or activity
+          history. New groups begin with no assigned students, so remaining capacity is calculated
+          from their copied maximum capacity.
+        </Typography>
+        <Typography variant="body2" sx={{ mt: 0.5 }}>
+          This preview does not change any data. Copied offerings remain unpublished drafts and must
+          be reviewed and published before scheduling can use them.
+        </Typography>
+      </Alert>
+
+      {result && (
+        <Panel flush>
+          <PanelBar
+            end={
+              <Button
+                component={Link}
+                to={`/course-offerings?term=${targetTermId}`}
+                onClick={onClose}
+              >
+                Review copied offerings
+              </Button>
+            }
           >
-            <Panel>
-              <TermSelect
-                label="Source term"
-                value={sourceTermId}
-                terms={termList}
-                onChange={(id) => pick('source', id)}
-                disabled={isDuplicating}
-                disabledReason={(term) =>
-                  targetTerm && !meetsBefore(term, targetTerm) && 'Must be before the target term'
-                }
-                count={describeCount(current?.rows?.length ?? current?.sourceCount)}
-              />
-            </Panel>
-            <InkPanel>
-              <TermSelect
-                dark
-                label="Target term"
-                value={targetTermId}
-                terms={termList}
-                onChange={(id) => pick('target', id)}
-                disabled={isDuplicating}
-                disabledReason={(term) =>
-                  sourceTerm && !meetsBefore(sourceTerm, term) && 'Must be after the source term'
-                }
-                count={describeCount(current?.targetCount)}
-              />
-            </InkPanel>
+            <Typography component="h2" variant="h6">
+              Duplication result
+            </Typography>
+          </PanelBar>
+          <Totals
+            label="Duplication result"
+            items={[
+              { label: 'Offerings created', count: result.summary.copied },
+              {
+                label: 'Created with warnings',
+                count: result.copiedWithConflicts,
+                tone: 'orange',
+              },
+              {
+                label: 'Existing offerings skipped',
+                count: result.summary.skipped,
+                tone: 'gray',
+              },
+            ]}
+          />
+          <Box sx={{ p: 2 }}>
+            <Typography role="status" variant="body2">
+              {result.summary.copied
+                ? 'Copied offerings are unpublished drafts. Review and publish them before scheduling can use them.'
+                : 'No new offerings were created. Existing target offerings were left unchanged.'}
+            </Typography>
+            {resultConflicts.length > 0 && (
+              <Box component="details" sx={{ mt: 1 }}>
+                <Typography
+                  component="summary"
+                  variant="body2"
+                  sx={{ cursor: 'pointer', fontWeight: 600 }}
+                >
+                  Review {plural(resultConflicts.length, 'conflict warning')}
+                </Typography>
+                <ConflictDetails conflicts={resultConflicts} />
+              </Box>
+            )}
           </Box>
+        </Panel>
+      )}
 
-          {result && (
-            <Panel flush>
-              <PanelBar
-                end={
-                  <Button
-                    component={Link}
-                    to={`/course-offerings?term=${targetTermId}`}
-                    onClick={onClose}
-                  >
-                    Review copied offerings
-                  </Button>
-                }
+      {previewError ? (
+        <ErrorState error={previewError} onRetry={reloadPreview} />
+      ) : !hasValidPair ? (
+        <EmptyState title="Choose an earlier source term and a later target term" />
+      ) : isLoadingCounts ? (
+        <LoadingState variant="details" rows={3} />
+      ) : (
+        <Panel flush>
+          <PanelBar
+            end={
+              <Button
+                variant="contained"
+                loading={isDuplicating}
+                disabled={!copyCount}
+                onClick={submit}
               >
-                <Typography component="h2" variant="h6">
-                  Duplication result
+                {copyCount ? `Copy ${plural(copyCount, 'offering')}` : 'Copy 0 offerings'}
+              </Button>
+            }
+          >
+            <Box>
+              <Typography component="h2" variant="h6">
+                Review offerings to copy
+              </Typography>
+              <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+                New offerings are copied as unpublished drafts. Clash warnings are shown for review
+                but do not prevent copying.
+              </Typography>
+            </Box>
+          </PanelBar>
+          <DuplicationSummary
+            items={[
+              {
+                key: 'source',
+                label: 'Total Source Offerings',
+                count: rows.length,
+                tone: 'source',
+              },
+              ...statusItems.map(({ value, label, count, tone }) => ({
+                key: value,
+                label,
+                count,
+                tone,
+              })),
+            ]}
+          />
+          <Box onKeyDown={handleTabKeys} sx={{ px: 2, pt: 1.5 }}>
+            <PillTabs label="Duplication status" value={view} onChange={setView} items={tabs} />
+          </Box>
+          <Box role="tabpanel" aria-label={tabs.find((tab) => tab.value === view)?.label}>
+            <FilterBar
+              values={filters}
+              onChange={setFilters}
+              searchPlaceholder="Search courses"
+              filters={majorFilters}
+              sx={{ px: 2, py: 1.5 }}
+            />
+            {visible.length > 0 && (
+              <Typography variant="body2" sx={{ px: 2, pb: 1, color: 'text.secondary' }}>
+                Group counts in order: Lecture, Tutorial, Lab
+              </Typography>
+            )}
+            {visibleClashes.length > 0 && (
+              <Box component="details" sx={{ px: 2, pb: 1.5 }}>
+                <Typography
+                  component="summary"
+                  variant="body2"
+                  sx={{ cursor: 'pointer', fontWeight: 600 }}
+                >
+                  Review clash details ({visibleClashes.length})
                 </Typography>
-              </PanelBar>
-              <Totals
-                label="Duplication result"
-                items={[
-                  { label: 'Offerings created', count: result.summary.copied },
-                  {
-                    label: 'Created with warnings',
-                    count: result.copiedWithConflicts,
-                    tone: 'orange',
-                  },
-                  {
-                    label: 'Existing offerings skipped',
-                    count: result.summary.skipped,
-                    tone: 'gray',
-                  },
-                ]}
-              />
-              <Box sx={{ p: 2 }}>
-                <Typography role="status" variant="body2">
-                  {result.summary.copied
-                    ? 'Copied offerings are unpublished drafts.'
-                    : 'No new offerings were created.'}
-                </Typography>
-                {resultConflicts.length > 0 && (
-                  <Box component="details" sx={{ mt: 1 }}>
-                    <Typography
-                      component="summary"
-                      variant="body2"
-                      sx={{ cursor: 'pointer', fontWeight: 600 }}
-                    >
-                      Review {plural(resultConflicts.length, 'conflict warning')}
-                    </Typography>
-                    <ConflictDetails conflicts={resultConflicts} />
-                  </Box>
-                )}
-              </Box>
-            </Panel>
-          )}
-
-          {previewError ? (
-            <ErrorState error={previewError} onRetry={reloadPreview} />
-          ) : !hasValidPair ? (
-            <EmptyState title="Choose an earlier source term and a later target term" />
-          ) : isLoadingCounts ? (
-            <LoadingState variant="details" rows={3} />
-          ) : (
-            <Panel flush>
-              <PanelBar
-                end={
-                  <Button
-                    variant="contained"
-                    loading={isDuplicating}
-                    disabled={!copyCount}
-                    onClick={submit}
-                  >
-                    {copyCount ? `Copy ${plural(copyCount, 'offering')}` : 'Copy 0 offerings'}
-                  </Button>
-                }
-              >
-                <Box>
-                  <Typography component="h2" variant="h6">
-                    Review offerings to copy
-                  </Typography>
-                  <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-                    New offerings are copied as unpublished drafts, including those with clash
-                    warnings.
-                  </Typography>
-                </Box>
-              </PanelBar>
-              <Totals
-                label="Duplication preview"
-                items={[{ label: 'Total Source Offerings', count: rows.length }, ...statusItems]}
-              />
-              <Box onKeyDown={handleTabKeys} sx={{ px: 2, pt: 1.5 }}>
-                <PillTabs label="Duplication status" value={view} onChange={setView} items={tabs} />
-              </Box>
-              <Box role="tabpanel" aria-label={tabs.find((tab) => tab.value === view)?.label}>
-                <FilterBar
-                  values={filters}
-                  onChange={setFilters}
-                  searchPlaceholder="Search courses"
-                  filters={majorFilters}
-                  sx={{ px: 2, py: 1.5 }}
-                />
-                {visible.length > 0 && (
-                  <Typography variant="body2" sx={{ px: 2, pb: 1, color: 'text.secondary' }}>
-                    Group counts in order: Lecture, Tutorial, Lab
-                  </Typography>
-                )}
-                {visibleClashes.length > 0 && (
-                  <Box component="details" sx={{ px: 2, pb: 1.5 }}>
-                    <Typography
-                      component="summary"
-                      variant="body2"
-                      sx={{ cursor: 'pointer', fontWeight: 600 }}
-                    >
-                      Review clash details ({visibleClashes.length})
-                    </Typography>
-                    <Box component="ul" sx={{ listStyle: 'none', p: 0, m: 0, mt: 1 }}>
-                      {visibleClashes.map((row) => (
-                        <Box component="li" key={row._id} sx={{ borderTop: rowRule, p: 2 }}>
-                          <Box
-                            sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1 }}
-                          >
-                            <NameCode name={row.course.name} code={row.course.code} />
-                            <GroupCounts groups={row.groups} />
-                          </Box>
-                          {row.instructors.length > 0 && (
-                            <Typography variant="body2" sx={{ color: 'text.secondary', mt: 0.5 }}>
-                              Instructors: {row.instructors.join(', ')}
-                            </Typography>
-                          )}
-                          <Box sx={{ mt: 0.75 }}>
-                            <ConflictDetails conflicts={groupConflicts(row.conflicts)} />
-                          </Box>
-                        </Box>
-                      ))}
+                <Box component="ul" sx={{ listStyle: 'none', p: 0, m: 0, mt: 1 }}>
+                  {visibleClashes.map((row) => (
+                    <Box component="li" key={row._id} sx={{ borderTop: rowRule, p: 2 }}>
+                      <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1 }}>
+                        <NameCode name={row.course.name} code={row.course.code} />
+                        <GroupCounts groups={row.groups} />
+                      </Box>
+                      {row.instructors.length > 0 && (
+                        <Typography variant="body2" sx={{ color: 'text.secondary', mt: 0.5 }}>
+                          Instructors: {row.instructors.join(', ')}
+                        </Typography>
+                      )}
+                      <Box sx={{ mt: 0.75 }}>
+                        <ConflictDetails conflicts={groupConflicts(row.conflicts)} />
+                      </Box>
                     </Box>
-                  </Box>
-                )}
-                <DenseTable
-                  key={`${sourceTermId}|${targetTermId}|${search}|${filters.major}|${view}`}
-                  columns={columns}
-                  rows={visible}
-                  emptyTitle={
-                    view === 'all' && !rows.length
-                      ? 'No offerings in this source term'
-                      : 'No offerings match this view'
-                  }
-                />
+                  ))}
+                </Box>
               </Box>
-            </Panel>
-          )}
-        </Stack>
-      )
+            )}
+            <DenseTable
+              key={`${sourceTermId}|${targetTermId}|${search}|${filters.major}|${view}`}
+              columns={columns}
+              rows={visible}
+              emptyTitle={
+                view === 'all' && !rows.length
+                  ? 'No offerings in this source term'
+                  : 'No offerings match this view'
+              }
+            />
+          </Box>
+        </Panel>
+      )}
+    </Stack>
   );
 
   if (embedded)
     return (
       <Dialog open={open} onClose={isDuplicating ? undefined : onClose} fullWidth maxWidth="lg">
-        <DialogTitle sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <DialogTitle
+          sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}
+        >
           Duplicate offerings
-          <IconButton aria-label="Close duplicate offerings" onClick={onClose} disabled={isDuplicating}>
+          <IconButton
+            aria-label="Close duplicate offerings"
+            onClick={onClose}
+            disabled={isDuplicating}
+          >
             <CloseRounded />
           </IconButton>
         </DialogTitle>
