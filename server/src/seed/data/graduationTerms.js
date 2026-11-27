@@ -1,0 +1,201 @@
+// REQ-103–115 evaluation data. Graduation plans and exit exams work over "the next Winter,
+// Spring and Summer terms", so the seed needs a Spring and a Summer term after the current
+// Winter, plus exit-exam examples. Runs last and only ADDS data: nothing seeded earlier changes.
+//
+// - Spring and Summer of the current academic year, after Winter and within one year of its start
+//   (the graduation rules require that). Neither is current: every other feature keeps using Winter.
+// - Spring offerings are the Winter offerings copied with the REQ-24 duplication service, then
+//   published for courses offered in Spring. No course is offered in Summer, so it has none.
+// - DMET 911 and DMET 913 stay unpublished in Spring as in Winter, so a student who failed one of
+//   them cannot repeat it before graduating: the exit-exam case (REQ-108).
+// - Two final-year students, each with exactly one failed course. Their exit-exam requests are
+//   created and decided through the real services, so every rule is checked:
+//     Laila Hany   (55-2110): DMET 911, one request rejected and a newer one approved
+//     Ziad Sherif  (55-2111): DMET 913, a request still pending for the Coordinator
+import bcrypt from 'bcryptjs';
+import dayjs from 'dayjs';
+import timezone from 'dayjs/plugin/timezone.js';
+import utc from 'dayjs/plugin/utc.js';
+import { TIMEZONE } from '../../constants/rules.js';
+import { AcademicTerm, Course, CourseOffering, CourseResult, User } from '../../models/index.js';
+import { duplicateCourseOfferings } from '../../services/courseOfferingDuplication.service.js';
+import { curriculumCodes } from '../../services/graduationAcademic.service.js';
+import { createExitRequest, decideExitRequest } from '../../services/graduationPlan.service.js';
+import { demoTerm } from './calendar.js';
+
+dayjs.extend(utc);
+dayjs.extend(timezone);
+
+const SATURDAY = 6;
+const NOT_REPEATABLE = ['DMET 911', 'DMET 913'];
+const PASSED_ELECTIVES = ['CSEN 905', 'CSEN 907', 'CSEN 909'];
+
+// A term that starts on the Saturday one week after `previousEnd` (a one-week break), with the same
+// week layout as the Winter term in calendar.js
+function termAfter(previousEnd, season, teachingWeeks, examWeeks) {
+  const dayAfter = dayjs(previousEnd).tz(TIMEZONE).add(1, 'day').startOf('day');
+  const first = dayAfter.add(((SATURDAY - dayAfter.day() + 7) % 7) + 7, 'day');
+  const at = (days, time) =>
+    dayjs.tz(`${first.add(days, 'day').format('YYYY-MM-DD')} ${time}`, TIMEZONE).toDate();
+  return {
+    season,
+    academicYear: demoTerm.academicYear,
+    startDate: at(0, '00:00'),
+    teachingStartDate: at(0, '08:15'),
+    advisingDeadline: at(5, '23:59'),
+    swapDeadline: at(12, '23:59'),
+    teachingEndDate: at((teachingWeeks - 1) * 7 + 5, '17:15'),
+    endDate: at((teachingWeeks + examWeeks - 1) * 7 + 5, '23:59'),
+    isCurrent: false,
+  };
+}
+
+// A graduating CS student: every curriculum course and three electives passed, one elective failed
+async function graduatingStudent(fixture, { courses, advisor, passwordHash, previousYear }) {
+  const byCode = new Map(courses.map((course) => [course.code, course]));
+  const passedCodes = [...curriculumCodes('CS'), ...PASSED_ELECTIVES];
+  const missing = [...passedCodes, fixture.failed].filter((code) => !byCode.has(code));
+  if (missing.length) throw new Error(`Graduation fixture courses missing: ${missing.join(', ')}`);
+
+  const passed = passedCodes.map((code) => byCode.get(code));
+  const failed = byCode.get(fixture.failed);
+  const gradedHours = [...passed, failed].reduce((sum, course) => sum + course.creditHours, 0);
+  const points =
+    passed.reduce((sum, course) => sum + 2.0 * course.creditHours, 0) + 5.0 * failed.creditHours;
+
+  const student = await User.create({
+    fullName: fixture.fullName,
+    email: `${fixture.address}.demo@student.guc.edu.eg`,
+    passwordHash,
+    role: 'STUDENT',
+    isActive: true,
+    studentProfile: {
+      studentId: fixture.studentId,
+      studentType: 'ADVISING',
+      major: 'CS',
+      faculty: 'MET',
+      currentSemester: 10,
+      gpa: Math.round((points / gradedHours) * 100) / 100, // about 2.1: good standing
+      completedHours: passed.reduce((sum, course) => sum + course.creditHours, 0),
+      academicStanding: 'GOOD_STANDING',
+      advisingReason: 'TRANSFER', // like the other graduating fixtures (person6ExtraHours.js)
+      assignedAdvisor: advisor._id,
+      workflowStatus: 'NOT_STARTED',
+      blockingStep: 'Advisor draft',
+      workflowUpdatedAt: new Date(),
+    },
+  });
+
+  await CourseResult.insertMany([
+    ...passed.map((course) => ({
+      student: student._id,
+      course: course._id,
+      academicYear: previousYear,
+      period: 'SPRING',
+      grade: 'B',
+      status: 'PASSED',
+      creditHours: course.creditHours,
+    })),
+    {
+      student: student._id,
+      course: failed._id,
+      academicYear: previousYear,
+      period: 'SPRING',
+      grade: 'F',
+      status: 'FAILED',
+      creditHours: failed.creditHours,
+    },
+  ]);
+  return { student, failed };
+}
+
+export const graduationTermsSeeder = {
+  name: 'Graduation terms and exit exams',
+
+  async run(context) {
+    const winter = await AcademicTerm.findOne({ isCurrent: true }).lean();
+    if (!winter) throw new Error('Graduation terms need the current Winter term');
+
+    // 1. Spring (15 teaching + 4 exam weeks, like Winter) and a short Summer (8 + 2)
+    const springDates = termAfter(winter.endDate, 'SPRING', 15, 4);
+    const spring = await AcademicTerm.create(springDates);
+    const summer = await AcademicTerm.create(termAfter(springDates.endDate, 'SUMMER', 8, 2));
+    const anniversary = dayjs(winter.startDate).add(1, 'year').toDate();
+    if (summer.endDate >= anniversary)
+      throw new Error('Spring and Summer must finish within one year of the Winter start');
+
+    // 2. Spring offerings: copy Winter's (unpublished), then publish what Spring may offer
+    const copy = await duplicateCourseOfferings({
+      sourceTermId: String(winter._id),
+      targetTermId: String(spring._id),
+    });
+    const springCourses = await Course.find({
+      offeringSeasons: 'SPRING',
+      code: { $nin: NOT_REPEATABLE },
+    })
+      .select('_id')
+      .lean();
+    const published = await CourseOffering.updateMany(
+      { term: spring._id, course: { $in: springCourses.map((course) => course._id) } },
+      { $set: { isPublished: true } },
+    );
+
+    // 3. Exit-exam students and requests, through the real services
+    const courses = await Course.find().lean();
+    const advisor = await User.findOne({ email: 'advisor1.demo@guc.edu.eg' }).lean();
+    const coordinator = await User.findOne({ email: 'coordinator.demo@guc.edu.eg' }).lean();
+    if (!advisor?.advisorProfile?.isInAdvisingSystem || !coordinator)
+      throw new Error('Exit-exam fixtures need advisor1 in the advising system and a Coordinator');
+    const passwordHash = await bcrypt.hash(context.password, 10);
+    const startYear = Number(winter.academicYear.slice(0, 4));
+    const shared = {
+      courses,
+      advisor,
+      passwordHash,
+      previousYear: `${startYear - 1}/${startYear}`,
+    };
+    const terms = [winter._id, spring._id, summer._id].map(String);
+
+    const laila = await graduatingStudent(
+      { studentId: '55-2110', fullName: 'Laila Hany', address: 'laila.hany', failed: 'DMET 911' },
+      shared,
+    );
+    const ziad = await graduatingStudent(
+      { studentId: '55-2111', fullName: 'Ziad Sherif', address: 'ziad.sherif', failed: 'DMET 913' },
+      shared,
+    );
+
+    const request = (fixture, reason) =>
+      createExitRequest(
+        { student: String(fixture.student._id), course: String(fixture.failed._id), terms, reason },
+        advisor,
+      );
+    const decide = (created, decision, responseNote) =>
+      decideExitRequest(
+        String(created._id),
+        { version: created.version, decision, responseNote },
+        coordinator,
+      );
+
+    const first = await request(
+      laila,
+      'DMET 911 is not offered in Winter or Spring and has no Summer offering, so it cannot be repeated before graduation.',
+    );
+    await decide(
+      first,
+      'REJECTED',
+      'Please confirm with the DMET department that no Summer section is planned, then resubmit.',
+    );
+    const second = await request(
+      laila,
+      'Confirmed with the DMET department: no section of DMET 911 runs before Laila graduates.',
+    );
+    await decide(second, 'APPROVED', 'Approved: DMET 911 will be covered by an exit exam.');
+    await request(
+      ziad,
+      'DMET 913 is not offered in the next Winter, Spring or Summer term, so it cannot be repeated before graduation.',
+    );
+
+    return `Spring and Summer ${winter.academicYear}, ${published.modifiedCount} Spring offerings published (${copy.summary.copied} copied), 2 exit-exam students, 3 exit-exam requests`;
+  },
+};
