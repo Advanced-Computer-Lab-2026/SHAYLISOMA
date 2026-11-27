@@ -1,3 +1,4 @@
+import { publishNotificationEvent } from './notificationPublisher.service.js';
 import { ExtraHoursRequest } from '../models/ExtraHoursRequest.js';
 import { User } from '../models/User.js';
 import { AcademicTerm } from '../models/AcademicTerm.js';
@@ -207,16 +208,33 @@ export async function createExtraHoursRequest(viewer, input) {
   const context = await loadContext(viewer, input.studentId);
   const isGraduatingWithinOneYear = await hasCurrentAcceptedGraduationPlan(context.student._id);
   const calculation = calculateExtraHours(context, { ...input, isGraduatingWithinOneYear });
-  const request = await ExtraHoursRequest.create({
-    student: context.student._id,
-    advisor: viewer._id,
-    term: context.term._id,
-    schedule: context.schedule._id,
-    scheduleVersion: context.schedule.version,
-    isGraduatingWithinOneYear,
-    ...calculation,
+  return ExtraHoursRequest.db.transaction(async (session) => {
+    const [request] = await ExtraHoursRequest.create(
+      [
+        {
+          student: context.student._id,
+          advisor: viewer._id,
+          term: context.term._id,
+          schedule: context.schedule._id,
+          scheduleVersion: context.schedule.version,
+          isGraduatingWithinOneYear,
+          ...calculation,
+        },
+      ],
+      { session },
+    );
+    // REQ-120
+    await publishNotificationEvent(
+      {
+        type: 'EXTRA_HOURS_SUBMITTED',
+        studentId: String(context.student._id),
+        resourceId: String(request._id),
+        transitionId: 'submitted',
+      },
+      { session },
+    );
+    return request;
   });
-  return request;
 }
 
 // REQ-83: choices and draft summary for the request form, sourced from P7's existing services.

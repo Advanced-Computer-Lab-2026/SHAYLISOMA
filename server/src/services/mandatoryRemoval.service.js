@@ -1,13 +1,9 @@
+import { publishNotificationEvent } from './notificationPublisher.service.js';
 import dayjs from 'dayjs';
 import timezone from 'dayjs/plugin/timezone.js';
 import utc from 'dayjs/plugin/utc.js';
 import { MandatoryRemovalRequest } from '../models/MandatoryRemovalRequest.js';
-import {
-  REQUEST_STATUSES,
-  ROLES,
-  SCHEDULE_SOURCES,
-  STUDENT_TYPES,
-} from '../constants/enums.js';
+import { REQUEST_STATUSES, ROLES, SCHEDULE_SOURCES, STUDENT_TYPES } from '../constants/enums.js';
 import { TIMEZONE } from '../constants/rules.js';
 import { AppError, notFound } from '../utils/AppError.js';
 import { mandatoryCourseResults } from './advisingSchedule.service.js';
@@ -227,14 +223,31 @@ export async function submitMandatoryRemovalRequest(advisor, { studentId, course
   const candidate = mandatoryCandidateForRequest(candidates, courseId);
 
   try {
-    const request = await MandatoryRemovalRequest.create({
-      student: student._id,
-      course: candidate.course._id,
-      advisor: advisor._id,
-      reason,
-      status: REQUEST_STATUSES.PENDING,
+    return await MandatoryRemovalRequest.db.transaction(async (session) => {
+      const [request] = await MandatoryRemovalRequest.create(
+        [
+          {
+            student: student._id,
+            course: candidate.course._id,
+            advisor: advisor._id,
+            reason,
+            status: REQUEST_STATUSES.PENDING,
+          },
+        ],
+        { session },
+      );
+      // REQ-120
+      await publishNotificationEvent(
+        {
+          type: 'MANDATORY_REMOVAL_SUBMITTED',
+          studentId: String(student._id),
+          resourceId: String(request._id),
+          transitionId: 'submitted',
+        },
+        { session },
+      );
+      return request;
     });
-    return request;
   } catch (error) {
     if (error?.code === 11000) {
       throw new AppError(

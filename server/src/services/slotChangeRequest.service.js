@@ -20,6 +20,7 @@ import { TIMEZONE } from '../constants/rules.js';
 import { lockSlotSources, slotPopulation } from './scheduleTemplate.service.js';
 import { validateScheduleSlots } from './scheduleValidation.js';
 import { recomputeWorkflowStatus } from './workflow.service.js';
+import { publishNotificationEvent } from './notificationPublisher.service.js';
 
 dayjs.extend(utc);
 dayjs.extend(timezone);
@@ -203,6 +204,16 @@ export async function createSlotChangeRequest(viewer, input) {
       status: REQUEST_STATUSES.PENDING,
     });
     await request.save({ session });
+    // REQ-119: notify the assigned Advisor atomically with request submission.
+    await publishNotificationEvent(
+      {
+        type: 'SLOT_CHANGE_SUBMITTED',
+        studentId: String(student._id),
+        resourceId: String(request._id),
+        transitionId: `slot-change-submitted:${request._id}`,
+      },
+      { session },
+    );
     return request.populate(orderedRequestPopulation);
   });
 }
@@ -231,24 +242,37 @@ export async function getSlotChangeRequest(viewer, id) {
   return request;
 }
 
-// REQ-42: ownership and Pending are part of the same atomic update, so only one caller wins.
+// REQ-42 / REQ-119: ownership, Pending check, and Advisor alert commit atomically.
 export async function withdrawSlotChangeRequest(viewer, id) {
   assertAdvisingStudent(viewer);
-  const request = await SlotChangeRequest.findOneAndUpdate(
-    { _id: id, student: viewer._id, status: REQUEST_STATUSES.PENDING },
-    { $set: { status: REQUEST_STATUSES.WITHDRAWN } },
-    { returnDocument: 'after' },
-  ).populate(requestPopulation);
-  if (!request) {
-    const owned = await SlotChangeRequest.findOne({ _id: id, student: viewer._id }).select('_id');
-    if (!owned) throw new AppError(404, 'Slot-change request not found');
-    throw new AppError(
-      409,
-      'Only a Pending request can be withdrawn. Refresh your request history.',
+  return SlotChangeRequest.db.transaction(async (session) => {
+    const request = await SlotChangeRequest.findOneAndUpdate(
+      { _id: id, student: viewer._id, status: REQUEST_STATUSES.PENDING },
+      { $set: { status: REQUEST_STATUSES.WITHDRAWN } },
+      { returnDocument: 'after', session },
+    ).populate(orderedRequestPopulation);
+    if (!request) {
+      const owned = await SlotChangeRequest.findOne({ _id: id, student: viewer._id })
+        .select('_id')
+        .session(session);
+      if (!owned) throw new AppError(404, 'Slot-change request not found');
+      throw new AppError(
+        409,
+        'Only a Pending request can be withdrawn. Refresh your request history.',
+      );
+    }
+    await recomputeWorkflowStatus(viewer._id, session);
+    await publishNotificationEvent(
+      {
+        type: 'SLOT_CHANGE_WITHDRAWN',
+        studentId: String(viewer._id),
+        resourceId: String(request._id),
+        transitionId: `slot-change-withdrawn:${request._id}`,
+      },
+      { session },
     );
-  }
-  await recomputeWorkflowStatus(viewer._id);
-  return request;
+    return request;
+  });
 }
 
 // REQ-43–47: every staff query starts with this same role and assignment boundary.
@@ -545,6 +569,16 @@ export async function decideSlotChangeRequest(viewer, id, input, approve) {
     if (!decided) throw new AppError(409, 'This request has already changed. Reload it.');
     // The shared derivation currently leaves advising review status unchanged (REQ-48).
     await recomputeWorkflowStatus(student._id, session);
+    // REQ-117: notify the Advising Student atomically with the decision.
+    await publishNotificationEvent(
+      {
+        type: approve ? 'SLOT_CHANGE_APPROVED' : 'SLOT_CHANGE_REJECTED',
+        studentId: String(student._id),
+        resourceId: String(decided._id),
+        transitionId: `slot-change-${approve ? 'approved' : 'rejected'}:${decided._id}`,
+      },
+      { session },
+    );
     return decided;
   });
 }

@@ -1,3 +1,4 @@
+import { ExtraHoursRequest } from '../models/ExtraHoursRequest.js';
 import mongoose from 'mongoose';
 import { Payment } from '../models/Payment.js';
 import { DeferredCharge } from '../models/DeferredCharge.js';
@@ -120,6 +121,43 @@ async function listRecords(filter, query, criteria = [], details = false) {
             },
           },
           { $project: { studentIdentity: 0 } },
+          ...(details
+            ? [
+                {
+                  $lookup: {
+                    from: ExtraHoursRequest.collection.name,
+                    let: {
+                      requestId: '$request',
+                      recordId: '$_id',
+                      resource: {
+                        $cond: [{ $eq: ['$kind', 'PAYMENT'] }, 'payments', 'deferred-charges'],
+                      },
+                    },
+                    pipeline: [
+                      {
+                        $match: {
+                          $expr: {
+                            $and: [
+                              { $eq: ['$_id', '$$requestId'] },
+                              { $eq: ['$reversalRequest.record', '$$recordId'] },
+                              { $eq: ['$reversalRequest.resource', '$$resource'] },
+                            ],
+                          },
+                        },
+                      },
+                      { $project: { reversalRequest: 1, _id: 0 } },
+                    ],
+                    as: 'reversalDetails',
+                  },
+                },
+                {
+                  $set: {
+                    reversalRequest: { $arrayElemAt: ['$reversalDetails.reversalRequest', 0] },
+                  },
+                },
+                { $project: { reversalDetails: 0 } },
+              ]
+            : []),
         ],
         total: [{ $count: 'value' }],
       },

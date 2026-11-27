@@ -1,4 +1,5 @@
-﻿import { useState } from 'react';
+import AdvisorReversalRequests from '../components/AdvisorReversalRequests';
+import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
@@ -193,6 +194,7 @@ export default function ExtraHoursHistoryPage() {
           emptyDescription="Requests you can view will appear here."
         />
       </Panel>
+      {user?.role === 'ADVISOR' && <AdvisorReversalRequests />}
       {activeId && (
         <HistoryRequestDialog
           key={activeId}

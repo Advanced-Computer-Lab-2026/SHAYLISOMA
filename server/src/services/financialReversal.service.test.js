@@ -10,16 +10,21 @@ import { AcademicTerm } from '../models/AcademicTerm.js';
 import { reverseFinancialRecord } from './financialReversal.service.js';
 
 const staff = { _id: 'staff', role: 'COORDINATOR' };
-const query = (value) => ({ session: async () => value });
+const query = (value) => ({
+  session: async () => value,
+  select() {
+    return this;
+  },
+});
 
 function fixture(
   t,
   { deferred = false, slots = [], version = 8, processed = false, failWrite = false } = {},
 ) {
   const record = {
-    _id: 'charge',
+    _id: '000000000000000000000001',
     request: 'request',
-    student: 'student',
+    student: '000000000000000000000002',
     term: 'term',
     schedule: 'schedule',
     activatedAt: new Date(),
@@ -63,8 +68,9 @@ function fixture(
           },
     ),
   );
+  mock(User, 'findOne', () => query(null));
   mock(User, 'findById', () =>
-    query({ _id: 'student', studentProfile: { workflowStatus: 'DRAFT' } }),
+    query({ _id: '000000000000000000000002', studentProfile: { workflowStatus: 'DRAFT' } }),
   );
   mock(Payment, 'exists', () => query(null));
   mock(ExtraHoursRequest, 'exists', () => query(null));
@@ -87,7 +93,7 @@ function fixture(
   mock(User, 'findOneAndUpdate', async (_filter, update, options) => {
     assert.equal(options.session, session);
     assert.equal(update.$inc['studentProfile.walletBalance'], 800);
-    return { _id: 'student', studentProfile: { walletBalance: 900 } };
+    return { _id: '000000000000000000000002', studentProfile: { walletBalance: 900 } };
   });
   mock(WalletTransaction, 'create', async ([entry], options) => {
     assert.equal(options.session, session);

@@ -96,6 +96,13 @@ test('REQ-95/96 isolated API, persistence and concurrency checks', async (t) => 
     'countDocuments',
     async (filter) => records.filter((doc) => matches(doc, filter)).length,
   );
+  t.mock.method(ExtraHoursRequest.db, 'transaction', async (work) => work({}));
+  const originalFindOne = User.findOne.bind(User);
+  t.mock.method(User, 'findOne', (filter) =>
+    filter.role === 'STUDENT' && filter._id && Object.keys(filter).length === 2
+      ? { session: async () => null }
+      : originalFindOne(filter),
+  );
   t.mock.method(ExtraHoursRequest, 'findOneAndUpdate', async (filter, update, options) => {
     lastUpdate = { filter, update, options };
     const doc = records.find((candidate) => matches(candidate, filter));
@@ -274,7 +281,9 @@ test('REQ-95/96 isolated API, persistence and concurrency checks', async (t) => 
           academicStanding: 'GOOD_STANDING',
         },
       };
-      st.mock.method(User, 'findOne', () => result(academicStudent));
+      st.mock.method(User, 'findOne', (filter) =>
+        Object.keys(filter).length === 2 ? { session: async () => null } : result(academicStudent),
+      );
       st.mock.method(AcademicTerm, 'findOne', () =>
         result({ _id: id(21), season: 'WINTER', isCurrent: true }),
       );
