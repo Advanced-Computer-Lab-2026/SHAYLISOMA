@@ -21,13 +21,10 @@ import Typography from '@mui/material/Typography';
 import MuiLink from '@mui/material/Link';
 import {
   academicIssues,
+  graduationTermLimit,
   passedCourses,
 } from '../../../../../server/src/services/graduationAcademic.service.js';
 import { formatDateTime } from '../../../utils/format';
-import {
-  creditHourAllowance,
-  PROBATION_GPA_THRESHOLD,
-} from '../../../../../server/src/constants/rules.js';
 import PageLayout from '../../../components/layout/PageLayout';
 import { Facts, NameCode, Panel } from '../../../components/layout/surfaces';
 import ConfirmDialog from '../../../components/common/ConfirmDialog';
@@ -266,11 +263,6 @@ function Editor({ plan, reload, title, breadcrumbs }) {
     .sort((a, b) => Date.parse(b.startDate) - Date.parse(a.startDate))
     .find((term) => items.some((item) => item.term === term._id));
   const latest = plan.reviews?.at(-1);
-  const profile = ctx.student.studentProfile;
-  const allowance = creditHourAllowance(
-    profile.currentSemester,
-    profile.gpa >= PROBATION_GPA_THRESHOLD || profile.academicStanding === 'PROBATION',
-  );
   const termById = new Map(ctx.terms.map((term) => [term._id, term]));
   const hoursByTerm = new Map(
     ctx.terms.map((term) => [term._id, hours(items.filter((item) => item.term === term._id))]),
@@ -301,9 +293,10 @@ function Editor({ plan, reload, title, breadcrumbs }) {
     });
     if (missing.length) warnings.push(`Prerequisite not satisfied (${missing.join(', ')})`);
     const addedHours = assignments.get(course._id) === term._id ? 0 : course.creditHours;
-    if (allowance === null) warnings.push('Credit allowance unavailable');
-    else if (hoursByTerm.get(term._id) + addedHours > allowance) {
-      warnings.push(`Credit limit exceeded (${allowance} credits)`);
+    // REQ-103 (PM): 34 hours in a semester, 12 in the summer (same rule as the server)
+    const limit = graduationTermLimit(term.season);
+    if (hoursByTerm.get(term._id) + addedHours > limit) {
+      warnings.push(`Credit limit exceeded (${limit} credits in ${labelFor(term.season)})`);
     }
     return warnings;
   }

@@ -10,11 +10,12 @@ import Radio from '@mui/material/Radio';
 import RadioGroup from '@mui/material/RadioGroup';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
-import { curriculumCodes } from '../../../../../server/src/services/graduationAcademic.service.js';
 import {
-  creditHourAllowance,
-  PROBATION_GPA_THRESHOLD,
-} from '../../../../../server/src/constants/rules.js';
+  curriculumCodes,
+  graduationTermLimit,
+  SUMMER_MAX_CREDIT_HOURS,
+} from '../../../../../server/src/services/graduationAcademic.service.js';
+import { MAX_TOTAL_CREDIT_HOURS } from '../../../../../server/src/constants/rules.js';
 import { labelFor } from '../../../constants/labels';
 import ConfirmDialog from '../../../components/common/ConfirmDialog';
 import StatusChip from '../../../components/common/StatusChip';
@@ -102,30 +103,19 @@ function academicEvidence(plan, transcript, terms, exception) {
       }
     }
   }
-  const allowance = profile
-    ? creditHourAllowance(
-        profile.currentSemester,
-        profile.gpa >= PROBATION_GPA_THRESHOLD || profile.academicStanding === 'PROBATION',
-      )
-    : null;
   const details = new Map(plan.courseDetails.map((course) => [course._id, course]));
   const creditsVerified = plan.items.every((item) =>
     Number.isFinite(details.get(item.course)?.creditHours),
   );
-  if (allowance !== null && creditsVerified) {
+  // REQ-103 (PM): any hours needed, up to 34 in a semester and 12 in the summer
+  if (creditsVerified) {
     for (const term of terms) {
       const total = plan.items
         .filter((item) => item.term === term._id)
         .reduce((sum, item) => sum + details.get(item.course).creditHours, 0);
-      if (total > allowance)
-        issues.push(
-          termName(term) +
-            ': ' +
-            total +
-            ' credits exceed the standard allowance of ' +
-            allowance +
-            '.',
-        );
+      const limit = graduationTermLimit(term.season);
+      if (total > limit)
+        issues.push(termName(term) + ': ' + total + ' credits exceed the limit of ' + limit + '.');
     }
   }
   return {
@@ -141,7 +131,6 @@ function academicEvidence(plan, transcript, terms, exception) {
     credits: creditsVerified
       ? plan.items.reduce((sum, item) => sum + details.get(item.course).creditHours, 0)
       : UNKNOWN,
-    allowance,
     issues,
     prerequisitesVerified,
     creditsVerified,
@@ -265,9 +254,9 @@ export default function CoordinatorPlanReview({ plan, reload, backTo, TermSummar
                 : 'Prerequisites could not be fully verified from the available transcript and term dates.'}
             </Typography>
             <Typography variant="body2" sx={secondary}>
-              {evidence.allowance !== null && evidence.creditsVerified
-                ? 'Standard allowance per term: ' + evidence.allowance + ' credits.'
-                : 'The standard credit limit could not be verified.'}
+              {evidence.creditsVerified
+                ? `Credit limit per term: ${MAX_TOTAL_CREDIT_HOURS} in a semester, ${SUMMER_MAX_CREDIT_HOURS} in the summer.`
+                : 'The credit limit could not be verified.'}
             </Typography>
           </Box>
           <Box sx={{ mt: 1.5, pt: 1.5, borderTop: 1, borderColor: 'divider' }}>

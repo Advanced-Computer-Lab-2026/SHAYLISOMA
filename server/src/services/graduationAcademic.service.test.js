@@ -96,15 +96,27 @@ test('REQ-103: published offerings, seasons, major, duplicates and credit limits
   ctx.courses.find((c) => c._id === 'e2').creditHours = 30;
   p.items.push(p.items[0]);
   const issues = academicIssues(ctx, p).join(' ');
-  for (const text of ['published', 'season', 'wrong major', 'only once', 'allowance'])
+  for (const text of ['published', 'season', 'wrong major', 'only once', '34-hour limit'])
     assert.ok(issues.includes(text), text);
 });
-test('REQ-103: probation uses GUC scale and the existing allowance', () => {
+test('REQ-103 (PM): a semester takes any hours up to 34, not the standard allowance', () => {
   const ctx = fixture();
-  ctx.student.studentProfile.gpa = 3.7;
+  ctx.student.studentProfile.gpa = 3.7; // probation: standard allowance 18, but plans allow 34
   const p = plan();
-  p.items.push({ course: 'e4', term: 't0' });
-  assert.ok(academicIssues(ctx, p).some((i) => i.includes('allowance 18')));
+  p.items.push({ course: 'e4', term: 't0' }); // 20 hours in Winter
+  assert.ok(!academicIssues(ctx, p).some((i) => i.includes('limit')), '20 hours is fine');
+  ctx.courses.find((c) => c._id === 'e0').creditHours = 18; // 34 hours: exactly the limit
+  assert.ok(!academicIssues(ctx, p).some((i) => i.includes('limit')), '34 hours is fine');
+  ctx.courses.find((c) => c._id === 'e0').creditHours = 19; // 35 hours
+  assert.ok(academicIssues(ctx, p).some((i) => i.includes('WINTER: 35 hours exceeds the 34-hour')));
+});
+test('REQ-103 (PM): the summer takes at most 12 hours', () => {
+  const ctx = fixture();
+  const p = plan();
+  p.items = [0, 1, 2].map((i) => ({ course: `e${i}`, term: 't2' })); // 12 hours in Summer
+  assert.ok(!academicIssues(ctx, p).some((i) => i.includes('limit')), '12 hours is fine');
+  p.items.push({ course: 'e3', term: 't2' }); // 16 hours
+  assert.ok(academicIssues(ctx, p).some((i) => i.includes('SUMMER: 16 hours exceeds the 12-hour')));
 });
 test('REQ-104/105: submitted, accepted and stale drafts are rejected', () => {
   assert.doesNotThrow(() => assertDraft({ status: 'DRAFT', version: 2 }, 2));

@@ -1,4 +1,12 @@
-import { creditHourAllowance, PROBATION_GPA_THRESHOLD } from '../constants/rules.js';
+import { MAX_TOTAL_CREDIT_HOURS } from '../constants/rules.js';
+
+// REQ-103 (Product Manager): a graduation plan proves the remaining courses fit in the next
+// Winter, Spring and Summer, so a term may hold any hours needed: at most 34 in a semester
+// (Winter or Spring) and 12 in the summer. Not the student's standard per-term allowance.
+export const SUMMER_MAX_CREDIT_HOURS = 12;
+export function graduationTermLimit(season) {
+  return season === 'SUMMER' ? SUMMER_MAX_CREDIT_HOURS : MAX_TOTAL_CREDIT_HOURS;
+}
 
 // REQ-103: requirements workbook, MET and DMET Curriculum. Elective rows are slots,
 // not a requirement to complete every elective in the catalogue.
@@ -69,11 +77,6 @@ export function academicIssues({ student, courses, results, terms, offerings }, 
   }
   if (selected.size !== plan.items.length) issues.push('A course may appear only once');
   if (new Set(plan.terms.map(key)).size !== plan.terms.length) issues.push('Duplicate terms');
-  const allowance = creditHourAllowance(
-    student.studentProfile.currentSemester,
-    student.studentProfile.gpa >= PROBATION_GPA_THRESHOLD ||
-      student.studentProfile.academicStanding === 'PROBATION',
-  );
   const hours = new Map();
   for (const item of plan.items) {
     const course = byId.get(key(item.course));
@@ -106,9 +109,11 @@ export function academicIssues({ student, courses, results, terms, offerings }, 
     hours.set(key(term), (hours.get(key(term)) ?? 0) + course.creditHours);
   }
   for (const [term, total] of hours) {
-    if (allowance === null || total > allowance)
+    const { season } = termMap.get(term);
+    const limit = graduationTermLimit(season);
+    if (total > limit)
       issues.push(
-        `${termMap.get(term).season}: ${total} hours exceeds standard allowance ${allowance ?? 'unavailable'}`,
+        `${season}: ${total} hours exceeds the ${limit}-hour limit for ${season === 'SUMMER' ? 'the summer' : 'a semester'}`,
       );
   }
   return [...new Set(issues)];
