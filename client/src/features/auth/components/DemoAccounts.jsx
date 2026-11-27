@@ -136,7 +136,7 @@ const ROLES = [
       },
       {
         name: 'Mariam Tarek',
-        note: 'Paid extra hours from the wallet · another waiting for a payment choice',
+        note: 'Paid extra hours from the wallet',
         email: student('mariam.tarek'),
       },
       {

@@ -120,15 +120,8 @@ export const demoScenariosSeeder = {
     // The "Advisor" demo login (Mona Hassan): one of her students has reviewed the schedule
     // and asked for a change, so her slot-change list has a request to decide
     const reem = named('Reem Sami');
-    if (reem) {
-      await scenario(
-        'Reem: schedule sent, then a slot-change request for her advisor',
-        async () => {
-          await buildAndSend(reem);
-          await askForSlotChange(reem, 'I have a lab job on that day. Another group, please.');
-        },
-      );
-    }
+    // (her draft, extra-hours request, review and slot change follow in part 3, in that order:
+    // extra hours can only be requested while the schedule is still a draft)
 
     // 2. Slot-change requests waiting for an advisor (the staff list and its comparison view)
     for (const [fullName, note] of [
@@ -184,6 +177,8 @@ export const demoScenariosSeeder = {
     });
 
     if (reem) {
+      // Her advisor builds the draft first: extra hours are requested on a draft (REQ-90–92)
+      await scenario('Reem: draft built by her advisor', () => buildAndSend(reem, false));
       await scenario('Reem: repeated and new course options for REQ-83', async () => {
         const student = await fresh(reem._id);
         const options = await getExtraHoursOptions(
@@ -202,6 +197,15 @@ export const demoScenariosSeeder = {
       });
       await scenario('Reem: extra-hours request waiting for the coordinator', () =>
         extraHours(reem, false),
+      );
+      // Then the advisor sends the schedule and Reem asks for a class change
+      await scenario(
+        'Reem: schedule sent, then a slot-change request for her advisor',
+        async () => {
+          const saved = await scheduleOf(reem._id, term._id);
+          await markReadyForReview(reem._id, await advisorOf(reem), { version: saved.version });
+          await askForSlotChange(reem, 'I have a lab job on that day. Another group, please.');
+        },
       );
     }
 
@@ -242,8 +246,8 @@ export const demoScenariosSeeder = {
       });
     }
 
-    // Mariam's processed schedule is reopened to add hours: one request paid from her wallet,
-    // a second approved and still waiting for her choice
+    // Mariam's processed schedule is reopened to add hours, paid from her wallet. (A second
+    // request after paying would be refused: the schedule is no longer a draft, REQ-90–92)
     const mariam = named('Mariam Tarek');
     if (mariam) {
       await scenario('Mariam: processed schedule reopened by her advisor', async () => {
@@ -260,9 +264,6 @@ export const demoScenariosSeeder = {
         });
         await paymentService.start(await fresh(mariam._id), request._id, { method: 'WALLET' });
       });
-      await scenario('Mariam: extra hours approved, waiting for a payment choice', () =>
-        extraHours(mariam, true, 1),
-      );
     }
 
     // Dina's draft is still with her advisor; her approved hours go on the next installment
