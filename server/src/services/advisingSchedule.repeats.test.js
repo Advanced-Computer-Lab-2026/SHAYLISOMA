@@ -24,7 +24,11 @@ import { SchedulingPreference } from '../models/SchedulingPreference.js';
 import { COURSES } from '../seed/data/courses.js';
 import { planWinterOfferings } from '../seed/data/offerings.js';
 import { advisingScheduleBody } from '../validators/advisingSchedule.validators.js';
-import { getAdvisingScheduleOptions, saveAdvisingSchedule } from './advisingSchedule.service.js';
+import {
+  getAdvisingScheduleOptions,
+  saveAdvisingSchedule,
+  validateBachelorCompanions,
+} from './advisingSchedule.service.js';
 
 const term = { _id: 'term' };
 const viewer = { role: 'ADVISOR', advisorProfile: { isInAdvisingSystem: true } };
@@ -504,7 +508,10 @@ function threeOf(type) {
 }
 
 for (const [type, message] of [
-  ['CORE', /at most 2 core courses are allowed \(CSEN 301, CSEN 302, CSEN 303\)/],
+  [
+    'CORE',
+    /at most 2 core or elective courses combined are allowed \(CSEN 301, CSEN 302, CSEN 303\)/,
+  ],
   ['HUMA', /at most 2 humanities courses are allowed \(DE 301, DE 302, DE 303\)/],
 ]) {
   test(`REQ-60 with the project, a third ${type === 'HUMA' ? 'humanities' : 'core'} course is refused`, async (t) => {
@@ -523,6 +530,24 @@ for (const [type, message] of [
     );
   });
 }
+
+test('REQ-60 core courses and electives share two spots', () => {
+  const core = { code: 'CSEN 301', type: 'CORE' };
+  const elective = { code: 'CSEN 901', type: 'ELECTIVE' };
+  const otherCore = { code: 'CSEN 302', type: 'CORE' };
+  const humanities = [{ type: 'HUMA' }, { type: 'HUMA' }];
+
+  assert.doesNotThrow(() => validateBachelorCompanions([core, elective, ...humanities]));
+  for (const courses of [
+    [core, otherCore, elective],
+    [core, elective, otherCore],
+  ]) {
+    assert.throws(() => validateBachelorCompanions(courses), {
+      status: 409,
+      message: /at most 2 core or elective courses combined/,
+    });
+  }
+});
 
 test('REQ-60 two core and two humanities courses fit with the project', async (t) => {
   const core = threeOf('CORE');

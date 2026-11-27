@@ -8,3 +8,19 @@ export function companionCounts(courses) {
   const humanities = courses.filter((course) => course?.type === COURSE_TYPES.HUMA).length;
   return { total: courses.length, humanities, core: courses.length - humanities };
 }
+
+export function bachelorCourseLimitReason(counts, course) {
+  if (!counts) return null;
+
+  const isHumanities = course.type === COURSE_TYPES.HUMA;
+  if (isHumanities && counts.humanities >= BACHELOR_LIMITS.humanities) {
+    return 'Bachelor project limit reached: 2 humanities courses.';
+  }
+  if (!isHumanities && counts.core >= BACHELOR_LIMITS.core) {
+    return 'Both spots for core courses and electives are filled.';
+  }
+  if (counts.total >= BACHELOR_LIMITS.total) {
+    return 'Bachelor project limit reached: 4 courses total.';
+  }
+  return null;
+}

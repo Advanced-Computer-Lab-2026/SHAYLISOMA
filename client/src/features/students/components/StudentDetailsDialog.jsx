@@ -12,6 +12,7 @@ import LoadingState from '../../../components/common/LoadingState';
 import StatusChip from '../../../components/common/StatusChip';
 import { STUDENT_TYPES } from '../../../constants/enums';
 import { labelFor } from '../../../constants/labels';
+import { advisingScheduleLabel } from '../advisingScheduleLabel';
 import { useFetch } from '../../../hooks/useFetch';
 import { formatDateTime } from '../../../utils/format';
 import AssignAdvisorAction from '../../advisors/components/AssignAdvisorAction';
@@ -140,7 +141,7 @@ export default function StudentDetailsDialog({
                       to={`/advising-schedules/${studentId}`}
                       variant="contained"
                     >
-                      Build schedule
+                      {advisingScheduleLabel(profile?.workflowStatus)}
                     </Button>
                     <Button
                       component={Link}

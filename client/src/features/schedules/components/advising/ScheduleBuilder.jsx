@@ -280,12 +280,18 @@ export default function ScheduleBuilder({
     .reduce((total, item) => total + Number(item.course.creditHours ?? 0), 0);
   const mustTakeFillsAllowance =
     typeof hourLimit === 'number' && hourLimit > 0 && mustTakeHours >= hourLimit;
-  // REQ-70/71: why eligible courses can be viewed but not added right now
+  const hours = items.reduce((total, item) => total + Number(item.course.creditHours ?? 0), 0);
+  const remainingHours = typeof hourLimit === 'number' ? hourLimit - hours : undefined;
+  // REQ-63/70/71: the course list is still available when adding is blocked.
   const addBlockedReason = readOnly
     ? 'This schedule is read-only, so courses can’t be added now.'
     : missingMustTake.length
       ? `Add the must-take courses first (${missingMustTake.map((entry) => entry.course.code).join(', ')}).`
-      : null;
+      : mustTakeFillsAllowance
+        ? 'Mandatory courses use all available hours. Other courses need approved extra hours.'
+        : remainingHours <= 0
+          ? 'This draft has no credit hours left for other courses.'
+          : null;
   const toPlace = (item) =>
     requiredTypes(item.course).filter((type) => !item.slots.some((slot) => slot?.type === type));
   const groupsLeft = items.reduce((total, item) => total + toPlace(item).length, 0);
@@ -685,7 +691,6 @@ export default function ScheduleBuilder({
         ?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }),
     );
   };
-  const hours = items.reduce((total, item) => total + Number(item.course.creditHours ?? 0), 0);
   // REQ-73: the allowance and active extra hours come from the server's credit-hour summary
   const allowedHours = data?.creditHours?.allowed ?? null;
   const extraHours = data?.creditHours?.extra ?? 0;
@@ -999,12 +1004,6 @@ export default function ScheduleBuilder({
                 {typeof hourLimit === 'number' && ` · ${mustTakeHours} of ${hourLimit} hours`}
               </Box>,
             )}
-            {mustTakeFillsAllowance && (
-              <Typography sx={{ fontSize: 12.5, color: 'warning.main', mb: 0.5 }}>
-                The must-take courses use all {hourLimit} allowed hours. Other courses need approved
-                extra hours.
-              </Typography>
-            )}
             {mustTake.map((entry) => {
               const id = String(entry.course._id);
               const item = items.find((candidate) => String(candidate.course._id) === id);
@@ -1078,7 +1077,7 @@ export default function ScheduleBuilder({
         <Button
           fullWidth
           variant="outlined"
-          startIcon={readOnly ? undefined : <AddRounded />}
+          startIcon={addBlockedReason ? undefined : <AddRounded />}
           onClick={() => setAdding(true)}
         >
           {addBlockedReason ? 'View eligible courses' : 'Add eligible courses'}
@@ -1767,8 +1766,9 @@ export default function ScheduleBuilder({
         <EligibleCoursesCard
           studentId={studentId}
           studentName={data?.student?.fullName}
-          remainingHours={typeof hourLimit === 'number' ? hourLimit - hours : undefined}
+          remainingHours={remainingHours}
           draftCourseIds={inDraft}
+          bachelorCounts={bachelorSeason ? bachelorCounts : null}
           onAdd={addBlockedReason ? undefined : addCourse}
           blockedReason={addBlockedReason}
           onClose={() => setAdding(false)}
