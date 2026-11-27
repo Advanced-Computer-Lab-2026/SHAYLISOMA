@@ -10,7 +10,7 @@ import StatusChip from '../../../components/common/StatusChip';
 import PageLayout from '../../../components/layout/PageLayout';
 import { Facts, InkPanel, InkRow, Panel, PanelTitle } from '../../../components/layout/surfaces';
 import { rowRule } from '../../../components/layout/surfaceTokens';
-import { displayFamily, gradient, monoFamily } from '../../../theme/tokens';
+import { displayFamily, progressColor, monoFamily } from '../../../theme/tokens';
 import { formatDate, initials } from '../../../utils/format';
 import { labelFor } from '../../../constants/labels';
 import { useFetch } from '../../../hooks/useFetch';
@@ -67,7 +67,7 @@ export default function UserDetailsPage() {
                   width: 56,
                   height: 56,
                   borderRadius: '50%',
-                  background: gradient.progress,
+                  background: `var(--advisa-progress-fill, ${progressColor})`,
                   color: 'common.white',
                   display: 'grid',
                   placeItems: 'center',

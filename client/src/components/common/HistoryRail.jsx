@@ -1,7 +1,7 @@
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import { Stagger, StaggerItem } from '../../motion';
-import { gradient, liquid, tones } from '../../theme/tokens';
+import { progressColor, liquid, tones } from '../../theme/tokens';
 
 // Every event is a flat dot: filled for decisions, a clear one with a coloured core for
 // waiting / special events
@@ -18,7 +18,7 @@ const clear = (core) => ({
 });
 const DOT = {
   ink: solid('#1D1D1F'),
-  live: solid(gradient.progress),
+  live: solid(progressColor),
   success: solid(tones.success.solid),
   warning: clear(tones.warning.solid),
   error: solid(tones.error.solid),

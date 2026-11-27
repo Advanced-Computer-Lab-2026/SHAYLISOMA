@@ -36,7 +36,7 @@ import { MAJORS, WORKFLOW_STATUSES } from '../../../constants/enums';
 import { optionsFor } from '../../../constants/labels';
 import { useToast } from '../../../hooks/useToast';
 import { FadeIn, HoverLift, Stagger, StaggerItem, useShake } from '../../../motion';
-import { liquid, liveGradient, palette } from '../../../theme/tokens';
+import { liquid, progressColor, palette } from '../../../theme/tokens';
 import { formatMoney } from '../../../utils/format';
 
 const FIRST = [
@@ -178,7 +178,7 @@ function Swatch({ name, value, dark }) {
         {name}
       </Typography>
       <Typography variant="mono" sx={{ fontSize: 11, color: 'text.secondary' }}>
-        {value.startsWith('#') ? value : 'gradient'}
+        {value}
       </Typography>
     </Box>
   );
@@ -258,7 +258,7 @@ export default function DesignSystemPage() {
       {selected === 'direction' && <DesignDirection />}
       <Section
         title="Colour"
-        description="Ink and greys carry the interface; primary buttons are ink. GUC red marks links, focus, the active page and anything new; gold is warm punctuation; the red → gold gradient marks progress. Every surface is liquid glass over a neutral page lit with faint red, gold and rose."
+        description="Ink and greys carry the interface; primary buttons are ink. Blue marks links, focus, active states and progress. Translucent glass surfaces sit over a softly coloured page background."
       >
         <Stack direction="row" useFlexGap sx={{ flexWrap: 'wrap', gap: 2 }}>
           <Swatch name="Ink" value={palette.ink[900]} dark />
@@ -268,7 +268,7 @@ export default function DesignSystemPage() {
           <Swatch name="GUC red" value={palette.accent[500]} dark />
           <Swatch name="Gold" value={palette.ember[500]} />
           <Swatch name="Link" value={palette.accent.link} dark />
-          <Swatch name="Progress" value={liveGradient} dark />
+          <Swatch name="Progress" value={progressColor} dark />
         </Stack>
       </Section>
 
@@ -456,7 +456,7 @@ export default function DesignSystemPage() {
                       width: 7,
                       height: 7,
                       borderRadius: '50%',
-                      background: liveGradient,
+                      background: progressColor,
                       flexShrink: 0,
                     }}
                   />

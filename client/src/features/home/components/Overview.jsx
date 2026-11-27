@@ -8,7 +8,13 @@ import StatusChip from '../../../components/common/StatusChip';
 import SearchPill from '../../../components/layout/SearchPill';
 import { labelFor } from '../../../constants/labels';
 import { MotionCard, dropIn } from '../../../motion';
-import { displayFamily, gradient, monoFamily, palette, sessionTone } from '../../../theme/tokens';
+import {
+  displayFamily,
+  progressColor,
+  monoFamily,
+  palette,
+  sessionTone,
+} from '../../../theme/tokens';
 import { greeting } from '../../../utils/format';
 import { keyDateTiles } from '../../welcome/welcomeData';
 
@@ -19,6 +25,7 @@ import { keyDateTiles } from '../../welcome/welcomeData';
 
 const RADIUS = '22px';
 const GAP = 1.75; // 14px, the mockup's gap between every card
+const HOME_COLUMNS = { xs: 'minmax(0, 1fr)', lg: 'minmax(0, 1fr) 380px' };
 const WELL = '#E9E8EA'; // a free timetable slot
 const MUTED = '#8A8A8A';
 
@@ -178,7 +185,7 @@ export function Tag({ tone = 'grey', children, sx }) {
   );
 }
 
-/** The page header: "Overview", today's date as a pill, the greeting and the search pill */
+/** The greeting sits above the timetable, with search aligned to the right. */
 export function HomeHeader({ firstName }) {
   const today = new Date().toLocaleDateString('en-GB', {
     weekday: 'long',
@@ -189,43 +196,34 @@ export function HomeHeader({ firstName }) {
   });
   const hello = greeting();
   return (
-    // The greeting is the page's headline, centred; the date sits under it and the search stays
-    // at the right edge
     <Box
       component="header"
       sx={{
-        position: 'relative',
-        display: 'flex',
-        flexDirection: 'column',
+        display: 'grid',
+        gridTemplateColumns: HOME_COLUMNS,
+        columnGap: GAP,
+        rowGap: 0.5,
         alignItems: 'center',
-        gap: 0.5,
         py: 0.5,
       }}
     >
-      <Typography
-        component="h1"
-        sx={{
-          fontFamily: displayFamily,
-          fontWeight: 600,
-          fontSize: { xs: 28, md: 38 },
-          letterSpacing: '-0.035em',
-          lineHeight: 1.15,
-          textAlign: 'center',
-        }}
-      >
-        {hello}
-        {firstName ? `, ${firstName}` : ''}
-      </Typography>
-      <Typography sx={{ fontSize: 13.5, color: 'text.secondary' }}>{today}</Typography>
-      <SearchPill
-        sx={{
-          display: { xs: 'none', md: 'flex' },
-          position: 'absolute',
-          right: 0,
-          top: '50%',
-          transform: 'translateY(-50%)',
-        }}
-      />
+      <Box sx={{ display: 'grid', gap: 0.5, textAlign: 'center', overflowWrap: 'anywhere' }}>
+        <Typography
+          component="h1"
+          sx={{
+            fontFamily: displayFamily,
+            fontWeight: 600,
+            fontSize: { xs: 28, md: 38 },
+            letterSpacing: '-0.035em',
+            lineHeight: 1.15,
+          }}
+        >
+          {hello}
+          {firstName ? `, ${firstName}` : ''}
+        </Typography>
+        <Typography sx={{ fontSize: 13.5, color: 'text.secondary' }}>{today}</Typography>
+      </Box>
+      <SearchPill sx={{ display: { xs: 'none', md: 'flex' }, justifySelf: 'end' }} />
     </Box>
   );
 }
@@ -251,7 +249,7 @@ export function HomeFrame({ header, top, main, todo, side, bottom }) {
           flex: 1,
           minHeight: 0,
           display: 'grid',
-          gridTemplateColumns: { xs: 'minmax(0, 1fr)', lg: 'minmax(0, 1fr) 380px' },
+          gridTemplateColumns: HOME_COLUMNS,
           gridTemplateRows: { lg: 'minmax(0, 1fr)' },
           alignItems: 'stretch',
           gap: GAP,
@@ -292,7 +290,7 @@ export function HeroCard({ badge, line, title, actions, loading }) {
         minHeight: 124,
         color: '#FFFFFF',
         border: 'none',
-        background: `radial-gradient(160px 120px at 30% 20%, ${palette.ember[500]}, transparent 70%), radial-gradient(200px 160px at 90% 10%, #FF5A00, transparent 70%), linear-gradient(160deg, ${palette.accent[600]}, #5B2FB8 85%)`,
+        background: palette.accent[700],
         backdropFilter: 'none',
       }}
     >
@@ -585,7 +583,7 @@ export function Bar({ value, delay = 0.3, height = 8 }) {
           height: '100%',
           width: `${Math.min(1, Math.max(0, value)) * 100}%`,
           borderRadius: 999,
-          background: gradient.progress,
+          background: progressColor,
           transformOrigin: 'left',
         }}
       />
@@ -597,7 +595,7 @@ export function Bar({ value, delay = 0.3, height = 8 }) {
 const studentSessionTone = (type) =>
   type === 'LECTURE' ? { ...sessionTone(type), bg: palette.accent[700] } : sessionTone(type);
 
-export function SessionLegend() {
+export function SessionLegend({ sx }) {
   return (
     <Box
       sx={{
@@ -605,6 +603,7 @@ export function SessionLegend() {
         gap: 1.5,
         fontSize: 12,
         color: 'text.secondary',
+        ...sx,
       }}
     >
       {['LECTURE', 'TUTORIAL', 'LAB'].map((type) => (

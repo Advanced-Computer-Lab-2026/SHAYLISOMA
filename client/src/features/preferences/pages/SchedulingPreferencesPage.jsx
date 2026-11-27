@@ -22,7 +22,7 @@ import EmptyState from '../../../components/common/EmptyState.jsx';
 import LoadingState from '../../../components/common/LoadingState.jsx';
 import StatusChip from '../../../components/common/StatusChip.jsx';
 import PageLayout from '../../../components/layout/PageLayout.jsx';
-import { Chip, InkPanel, InkRow, Panel } from '../../../components/layout/surfaces.jsx';
+import { Chip, Facts, Panel } from '../../../components/layout/surfaces.jsx';
 import { rowRule } from '../../../components/layout/surfaceTokens.js';
 import { Stagger, StaggerItem } from '../../../motion/index.js';
 import { displayFamily, monoFamily, palette, tones } from '../../../theme/tokens.js';
@@ -838,8 +838,8 @@ export default function SchedulingPreferencesPage() {
 
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0, minHeight: 0 }}>
           {/* What matters first: the deadline and whether preferences can still change */}
-          <InkPanel>
-            <Typography sx={{ fontSize: 12.5, color: 'rgba(255,255,255,.7)' }}>
+          <Panel>
+            <Typography sx={{ fontSize: 12.5, color: 'text.secondary' }}>
               Preferences close
             </Typography>
             <Typography
@@ -855,7 +855,7 @@ export default function SchedulingPreferencesPage() {
             </Typography>
             <Typography
               role={deadlinePassed ? 'alert' : undefined}
-              sx={{ fontSize: 13, color: 'rgba(255,255,255,.7)', mb: 1.25 }}
+              sx={{ fontSize: 13, color: 'text.secondary', mb: 1.25 }}
             >
               {deadlinePassed
                 ? 'You can no longer update your scheduling preferences.'
@@ -863,23 +863,29 @@ export default function SchedulingPreferencesPage() {
                   ? `${daysLeft} ${daysLeft === 1 ? 'day' : 'days'} left · you can still change them`
                   : 'You can still change them'}
             </Typography>
-            {term && (
-              <InkRow
-                label="Status"
-                value={
-                  <StatusChip
-                    size="small"
-                    status={deadlinePassed ? 'EXPIRED' : 'OPEN'}
-                    label={deadlinePassed ? 'Closed' : 'Open'}
-                  />
-                }
-              />
-            )}
-            <InkRow label="Preferences" value={`${items.length} / ${MAX_PREFERENCES}`} />
-            {term?.season && (
-              <InkRow label="Term" value={`${labelFor(term.season)} ${term.academicYear}`} />
-            )}
-          </InkPanel>
+            <Facts
+              columns={2}
+              sx={{ borderTop: rowRule, pt: 1.25 }}
+              items={[
+                term && {
+                  label: 'Status',
+                  value: (
+                    <StatusChip
+                      size="small"
+                      status={deadlinePassed ? 'EXPIRED' : 'OPEN'}
+                      label={deadlinePassed ? 'Closed' : 'Open'}
+                    />
+                  ),
+                },
+                { label: 'Preferences', value: `${items.length} / ${MAX_PREFERENCES}` },
+                term?.season && {
+                  label: 'Term',
+                  value: `${labelFor(term.season)} ${term.academicYear}`,
+                  span: 2,
+                },
+              ]}
+            />
+          </Panel>
 
           <Panel sx={{ flex: 1, minHeight: 220, display: 'flex', flexDirection: 'column' }}>
             <Typography component="h2" sx={sectionTitle}>

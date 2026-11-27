@@ -2,7 +2,7 @@ import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import SlotBlock from '../../../components/common/SlotBlock';
 import { FadeIn } from '../../../motion';
-import { liquid, liveGradient } from '../../../theme/tokens';
+import { liquid, progressColor } from '../../../theme/tokens';
 
 const DAYS = ['Sat', 'Sun', 'Mon', 'Tue', 'Wed', 'Thu'];
 const SLOT_TIMES = ['08:15', '10:00', '11:45', '13:45', '15:45'];
@@ -61,7 +61,7 @@ export default function WeekTimetable({ blocks = [], highlightDay = 0, emptyText
                 <Box
                   component="span"
                   aria-hidden
-                  sx={{ width: 6, height: 6, borderRadius: '50%', background: liveGradient }}
+                  sx={{ width: 6, height: 6, borderRadius: '50%', background: progressColor }}
                 />
               )}
               <Typography

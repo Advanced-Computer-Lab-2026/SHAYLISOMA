@@ -35,7 +35,7 @@ export default function WelcomeTopBar({ narrow, onJump, current }) {
           pl: '18px',
           pr: '10px',
           borderRadius: 999,
-          background: 'linear-gradient(140deg, rgba(255,255,255,.66), rgba(255,255,255,.30))',
+          background: 'rgba(255,255,255,.55)',
           backdropFilter: 'blur(14px) saturate(160%)',
           WebkitBackdropFilter: 'blur(14px) saturate(160%)',
           border: '1px solid rgba(255,255,255,.7)',

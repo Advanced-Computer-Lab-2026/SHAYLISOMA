@@ -1,6 +1,6 @@
 // Design tokens: "Liquid Glass" (AGENTS.md §7). The ONLY place raw colours, shadows, radii and
 // fonts live. Calm, glassy surfaces over a soft colour field: ink and greys carry the interface,
-// blue is the only action colour, the blue → violet gradient marks progress, status tones are
+// blue marks actions and progress, and status tones are
 // for state only.
 //
 // Token NAMES are stable (pages use 'grey.50', 'accent.700', tones.success, glass.card,
@@ -32,7 +32,7 @@ export const palette = {
     link: '#0066CC',
     linkHover: '#004499',
   },
-  // Violet: the gradient partner, and the highlight on dark (ink) cards. Named "ember" because
+  // Violet: the highlight on dark (ink) cards. Named "ember" because
   // pages built in the warm look read it by that name; 700 is readable text on light.
   ember: { 50: '#F3EEFF', 100: '#E4DAFF', 300: '#C4B2FD', 500: '#A78BFA', 700: '#5B2FB8' },
   violet: '#7D5CF6',
@@ -50,25 +50,9 @@ export const palette = {
   info: '#0058B8',
 };
 
-// Progress / "current" gradient: bars, completed steps, the avatar ring, one highlighted phrase
-export const liveGradient =
-  'var(--advisa-progress-fill, linear-gradient(90deg, #0A84FF 0%, #7D5CF6 100%))';
-export const liveTextGradient = 'linear-gradient(90deg, #0A84FF 0%, #7D5CF6 100%)';
-export const inkGradient = 'linear-gradient(160deg, #3A3A3C 0%, #1D1D1F 60%)';
+export const progressColor = palette.accent[600];
 
 export const gradient = {
-  progress: liveGradient,
-  ring: 'var(--advisa-progress-fill, conic-gradient(from 0deg, #0A84FF, #7D5CF6, #14B8A6, #0A84FF))',
-  // The one main-action card on a page: blue deepening into violet
-  hero: 'linear-gradient(135deg, #0A84FF 0%, #5B5BE6 55%, #5B2FB8 100%)',
-  // Edge for featured cards and framed screenshots (border-box trick, see glowEdge)
-  edge: 'linear-gradient(120deg, #0A84FF 0%, #7D5CF6 60%, #14B8A6 100%)',
-  // Kept for older components: a narrow vertical blue → violet streak
-  aurora:
-    'linear-gradient(180deg, rgba(10,132,255,0) 0%, rgba(10,132,255,.85) 30%, #7D5CF6 70%, #FFFFFF 100%)',
-  // Soft glow for card corners
-  sunburst:
-    'radial-gradient(circle, rgba(125,92,246,.35), rgba(125,92,246,.12) 45%, transparent 70%)',
   // The page's colour field (body background, fixed)
   page: [
     'radial-gradient(700px 520px at 6% 0%, rgba(90,150,255,.42), transparent 62%)',
@@ -76,12 +60,6 @@ export const gradient = {
     'radial-gradient(760px 600px at 70% 110%, rgba(60,210,190,.30), transparent 62%)',
     'radial-gradient(520px 420px at 0% 100%, rgba(255,170,110,.26), transparent 62%)',
   ].join(', '),
-};
-
-// Faint dot grid behind glows; use as backgroundImage + backgroundSize
-export const dotGrid = {
-  backgroundImage: 'radial-gradient(rgba(17,17,17,.07) 1px, transparent 1.2px)',
-  backgroundSize: '22px 22px',
 };
 
 // Status pills: the hue at ~12% behind its own dark text (StatusChip only).
@@ -176,8 +154,7 @@ export const glassInset =
 export const glass = {
   // Cards, the rail, page sections
   card: {
-    background:
-      'var(--advisa-decoration-fill, linear-gradient(140deg, rgba(255,255,255,.58), rgba(255,255,255,.18) 55%, rgba(255,255,255,.34)))',
+    background: 'var(--advisa-decoration-fill, rgba(255,255,255,.40))',
     backdropFilter: 'blur(12px) saturate(160%)',
     WebkitBackdropFilter: 'blur(12px) saturate(160%)',
     border: '1px solid rgba(255,255,255,.65)',
@@ -185,8 +162,7 @@ export const glass = {
   },
   // Search box, filter selects, small floating controls
   pill: {
-    background:
-      'var(--advisa-decoration-fill, linear-gradient(140deg, rgba(255,255,255,.7), rgba(255,255,255,.35)))',
+    background: 'var(--advisa-decoration-fill, rgba(255,255,255,.55))',
     backdropFilter: 'blur(12px) saturate(160%)',
     WebkitBackdropFilter: 'blur(12px) saturate(160%)',
     border: '1px solid rgba(255,255,255,.8)',
@@ -223,8 +199,6 @@ export const liquid = {
     border: '1px solid rgba(255,255,255,.5)',
     boxShadow: 'none',
   },
-  gloss:
-    'var(--advisa-decoration-fill, linear-gradient(180deg, rgba(255,255,255,.28), rgba(255,255,255,0) 55%))',
   glossInset: 'inset 0 1px 0 rgba(255,255,255,.5)',
   rim: () => ({ content: 'none' }),
 };
@@ -232,8 +206,7 @@ export const liquid = {
 // Featured card / framed screenshot: a soft blue → violet glow at the edge (sx spread)
 export const glowEdge = {
   border: '1px solid #FFFFFF',
-  background:
-    'var(--advisa-decoration-fill, linear-gradient(180deg, rgba(255,255,255,.95), rgba(255,255,255,.6)))',
+  background: 'var(--advisa-decoration-fill, rgba(255,255,255,.78))',
   boxShadow:
     '0 -1px 0 #FFFFFF, 0 -18px 60px rgba(10,132,255,.28), 12px -8px 50px rgba(125,92,246,.22), 0 50px 100px rgba(30,40,80,.18)',
 };

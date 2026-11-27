@@ -150,9 +150,7 @@ export function TopRow({ children, side = SIDE }) {
 }
 
 /**
- * The hero: a small line, the big title, a detail line, then buttons. By default the blue →
- * violet gradient; `solid` (a colour) gives one flat colour instead, with no gradient at all, and
- * slightly brighter secondary text so it keeps 4.5:1 contrast on that colour.
+ * The hero defaults to deep blue. Pass a custom solid colour to use brighter secondary text.
  */
 export function RedHero({ eyebrow, title, detail, actions, note, end, loading, children, solid }) {
   const muted = solid ? ON_SOLID : ON_DARK;
@@ -167,7 +165,7 @@ export function RedHero({ eyebrow, title, detail, actions, note, end, loading, c
         ...(solid
           ? { backgroundColor: solid, boxShadow: '0 10px 28px rgba(30,40,110,.16)' }
           : {
-              background: `linear-gradient(135deg, ${palette.accent[600]} 0%, #5B5BE6 60%, #5B2FB8 100%)`,
+              background: palette.accent[700],
             }),
         display: 'flex',
         flexDirection: 'column',

@@ -22,9 +22,14 @@ import { schedulesApi } from '../../schedules/api';
 import { daysWithoutMeetings, weeklyMeetings } from '../../schedules/scheduleCalendar';
 import { registrationApi } from '../api';
 import ClassChip from '../components/ClassChip';
-import { bySessionType } from '../components/sessionOrder';
+import { bySessionType, SESSION_ORDER } from '../components/sessionOrder';
 
 const sameId = (a, b) => String(a) === String(b);
+const COURSE_COLUMNS = [
+  { label: 'Course', align: 'left' },
+  { label: 'Classes', align: 'center' },
+  { label: 'Credit hours', align: 'right' },
+];
 
 function DetailsButton({ course, size = 'small' }) {
   return (
@@ -211,13 +216,13 @@ export default function RegisteredCoursesPage() {
                 >
                   <thead>
                     <tr>
-                      {['Course', 'Classes', 'Credit hours'].map((head, index) => (
+                      {COURSE_COLUMNS.map(({ label, align }) => (
                         <Box
                           component="th"
-                          key={head}
+                          key={label}
                           scope="col"
                           sx={{
-                            textAlign: index === 2 ? 'right' : 'left',
+                            textAlign: align,
                             fontSize: 12.5,
                             fontWeight: 600,
                             color: 'text.secondary',
@@ -226,7 +231,7 @@ export default function RegisteredCoursesPage() {
                             whiteSpace: 'nowrap',
                           }}
                         >
-                          {head}
+                          {label}
                         </Box>
                       ))}
                     </tr>
@@ -245,10 +250,14 @@ export default function RegisteredCoursesPage() {
                           onKeyDown={(event) => event.key === 'Enter' && pick(course)}
                           sx={{
                             cursor: 'pointer',
-                            '& td': { borderTop: rowRule, px: 1.5, py: 1.5, height: 60 },
-                            ...(on
-                              ? { '& td': { bgcolor: 'rgba(10,132,255,.05)' } }
-                              : { '&:hover td': { bgcolor: 'rgba(255,255,255,.55)' } }),
+                            '& td': {
+                              borderTop: rowRule,
+                              px: 1.5,
+                              py: 1.5,
+                              height: 60,
+                              ...(on && { bgcolor: 'rgba(10,132,255,.05)' }),
+                            },
+                            ...(!on && { '&:hover td': { bgcolor: 'rgba(255,255,255,.55)' } }),
                             '&:focus-visible': {
                               outline: `2px solid ${palette.accent[600]}`,
                               outlineOffset: -2,
@@ -258,19 +267,34 @@ export default function RegisteredCoursesPage() {
                           <td>
                             <NameCode name={course.name || 'Name unavailable'} code={course.code} />
                           </td>
-                          <td>
-                            <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap' }}>
-                              {slots.length
-                                ? slots.map((slot) => (
-                                    <ClassChip
-                                      key={slot._id}
-                                      type={slot.type}
-                                      group={slot.groupNumber}
-                                    />
-                                  ))
-                                : '—'}
-                            </Box>
-                          </td>
+                          <Box component="td" sx={{ textAlign: 'center', verticalAlign: 'middle' }}>
+                            {slots.length ? (
+                              <Box
+                                sx={{
+                                  display: 'grid',
+                                  gridTemplateColumns: `repeat(${SESSION_ORDER.length}, 1fr)`,
+                                  alignItems: 'center',
+                                  gap: 0.5,
+                                }}
+                              >
+                                {SESSION_ORDER.map((type) => (
+                                  <Stack key={type} spacing={0.5} sx={{ alignItems: 'center' }}>
+                                    {slots
+                                      .filter((slot) => slot.type === type)
+                                      .map((slot) => (
+                                        <ClassChip
+                                          key={slot._id}
+                                          type={slot.type}
+                                          group={slot.groupNumber}
+                                        />
+                                      ))}
+                                  </Stack>
+                                ))}
+                              </Box>
+                            ) : (
+                              '—'
+                            )}
+                          </Box>
                           <Box
                             component="td"
                             sx={{

@@ -15,7 +15,7 @@ import ErrorState from '../../../components/common/ErrorState';
 import StatusChip from '../../../components/common/StatusChip';
 import DenseTable from '../../../components/layout/DenseTable';
 import PageLayout from '../../../components/layout/PageLayout';
-import { InkPanel, Panel, PanelBar, PillTabs } from '../../../components/layout/surfaces';
+import { Panel, PanelBar, PillTabs } from '../../../components/layout/surfaces';
 import { WALLET_TX_TYPES } from '../../../constants/enums';
 import { humanize, labelFor } from '../../../constants/labels';
 import { useFetch } from '../../../hooks/useFetch';
@@ -50,7 +50,6 @@ const TABS = [
 ];
 
 const mono = { fontFamily: monoFamily, fontSize: 13 };
-const muted = 'rgba(255,255,255,.7)';
 
 const activityColumns = [
   {
@@ -226,7 +225,6 @@ export default function WalletPage() {
           gridTemplateColumns: { xs: '1fr', md: '1fr 1fr', lg: '340px minmax(0, 1fr) 240px' },
         }}
       >
-        {/* The balance: the page's black focal card */}
         {balance.error ? (
           <Panel>
             <ErrorState
@@ -237,8 +235,10 @@ export default function WalletPage() {
           </Panel>
         ) : (
           <FadeIn variant="drop">
-            <InkPanel sx={{ height: '100%' }}>
-              <Typography sx={{ fontSize: 13, color: muted }}>Available balance</Typography>
+            <Panel sx={{ height: '100%', background: palette.ember[50] }}>
+              <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
+                Available balance
+              </Typography>
               <Box
                 sx={{
                   fontFamily: displayFamily,
@@ -252,16 +252,13 @@ export default function WalletPage() {
                 {balance.data ? (
                   <AnimatedNumber value={Number(balance.data.balance) || 0} format={formatMoney} />
                 ) : (
-                  <Skeleton
-                    aria-label="Loading balance"
-                    sx={{ bgcolor: 'rgba(255,255,255,.12)', width: 200 }}
-                  />
+                  <Skeleton aria-label="Loading balance" sx={{ width: 200, maxWidth: '100%' }} />
                 )}
               </Box>
-              <Typography sx={{ fontSize: 13, color: muted }}>
+              <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
                 Refunds are credited here. Use your balance for extra-hours payments.
               </Typography>
-            </InkPanel>
+            </Panel>
           </FadeIn>
         )}
 
@@ -274,7 +271,7 @@ export default function WalletPage() {
               borderRadius: '24px',
               p: '20px 24px',
               color: '#FFFFFF',
-              background: `linear-gradient(135deg, ${palette.accent[500]} 0%, #5B5BE6 60%, #5B2FB8 100%)`,
+              background: palette.accent[700],
               display: 'flex',
               flexWrap: 'wrap',
               alignItems: 'center',

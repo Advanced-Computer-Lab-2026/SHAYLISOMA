@@ -3,7 +3,7 @@ import ButtonBase from '@mui/material/ButtonBase';
 import Typography from '@mui/material/Typography';
 import CheckRounded from '@mui/icons-material/CheckRounded';
 import { useEffect, useState } from 'react';
-import { glass, liveGradient, monoFamily, palette } from '../../../theme/tokens';
+import { glass, progressColor, monoFamily, palette } from '../../../theme/tokens';
 import { FLOW, QUIZ, TYPE_NOTES } from '../welcomeData';
 import { enter, grow, loop, pulse } from '../welcomeMotion';
 import StepPreview from './StepPreview';
@@ -88,8 +88,7 @@ function StepButton({ step, index, active, done, order, cycle, onPick }) {
           fontFamily: monoFamily,
           fontSize: 13,
           fontWeight: 600,
-          background:
-            active || done ? 'linear-gradient(140deg, #0a84ff, #7d5cf6)' : 'rgba(118,118,128,.12)',
+          background: active || done ? progressColor : 'rgba(118,118,128,.12)',
           color: active || done ? '#fff' : palette.ink[600],
           transition: 'background .3s, color .3s',
           ...(active && loop(`${pulse} 2s ease-out infinite`)),
@@ -116,7 +115,7 @@ function StepButton({ step, index, active, done, order, cycle, onPick }) {
             bottom: 0,
             height: 2,
             width: '100%',
-            background: liveGradient,
+            background: progressColor,
             transformOrigin: 'left',
             ...loop(`${grow} ${STEP_MS}ms linear both`),
           }}

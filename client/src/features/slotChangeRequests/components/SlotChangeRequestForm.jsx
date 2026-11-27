@@ -6,18 +6,18 @@ import Radio from '@mui/material/Radio';
 import RadioGroup from '@mui/material/RadioGroup';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
-import { InkPanel } from '../../../components/layout/surfaces';
+import { Panel } from '../../../components/layout/surfaces';
 import { useToast } from '../../../hooks/useToast';
 import { useShake } from '../../../motion';
 import { labelFor } from '../../../constants/labels';
-import { displayFamily, monoFamily, palette, tones } from '../../../theme/tokens';
+import { displayFamily, monoFamily, palette, radius } from '../../../theme/tokens';
 import { formatDateTime } from '../../../utils/format';
 import { slotChangeRequestsApi } from '../api';
 import { requestFormErrors } from '../requestForm';
 
-const muted = 'rgba(255,255,255,.7)';
+const muted = 'text.secondary';
 const step = { fontSize: 12.5, color: muted, mt: 1.75, mb: 0.75 };
-const errorText = { fontSize: 12.5, color: '#FF9F9F', mt: 0.5 };
+const errorText = { fontSize: 12.5, color: 'error.main', mt: 0.5 };
 
 const meetingLine = (slot) =>
   (slot.meetings ?? [])
@@ -28,7 +28,6 @@ const meetingLine = (slot) =>
     .join(', ');
 
 // REQ-40
-// The page's black focal panel (docs/approved-designs/SlotChanges): 1 · which class, 2 · a note.
 // The student names the class to move; the advisor picks the replacement, so there is no
 // "move it to" choice here. `onSlotChange` lets the page ring the picked class in the week.
 export default function SlotChangeRequestForm({
@@ -92,7 +91,7 @@ export default function SlotChangeRequestForm({
   }
 
   return (
-    <InkPanel
+    <Panel
       component="form"
       ref={scope}
       onSubmit={submit}
@@ -113,7 +112,7 @@ export default function SlotChangeRequestForm({
       {options.term?.advisingDeadline && (
         <Typography sx={{ fontSize: 13, mt: 0.75 }}>
           Advising deadline:{' '}
-          <Box component="b" sx={{ color: palette.ember[500] }}>
+          <Box component="b" sx={{ color: 'text.primary' }}>
             {formatDateTime(options.term.advisingDeadline)}
           </Box>{' '}
           (Cairo)
@@ -126,8 +125,8 @@ export default function SlotChangeRequestForm({
           sx={{
             mt: 1.75,
             p: '12px 14px',
-            borderRadius: '14px',
-            bgcolor: 'rgba(255,255,255,.08)',
+            borderRadius: `${radius.tile}px`,
+            bgcolor: 'action.hover',
             fontSize: 13.5,
           }}
         >
@@ -171,13 +170,14 @@ export default function SlotChangeRequestForm({
                   sx={{
                     flexShrink: 0,
                     m: 0,
-                    borderRadius: '14px',
+                    borderRadius: `${radius.tile}px`,
                     pr: 1.5,
                     py: 1,
-                    bgcolor: on ? '#FFFFFF' : 'rgba(255,255,255,.08)',
-                    color: on ? palette.ink[900] : '#FFFFFF',
+                    bgcolor: on ? 'accent.50' : 'action.hover',
+                    border: '1px solid',
+                    borderColor: on ? 'accent.500' : 'transparent',
                     '& .MuiFormControlLabel-label': { flex: 1, minWidth: 0 },
-                    '&:hover': { bgcolor: on ? '#FFFFFF' : 'rgba(255,255,255,.14)' },
+                    '&:hover': { bgcolor: on ? 'accent.50' : 'action.selected' },
                   }}
                   label={
                     <Box component="span" sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
@@ -206,7 +206,7 @@ export default function SlotChangeRequestForm({
                           {slot.course?.code} · {meetingLine(slot)}
                         </Box>
                       </Box>
-                      <Box component="span" sx={{ flexShrink: 0 }}>
+                      <Box component="span" sx={{ flexShrink: 0, color: 'text.secondary' }}>
                         {labelFor(slot.type)} {slot.groupNumber}
                       </Box>
                     </Box>
@@ -223,7 +223,7 @@ export default function SlotChangeRequestForm({
             {errors.originalSlot ?? 'Choose your current lecture, tutorial or lab group.'}
           </Typography>
           {hasPendingRequest && (
-            <Typography role="status" sx={{ ...errorText, color: tones.warning.solid }}>
+            <Typography role="status" sx={{ ...errorText, color: 'warning.main' }}>
               You already have a pending slot-change request for this class. Please wait for your
               advisor to review it.
             </Typography>
@@ -249,15 +249,7 @@ export default function SlotChangeRequestForm({
               htmlInput: { maxLength: 2000, 'aria-describedby': 'slot-change-note-help' },
             }}
             sx={{
-              '& .MuiInputBase-root': {
-                alignItems: 'flex-start',
-                color: '#FFFFFF',
-                caretColor: '#FFFFFF',
-                '&, &.Mui-focused': { bgcolor: 'rgba(255,255,255,.08)' },
-                borderRadius: '14px',
-              },
-              '& .MuiOutlinedInput-notchedOutline': { borderColor: 'rgba(255,255,255,.14)' },
-              '& textarea::placeholder': { color: muted, opacity: 1 },
+              '& .MuiInputBase-root': { alignItems: 'flex-start' },
             }}
           />
           <Typography
@@ -283,17 +275,10 @@ export default function SlotChangeRequestForm({
         fullWidth
         loading={saving}
         disabled={!options.canSubmit || isDisabled || hasPendingRequest}
-        sx={{
-          mt: 1.5,
-          flexShrink: 0,
-          bgcolor: 'primary.contrastText',
-          color: 'primary.main',
-          '&:hover': { bgcolor: 'grey.100' },
-          '&.Mui-disabled': { opacity: 1, backgroundColor: 'grey.300', color: 'grey.800' },
-        }}
+        sx={{ mt: 1.5, flexShrink: 0 }}
       >
         Send request to my advisor
       </Button>
-    </InkPanel>
+    </Panel>
   );
 }

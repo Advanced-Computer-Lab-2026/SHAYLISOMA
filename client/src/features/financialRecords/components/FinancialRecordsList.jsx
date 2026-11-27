@@ -9,7 +9,7 @@ import RefreshRounded from '@mui/icons-material/RefreshRounded';
 import PageLayout from '../../../components/layout/PageLayout';
 import DenseTable from '../../../components/layout/DenseTable';
 import StatusChip from '../../../components/common/StatusChip';
-import { InkPanel, NameCode, Panel } from '../../../components/layout/surfaces';
+import { NameCode, Panel } from '../../../components/layout/surfaces';
 import { labelFor } from '../../../constants/labels';
 import { useFetch } from '../../../hooks/useFetch';
 import { useToast } from '../../../hooks/useToast';
@@ -249,8 +249,6 @@ export default function FinancialRecordsList({ staff = false, children }) {
   const title = staff ? 'Extra-hours financial records' : 'My extra-hours financial history';
   const scope =
     staff && Object.values(filters).some(Boolean) ? 'matching the filters' : 'all records';
-  const CollectedPanel = staff ? Panel : InkPanel;
-  const collectedCaption = staff ? 'text.secondary' : 'rgba(255,255,255,.72)';
 
   return (
     <PageLayout
@@ -311,10 +309,8 @@ export default function FinancialRecordsList({ staff = false, children }) {
           },
         }}
       >
-        <CollectedPanel>
-          <TotalLabel color={staff ? 'success.main' : undefined} textColor={collectedCaption}>
-            Collected · {scope}
-          </TotalLabel>
+        <Panel>
+          <TotalLabel color="success.main">Collected · {scope}</TotalLabel>
           <Typography
             sx={{
               fontFamily: displayFamily,
@@ -367,25 +363,25 @@ export default function FinancialRecordsList({ staff = false, children }) {
                     ))}
                 </Box>
               )}
-              <Typography sx={{ fontSize: 13, color: collectedCaption, mt: 1 }}>
+              <Typography sx={{ fontSize: 13, color: 'text.secondary', mt: 1 }}>
                 of {formatMoney(totals.all)} in these records
               </Typography>
             </>
           )}
           {everything.error && (
-            <Typography sx={{ fontSize: 13, color: collectedCaption, mt: 0.5 }}>
+            <Typography sx={{ fontSize: 13, color: 'text.secondary', mt: 0.5 }}>
               Totals couldn't be loaded.{' '}
               <Box
                 component="button"
                 type="button"
                 onClick={everything.reload}
-                sx={{ all: 'unset', cursor: 'pointer', color: palette.ember[500], fontWeight: 600 }}
+                sx={{ all: 'unset', cursor: 'pointer', color: 'accent.link', fontWeight: 600 }}
               >
                 Try again
               </Box>
             </Typography>
           )}
-        </CollectedPanel>
+        </Panel>
         <TotalCard
           color={staff ? 'secondary.main' : undefined}
           label="Deferred to the next installment"
@@ -498,7 +494,7 @@ export default function FinancialRecordsList({ staff = false, children }) {
 }
 
 /** A glass total: label, a big Sora figure, one line under it, and an optional action. */
-function TotalLabel({ children, color, textColor = 'text.secondary' }) {
+function TotalLabel({ children, color }) {
   return (
     <Typography
       sx={{
@@ -506,7 +502,7 @@ function TotalLabel({ children, color, textColor = 'text.secondary' }) {
         alignItems: 'center',
         gap: 0.75,
         fontSize: color ? 12 : 13,
-        color: textColor,
+        color: 'text.secondary',
         ...(color && { textTransform: 'uppercase', letterSpacing: '0.04em', fontWeight: 600 }),
       }}
     >
