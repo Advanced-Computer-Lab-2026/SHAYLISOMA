@@ -54,6 +54,7 @@ export function HomeCard({ delay = 0, children, sx, ...props }) {
         display: 'flex',
         flexDirection: 'column',
         color: 'text.primary',
+        background: 'rgba(255,255,255,.64)',
         ...sx,
       }}
       {...props}
@@ -86,6 +87,13 @@ export function CardTitle({ title, right, sx }) {
 
 // Pill buttons for the coloured cards (white on the red hero, gold on the black card)
 const PILLS = {
+  blue: { bgcolor: palette.accent[600], color: '#FFFFFF', hover: palette.accent[700] },
+  blueSoft: {
+    bgcolor: palette.accent[50],
+    color: palette.accent[700],
+    borderColor: palette.accent[100],
+    hover: palette.accent[100],
+  },
   white: { bgcolor: '#FFFFFF', color: palette.ink[900], hover: 'rgba(255,255,255,.86)' },
   glass: {
     bgcolor: 'rgba(255,255,255,.18)',
@@ -397,108 +405,97 @@ export function FigureCard({ icon: Icon, tag, tagTone = 'grey', label, value, mo
 }
 
 /**
- * The black "To do" card, sized to its rows.
+ * The student task list, sized to its rows.
  * `items`: [{ key, title, meta, action: { label, to?, href?, onClick?, primary? }, done? }]
  */
 export function TodoCard({ title = 'To do', items, loading, empty, delay = 0.1 }) {
   const open = items.filter((item) => !item.done).length;
   return (
-    <Box component="section" sx={{ position: 'relative', flexShrink: 0 }}>
-      <Box
-        component={motion.div}
-        variants={dropAt(delay)}
-        initial="hidden"
-        animate="visible"
-        sx={{
-          position: 'relative',
-          borderRadius: RADIUS,
-          bgcolor: palette.ink[900],
-          color: '#FFFFFF',
-          p: '20px 22px 8px',
-        }}
-      >
-        <CardTitle
-          title={title}
-          right={!loading && <Tag tone="onInk">{open ? `${open} open` : 'All done'}</Tag>}
-          sx={{ mb: 0.5 }}
-        />
-        {loading &&
-          [0, 1].map((i) => (
-            <Skeleton
-              key={i}
-              variant="rounded"
-              height={44}
-              sx={{ my: 1.5, bgcolor: 'rgba(255,255,255,.08)' }}
-            />
-          ))}
-        {!loading && items.length === 0 && (
-          <Typography sx={{ fontSize: 13, color: MUTED, py: 1.5 }}>{empty}</Typography>
-        )}
-        {!loading &&
-          items.map((item, index) => (
-            <Box
-              key={item.key}
-              sx={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: 1.25,
-                py: 1.5,
-                borderBottom:
-                  index < items.length - 1 ? '1px solid rgba(255,255,255,.08)' : undefined,
-                color: item.done ? MUTED : '#FFFFFF',
-              }}
-            >
-              <Box sx={{ minWidth: 0 }}>
-                <Typography
-                  noWrap
-                  title={item.title}
-                  sx={{ fontSize: 13, fontWeight: item.done ? 400 : 600 }}
-                >
-                  {item.title}
+    <HomeCard
+      delay={delay}
+      sx={{ flexShrink: 0, background: palette.ember[50], p: '16px 20px 6px' }}
+    >
+      <CardTitle
+        title={title}
+        right={!loading && <Tag tone="red">{open ? `${open} open` : 'All done'}</Tag>}
+        sx={{ mb: 0.5 }}
+      />
+      {loading &&
+        [0, 1].map((i) => (
+          <Skeleton
+            key={i}
+            variant="rounded"
+            height={44}
+            sx={{ my: 1.5, bgcolor: 'action.hover' }}
+          />
+        ))}
+      {!loading && items.length === 0 && (
+        <Typography sx={{ fontSize: 13, color: 'text.secondary', py: 1.5 }}>{empty}</Typography>
+      )}
+      {!loading &&
+        items.map((item, index) => (
+          <Box
+            key={item.key}
+            sx={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 1.25,
+              py: 1.5,
+              borderBottom: index < items.length - 1 ? '1px solid' : undefined,
+              borderColor: 'divider',
+              color: item.done ? 'text.secondary' : 'text.primary',
+              flexWrap: { xs: 'wrap', sm: 'nowrap' },
+            }}
+          >
+            <Box sx={{ minWidth: 0 }}>
+              <Typography
+                title={item.title}
+                sx={{ fontSize: 13, fontWeight: item.done ? 400 : 600 }}
+              >
+                {item.title}
+              </Typography>
+              {item.meta && (
+                <Typography title={item.meta} sx={{ fontSize: 12, color: 'text.secondary' }}>
+                  {item.meta}
                 </Typography>
-                {item.meta && (
-                  <Typography noWrap title={item.meta} sx={{ fontSize: 12, color: MUTED }}>
-                    {item.meta}
-                  </Typography>
-                )}
-              </Box>
-              {item.done ? (
-                <Box
-                  component="span"
-                  aria-label="Done"
-                  sx={{
-                    flexShrink: 0,
-                    width: 20,
-                    height: 20,
-                    borderRadius: '50%',
-                    bgcolor: palette.ember[500],
-                    color: palette.ink[900],
-                    display: 'grid',
-                    placeItems: 'center',
-                    fontSize: 11,
-                    fontWeight: 700,
-                  }}
-                >
-                  ✓
-                </Box>
-              ) : (
-                item.action && (
-                  <PillLink
-                    tone={item.action.primary ? 'gold' : 'dark'}
-                    size={12}
-                    to={item.action.to}
-                    href={item.action.href}
-                    onClick={item.action.onClick}
-                  >
-                    {item.action.label}
-                  </PillLink>
-                )
               )}
             </Box>
-          ))}
-      </Box>
-    </Box>
+            {item.done ? (
+              <Box
+                component="span"
+                aria-label="Done"
+                sx={{
+                  flexShrink: 0,
+                  width: 20,
+                  height: 20,
+                  borderRadius: '50%',
+                  bgcolor: 'accent.100',
+                  color: 'accent.700',
+                  display: 'grid',
+                  placeItems: 'center',
+                  fontSize: 11,
+                  fontWeight: 700,
+                }}
+              >
+                ✓
+              </Box>
+            ) : (
+              item.action && (
+                <PillLink
+                  tone={item.action.primary ? 'blue' : 'blueSoft'}
+                  size={12}
+                  to={item.action.to}
+                  href={item.action.href}
+                  onClick={item.action.onClick}
+                >
+                  {item.action.label}
+                </PillLink>
+              )
+            )}
+          </Box>
+        ))}
+    </HomeCard>
   );
 }
 
@@ -597,6 +594,9 @@ export function Bar({ value, delay = 0.3, height = 8 }) {
 }
 
 /** Colour squares for the timetable: lecture, tutorial, lab */
+const studentSessionTone = (type) =>
+  type === 'LECTURE' ? { ...sessionTone(type), bg: palette.accent[700] } : sessionTone(type);
+
 export function SessionLegend() {
   return (
     <Box
@@ -612,7 +612,7 @@ export function SessionLegend() {
           <Box
             component="span"
             aria-hidden
-            sx={{ width: 9, height: 9, borderRadius: '2px', bgcolor: sessionTone(type).bg }}
+            sx={{ width: 9, height: 9, borderRadius: '2px', bgcolor: studentSessionTone(type).bg }}
           />
           {labelFor(type)}
         </Box>
@@ -623,7 +623,7 @@ export function SessionLegend() {
 
 /**
  * The week: full day names down the left, the five GUC slots across. Each class is a solid block
- * of its session colour (name, "CODE · room", "Type · G#"); the next class is black; today's day
+ * of its session colour (name, "CODE · room", "Type · G#"); the next class is marked; today's day
  * is red; free slots are grey wells; a day with no classes is one dashed cell.
  * `rows`: [{ key, label, today, cells: [null | { name, code, room, type, group, next, title }] }]
  */
@@ -720,15 +720,16 @@ export function WeekBoard({ cols, rows, overlay }) {
 }
 
 function ClassBlock({ name, code, room, type, next }) {
-  const tone = sessionTone(type);
+  const tone = studentSessionTone(type);
   return (
     <Box
       sx={{
         position: 'relative',
         height: '100%',
         borderRadius: '10px',
-        bgcolor: next ? palette.ink[900] : tone.bg,
-        color: next ? '#FFFFFF' : tone.fg,
+        bgcolor: tone.bg,
+        color: tone.fg,
+        ...(next && { boxShadow: 'inset 0 0 0 1px currentColor' }),
         px: '10px',
         py: '4px',
         display: 'flex',
@@ -796,7 +797,7 @@ export function KeyDatesStrip({ term, delay = 0.25 }) {
   const dates = keyDateTiles(term);
   const next = dates.find((item) => item.highlight);
   return (
-    <HomeCard delay={delay} sx={{ p: '12px 20px 12px', flexShrink: 0 }}>
+    <HomeCard delay={delay} sx={{ p: '12px 20px', flexShrink: 0, background: palette.ember[50] }}>
       <CardTitle
         title="Key dates"
         right={
@@ -820,9 +821,14 @@ export function KeyDatesStrip({ term, delay = 0.25 }) {
             p: 0,
             position: 'relative',
             display: 'grid',
-            gridTemplateColumns: `repeat(${dates.length}, minmax(0, 1fr))`,
+            rowGap: 1.25,
+            gridTemplateColumns: {
+              xs: 'repeat(2, minmax(0, 1fr))',
+              sm: `repeat(${dates.length}, minmax(0, 1fr))`,
+            },
             '&::before': {
               content: '""',
+              display: { xs: 'none', sm: 'block' },
               position: 'absolute',
               left: `${50 / dates.length}%`,
               right: `${50 / dates.length}%`,
@@ -834,10 +840,10 @@ export function KeyDatesStrip({ term, delay = 0.25 }) {
         >
           {dates.map((item) => {
             const bg = item.highlight
-              ? palette.accent[600]
+              ? palette.accent[700]
               : item.past
-                ? '#D1D1D6'
-                : palette.ink[900];
+                ? palette.ink[100]
+                : palette.accent[100];
             return (
               <Box
                 component="li"
@@ -856,7 +862,11 @@ export function KeyDatesStrip({ term, delay = 0.25 }) {
                     fontSize: 12,
                     fontFamily: monoFamily,
                     fontWeight: item.highlight ? 700 : 500,
-                    color: item.past ? MUTED : item.highlight ? 'accent.700' : 'text.primary',
+                    color: item.past
+                      ? 'text.secondary'
+                      : item.highlight
+                        ? 'accent.700'
+                        : 'text.primary',
                   }}
                 >
                   {item.date}
@@ -865,7 +875,11 @@ export function KeyDatesStrip({ term, delay = 0.25 }) {
                   component="span"
                   sx={{
                     bgcolor: bg,
-                    color: item.past ? '#5E5E5E' : '#FFFFFF',
+                    color: item.highlight
+                      ? 'common.white'
+                      : item.past
+                        ? 'text.secondary'
+                        : 'accent.700',
                     fontSize: 12,
                     fontWeight: 600,
                     borderRadius: 999,
@@ -879,7 +893,9 @@ export function KeyDatesStrip({ term, delay = 0.25 }) {
                 >
                   {item.label}
                 </Box>
-                <Typography sx={{ fontSize: 12, color: item.highlight ? 'accent.700' : MUTED }}>
+                <Typography
+                  sx={{ fontSize: 12, color: item.highlight ? 'accent.700' : 'text.secondary' }}
+                >
                   {item.when}
                 </Typography>
               </Box>

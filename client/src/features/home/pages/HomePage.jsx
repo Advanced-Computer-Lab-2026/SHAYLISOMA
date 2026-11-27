@@ -119,7 +119,7 @@ function NextDateCard({ term, delay }) {
 
 /** The next step for a student's status, as buttons on the week card's status line */
 function studentActions(type, status, swapOpen) {
-  const link = (label, to, tone = 'ink') => (
+  const link = (label, to, tone = 'blue') => (
     <PillLink key={label} to={to} tone={tone}>
       {label}
     </PillLink>
@@ -129,7 +129,7 @@ function studentActions(type, status, swapOpen) {
       // REQ-80: the student reviews the shared schedule; there is no accept step to take
       return [
         link('Review schedule', '/my-schedule'),
-        link('Request a change', '/slot-change-requests', 'soft'),
+        link('Request a change', '/slot-change-requests', 'blueSoft'),
       ];
     }
     if (status === 'AWAITING_PAYMENT_CHOICE') return link('Choose how to pay', '/my-schedule');
@@ -140,10 +140,13 @@ function studentActions(type, status, swapOpen) {
   }
   if (status === 'NOT_STARTED') return link('Notifications', '/notifications');
   if (status === 'SWAP_REQUEST_OPEN') {
-    return [link('View my swap request', '/swaps'), link('My schedule', '/my-schedule', 'soft')];
+    return [
+      link('View my swap request', '/swaps'),
+      link('My schedule', '/my-schedule', 'blueSoft'),
+    ];
   }
   if (swapOpen && status !== 'SWAP_COMPLETED') {
-    return [link('Find a student', '/swaps'), link('My schedule', '/my-schedule', 'soft')];
+    return [link('Find a student', '/swaps'), link('My schedule', '/my-schedule', 'blueSoft')];
   }
   return link('My schedule', '/my-schedule');
 }
@@ -396,11 +399,11 @@ function StudentHome({ user, term, header, home }) {
                     : 'Your week fills in as soon as your schedule group is published.'}
                 </Typography>
                 {advising ? (
-                  <PillLink tone="ink" to="/preferences">
+                  <PillLink tone="blue" to="/preferences">
                     Scheduling preferences
                   </PillLink>
                 ) : (
-                  <PillLink tone="ink" to="/notifications">
+                  <PillLink tone="blue" to="/notifications">
                     Notifications
                   </PillLink>
                 )}
@@ -467,7 +470,7 @@ function AdvisorCard({ user, student, status, advisor, preference }) {
         </Box>
         {advisor && (
           <PillLink
-            tone="ink"
+            tone="blue"
             href={gucMailComposeUrl({
               to: advisor.email,
               subject: `Advising: ${user.fullName} (${student.studentId})`,
@@ -542,8 +545,16 @@ function SwapCard({ term, status, hasSchedule, courses, classes, notes, groups }
   const deadline = term?.swapDeadline;
   const open = deadline && daysUntil(deadline) >= 0;
   return (
-    <HomeCard delay={0.18} sx={{ flex: 1, gap: 1.25 }}>
-      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 1 }}>
+    <HomeCard delay={0.18} sx={{ flex: 1, gap: 1.25, background: 'accent.50' }}>
+      <Box
+        sx={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          flexWrap: 'wrap',
+          gap: 1,
+        }}
+      >
         <Box sx={{ minWidth: 0 }}>
           <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>Swap window</Typography>
           <Typography noWrap sx={{ fontFamily: displayFamily, fontWeight: 600, fontSize: 20 }}>
@@ -553,7 +564,7 @@ function SwapCard({ term, status, hasSchedule, courses, classes, notes, groups }
           </Typography>
         </Box>
         {open && hasSchedule && status !== 'SWAP_COMPLETED' && (
-          <PillLink tone="ink" to="/swaps">
+          <PillLink tone="blue" to="/swaps">
             {status === 'SWAP_REQUEST_OPEN' ? 'My request' : 'Find a student'}
           </PillLink>
         )}
