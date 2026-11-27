@@ -1,3 +1,4 @@
+import { publishNotificationEvent } from './notificationPublisher.service.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { DeferredCharge } from '../models/DeferredCharge.js';
 import { UniversityInstallment } from '../models/UniversityInstallment.js';
@@ -33,6 +34,7 @@ function previewVersion(context, installment) {
 // REQ-92: this service imports neither wallet writes nor Stripe operations.
 export function createDeferredChargeService({
   transaction = (work) => DeferredCharge.db.transaction(work),
+  publish = publishNotificationEvent,
   clock = () => new Date(),
 } = {}) {
   async function resolve(viewer, requestId, now, session = null) {
@@ -133,6 +135,16 @@ export function createDeferredChargeService({
             completeWorkflow: 'DEFERRED_TO_NEXT_INSTALLMENT',
           },
           session,
+        );
+        // REQ-117
+        await publish(
+          {
+            type: 'DEFERRED_CHARGE_CREATED',
+            studentId: String(charge.student),
+            resourceId: String(charge._id),
+            transitionId: 'confirmed',
+          },
+          { session },
         );
         return charge;
       });

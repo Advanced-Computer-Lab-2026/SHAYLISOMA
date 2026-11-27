@@ -12,6 +12,7 @@ import { useFetch } from '../../../hooks/useFetch';
 import { toneFor } from '../../../theme/statusTones';
 import { monoFamily } from '../../../theme/tokens';
 import { formatHours, formatMoney, formatShortDateTime } from '../../../utils/format';
+import AdvisorReversalRequests from '../components/AdvisorReversalRequests';
 import HistoryRequestDialog from '../components/HistoryRequestDialog';
 import { extraHoursHistoryApi } from '../api';
 
@@ -194,6 +195,7 @@ export default function ExtraHoursHistoryPage() {
           emptyDescription="Requests you can view will appear here."
         />
       </Panel>
+      {user?.role === 'ADVISOR' && <AdvisorReversalRequests />}
       {activeId && (
         <HistoryRequestDialog
           key={activeId}

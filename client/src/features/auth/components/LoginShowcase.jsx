@@ -172,33 +172,46 @@ export default function LoginShowcase({ typed = 0, solved = false }) {
                 key={`${block.code}-${block.kind}`}
                 sx={{
                   position: 'absolute',
-                  left: `calc(${day} * 100% / 6 + 3px)`,
-                  top: `calc(${slot} * 100% / 5 + 3px)`,
-                  width: 'calc(100% / 6 - 6px)',
-                  height: 'calc(100% / 5 - 6px)',
+                  left: 0,
+                  top: 0,
+                  width: 'calc(100% / 6)',
+                  height: 'calc(100% / 5)',
+                  p: '3px',
                   boxSizing: 'border-box',
-                  p: '7px 8px',
-                  borderRadius: '10px',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  justifyContent: 'space-between',
-                  overflow: 'hidden',
-                  background: solved ? tint.solid : tint.bg,
-                  color: solved ? '#FFFFFF' : tint.fg,
-                  border: `1px solid ${solved ? tint.solid : 'rgba(255,255,255,.85)'}`,
-                  boxShadow: '0 2px 8px rgba(30,40,80,.06)',
-                  transition: `left .9s cubic-bezier(${ease.move.join(',')}), top .9s cubic-bezier(${ease.move.join(',')}), background-color .5s ease, color .5s ease`,
+                  transform: `translate3d(${day * 100}%, ${slot * 100}%, 0)`,
+                  willChange: 'transform',
+                  transition: `transform .9s cubic-bezier(${ease.move.join(',')})`,
                   transitionDelay: solved ? `${index * 45}ms` : '0ms',
                 }}
               >
-                <Typography
-                  variant="mono"
-                  sx={{ fontSize: 10, fontWeight: 600, whiteSpace: 'nowrap' }}
+                <Box
+                  sx={{
+                    width: '100%',
+                    height: '100%',
+                    boxSizing: 'border-box',
+                    p: '7px 8px',
+                    borderRadius: '10px',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    justifyContent: 'space-between',
+                    overflow: 'hidden',
+                    background: solved ? tint.solid : tint.bg,
+                    color: solved ? '#FFFFFF' : tint.fg,
+                    border: `1px solid ${solved ? tint.solid : 'rgba(255,255,255,.85)'}`,
+                    boxShadow: '0 2px 8px rgba(30,40,80,.06)',
+                    transition: 'background-color .5s ease, color .5s ease',
+                    transitionDelay: solved ? `${index * 45}ms` : '0ms',
+                  }}
                 >
-                  {block.code}
-                </Typography>
-                <Box component="span" sx={{ fontSize: 9, opacity: 0.65 }}>
-                  {block.kind}
+                  <Typography
+                    variant="mono"
+                    sx={{ fontSize: 10, fontWeight: 600, whiteSpace: 'nowrap' }}
+                  >
+                    {block.code}
+                  </Typography>
+                  <Box component="span" sx={{ fontSize: 9, opacity: 0.65 }}>
+                    {block.kind}
+                  </Box>
                 </Box>
               </Box>
             );

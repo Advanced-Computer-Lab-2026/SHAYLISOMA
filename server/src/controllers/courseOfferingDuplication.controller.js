@@ -1,4 +1,13 @@
-import { duplicateCourseOfferings } from '../services/courseOfferingDuplication.service.js';
+import {
+  duplicateCourseOfferings,
+  previewCourseOfferingDuplication,
+} from '../services/courseOfferingDuplication.service.js';
+
+// REQ-24
+export async function preview(req, res) {
+  const result = await previewCourseOfferingDuplication(req.valid.query);
+  res.json({ data: result });
+}
 
 // REQ-24
 export async function duplicate(req, res) {

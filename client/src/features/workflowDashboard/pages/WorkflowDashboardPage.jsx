@@ -212,7 +212,6 @@ export default function WorkflowDashboardPage() {
           {
             name: 'studentType',
             label: 'Student type',
-            segmented: true,
             options: studentTypeOptions,
           },
         ]}

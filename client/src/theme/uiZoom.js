@@ -15,8 +15,13 @@ export function fitZoom(width, height) {
   return Math.max(MIN_ZOOM, Math.floor(zoom * 100) / 100);
 }
 
+let currentZoom = null;
+let frameId = 0;
+
 function applyZoom() {
   const zoom = fitZoom(window.innerWidth, window.innerHeight);
+  if (zoom === currentZoom) return;
+  currentZoom = zoom;
   document.getElementById('root').style.zoom = zoom === 1 ? '' : String(zoom);
   // Zoom shrinks 100vh too: layout.screenHeight divides this back out
   document.documentElement.style.setProperty('--ui-zoom', String(zoom));
@@ -24,5 +29,8 @@ function applyZoom() {
 
 export function startUiZoom() {
   applyZoom();
-  window.addEventListener('resize', applyZoom);
+  window.addEventListener('resize', () => {
+    cancelAnimationFrame(frameId);
+    frameId = requestAnimationFrame(applyZoom);
+  });
 }

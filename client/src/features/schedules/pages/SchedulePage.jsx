@@ -2,22 +2,29 @@ import PrintRounded from '@mui/icons-material/PrintRounded';
 import SearchOffRounded from '@mui/icons-material/SearchOffRounded';
 import { tutorialLabel } from '../../../utils/scheduleGroup';
 import Button from '@mui/material/Button';
-import Box from '@mui/material/Box';
 import Stack from '@mui/material/Stack';
+import IconButton from '@mui/material/IconButton';
+import Tooltip from '@mui/material/Tooltip';
 import { Link as RouterLink, useParams } from 'react-router-dom';
 import PageLayout from '../../../components/layout/PageLayout';
 import LoadingState from '../../../components/common/LoadingState';
 import ErrorState from '../../../components/common/ErrorState';
 import EmptyState from '../../../components/common/EmptyState';
+import { ROLES, STUDENT_TYPES } from '../../../constants/enums';
 import { labelFor } from '../../../constants/labels';
+import { useAuth } from '../../../hooks/useAuth';
 import { useFetch } from '../../../hooks/useFetch';
 import { schedulesApi } from '../api';
 import WeeklySchedule from '../components/WeeklySchedule';
 import ScheduleNotReady from '../components/ScheduleNotReady';
-import SummaryStrip from '../components/SummaryStrip';
+import ScheduleOverview from '../components/ScheduleOverview';
+import CoordinatorScheduleActions from '../components/CoordinatorScheduleActions';
 import { daysWithoutMeetings, weeklyMeetings } from '../scheduleCalendar';
+import { glass } from '../../../theme/tokens';
 import { isScheduleNotReady } from '../scheduleErrors';
-import CalendarConnectionCard from '../../calendar/components/CalendarConnectionCard';
+import CalendarConnectionActions from '../../calendar/components/CalendarConnectionActions';
+import SearchPill from '../../../components/layout/SearchPill';
+import { Panel } from '../../../components/layout/surfaces';
 
 const OBJECT_ID = /^[a-f\d]{24}$/i;
 
@@ -32,7 +39,28 @@ export default function SchedulePage() {
   );
   const schedule = data?.schedule;
   const meetings = schedule ? weeklyMeetings(schedule.items) : [];
+  const group = schedule?.template ? tutorialLabel(schedule.template) : undefined;
+  const daysOff = [...daysWithoutMeetings(meetings).map(labelFor), 'Friday'].join(', ');
+  // REQ-60
+  const bachelorFacts = schedule?.bachelorProject?.season
+    ? [{ label: 'Bachelor project', value: labelFor(schedule.bachelorProject.season) }]
+    : [];
   const notFound = malformedId || (Boolean(id) && error?.status === 404);
+  // REQ-80–82: a Coordinator viewing an Advising Student's schedule gets its next step here; the
+  // timetable itself stays read-only
+  const { user } = useAuth();
+  const coordinatorActions =
+    Boolean(id) &&
+    user?.role === ROLES.COORDINATOR &&
+    data?.student?.studentProfile?.studentType === STUDENT_TYPES.ADVISING;
+  const actionArea = coordinatorActions && (
+    <CoordinatorScheduleActions
+      studentId={id}
+      student={data.student}
+      schedule={schedule ?? null}
+      onChanged={reload}
+    />
+  );
   return (
     <PageLayout
       title={id ? 'Student schedule' : 'My schedule'}
@@ -42,19 +70,42 @@ export default function SchedulePage() {
           : 'Your current weekly schedule, in Cairo time.'
       }
       actions={
-        // REQ-49: only a processed schedule can be printed.
-        !id &&
-        schedule?.processedAt && (
-          <Button
-            component={RouterLink}
-            to="/processed-schedule"
-            variant="outlined"
-            startIcon={<PrintRounded />}
-          >
-            Print processed schedule
-          </Button>
+        !id && (
+          <Stack direction="row" useFlexGap sx={{ alignItems: 'center', flexWrap: 'wrap', gap: 1 }}>
+            <CalendarConnectionActions
+              processed={
+                loading || (error && !isScheduleNotReady(error))
+                  ? undefined
+                  : Boolean(schedule?.processedAt)
+              }
+              version={schedule?.version}
+              scheduleId={schedule?._id}
+            />
+            {/* REQ-49 */}
+            {schedule?.processedAt && (
+              <Tooltip title="Print processed schedule">
+                <IconButton
+                  component={RouterLink}
+                  to="/processed-schedule"
+                  aria-label="Print processed schedule"
+                  sx={{ ...glass.pill, width: 40, height: 40, color: 'text.primary' }}
+                >
+                  <PrintRounded fontSize="small" />
+                </IconButton>
+              </Tooltip>
+            )}
+            <SearchPill
+              sx={{
+                display: { xs: 'none', md: 'flex' },
+                width: { md: 230, lg: 260 },
+                minWidth: 0,
+                height: 40,
+              }}
+            />
+          </Stack>
         )
       }
+      showSearch={Boolean(id)}
       breadcrumbs={[
         { label: 'Home', to: '/' },
         ...(id ? [{ label: 'Student schedules', to: '/student-schedules' }] : []),
@@ -90,6 +141,9 @@ export default function SchedulePage() {
         />
       ) : error ? (
         <ErrorState error={error} onRetry={reload} />
+      ) : !schedule && actionArea ? (
+        // nothing built yet: the next step is building it, not a read-only empty page
+        actionArea
       ) : !schedule ? (
         <EmptyState
           title="No schedule available yet"
@@ -104,56 +158,52 @@ export default function SchedulePage() {
             </Button>
           }
         />
-      ) : (
+      ) : id ? (
         <Stack spacing={2}>
-          {/* One short summary row, then the timetable: the whole week fits one screen */}
-          <SummaryStrip
-            lead={{
-              label: schedule.template ? 'Tutorial' : 'Schedule',
-              value: schedule.template ? tutorialLabel(schedule.template) : 'Advising schedule',
-              status: schedule.processedAt
-                ? 'PROCESSED'
-                : data.student.studentProfile.workflowStatus,
-            }}
-            stats={[
-              ...(id
-                ? [
-                    {
-                      label: data.student.fullName,
-                      value: data.student.studentProfile.studentId,
-                      mono: true,
-                    },
-                  ]
-                : []),
-              { label: 'Term', value: data.term.name },
-              { label: 'Courses', value: schedule.items.length },
-              // REQ-60: the bachelor project and the season it is taken in
-              ...(schedule.bachelorProject?.season
-                ? [{ label: 'Bachelor project', value: labelFor(schedule.bachelorProject.season) }]
-                : []),
-              { label: 'Sessions a week', value: meetings.length },
+          <ScheduleOverview
+            status={schedule.processedAt ? 'PROCESSED' : data.student.studentProfile.workflowStatus}
+            term={data.term.name}
+            facts={[
               {
-                label: 'Days off',
-                value: [...daysWithoutMeetings(meetings).map(labelFor), 'Friday'].join(', '),
+                label: data.student.fullName,
+                value: data.student.studentProfile.studentId,
+                mono: true,
               },
+              ...(group ? [{ label: 'Tutorial', value: group }] : []),
+              { label: 'Courses', value: schedule.items.length },
+              { label: 'Weekly sessions', value: meetings.length },
+              ...bachelorFacts,
+              { label: 'Days off', value: daysOff, wide: true },
             ]}
           />
-          {/* REQ-116: one slim row, so the summary, the calendar and the whole week fit one screen */}
-          {!id && (
-            <CalendarConnectionCard
-              processed={Boolean(schedule.processedAt)}
-              version={schedule.version}
-              scheduleId={schedule._id}
-            />
-          )}
-          <WeeklySchedule items={schedule.items} laneHeight={id ? 82 : 70} />
+          {actionArea}
+          <WeeklySchedule items={schedule.items} laneHeight={92} wrapNames />
         </Stack>
-      )}
-      {/* REQ-116: without a schedule the connection is still offered, under the message */}
-      {!id && !loading && !schedule && (
-        <Box sx={{ mt: 2 }}>
-          <CalendarConnectionCard processed={false} />
-        </Box>
+      ) : (
+        <Panel aria-label="Weekly timetable" sx={{ p: { xs: 2, sm: 3, lg: 4 } }}>
+          <WeeklySchedule
+            items={schedule.items}
+            framed={false}
+            laneHeight={84}
+            wrapNames
+            summary={false}
+            header={
+              <ScheduleOverview
+                own
+                status={
+                  schedule.processedAt ? 'PROCESSED' : data.student.studentProfile.workflowStatus
+                }
+                studentType={data.student.studentProfile.studentType}
+                term={data.term.name}
+                group={group}
+                courseCount={schedule.items.length}
+                sessionCount={meetings.length}
+                daysOff={daysOff}
+                facts={bachelorFacts}
+              />
+            }
+          />
+        </Panel>
       )}
     </PageLayout>
   );

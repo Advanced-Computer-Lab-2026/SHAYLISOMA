@@ -176,17 +176,17 @@ export const glass = {
   // Cards, the rail, page sections
   card: {
     background:
-      'linear-gradient(140deg, rgba(255,255,255,.52), rgba(255,255,255,.14) 55%, rgba(255,255,255,.30))',
-    backdropFilter: 'blur(22px) saturate(240%) brightness(1.06)',
-    WebkitBackdropFilter: 'blur(22px) saturate(240%) brightness(1.06)',
+      'linear-gradient(140deg, rgba(255,255,255,.58), rgba(255,255,255,.18) 55%, rgba(255,255,255,.34))',
+    backdropFilter: 'blur(12px) saturate(160%)',
+    WebkitBackdropFilter: 'blur(12px) saturate(160%)',
     border: '1px solid rgba(255,255,255,.65)',
     boxShadow: `${glassInset}, 0 10px 30px rgba(30,40,80,.06)`,
   },
   // Search box, filter selects, small floating controls
   pill: {
     background: 'linear-gradient(140deg, rgba(255,255,255,.7), rgba(255,255,255,.35))',
-    backdropFilter: 'blur(24px) saturate(200%)',
-    WebkitBackdropFilter: 'blur(24px) saturate(200%)',
+    backdropFilter: 'blur(12px) saturate(160%)',
+    WebkitBackdropFilter: 'blur(12px) saturate(160%)',
     border: '1px solid rgba(255,255,255,.8)',
     boxShadow: 'inset 0 1px 1px rgba(255,255,255,.9), 0 4px 14px rgba(30,40,80,.06)',
   },
@@ -199,8 +199,8 @@ export const glass = {
   // Drawers, ⌘K, dialogs, menus: denser, with a deep shadow so it reads above cards
   sheet: {
     background: 'rgba(255,255,255,.76)',
-    backdropFilter: 'blur(40px) saturate(180%)',
-    WebkitBackdropFilter: 'blur(40px) saturate(180%)',
+    backdropFilter: 'blur(20px) saturate(160%)',
+    WebkitBackdropFilter: 'blur(20px) saturate(160%)',
     border: '1px solid rgba(255,255,255,.85)',
     boxShadow: `${glassInset}, 0 30px 60px rgba(30,40,80,.18)`,
   },

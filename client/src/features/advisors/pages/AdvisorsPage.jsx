@@ -10,14 +10,7 @@ import StatusChip from '../../../components/common/StatusChip';
 import DenseTable from '../../../components/layout/DenseTable';
 import FilterBar from '../../../components/common/FilterBar';
 import PageLayout from '../../../components/layout/PageLayout';
-import {
-  BarSlot,
-  Chip,
-  NameCode,
-  Panel,
-  PanelTitle,
-  Progress,
-} from '../../../components/layout/surfaces';
+import { Chip, NameCode, Panel, PanelTitle, Progress } from '../../../components/layout/surfaces';
 import { rowRule } from '../../../components/layout/surfaceTokens';
 import { STUDENT_TYPES } from '../../../constants/enums';
 import { monoFamily, palette, sessionTone } from '../../../theme/tokens';
@@ -213,16 +206,6 @@ export default function AdvisorsPage() {
       showSearch={false}
       actions={
         <>
-          <BarSlot sx={{ width: { xs: '100%', sm: 320 } }}>
-            <FilterBar
-              values={filters}
-              onChange={(next) => {
-                setFilters(next);
-                setPage(1);
-              }}
-              searchPlaceholder="Search advisors by name or GUC email"
-            />
-          </BarSlot>
           <Button variant="outlined" onClick={() => setRemoving(null)}>
             Remove advisor by email
           </Button>
@@ -242,6 +225,15 @@ export default function AdvisorsPage() {
         sx={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0, minHeight: 0 }}
       >
         <Panel flush aria-label="Advisors" sx={{ flex: '0 1 auto', minHeight: 0 }}>
+          <FilterBar
+            sx={{ mx: 2.25, mt: 1.5, mb: 1 }}
+            values={filters}
+            onChange={(next) => {
+              setFilters(next);
+              setPage(1);
+            }}
+            searchPlaceholder="Search advisors by name or GUC email"
+          />
           <DenseTable
             columns={columns}
             rows={data}

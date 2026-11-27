@@ -7,7 +7,7 @@ import Typography from '@mui/material/Typography';
 import FilterBar from '../../../components/common/FilterBar';
 import DenseTable from '../../../components/layout/DenseTable';
 import PageLayout from '../../../components/layout/PageLayout';
-import { BarSlot, NameCode, Panel, PanelBar, PillTabs } from '../../../components/layout/surfaces';
+import { NameCode, Panel, PanelBar, PillTabs } from '../../../components/layout/surfaces';
 import { COURSE_TYPES, MAJORS } from '../../../constants/enums';
 import { labelFor, optionsFor } from '../../../constants/labels';
 import { useFetch } from '../../../hooks/useFetch';
@@ -143,15 +143,6 @@ export default function CourseCatalogPage() {
           }}
         />
       )}
-      <Box sx={{ display: 'flex', justifyContent: 'center', mb: 2 }}>
-        <BarSlot sx={{ width: '100%', maxWidth: 520, '& .MuiInputBase-root': { width: '100%' } }}>
-          <FilterBar
-            values={{ search: filters.search }}
-            onChange={(next) => setFilters({ ...filters, search: next.search })}
-            searchPlaceholder="Search courses by code or name"
-          />
-        </BarSlot>
-      </Box>
       <Box
         sx={{
           display: 'grid',
@@ -161,34 +152,18 @@ export default function CourseCatalogPage() {
         }}
       >
         <Panel flush aria-label="Courses">
-          <PanelBar
-            end={
-              <BarSlot>
-                <FilterBar
-                  values={filters}
-                  onChange={(next) =>
-                    setFilters({
-                      ...filters,
-                      major: next.major,
-                      semester: next.semester,
-                      type: next.type,
-                    })
-                  }
-                  showSearch={false}
-                  actionFilterNames={['type']}
-                  filters={[
-                    { name: 'major', label: 'Major', options: optionsFor(MAJORS), minWidth: 110 },
-                    {
-                      name: 'semester',
-                      label: 'Semester',
-                      options: semesterOptions,
-                      minWidth: 130,
-                    },
-                  ]}
-                />
-              </BarSlot>
-            }
-          >
+          <FilterBar
+            sx={{ mx: 2.25, mt: 1.5, mb: 0 }}
+            values={filters}
+            onChange={setFilters}
+            searchPlaceholder="Search courses by code or name"
+            clearValues={{ type: '' }}
+            filters={[
+              { name: 'major', label: 'Major', options: optionsFor(MAJORS) },
+              { name: 'semester', label: 'Semester', options: semesterOptions },
+            ]}
+          />
+          <PanelBar>
             <PillTabs
               label="Course type"
               value={filters.type}

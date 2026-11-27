@@ -56,3 +56,11 @@ export const financialRecordDetailQuery = z.object({}).strict();
 export const financialReversalBody = z
   .object({ reason: z.string().trim().min(1).max(500) })
   .strict();
+
+export const executeFinancialReversalBody = financialReversalBody.extend({
+  reversalRequestId: objectId.optional(),
+});
+
+export const declineFinancialReversalBody = financialReversalBody.extend({
+  reversalRequestId: objectId,
+});

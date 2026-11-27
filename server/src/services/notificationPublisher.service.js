@@ -10,6 +10,7 @@ const eventSchema = z
     type: z.enum(Object.keys(notificationEvents)),
     studentId: objectId,
     resourceId: objectId,
+    financialResource: z.enum(['payments', 'deferred-charges']).optional(),
     transitionId: z.string().min(1).max(200),
   })
   .strict();
@@ -23,15 +24,16 @@ const STUDENT_LINKS = Object.freeze({
   SCHEDULE_REOPENED: '/my-schedule',
   SLOT_CHANGE_APPROVED: '/slot-change-requests',
   SLOT_CHANGE_REJECTED: '/slot-change-requests',
-  EXTRA_HOURS_APPROVED: '/approved-extra-hours',
-  EXTRA_HOURS_REJECTED: '/extra-hours-history',
+  EXTRA_HOURS_APPROVED: (id) => `/approved-extra-hours/${id}`,
+  EXTRA_HOURS_REJECTED: (id) => `/extra-hours-history/${id}`,
   PAYMENT_COMPLETED: '/my-financial-history',
   PAYMENT_FAILED: '/approved-extra-hours',
   DEFERRED_CHARGE_CREATED: '/my-financial-history',
   DEFERRED_CHARGE_SETTLED: '/my-financial-history',
   REFUND_COMPLETED: '/wallet',
-  GRADUATION_PLAN_ACCEPTED: '/my-graduation-plans',
-  GRADUATION_PLAN_REJECTED: '/my-graduation-plans',
+  DEFERRED_CHARGE_CANCELLED: '/my-financial-history',
+  GRADUATION_PLAN_ACCEPTED: (id) => `/my-graduation-plans/${id}`,
+  GRADUATION_PLAN_REJECTED: null,
   EXIT_EXAM_APPROVED: '/my-exit-exams',
   EXIT_EXAM_REJECTED: '/my-exit-exams',
 });
@@ -74,12 +76,22 @@ export async function publishNotificationEvent(input, { session = null } = {}) {
   for (const recipient of recipients) {
     // REQ-5: a student's notification opens the page where they act on it, never
     // /notifications itself (that was a button leading back to the same page)
+    const studentLink = STUDENT_LINKS[event.type];
+    const coordinatorLink = {
+      EXTRA_HOURS_SUBMITTED: `/extra-hours-review/${event.resourceId}`,
+      MANDATORY_REMOVAL_SUBMITTED: '/mandatory-course-removal-requests',
+      FINANCIAL_REVERSAL_SUBMITTED:
+        event.financialResource &&
+        `/extra-hours-financial-records/${event.financialResource}/${event.resourceId}`,
+    }[event.type];
     const link =
       recipient.role === 'STUDENT'
-        ? (STUDENT_LINKS[event.type] ?? '/my-schedule')
+        ? typeof studentLink === 'function'
+          ? studentLink(event.resourceId)
+          : (studentLink ?? null)
         : recipient.role === 'ADVISOR'
           ? `/advising-students/${student._id}`
-          : `/students/${student._id}`;
+          : (coordinatorLink ?? `/students/${student._id}`);
     await queueDelivery(
       {
         eventKey: `${event.type}:${event.resourceId}:${event.transitionId}`,
@@ -88,7 +100,10 @@ export async function publishNotificationEvent(input, { session = null } = {}) {
         eventType: event.type,
         payload: {
           title: definition.title,
-          message: `${definition.title} for ${student.fullName} (${student.studentProfile.studentId}).`,
+          message:
+            event.type === 'GRADUATION_PLAN_REJECTED'
+              ? 'The Coordinator returned your plan to your Advisor for revision.'
+              : `${definition.title} for ${student.fullName} (${student.studentProfile.studentId}).`,
           link,
           studentId: String(student._id),
           ...(recipient.role === 'ADVISOR' && { expectedAdvisorId: String(recipient._id) }),

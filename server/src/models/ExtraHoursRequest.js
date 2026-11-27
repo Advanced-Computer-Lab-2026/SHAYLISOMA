@@ -50,6 +50,22 @@ const schema = new Schema(
     responseNote: { type: String, trim: true, default: '' },
     coordinator: { type: Schema.Types.ObjectId, ref: 'User', default: null },
     decidedAt: { type: Date, default: null },
+    // REQ-120: legacy charges have no reversal request until an Advisor submits one.
+    reversalRequest: {
+      type: new Schema({
+        resource: { type: String, enum: ['payments', 'deferred-charges'], required: true },
+        record: { type: Schema.Types.ObjectId, required: true },
+        advisor: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+        reason: { type: String, required: true, maxlength: 500 },
+        submittedAt: { type: Date, required: true },
+        status: { type: String, enum: ['PENDING', 'COMPLETED', 'DECLINED'], required: true },
+        resolvedBy: { type: Schema.Types.ObjectId, ref: 'User' },
+        resolvedAt: Date,
+        resolutionReason: { type: String, maxlength: 500 },
+      }),
+      default: undefined,
+      select: false,
+    },
     // REQ-95/96: append only real future decisions and withdrawals; no legacy backfill.
     history: {
       type: [

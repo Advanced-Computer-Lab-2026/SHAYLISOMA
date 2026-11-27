@@ -45,6 +45,7 @@ export default function ProcessedSchedulePage() {
   const toast = useToast();
   const navigate = useNavigate();
   const [downloading, setDownloading] = useState(false);
+  const [printing, setPrinting] = useState(false);
 
   async function download() {
     setDownloading(true);
@@ -55,6 +56,17 @@ export default function ProcessedSchedulePage() {
       toast.error('The schedule could not be downloaded. Try again, or print it instead.');
     } finally {
       setDownloading(false);
+    }
+  }
+  // REQ-49: Print and Download PDF use the same timetable and table layout.
+  async function print() {
+    setPrinting(true);
+    try {
+      await downloadProcessedSchedule(data, { print: true });
+    } catch (failure) {
+      toast.error(failure.message || 'The schedule could not be printed. Try again.');
+    } finally {
+      setPrinting(false);
     }
   }
   return (
@@ -98,7 +110,8 @@ export default function ProcessedSchedulePage() {
           variant="outlined"
           startIcon={<PrintRounded />}
           disabled={loading || Boolean(error) || !data}
-          onClick={() => window.print()}
+          loading={printing}
+          onClick={print}
         >
           Print schedule
         </Button>

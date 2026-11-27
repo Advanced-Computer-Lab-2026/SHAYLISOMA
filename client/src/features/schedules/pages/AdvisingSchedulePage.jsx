@@ -1,32 +1,27 @@
 // REQ-58
 import { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  Alert,
-  Box,
-  Button,
-  Card,
-  CardContent,
-  CircularProgress,
-  MenuItem,
-  Stack,
-  TextField,
-  Typography,
-} from '@mui/material';
-import EditCalendarRounded from '@mui/icons-material/EditCalendarRounded';
+import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Card from '@mui/material/Card';
+import CircularProgress from '@mui/material/CircularProgress';
+import Stack from '@mui/material/Stack';
+import Typography from '@mui/material/Typography';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 
 import { schedulesApi } from '../api.js';
-import { advisorStudentsApi } from '../../advisorStudents/api.js';
-import { useFetch } from '../../../hooks/useFetch.js';
 
 import ScheduleBuilder from '../components/advising/ScheduleBuilder';
 import StudentPreferences from '../components/advising/StudentPreferences.jsx';
-import EmptyState from '../../../components/common/EmptyState.jsx';
 import ErrorState from '../../../components/common/ErrorState.jsx';
 import LoadingState from '../../../components/common/LoadingState.jsx';
 import StatusChip from '../../../components/common/StatusChip.jsx';
 import PageLayout from '../../../components/layout/PageLayout.jsx';
+import { Panel } from '../../../components/layout/surfaces';
+import AssignedStudentPicker from '../components/advising/AssignedStudentPicker';
+import { schedulingStatusLabel, studentScheduleDetails } from '../scheduleStudent';
 import { ROLES } from '../../../constants/enums.js';
+import { isInAdvisingSystem } from '../../../constants/navigation';
 import { labelFor } from '../../../constants/labels.js';
 import { useAuth } from '../../../hooks/useAuth.js';
 import { useToast } from '../../../hooks/useToast.js';
@@ -40,14 +35,8 @@ export default function AdvisingSchedulePage() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  // An advisor's own students, to jump from one builder to the next without going back to a list
-  const myStudents = useFetch(
-    () =>
-      user?.role === ROLES.ADVISOR
-        ? advisorStudentsApi.list({ advisor: user._id, limit: 100 })
-        : { data: [] },
-    [user?._id, user?.role],
-  );
+  // REQ-58: an advisor jumps from one builder to the next by searching their assigned students
+  const [isPickerOpen, setPickerOpen] = useState(false);
 
   const [data, setData] = useState(null);
   const [mandatoryCourses, setMandatoryCourses] = useState([]);
@@ -292,15 +281,8 @@ export default function AdvisingSchedulePage() {
 
   return (
     <PageLayout
-      title={
-        hasDraft
-          ? `${readOnly ? '' : 'Build '}${student?.fullName?.split(' ')[0] ?? 'the student'}’s schedule`
-          : 'Advising schedule'
-      }
+      title="Advising schedule"
       subtitle={[
-        profile?.studentId,
-        labelFor(profile?.major),
-        profile?.currentSemester && `semester ${profile.currentSemester}`,
         term && `${labelFor(term.season)} ${term.academicYear}`,
         term?.advisingDeadline && `advising closes ${formatDateTime(term.advisingDeadline)}`,
       ]
@@ -311,42 +293,53 @@ export default function AdvisingSchedulePage() {
       showSearch={false}
       actions={
         <>
-          {(myStudents.data ?? []).length > 1 && (
-            <TextField
-              select
-              size="small"
-              value={(myStudents.data ?? []).some((s) => s._id === id) ? id : ''}
-              onChange={(event) => navigate(`/advising-schedules/${event.target.value}?start=1`)}
-              slotProps={{
-                htmlInput: { 'aria-label': 'Switch student' },
-                select: { displayEmpty: true },
-              }}
-              sx={{ minWidth: 190 }}
-            >
-              <MenuItem value="" disabled>
-                Switch student
-              </MenuItem>
-              {(myStudents.data ?? []).map((s) => (
-                <MenuItem key={s._id} value={s._id}>
-                  {s.fullName} · {labelFor(s.studentProfile?.workflowStatus)}
-                </MenuItem>
-              ))}
-            </TextField>
+          {user?.role === ROLES.ADVISOR && isInAdvisingSystem(user) && (
+            <Button variant="outlined" onClick={() => setPickerOpen(true)}>
+              Switch student
+            </Button>
           )}
           {saveActions}
         </>
       }
     >
-      {hasDraft ? (
-        <Stack spacing={2}>
-          {processedAt ? (
-            <Alert severity="success">
-              This schedule was processed on {formatDateTime(processedAt)}. It can no longer be
-              edited.
-            </Alert>
-          ) : (
-            lock && <Alert severity="warning">{lock}</Alert>
+      <Stack spacing={2}>
+        {/* whose schedule this is, and where it stands */}
+        <Panel
+          sx={{
+            p: 2,
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 1,
+          }}
+        >
+          <Box sx={{ minWidth: 0, overflowWrap: 'anywhere' }}>
+            <Typography component="h2" variant="h5">
+              {student?.fullName ?? 'Student'}
+            </Typography>
+            {student && (
+              <Typography variant="mono" sx={{ color: 'text.secondary' }}>
+                {studentScheduleDetails(student)}
+              </Typography>
+            )}
+          </Box>
+          {profile?.workflowStatus && (
+            <StatusChip
+              status={profile.workflowStatus}
+              label={schedulingStatusLabel(profile.workflowStatus)}
+            />
           )}
+        </Panel>
+        {processedAt ? (
+          <Alert severity="success">
+            This schedule was processed on {formatDateTime(processedAt)}. It can no longer be
+            edited.
+          </Alert>
+        ) : (
+          lock && <Alert severity="warning">{lock}</Alert>
+        )}
+        {hasDraft ? (
           <ScheduleBuilder
             key={id}
             studentId={id}
@@ -361,28 +354,18 @@ export default function AdvisingSchedulePage() {
             onSynced={applyDraft}
             bachelorEligibility={bachelorEligibility} // REQ-60
           />
-        </Stack>
-      ) : (
-        // REQ-62: no draft yet, so the page's one job is creating it. The term and deadline are
-        // in the subtitle; the preferences sit beside the button and stay in the builder after
-        <Box
-          sx={{
-            display: 'grid',
-            gap: 2,
-            alignItems: 'stretch',
-            gridTemplateColumns: { xs: '1fr', md: 'repeat(2, minmax(0, 1fr))' },
-          }}
-        >
-          <Card>
-            <EmptyState
-              icon={EditCalendarRounded}
-              title="No draft schedule yet"
-              description={
-                lock ??
-                `Create an open draft for ${labelFor(term?.season)} ${term?.academicYear ?? ''}. Then add the must-take courses first.`
-              }
-              action={
-                !lock && (
+        ) : (
+          // REQ-62: no draft yet, so the page's one job is creating it
+          <>
+            <Panel sx={{ p: 2.5 }}>
+              <Typography component="h2" variant="h5">
+                No draft schedule yet
+              </Typography>
+              {!lock && (
+                <>
+                  <Typography variant="body2" sx={{ color: 'text.secondary', mt: 0.5, mb: 1.5 }}>
+                    Create a draft to review required courses and choose groups.
+                  </Typography>
                   <Button
                     variant="contained"
                     onClick={handleCreateDraft}
@@ -391,22 +374,36 @@ export default function AdvisingSchedulePage() {
                   >
                     Create draft
                   </Button>
-                )
-              }
-            />
-          </Card>
-          <Card>
-            <CardContent>
-              <Typography variant="h6" component="h2">
+                </>
+              )}
+            </Panel>
+            <Panel sx={{ p: 2 }}>
+              <Typography component="h2" variant="h6" sx={{ mb: 0.75 }}>
                 Scheduling preferences
               </Typography>
-              <Typography variant="body2" sx={{ color: 'text.secondary', mt: 0.5, mb: 1.5 }}>
-                Optional. They stay in view in the builder while you place the groups.
-              </Typography>
-              <StudentPreferences preference={preference} />
-            </CardContent>
-          </Card>
-        </Box>
+              {preference ? (
+                <StudentPreferences preference={preference} />
+              ) : (
+                <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+                  No preferences submitted.
+                </Typography>
+              )}
+            </Panel>
+          </>
+        )}
+      </Stack>
+      {isPickerOpen && (
+        <AssignedStudentPicker
+          advisorId={user._id}
+          title="Switch student"
+          currentId={id}
+          onClose={() => setPickerOpen(false)}
+          onSelect={(next) => {
+            setPickerOpen(false);
+            // ?start=1 opens the next student's draft straight away, as before
+            if (next._id !== id) navigate(`/advising-schedules/${next._id}?start=1`);
+          }}
+        />
       )}
     </PageLayout>
   );

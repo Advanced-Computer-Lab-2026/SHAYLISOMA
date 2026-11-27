@@ -28,6 +28,7 @@ function describeClash(
 ) {
   return {
     type,
+    offeringId: String(sourceSlot.offering),
     course: courseCode(sourceSlot, courseCodes),
     slot: slotLabel(sourceSlot),
     meeting: sourceMeeting,
@@ -46,8 +47,7 @@ function findConflicts(copySlots, targetSlots, offeringById, courseCodes) {
   const allSlots = [...targetSlots, ...copySlots];
   const copyIds = new Set(copySlots.map((slot) => String(slot._id)));
 
-  for (let index = 0; index < copySlots.length; index++) {
-    const slot = copySlots[index];
+  for (const slot of copySlots) {
     const offering = offeringById.get(String(slot.offering));
     for (const other of allSlots) {
       if (String(slot._id) === String(other._id)) continue;
@@ -64,15 +64,7 @@ function findConflicts(copySlots, targetSlots, offeringById, courseCodes) {
           if (!timeOverlaps(meeting, otherMeeting)) continue;
           if (meeting.room && meeting.room === otherMeeting.room) {
             conflicts.push(
-              describeClash(
-                'ROOM',
-                slot,
-                meeting,
-                other,
-                otherOffering,
-                otherMeeting,
-                courseCodes,
-              ),
+              describeClash('ROOM', slot, meeting, other, otherOffering, otherMeeting, courseCodes),
             );
           }
           for (const [, instructor] of sharedInstructors) {
@@ -97,50 +89,96 @@ function findConflicts(copySlots, targetSlots, offeringById, courseCodes) {
   return conflicts;
 }
 
-async function duplicateOnce({ sourceTermId, targetTermId }) {
-  return CourseOffering.db.transaction(async (session) => {
-    const sourceTerm = await AcademicTerm.findById(sourceTermId).session(session);
-    const targetTerm = await AcademicTerm.findById(targetTermId).session(session);
-    if (!sourceTerm) throw new AppError(404, 'Source academic term not found');
-    if (!targetTerm) throw new AppError(404, 'Target academic term not found');
-    if (String(sourceTerm._id) === String(targetTerm._id)) {
-      throw new AppError(400, 'Source and target terms must be different');
-    }
-    if (new Date(sourceTerm.endDate) >= new Date(targetTerm.startDate)) {
-      throw new AppError(400, 'The source term must be earlier than the target term');
-    }
+async function loadDuplication({ sourceTermId, targetTermId }, session) {
+  const sourceTerm = await AcademicTerm.findById(sourceTermId).session(session);
+  const targetTerm = await AcademicTerm.findById(targetTermId).session(session);
+  if (!sourceTerm) throw new AppError(404, 'Source academic term not found');
+  if (!targetTerm) throw new AppError(404, 'Target academic term not found');
+  if (String(sourceTerm._id) === String(targetTerm._id)) {
+    throw new AppError(400, 'Source and target terms must be different');
+  }
+  if (new Date(sourceTerm.endDate) >= new Date(targetTerm.startDate)) {
+    throw new AppError(400, 'The source term must be earlier than the target term');
+  }
 
-    const sourceOfferings = await CourseOffering.find({ term: sourceTerm._id })
-      .populate('course', 'code name')
-      .session(session);
-    const targetOfferings = await CourseOffering.find({ term: targetTerm._id })
-      .populate('course', 'code name')
-      .session(session);
-    const courseCodes = new Map(
-      [...sourceOfferings, ...targetOfferings].map((offering) => [
-        String(offering.course._id ?? offering.course),
-        offering.course.code,
-      ]),
-    );
-    const targetCourseIds = new Set(targetOfferings.map((offering) => String(offering.course._id)));
-    const sourceIds = sourceOfferings.map((offering) => offering._id);
-    const sourceSlots = await Slot.find({ offering: { $in: sourceIds } })
+  const sourceOfferings = await CourseOffering.find({ term: sourceTerm._id })
+    .populate('course', 'code name')
+    .session(session);
+  const targetOfferings = await CourseOffering.find({ term: targetTerm._id })
+    .populate('course', 'code name')
+    .session(session);
+  const targetCourseIds = new Set(targetOfferings.map((offering) => String(offering.course._id)));
+  const offerings = [...sourceOfferings, ...targetOfferings];
+  const findSlots = (list) =>
+    Slot.find({ offering: { $in: list.map(({ _id }) => _id) } })
       .populate('course', 'code')
       .session(session);
-    const slotsByOffering = new Map();
-    for (const slot of sourceSlots) {
-      const key = String(slot.offering);
-      slotsByOffering.set(key, [...(slotsByOffering.get(key) ?? []), slot]);
-    }
+  const sourceSlots = await findSlots(sourceOfferings);
+  const targetSlots = targetOfferings.length ? await findSlots(targetOfferings) : [];
+  const slotsByOffering = new Map();
+  for (const slot of sourceSlots) {
+    const key = String(slot.offering);
+    if (!slotsByOffering.has(key)) slotsByOffering.set(key, []);
+    slotsByOffering.get(key).push(slot);
+  }
 
+  const sourceRows = sourceOfferings.map((offering) => ({
+    offering,
+    slots: slotsByOffering.get(String(offering._id)) ?? [],
+    skipped: targetCourseIds.has(String(offering.course._id)),
+  }));
+  const copySlots = sourceRows.filter((row) => !row.skipped).flatMap((row) => row.slots);
+  const offeringById = new Map(offerings.map((offering) => [String(offering._id), offering]));
+  const courseCodes = new Map(offerings.map(({ course }) => [String(course._id), course.code]));
+  const conflicts = findConflicts(copySlots, targetSlots, offeringById, courseCodes);
+  return { sourceTerm, targetTerm, sourceRows, targetCount: targetOfferings.length, conflicts };
+}
+
+export async function previewCourseOfferingDuplication(input) {
+  const { sourceRows, targetCount, conflicts } = await loadDuplication(input, null);
+  const conflictsByOffering = new Map();
+  const sourceIds = new Set(
+    sourceRows.filter((row) => !row.skipped).map(({ offering }) => String(offering._id)),
+  );
+  for (const conflict of conflicts) {
+    const { offeringId, course, slot, meeting, clashesWith } = conflict;
+    if (!conflictsByOffering.has(offeringId)) conflictsByOffering.set(offeringId, []);
+    conflictsByOffering.get(offeringId).push(conflict);
+    if (sourceIds.has(clashesWith.offeringId) && clashesWith.offeringId !== offeringId) {
+      if (!conflictsByOffering.has(clashesWith.offeringId)) {
+        conflictsByOffering.set(clashesWith.offeringId, []);
+      }
+      conflictsByOffering.get(clashesWith.offeringId).push({
+        ...conflict,
+        ...clashesWith,
+        clashesWith: { offeringId, course, slot, meeting },
+      });
+    }
+  }
+  return {
+    ...input,
+    targetCount,
+    rows: sourceRows.map(({ offering, slots, skipped }) => ({
+      _id: String(offering._id),
+      course: { code: offering.course.code, name: offering.course.name },
+      instructors: offering.instructors,
+      eligibleGroups: offering.eligibleGroups,
+      groups: slots.map(({ type }) => type),
+      skipped,
+      conflicts: conflictsByOffering.get(String(offering._id)) ?? [],
+    })),
+  };
+}
+
+async function duplicateOnce(input) {
+  return CourseOffering.db.transaction(async (session) => {
+    const { sourceTerm, targetTerm, sourceRows, conflicts } = await loadDuplication(input, session);
     const copied = [];
     const skipped = [];
-    const copiedSlots = [];
-    const offeringById = new Map();
+    const createdIds = new Map();
 
-    for (const source of sourceOfferings) {
-      const courseId = String(source.course._id);
-      if (targetCourseIds.has(courseId)) {
+    for (const { offering: source, slots, skipped: alreadyExists } of sourceRows) {
+      if (alreadyExists) {
         skipped.push({
           course: source.course.code,
           reason: 'Offering already exists in target term',
@@ -163,9 +201,9 @@ async function duplicateOnce({ sourceTermId, targetTermId }) {
         ],
         { session },
       );
-      offeringById.set(String(created._id), created);
+      createdIds.set(String(source._id), String(created._id));
 
-      const newSlots = (slotsByOffering.get(String(source._id)) ?? []).map((slot) => ({
+      const newSlots = slots.map((slot) => ({
         offering: created._id,
         course: source.course._id,
         term: targetTerm._id,
@@ -180,39 +218,38 @@ async function duplicateOnce({ sourceTermId, targetTermId }) {
         capacity: slot.capacity,
         assignedCount: 0,
       }));
-      const createdSlots = newSlots.length ? await Slot.create(newSlots, { session, ordered: true }) : [];
-      copiedSlots.push(...createdSlots);
+      const createdSlots = newSlots.length
+        ? await Slot.create(newSlots, { session, ordered: true })
+        : [];
       copied.push({
         offeringId: String(created._id),
         course: source.course.code,
         slots: createdSlots.length,
       });
-      targetCourseIds.add(courseId);
     }
 
-    const targetSlotRecords = targetOfferings.length
-      ? await Slot.find({ offering: { $in: targetOfferings.map((offering) => offering._id) } })
-          .populate('course', 'code')
-          .session(session)
-      : [];
-    const allOfferings = [...targetOfferings, ...offeringById.values()];
-    const conflictOfferingById = new Map(
-      allOfferings.map((offering) => [String(offering._id), offering]),
-    );
-    const conflicts = findConflicts(
-      copiedSlots,
-      targetSlotRecords,
-      conflictOfferingById,
-      courseCodes,
-    );
+    const conflictedIds = new Set();
+    for (const { offeringId, clashesWith } of conflicts) {
+      conflictedIds.add(offeringId);
+      if (createdIds.has(clashesWith.offeringId)) conflictedIds.add(clashesWith.offeringId);
+    }
 
     return {
       sourceTerm: { season: sourceTerm.season, academicYear: sourceTerm.academicYear },
       targetTerm: { season: targetTerm.season, academicYear: targetTerm.academicYear },
       summary: { copied: copied.length, skipped: skipped.length, conflicts: conflicts.length },
       copied,
+      copiedWithConflicts: conflictedIds.size,
       skipped,
-      conflicts,
+      conflicts: conflicts.map((conflict) => ({
+        ...conflict,
+        offeringId: createdIds.get(conflict.offeringId),
+        clashesWith: {
+          ...conflict.clashesWith,
+          offeringId:
+            createdIds.get(conflict.clashesWith.offeringId) ?? conflict.clashesWith.offeringId,
+        },
+      })),
     };
   });
 }

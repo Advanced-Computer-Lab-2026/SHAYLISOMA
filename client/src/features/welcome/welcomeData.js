@@ -40,7 +40,7 @@ export const FLOW = {
     },
     {
       title: 'You review it',
-      body: 'You get a notification when it is ready. Accept it, or request a change with a short note.',
+      body: 'You get a notification when it is ready. Review it and request a change if needed.',
       pv: {
         eyebrow: 'Winter 2026 · Schedule',
         title: 'Ready for review',

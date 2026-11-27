@@ -8,17 +8,16 @@
 // remove a group, REQ-79 validation, REQ-80–82 ready, process, reopen.
 import AddRounded from '@mui/icons-material/AddRounded';
 import CheckRounded from '@mui/icons-material/CheckRounded';
-import CloseRounded from '@mui/icons-material/CloseRounded';
 import EventAvailableRounded from '@mui/icons-material/EventAvailableRounded';
 import EventBusyRounded from '@mui/icons-material/EventBusyRounded';
+import ExpandMoreRounded from '@mui/icons-material/ExpandMoreRounded';
 import ScheduleRounded from '@mui/icons-material/ScheduleRounded';
 import TimerOffRounded from '@mui/icons-material/TimerOffRounded';
 import PriorityHighRounded from '@mui/icons-material/PriorityHighRounded';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import ButtonBase from '@mui/material/ButtonBase';
-import Drawer from '@mui/material/Drawer';
-import IconButton from '@mui/material/IconButton';
+import Collapse from '@mui/material/Collapse';
 import TextField from '@mui/material/TextField';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
@@ -28,18 +27,19 @@ import { Link as RouterLink } from 'react-router-dom';
 import ConfirmDialog from '../../../../components/common/ConfirmDialog';
 import FormDialog from '../../../../components/common/FormDialog';
 import StatusChip from '../../../../components/common/StatusChip';
-import { InkPanel, Panel, PillTabs, Progress } from '../../../../components/layout/surfaces';
+import { Panel, PillTabs, Progress } from '../../../../components/layout/surfaces';
 import { DAY_SLOTS } from '../../../../constants/app';
 import { PREFERENCE_KINDS, ROLES } from '../../../../constants/enums';
 import { labelFor } from '../../../../constants/labels';
 import { useAuth } from '../../../../hooks/useAuth';
 import { useToast } from '../../../../hooks/useToast';
-import { MotionBox, spring } from '../../../../motion';
+import { duration, MotionBox, spring } from '../../../../motion';
 import {
   displayFamily,
-  layout,
+  liquid,
   monoFamily,
   palette,
+  radius,
   sessionTone,
   tones,
 } from '../../../../theme/tokens';
@@ -115,9 +115,9 @@ const withCourse = (draft, course) =>
       };
 const shortDay = (day) => labelFor(day).slice(0, 3);
 
-function StepTitle({ step, children, end, dark = false }) {
+function StepTitle({ step, children, end }) {
   return (
-    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minHeight: 30 }}>
+    <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1, minHeight: 30 }}>
       <Box
         aria-hidden
         sx={{
@@ -130,22 +130,20 @@ function StepTitle({ step, children, end, dark = false }) {
           fontFamily: displayFamily,
           fontSize: 12,
           fontWeight: 600,
-          bgcolor: dark ? '#FFFFFF' : palette.ink[900],
-          color: dark ? palette.ink[900] : '#FFFFFF',
+          bgcolor: 'primary.main',
+          color: 'common.white',
         }}
       >
         {step}
       </Box>
-      {/* a long course name shortens with "…" and never runs under the action on the right */}
       <Typography
         component="h2"
         sx={{
           fontSize: 15,
           fontWeight: 600,
+          flex: '1 1 130px',
           minWidth: 0,
-          whiteSpace: 'nowrap',
-          overflow: 'hidden',
-          textOverflow: 'ellipsis',
+          overflowWrap: 'anywhere',
         }}
       >
         {children}
@@ -157,66 +155,69 @@ function StepTitle({ step, children, end, dark = false }) {
   );
 }
 
-// One small square per session the course needs: filled once its group is placed
-function SessionDots({ course, slots }) {
-  return (
-    <Box component="span" sx={{ display: 'inline-flex', gap: '3px' }} aria-hidden>
-      {requiredTypes(course).map((type) => {
-        const placed = slots.some((slot) => slot?.type === type);
-        return (
-          <Box
-            key={type}
-            component="span"
-            sx={{
-              width: 9,
-              height: 9,
-              borderRadius: '3px',
-              ...(placed
-                ? { bgcolor: sessionTone(type).bg }
-                : { boxShadow: 'inset 0 0 0 1.5px rgba(17,17,17,.35)' }),
-            }}
-          />
-        );
-      })}
-    </Box>
-  );
-}
+// The summary line of a <details> disclosure (stash: light Check card)
+const disclosureSummary = {
+  cursor: 'pointer',
+  fontSize: 14,
+  fontWeight: 600,
+  py: 1,
+  '&:focus-visible': { outline: '2px solid', outlineColor: 'accent.500', borderRadius: 1 },
+};
 
-function CheckRow({ ok, children, value }) {
+// Read by screen readers only
+const visuallyHidden = {
+  position: 'absolute',
+  width: 1,
+  height: 1,
+  overflow: 'hidden',
+  clip: 'rect(0 0 0 0)',
+  whiteSpace: 'nowrap',
+};
+
+// One check on the Check card. A blocking issue can carry an action under its message
+// (e.g. "Choose tutorial group"); `compact` is the tighter row used in the passed list.
+function CheckRow({ ok, children, value, action, compact = false }) {
   return (
     <Box
+      component="li"
       sx={{
-        flex: 1,
         display: 'flex',
-        alignItems: 'center',
+        alignItems: 'flex-start',
         gap: 1.25,
-        py: 1,
-        minHeight: 38,
-        fontSize: 13,
-        borderTop: '1px solid rgba(255,255,255,.1)',
+        py: compact ? 0.5 : 0.75,
+        fontSize: compact ? 12.5 : 13,
+        lineHeight: 1.4,
+        color: compact ? 'text.secondary' : 'inherit',
+        borderTop: compact ? 'none' : hairline,
       }}
     >
       <Box
         aria-hidden
         sx={{
-          width: 18,
-          height: 18,
+          width: compact ? 16 : 18,
+          height: compact ? 16 : 18,
+          mt: '1px',
           borderRadius: '50%',
           display: 'grid',
           placeItems: 'center',
           flexShrink: 0,
-          color: palette.ink[900],
-          bgcolor: ok ? '#30D158' : palette.ember[500],
+          color: ok ? 'success.main' : 'warning.main',
+          bgcolor: 'action.hover',
         }}
       >
         {ok ? (
-          <CheckRounded sx={{ fontSize: 13 }} />
+          <CheckRounded sx={{ fontSize: compact ? 12 : 13 }} />
         ) : (
           <PriorityHighRounded sx={{ fontSize: 13 }} />
         )}
       </Box>
-      <Box component="span" sx={{ flex: 1, minWidth: 0 }}>
+      <Box component="span" sx={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>
+        {/* the label is always in words; the icon colour is never the only signal */}
+        <Box component="span" sx={visuallyHidden}>
+          {ok ? 'Passed: ' : 'Issue: '}
+        </Box>
         {children}
+        {action && <Box sx={{ mt: 0.75 }}>{action}</Box>}
       </Box>
       {value && (
         <Box component="b" sx={{ fontWeight: 600, whiteSpace: 'nowrap' }}>
@@ -226,10 +227,6 @@ function CheckRow({ ok, children, value }) {
     </Box>
   );
 }
-
-// The builder's cards share one height: the screen under the page header, but never taller than
-// 660px, so a big monitor does not stretch the week into tall empty rows
-const BUILDER_HEIGHT = `clamp(480px, calc(${layout.screenHeight} - 236px), 660px)`;
 
 export default function ScheduleBuilder({
   studentId,
@@ -263,6 +260,7 @@ export default function ScheduleBuilder({
   const [removing, setRemoving] = useState(null); // course
   const [dialog, setDialog] = useState(null); // 'ready' | 'process' | 'reopen'
   const [reason, setReason] = useState('');
+  const [showPassed, setShowPassed] = useState(false); // REQ-79: the passed checks, folded away
 
   // ---- step 1: the courses, must-take first (REQ-61/63) ----
   const mandatoryIds = useMemo(
@@ -656,12 +654,37 @@ export default function ScheduleBuilder({
   // ---- step 3: the checks, from the server's validation (REQ-79) ----
   const issues = validation?.issues ?? [];
   const has = (code) => issues.some((issue) => issue.code === code);
-  const otherIssues = issues.filter(
-    (issue) =>
-      !['MISSING_MANDATORY', 'MISSING_SLOT', 'PREREQUISITE', 'CLASH', 'CREDIT_HOURS'].includes(
-        issue.code,
-      ),
+  // One row per problem. A missing group comes from the draft on screen (it updates the moment a
+  // group is placed, before the server answers), so the server's MISSING_SLOT copies are dropped;
+  // every other issue is the server's own, shown once even if it is repeated.
+  const missingGroups = items.flatMap((item) =>
+    item.saving ? [] : toPlace(item).map((type) => ({ course: item.course, type })),
   );
+  const seen = new Set();
+  const serverBlockers = issues.filter((issue) => {
+    const key = `${issue.code}|${issue.message}`;
+    if (issue.code === 'MISSING_SLOT' || seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+  const blockerCount = serverBlockers.length + missingGroups.length;
+  // The standard checks that passed; a failed one is already a blocking row with its reason
+  const passedChecks = [
+    !has('MISSING_MANDATORY') && 'All must-take courses are in the schedule',
+    !has('CREDIT_HOURS') && 'Credit hours are within the limit',
+    !has('CLASH') && 'No time clashes between groups',
+    !has('PREREQUISITE') && 'All prerequisites are met',
+    items.length > 0 && groupsLeft === 0 && 'Every course has its groups placed',
+  ].filter(Boolean);
+  // REQ-76/79: open the course in step 1 on the missing session, so its groups are listed there
+  const chooseGroup = (courseId, type) => {
+    setPicked({ courseId: String(courseId), type });
+    requestAnimationFrame(() =>
+      document
+        .getElementById(`draft-course-${courseId}`)
+        ?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }),
+    );
+  };
   const hours = items.reduce((total, item) => total + Number(item.course.creditHours ?? 0), 0);
   // REQ-73: the allowance and active extra hours come from the server's credit-hour summary
   const allowedHours = data?.creditHours?.allowed ?? null;
@@ -673,20 +696,31 @@ export default function ScheduleBuilder({
   const requestPending = validation?.processBlockers?.[0] ?? null;
   const waitingFor = WAITING_FOR[status] ?? requestPending;
   const canSend = Boolean(validation?.canMarkReady) && !deadlineLock && checked;
+  const readiness = processed
+    ? 'Processed'
+    : readOnly
+      ? 'Read-only'
+      : !checked
+        ? 'Checking schedule'
+        : canSend
+          ? 'Ready to send'
+          : validation
+            ? 'Needs review'
+            : 'Checks unavailable';
 
   const courseRow = (item, { removable, mandatory = false }) => {
     const id = String(item.course._id);
     const active = id === activeId;
-    const left = toPlace(item).length;
+    const required = requiredTypes(item.course).length;
+    const placed = required - toPlace(item).length;
     return (
       <Box
         key={id}
+        id={`draft-course-${id}`}
         sx={{
-          borderRadius: '14px',
-          mx: -1,
-          ...(active
-            ? { bgcolor: '#FFFFFF', boxShadow: `inset 0 0 0 1.5px ${palette.ink[900]}`, p: 1.5 }
-            : { borderTop: hairline }),
+          ...(active ? liquid.tile : { border: '1px solid transparent', borderTop: hairline }),
+          borderRadius: active ? `${radius.tile}px` : 0,
+          my: active ? 0.5 : 0,
         }}
       >
         <ButtonBase
@@ -695,53 +729,62 @@ export default function ScheduleBuilder({
           sx={{
             display: 'flex',
             width: '100%',
-            alignItems: 'center',
-            gap: 1.25,
+            alignItems: 'baseline',
+            flexWrap: 'wrap',
+            columnGap: 1,
+            rowGap: 0.375,
             textAlign: 'left',
-            borderRadius: '12px',
-            ...(active ? {} : { px: 1.25, py: 1.1 }),
-            '&:focus-visible': { outline: '2px solid', outlineColor: 'accent.500' },
+            borderRadius: `${radius.tile}px`,
+            px: 1.25,
+            py: 0.875,
+            '&:hover': { bgcolor: 'action.hover' },
+            '&.Mui-focusVisible': {
+              outline: '2px solid',
+              outlineColor: 'accent.500',
+              outlineOffset: -2,
+            },
           }}
         >
-          <Box sx={{ flex: 1, minWidth: 0 }}>
-            <Typography sx={{ fontSize: 14, fontWeight: 600, lineHeight: 1.25 }}>
+          <Box sx={{ flex: '1 1 170px', minWidth: 0 }}>
+            <Typography
+              sx={{ fontSize: 14, fontWeight: 600, lineHeight: 1.25, overflowWrap: 'anywhere' }}
+            >
               {item.course.name}
             </Typography>
             <Typography sx={{ fontFamily: monoFamily, fontSize: 12, color: 'text.secondary' }}>
               {item.course.code} · {item.course.creditHours} hrs
             </Typography>
           </Box>
-          <Box
+          <Typography
+            component="span"
+            variant="caption"
             sx={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 0.75,
-              fontSize: 12,
-              whiteSpace: 'nowrap',
-              color: left || item.saving ? 'text.secondary' : 'success.main',
-              fontWeight: left || item.saving ? 400 : 600,
+              color:
+                !item.saving && required > 0 && placed === required
+                  ? 'success.main'
+                  : 'text.secondary',
             }}
           >
-            <SessionDots course={item.course} slots={item.slots} />
-            {item.saving ? (
-              'Adding…'
-            ) : left ? (
-              `${left} to place`
-            ) : (
-              <CheckRounded sx={{ fontSize: 15 }} />
-            )}
-          </Box>
+            {/* `saving`: the server has not confirmed the course and its sessions yet */}
+            {item.saving
+              ? 'Adding…'
+              : `${placed} of ${required} ${required === 1 ? 'group' : 'groups'} placed`}
+          </Typography>
         </ButtonBase>
 
         {active && (
-          <Box sx={{ mt: 1.25 }}>
+          <Box sx={{ mx: 1.25, pb: 0.75, pt: 0.75, borderTop: hairline }}>
             {activeTypes.length > 1 && (
               <PillTabs
                 label="Session"
                 value={activeType}
                 onChange={(type) => setPicked({ courseId: id, type })}
                 items={activeTypes.map((type) => ({ value: type, label: labelFor(type) }))}
-                sx={{ mb: 1 }}
+                sx={{
+                  mb: 0.625,
+                  gap: 0.5,
+                  '& [role="tab"]': { px: 1.25, height: 30, fontSize: 12 },
+                }}
               />
             )}
             <Typography sx={{ fontSize: 12.5, color: 'text.secondary', mb: 0.5 }}>
@@ -758,17 +801,21 @@ export default function ScheduleBuilder({
               </Typography>
             ) : (
               // A long list scrolls inside its own box, so the page keeps its height
-              <Box sx={{ maxHeight: 232, overflowY: 'auto', mx: -0.5, px: 0.5 }}>
+              <Box sx={{ maxHeight: 236, overflowY: 'auto', scrollbarGutter: 'stable' }}>
                 {groups.map((group) => {
                   const usable = open(group) && !readOnly;
                   const best = bestFit?._id === group._id;
-                  const note = group.held
+                  const capacity =
+                    typeof group.capacity === 'number'
+                      ? `${group.remainingCapacity}/${group.capacity} seats open`
+                      : `${group.remainingCapacity} seats open`;
+                  const state = group.held
                     ? 'Placed'
                     : group.full
                       ? 'Full'
                       : group.clashesWith
                         ? 'Clashes'
-                        : `${group.remainingCapacity} seat${group.remainingCapacity === 1 ? '' : 's'}`;
+                        : '';
                   return (
                     <ButtonBase
                       key={group._id}
@@ -783,70 +830,80 @@ export default function ScheduleBuilder({
                       onDragEnd={() => setDragging(null)}
                       onClick={() => place(group)}
                       sx={{
-                        display: 'flex',
+                        display: 'grid',
+                        gridTemplateColumns: 'minmax(0, 1fr) auto',
                         width: '100%',
-                        alignItems: 'center',
-                        gap: 1.25,
-                        mt: 0.5,
-                        px: 1.25,
-                        py: 0.9,
-                        borderRadius: '10px',
-                        fontSize: 13,
+                        alignItems: 'start',
+                        columnGap: 0.75,
+                        rowGap: 0.125,
+                        px: 0.75,
+                        py: 0.625,
+                        borderTop: hairline,
+                        borderRadius: 1,
+                        fontSize: 12,
                         textAlign: 'left',
                         cursor: usable ? 'grab' : 'default',
-                        bgcolor: group.held ? alpha(sessionTone(activeType).bg, 0.16) : 'grey.50',
-                        ...(best && {
-                          bgcolor: '#FFFFFF',
-                          boxShadow: `inset 0 0 0 1.5px ${palette.ink[900]}`,
-                        }),
-                        '&.Mui-disabled': { color: group.held ? 'text.primary' : 'text.disabled' },
-                        '&:hover': usable ? { bgcolor: '#FFFFFF' } : undefined,
+                        bgcolor: group.held ? 'action.selected' : 'transparent',
+                        '&.Mui-disabled': { color: group.held ? 'text.primary' : 'text.secondary' },
+                        '&:hover': usable ? { bgcolor: 'action.hover' } : undefined,
+                        '&.Mui-focusVisible': {
+                          outline: '2px solid',
+                          outlineColor: 'accent.500',
+                          outlineOffset: -2,
+                        },
                       }}
                     >
-                      <Box component="b" sx={{ fontWeight: 600, width: 28 }}>
-                        {labelFor(activeType)[0]}
-                        {group.groupNumber}
-                      </Box>
-                      <Box component="span" sx={{ flex: 1, minWidth: 0 }}>
-                        {(group.meetings ?? [])
-                          .map(
-                            (meeting) =>
-                              `${shortDay(meeting.day)} · ${ORDINALS[periodOf(meeting)]}`,
-                          )
-                          .join(', ') || 'Time pending'}
+                      <Box component="span" sx={{ fontWeight: 600 }}>
+                        Group {group.groupNumber}
                       </Box>
                       <Box
                         component="span"
                         sx={{
-                          fontSize: 12,
-                          color: group.full || group.clashesWith ? 'error.main' : 'text.secondary',
+                          color: group.held
+                            ? 'success.main'
+                            : state
+                              ? 'error.main'
+                              : 'text.secondary',
+                          textAlign: 'right',
                         }}
                       >
-                        {note}
+                        {state || (best ? 'Best fit' : '')}
                       </Box>
-                      {best && (
-                        <Box
-                          component="span"
-                          sx={{
-                            borderRadius: 999,
-                            px: 1,
-                            py: '2px',
-                            fontSize: 11,
-                            fontWeight: 600,
-                            bgcolor: palette.ember[500],
-                            color: palette.ink[900],
-                          }}
-                        >
-                          Best fit
-                        </Box>
-                      )}
+                      <Box
+                        component="span"
+                        sx={{ color: 'text.secondary', overflowWrap: 'anywhere' }}
+                      >
+                        {(group.meetings ?? []).map((meeting) => (
+                          <Box
+                            component="span"
+                            key={`${meeting.day}-${meeting.startTime}-${meeting.endTime}`}
+                            sx={{ display: 'block' }}
+                          >
+                            {shortDay(meeting.day)}{' '}
+                            {meeting.startTime && meeting.endTime
+                              ? `${meeting.startTime}–${meeting.endTime}`
+                              : 'Time pending'}
+                          </Box>
+                        ))}
+                        {!group.meetings?.length && 'Time pending'}
+                      </Box>
+                      <Box
+                        component="span"
+                        sx={{
+                          color: 'text.secondary',
+                          textAlign: 'right',
+                          overflowWrap: 'anywhere',
+                        }}
+                      >
+                        {capacity}
+                      </Box>
                     </ButtonBase>
                   );
                 })}
               </Box>
             )}
             {!readOnly && (assigned || removable) && (
-              <Box sx={{ display: 'flex', gap: 1, mt: 1 }}>
+              <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5, mt: 0.5 }}>
                 {assigned && (
                   <Button size="small" variant="text" onClick={unplace}>
                     Remove this group
@@ -856,9 +913,13 @@ export default function ScheduleBuilder({
                   <Button
                     size="small"
                     variant="text"
-                    color="error"
                     onClick={() => setRemoving(item.course)}
-                    sx={{ ml: 'auto' }}
+                    sx={{
+                      ml: 'auto',
+                      px: 0.75,
+                      color: 'text.secondary',
+                      '&:hover': { color: 'error.main' },
+                    }}
                   >
                     Remove course
                   </Button>
@@ -903,17 +964,15 @@ export default function ScheduleBuilder({
         display: 'grid',
         gap: 2,
         alignItems: 'start',
-        gridTemplateColumns: { xs: '1fr', lg: '320px minmax(0, 1fr) 264px' },
+        gridTemplateColumns: { xs: 'minmax(0, 1fr)', lg: 'minmax(240px, 1fr) minmax(0, 2fr)' },
       }}
     >
-      {/* 1 · courses: as tall as the week beside it, and a long course list scrolls inside */}
+      {/* 1 · courses */}
       <Panel
         sx={{
           display: 'flex',
           flexDirection: 'column',
           p: '18px',
-          height: { lg: BUILDER_HEIGHT },
-          overflowY: { lg: 'auto' },
         }}
       >
         <StepTitle
@@ -1013,17 +1072,19 @@ export default function ScheduleBuilder({
         )}
         {otherItems.map((item) => courseRow(item, { removable: true }))}
 
-        <Box sx={{ flex: 1, minHeight: 12 }} />
+        <Box sx={{ mt: 1 }} />
         {/* REQ-70: viewing the eligible courses is always possible, read-only included; only
-            adding them waits (the reason is shown under the button and in the drawer) */}
+            adding them waits (the reason is shown here and in the dialog) */}
         <Button
           fullWidth
           variant="outlined"
-          startIcon={<AddRounded />}
+          startIcon={readOnly ? undefined : <AddRounded />}
           onClick={() => setAdding(true)}
         >
-          View eligible courses
-          {typeof hourLimit === 'number' ? ` · ${Math.max(0, hourLimit - hours)} hours left` : ''}
+          {addBlockedReason ? 'View eligible courses' : 'Add eligible courses'}
+          {!readOnly && typeof hourLimit === 'number'
+            ? ` · ${Math.max(0, hourLimit - hours)} hours left`
+            : ''}
         </Button>
         {/* Why adding waits, as text: a tooltip never reaches touch or keyboard users */}
         {addBlockedReason && (
@@ -1038,7 +1099,7 @@ export default function ScheduleBuilder({
       {/* 2 · the week */}
       <Panel
         sx={{
-          height: { lg: BUILDER_HEIGHT },
+          minWidth: 0,
           display: 'flex',
           flexDirection: 'column',
           gap: 1.5,
@@ -1079,9 +1140,15 @@ export default function ScheduleBuilder({
         {/* REQ-62: everything the student asked for stays in view while the groups are placed */}
         <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1 }}>
           <Typography variant="body2" sx={{ fontWeight: 600 }}>
-            {firstName} asked for
+            Scheduling preferences
           </Typography>
-          <StudentPreferences preference={data?.preference} />
+          {data?.preference ? (
+            <StudentPreferences preference={data.preference} />
+          ) : (
+            <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+              No preferences submitted.
+            </Typography>
+          )}
         </Box>
 
         <Box
@@ -1092,8 +1159,11 @@ export default function ScheduleBuilder({
             minHeight: 0,
             display: 'grid',
             gap: '5px',
-            gridTemplateColumns: `44px repeat(${DAY_SLOTS.length}, minmax(0, 1fr))`,
-            gridTemplateRows: `30px repeat(${scheduleDays.length}, minmax(0, 1fr))`,
+            gridTemplateColumns: {
+              xs: `25px repeat(${DAY_SLOTS.length}, minmax(0, 1fr))`,
+              sm: `44px repeat(${DAY_SLOTS.length}, minmax(0, 1fr))`,
+            },
+            gridTemplateRows: `30px repeat(${scheduleDays.length}, minmax(${items.length ? 62 : 34}px, auto))`,
           }}
         >
           <span />
@@ -1236,7 +1306,7 @@ export default function ScheduleBuilder({
                           flexDirection: 'column',
                           justifyContent: 'space-between',
                           borderRadius: '10px',
-                          p: '5px 8px',
+                          p: { xs: '4px 3px', sm: '5px 8px' },
                           fontSize: 12,
                           fontWeight: 600,
                           lineHeight: 1.2,
@@ -1260,7 +1330,11 @@ export default function ScheduleBuilder({
                           // block carries the code; the name is beside it in the course list and
                           // on hover
                           title={`${item.course.code} · ${item.course.name}`}
-                          sx={{ fontFamily: monoFamily, whiteSpace: 'nowrap' }}
+                          sx={{
+                            fontFamily: monoFamily,
+                            fontSize: { xs: 10, sm: 12 },
+                            overflowWrap: 'anywhere',
+                          }}
                         >
                           {item.course.code}
                         </Box>
@@ -1271,10 +1345,20 @@ export default function ScheduleBuilder({
                             fontSize: 10.5,
                             fontWeight: 500,
                             opacity: 0.85,
-                            whiteSpace: 'nowrap',
+                            overflowWrap: 'anywhere',
                           }}
                         >
-                          {labelFor(placedSlot.type)} {placedSlot.groupNumber}
+                          <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>
+                            {labelFor(placedSlot.type)} {placedSlot.groupNumber}
+                          </Box>
+                          <Box
+                            component="span"
+                            aria-label={labelFor(placedSlot.type) + ' ' + placedSlot.groupNumber}
+                            sx={{ display: { xs: 'inline', sm: 'none' } }}
+                          >
+                            {{ LECTURE: 'Lec', TUTORIAL: 'Tut', LAB: 'Lab' }[placedSlot.type]}{' '}
+                            {placedSlot.groupNumber}
+                          </Box>
                         </Box>
                       </MotionBox>
                     );
@@ -1288,7 +1372,7 @@ export default function ScheduleBuilder({
                         key={group._id}
                         disabled={!usable}
                         onClick={() => place(group)}
-                        aria-label={`Place ${labelFor(activeType)} ${group.groupNumber} on ${labelFor(day)} ${ORDINALS[period]}`}
+                        aria-label={`Place ${labelFor(activeType)} ${group.groupNumber} on ${labelFor(day)} ${ORDINALS[period]}, ${group.remainingCapacity} seats available`}
                         title={best ? 'Best fit for this student' : undefined}
                         sx={{
                           flex: 1,
@@ -1318,7 +1402,12 @@ export default function ScheduleBuilder({
                         </span>
                         <Box
                           component="span"
-                          sx={{ fontFamily: monoFamily, fontSize: 10.5, color: 'text.secondary' }}
+                          sx={{
+                            display: { xs: 'none', sm: 'inline' },
+                            fontFamily: monoFamily,
+                            fontSize: 10.5,
+                            color: 'text.secondary',
+                          }}
                         >
                           {group.remainingCapacity} seat{group.remainingCapacity === 1 ? '' : 's'}
                         </Box>
@@ -1372,55 +1461,37 @@ export default function ScheduleBuilder({
         </Box>
       </Panel>
 
-      {/* 3 · check and send. With the bachelor-project card the column can be taller than the
-          week beside it: it then scrolls inside the builder's height, and the page does not */}
+      {/* 3 · check and send: a light card across the full width, under the courses and the week */}
       <Box
         sx={{
           display: 'flex',
           flexDirection: 'column',
           gap: 2,
           minWidth: 0,
-          maxHeight: { lg: BUILDER_HEIGHT },
-          overflowY: { lg: 'auto' },
+          gridColumn: '1 / -1',
           '& > *': { flexShrink: 0 },
         }}
       >
-        {/* sized by its checks: never stretched with gaps between them */}
-        <InkPanel sx={{ display: 'flex', flexDirection: 'column', p: '18px' }}>
-          <StepTitle step={3} dark>
+        <Panel sx={{ p: { xs: 1.75, sm: 2.25 }, minWidth: 0 }}>
+          <StepTitle
+            step={3}
+            end={
+              <StatusChip
+                status={canSend ? 'APPROVED' : readOnly ? 'NOT_STARTED' : 'PENDING'}
+                label={readiness}
+                size="small"
+              />
+            }
+          >
             Check
           </StepTitle>
-          {/* on its own line: a long status ("Ready for Student Review") does not fit beside the title */}
-          {status && (
-            <Box sx={{ mt: 0.75 }}>
-              <StatusChip status={status} size="small" />
-            </Box>
-          )}
-          <Box
-            sx={{
-              mt: 1.5,
-              fontFamily: displayFamily,
-              fontWeight: 600,
-              fontSize: 34,
-              letterSpacing: '-0.04em',
-              lineHeight: 1.1,
-            }}
-          >
-            {hours}{' '}
-            <Box
-              component="span"
-              sx={{
-                fontFamily: 'inherit',
-                fontSize: 15,
-                fontWeight: 500,
-                color: 'rgba(255,255,255,.6)',
-                letterSpacing: 0,
-              }}
-            >
-              of {hourLimit ?? '—'} hours
-            </Box>
-          </Box>
-          <Progress dark value={hourLimit ? hours / hourLimit : 0} sx={{ height: 6, my: 1 }} />
+          {/* REQ-73: the hours in one sentence, from the draft and the server's limit */}
+          <Typography variant="body2" sx={{ mt: 1, color: 'text.secondary' }}>
+            {typeof hourLimit === 'number'
+              ? `${hours} of ${hourLimit} credit hours used`
+              : `${hours} credit hours selected`}
+          </Typography>
+          <Progress value={hourLimit ? hours / hourLimit : 0} sx={{ height: 5, my: 1 }} />
           {/* REQ-73: selected, allowed, extra and remaining hours while the draft is built.
               Over the limit says so in words, not only in colour */}
           <Box
@@ -1428,44 +1499,43 @@ export default function ScheduleBuilder({
             aria-label="Credit hours"
             sx={{
               display: 'grid',
-              gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
+              gridTemplateColumns: {
+                xs: 'repeat(2, minmax(0, 1fr))',
+                sm: 'repeat(4, minmax(0, 1fr))',
+              },
               gap: 1,
               m: 0,
               mb: 1,
             }}
           >
             {[
-              { label: 'Selected', value: hours },
+              { label: 'Selected hours', value: hours },
               {
-                label: 'Allowed',
+                label: 'Standard allowance',
                 value: allowedHours ?? '—',
                 help: isOnProbation
                   ? 'Probation: 25% fewer hours than the standard, rounded up.'
                   : 'The standard allowance for this semester.',
               },
               {
-                label: 'Extra',
+                label: 'Approved extra',
                 value: extraHours,
                 help: isOnProbation
                   ? 'Probation students cannot get extra hours.'
                   : 'Approved extra hours, once paid or deferred.',
               },
-              {
-                label: 'Remaining',
-                value:
-                  typeof hourLimit !== 'number'
-                    ? '—'
-                    : hourLimit - hours < 0
-                      ? `Over by ${hours - hourLimit}`
-                      : hourLimit - hours,
-                over: typeof hourLimit === 'number' && hourLimit - hours < 0,
-              },
+              typeof hourLimit === 'number' && hourLimit - hours < 0
+                ? { label: 'Hours over limit', value: hours - hourLimit, over: true }
+                : {
+                    label: 'Hours left',
+                    value: typeof hourLimit === 'number' ? hourLimit - hours : '—',
+                  },
             ].map((fact) => (
               <Tooltip key={fact.label} title={fact.help ?? ''} arrow>
                 <Box sx={{ minWidth: 0 }} tabIndex={fact.help ? 0 : undefined}>
                   <Box
                     component="dt"
-                    sx={{ fontSize: 11.5, color: 'rgba(255,255,255,.6)', whiteSpace: 'nowrap' }}
+                    sx={{ fontSize: 12, color: fact.over ? 'error.main' : 'text.secondary' }}
                   >
                     {fact.label}
                   </Box>
@@ -1473,10 +1543,10 @@ export default function ScheduleBuilder({
                     component="dd"
                     sx={{
                       m: 0,
-                      fontSize: fact.over ? 13 : 16,
+                      fontSize: 16,
                       fontWeight: 600,
                       lineHeight: 1.3,
-                      color: fact.over ? tones.red.solid : 'inherit',
+                      color: fact.over ? 'error.main' : 'inherit',
                     }}
                   >
                     {fact.value}
@@ -1486,93 +1556,153 @@ export default function ScheduleBuilder({
             ))}
           </Box>
 
-          <CheckRow ok={!has('MISSING_MANDATORY')}>Must-take courses in</CheckRow>
-          <CheckRow ok={!has('CREDIT_HOURS')}>Within allowed hours</CheckRow>
-          <CheckRow ok={!has('CLASH')}>No time clashes</CheckRow>
-          <CheckRow ok={!has('PREREQUISITE')}>Prerequisites met</CheckRow>
-          <CheckRow
-            ok={groupsLeft === 0 && items.length > 0}
-            value={groupsLeft ? `${groupsLeft} left` : undefined}
+          {/* REQ-79: every blocking issue once, counted, then the passed checks folded away */}
+          <Box
+            role="status"
+            aria-live="polite"
+            sx={{ display: 'flex', alignItems: 'baseline', gap: 1, pt: 1, pb: 0.5 }}
           >
-            Groups placed
-          </CheckRow>
-          {otherIssues.map((issue, index) => (
-            <CheckRow key={`${issue.code}-${index}`} ok={false}>
-              {issue.message}
-            </CheckRow>
-          ))}
+            <Typography sx={{ fontSize: 14, fontWeight: 600 }}>
+              {blockerCount
+                ? `${blockerCount} ${blockerCount === 1 ? 'issue' : 'issues'} to fix`
+                : 'No issues'}
+            </Typography>
+            {!checked && (
+              <Typography variant="body2" sx={{ color: 'text.secondary', ml: 'auto' }}>
+                Checking…
+              </Typography>
+            )}
+          </Box>
+          {blockerCount > 0 && (
+            <Box component="ul" aria-label="Issues to fix" sx={{ listStyle: 'none', m: 0, p: 0 }}>
+              {missingGroups.map(({ course, type }) => (
+                <CheckRow
+                  key={`group-${course._id}-${type}`}
+                  ok={false}
+                  action={
+                    !readOnly && (
+                      <Button
+                        size="small"
+                        variant="outlined"
+                        onClick={() => chooseGroup(course._id, type)}
+                      >
+                        Choose {labelFor(type).toLowerCase()} group
+                      </Button>
+                    )
+                  }
+                >
+                  <Box component="span" sx={{ fontFamily: monoFamily, fontSize: 12 }}>
+                    {course.code}
+                  </Box>{' '}
+                  needs a {labelFor(type).toLowerCase()} group
+                </CheckRow>
+              ))}
+              {serverBlockers.map((issue, index) => (
+                <CheckRow key={`${issue.code}-${index}`} ok={false}>
+                  {issue.message}
+                </CheckRow>
+              ))}
+            </Box>
+          )}
+          {passedChecks.length > 0 && (
+            <Box sx={{ borderTop: hairline }}>
+              <ButtonBase
+                onClick={() => setShowPassed((shown) => !shown)}
+                aria-expanded={showPassed}
+                aria-controls="schedule-passed-checks"
+                sx={{
+                  display: 'flex',
+                  width: '100%',
+                  alignItems: 'center',
+                  gap: 1,
+                  py: 1,
+                  borderRadius: 1,
+                  fontSize: 13,
+                  color: 'text.secondary',
+                  '&:hover': { color: 'text.primary' },
+                  '&.Mui-focusVisible': {
+                    outline: '2px solid',
+                    outlineColor: 'accent.500',
+                    outlineOffset: -2,
+                  },
+                }}
+              >
+                <CheckRounded sx={{ fontSize: 15, color: 'success.main' }} />
+                {passedChecks.length} {passedChecks.length === 1 ? 'check' : 'checks'} passed
+                <ExpandMoreRounded
+                  sx={{
+                    ml: 'auto',
+                    fontSize: 18,
+                    transition: `transform ${duration.fast}s`,
+                    transform: showPassed ? 'rotate(180deg)' : 'none',
+                  }}
+                />
+              </ButtonBase>
+              <Collapse in={showPassed}>
+                <Box
+                  component="ul"
+                  id="schedule-passed-checks"
+                  aria-label="Passed checks"
+                  sx={{ listStyle: 'none', m: 0, p: 0, pb: 0.5 }}
+                >
+                  {passedChecks.map((label) => (
+                    <CheckRow key={label} ok compact>
+                      {label}
+                    </CheckRow>
+                  ))}
+                </Box>
+              </Collapse>
+            </Box>
+          )}
 
-          <Box sx={{ mt: 1.5 }}>
+          <Box
+            sx={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              alignItems: 'center',
+              gap: 1,
+              pt: 1.25,
+              borderTop: hairline,
+            }}
+          >
             {!processed && EDITABLE.includes(status) && (
               <>
-                <Button
-                  fullWidth
-                  variant="contained"
-                  disabled={!canSend || busy}
-                  onClick={() => setDialog('ready')}
-                  sx={{
-                    bgcolor: palette.ember[500],
-                    color: palette.ink[900],
-                    '&:hover': { bgcolor: palette.ember[500] },
-                    '&.Mui-disabled': {
-                      bgcolor: 'rgba(255,255,255,.16)',
-                      color: 'rgba(255,255,255,.55)',
-                    },
-                  }}
-                >
-                  Send to {firstName}
-                </Button>
-                <Typography
-                  sx={{
-                    mt: 0.75,
-                    fontSize: 12,
-                    textAlign: 'center',
-                    color: 'rgba(255,255,255,.65)',
-                  }}
-                >
+                <Typography variant="body2" sx={{ color: 'text.secondary', flex: '1 1 230px' }}>
                   {deadlineLock ??
                     (canSend
                       ? 'Marks it Ready for Student Review'
                       : !checked && groupsLeft === 0
                         ? 'Checking the schedule…'
-                        : `Fix the ${issues.length === 1 ? 'yellow check' : 'yellow checks'} to send`)}
+                        : blockerCount
+                          ? `Fix the ${blockerCount === 1 ? 'issue' : `${blockerCount} issues`} above to send`
+                          : 'Checking the schedule…')}
                 </Typography>
+                <Button
+                  variant={canSend ? 'contained' : 'outlined'}
+                  disabled={!canSend || busy}
+                  onClick={() => setDialog('ready')}
+                >
+                  Send to {firstName}
+                </Button>
               </>
             )}
             {!processed && PROCESSABLE.includes(status) && !requestPending && (
-              <Button
-                fullWidth
-                variant="contained"
-                disabled={busy}
-                onClick={() => setDialog('process')}
-                sx={{
-                  bgcolor: palette.ember[500],
-                  color: palette.ink[900],
-                  '&:hover': { bgcolor: palette.ember[500] },
-                }}
-              >
+              <Button variant="contained" disabled={busy} onClick={() => setDialog('process')}>
                 Process schedule
               </Button>
             )}
             {!processed && waitingFor && (
               <>
-                <Typography sx={{ fontSize: 13, color: 'rgba(255,255,255,.75)' }}>
+                <Typography variant="body2" sx={{ color: 'text.secondary' }}>
                   {WAITING_FOR[status]
                     ? `${waitingFor} The schedule can be processed after that.`
                     : waitingFor}
                 </Typography>
                 {(requestPending || status === 'CHANGE_REQUEST_PENDING') && (
                   <Button
-                    fullWidth
-                    variant="contained"
+                    variant="outlined"
                     component={RouterLink}
                     to="/advising-slot-change-requests"
-                    sx={{
-                      mt: 1.25,
-                      bgcolor: palette.ember[500],
-                      color: palette.ink[900],
-                      '&:hover': { bgcolor: palette.ember[500] },
-                    }}
                   >
                     Open slot-change requests
                   </Button>
@@ -1580,98 +1710,70 @@ export default function ScheduleBuilder({
               </>
             )}
             {processed && (
-              <Button
-                fullWidth
-                variant="outlined"
-                disabled={busy}
-                onClick={() => setDialog('reopen')}
-                sx={{ color: '#FFFFFF', borderColor: 'rgba(255,255,255,.3)' }}
-              >
+              <Button variant="outlined" disabled={busy} onClick={() => setDialog('reopen')}>
                 Reopen schedule
               </Button>
             )}
           </Box>
-        </InkPanel>
+        </Panel>
 
         {/* REQ-60: next to the checks, so the companion limits are seen while building */}
         {(bachelorEligibility || bachelorSeason) && (
-          <BachelorProjectCard
-            eligibility={bachelorEligibility}
-            season={bachelorSeason}
-            counts={bachelorCounts}
-            onChange={setBachelorSeason}
-            readOnly={readOnly}
-            busy={busy}
-            // REQ-60: the courses with the project count as extra hours
-            companionHours={hours}
-            extraHours={extraHours}
-            isOnProbation={isOnProbation}
-          />
+          <Box component="details">
+            <Box component="summary" sx={disclosureSummary}>
+              Bachelor project{bachelorSeason ? ' · ' + labelFor(bachelorSeason) : ''}
+            </Box>
+            <BachelorProjectCard
+              eligibility={bachelorEligibility}
+              season={bachelorSeason}
+              counts={bachelorCounts}
+              onChange={setBachelorSeason}
+              readOnly={readOnly}
+              busy={busy}
+              // REQ-60: the courses with the project count as extra hours
+              companionHours={hours}
+              extraHours={extraHours}
+              isOnProbation={isOnProbation}
+            />
+          </Box>
         )}
 
         {user?.role === ROLES.ADVISOR && !readOnly && (
-          <Panel sx={{ p: '16px 18px' }}>
-            <Typography sx={{ fontSize: 13, fontWeight: 600 }}>Need more room?</Typography>
-            <Typography sx={{ fontSize: 12.5, color: 'text.secondary', mt: 0.5, mb: 1.25 }}>
-              {firstName} is allowed {hourLimit ?? '—'} hours this term.
-            </Typography>
-            <Button
-              fullWidth
-              size="small"
-              variant="outlined"
-              component={RouterLink}
-              to="/extra-hours-requests/new"
-            >
-              Request extra hours
-            </Button>
-          </Panel>
+          <Box component="details">
+            <Box component="summary" sx={disclosureSummary}>
+              Extra hours
+            </Box>
+            <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1, pb: 1 }}>
+              <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+                {firstName} is allowed {hourLimit ?? '—'} hours this term, including {extraHours}{' '}
+                active extra hours.
+              </Typography>
+              <Button
+                size="small"
+                variant="outlined"
+                component={RouterLink}
+                to="/extra-hours-requests/new"
+              >
+                Request extra hours
+              </Button>
+            </Box>
+          </Box>
         )}
       </Box>
 
-      {/* REQ-70 / REQ-71: the other courses the student may take, in a side drawer so the
-          draft and its hours stay in view while courses are added. X or Esc closes it. */}
-      <Drawer
-        anchor="right"
-        open={adding}
-        onClose={() => setAdding(false)}
-        slotProps={{
-          paper: {
-            'aria-labelledby': 'eligible-courses-title',
-            sx: {
-              width: { xs: '100%', md: 760 },
-              p: { xs: 2, md: 3 },
-              // nearly solid: the black Check card behind the drawer showed through as a dark
-              // smudge over the table
-              bgcolor: 'rgba(244,246,251,.97)',
-              backgroundImage: 'none',
-            },
-          },
-        }}
-      >
-        <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1, mb: 1.5 }}>
-          <Box sx={{ minWidth: 0 }}>
-            <Typography id="eligible-courses-title" variant="h5" component="h2">
-              Eligible courses
-            </Typography>
-            <Typography variant="body2" sx={{ color: 'text.secondary', mt: 0.25 }}>
-              {firstName}
-              {typeof hourLimit === 'number'
-                ? ` · ${hours} of ${hourLimit} hours used · ${Math.max(0, hourLimit - hours)} left`
-                : ''}
-            </Typography>
-          </Box>
-          <IconButton onClick={() => setAdding(false)} aria-label="Close" sx={{ ml: 'auto' }}>
-            <CloseRounded />
-          </IconButton>
-        </Box>
+      {/* REQ-70 / REQ-71: the other courses the student may take, in a dialog over the builder.
+          Close or Esc closes it */}
+      {adding && (
         <EligibleCoursesCard
           studentId={studentId}
+          studentName={data?.student?.fullName}
+          remainingHours={typeof hourLimit === 'number' ? hourLimit - hours : undefined}
           draftCourseIds={inDraft}
           onAdd={addBlockedReason ? undefined : addCourse}
           blockedReason={addBlockedReason}
-          showHeading={false}
+          onClose={() => setAdding(false)}
         />
-      </Drawer>
+      )}
 
       <ConfirmDialog
         open={Boolean(removing)}

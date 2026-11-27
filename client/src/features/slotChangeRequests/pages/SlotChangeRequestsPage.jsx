@@ -1,5 +1,10 @@
 import { useEffect, useState } from 'react';
-import { Box, Button, Pagination, Stack, Typography, useMediaQuery } from '@mui/material';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Pagination from '@mui/material/Pagination';
+import Stack from '@mui/material/Stack';
+import Typography from '@mui/material/Typography';
+import useMediaQuery from '@mui/material/useMediaQuery';
 import { Link as RouterLink, useSearchParams } from 'react-router-dom';
 import PageLayout from '../../../components/layout/PageLayout';
 import { NameCode, Panel } from '../../../components/layout/surfaces';

@@ -100,15 +100,26 @@ test('REQ-64 HTTP request authorization, validation and pending persistence', as
     },
     lean: async () => [],
   }));
-  t.mock.method(MandatoryRemovalRequest, 'create', async (input) => {
+  t.mock.method(MandatoryRemovalRequest.db, 'transaction', async (work) => work({}));
+  const originalFindOne = User.findOne.bind(User);
+  t.mock.method(User, 'findOne', (filter) =>
+    filter.role === 'STUDENT' && filter._id && Object.keys(filter).length === 2
+      ? { session: async () => null }
+      : originalFindOne(filter),
+  );
+  t.mock.method(MandatoryRemovalRequest, 'create', async ([input]) => {
     if (requests.some((item) => item.student === input.student && item.course === input.course)) {
       const duplicate = new Error('duplicate pending request');
       duplicate.code = 11000;
       throw duplicate;
     }
-    const request = { ...input, _id: `request-${requests.length + 1}`, submittedAt: new Date() };
+    const request = {
+      ...input,
+      _id: (100 + requests.length).toString(16).padStart(24, '0'),
+      submittedAt: new Date(),
+    };
     requests.push(request);
-    return request;
+    return [request];
   });
 
   const app = express();

@@ -8,7 +8,7 @@ import MenuItem from '@mui/material/MenuItem';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import { AnimatePresence, motion } from 'motion/react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link as RouterLink, useLocation, useNavigate } from 'react-router-dom';
 import { ROLES } from '../../constants/enums';
 import { getNavigation, isInAdvisingSystem } from '../../constants/navigation';
@@ -16,6 +16,7 @@ import { advisorStudentsApi } from '../../features/advisorStudents/api';
 import { useUnreadCount } from '../../features/notifications/useUnreadCount';
 import { useAuth } from '../../hooks/useAuth';
 import { spring } from '../../motion';
+import { preloadRoleChunks, preloadRoute } from '../../routes/routePreload';
 import { palette } from '../../theme/tokens';
 import BrandMark from '../common/BrandMark';
 import StatusChip from '../common/StatusChip';
@@ -69,6 +70,11 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggle }) {
   };
   const unread = useUnreadCount();
   const items = getNavigation(user);
+  const preloadKey = items.map((item) => item.path).join('|');
+  useEffect(
+    () => preloadRoleChunks(preloadKey ? preloadKey.split('|') : []),
+    [preloadKey],
+  );
   const activePath = items.reduce(
     (best, item) =>
       isActivePath(pathname, item.path) && item.path.length > best.length ? item.path : best,
@@ -85,6 +91,8 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggle }) {
           component={RouterLink}
           to={item.path}
           onClick={onNavigate}
+          onMouseEnter={() => preloadRoute(item.path, { withData: true })}
+          onFocus={() => preloadRoute(item.path, { withData: true })}
           aria-current={active ? 'page' : undefined}
           aria-label={collapsed ? item.label : undefined}
           sx={{
