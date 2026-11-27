@@ -20,6 +20,7 @@ import { assertPendingReview } from '../../services/graduationPlan.service.js';
 import { moveAdvisingWorkflow } from '../../services/workflow.service.js';
 
 const FIXTURE_PASSWORD = 'Guc96-H7m2V9q4';
+const PROBATION_STUDENT_ID = '55-2105';
 const PLAN_COURSES = ['CSEN 1001', 'CSEN 1002', 'CSEN 1003'];
 const STUDENTS = [
   ['55-2091', 'Mariam Ahmed', 'mariam.ahmed', 'mona', 'reem'],
@@ -34,6 +35,7 @@ const STUDENTS = [
   ['55-2102', 'Youssef Khaled', 'youssef.khaled', 'mona', 'graduate', true],
   ['55-2103', 'Karim Adel', 'karim.adel', 'mona', 'graduate', true],
   ['55-2104', 'Nourhan Fathy', 'nourhan.fathy', 'mona', 'graduate', true],
+  [PROBATION_STUDENT_ID, 'Req 83 Probation Demo', 'req83.probation', 'mona', 'amr'],
 ].map(([studentId, fullName, address, advisor, transcript, hasFixturePassword]) => ({
   studentId,
   fullName,
@@ -83,7 +85,7 @@ const dateBefore = (term, days) => new Date(new Date(term.startDate).getTime() -
 
 function historyAndProfile(fixture, courses, priorHistories, term) {
   const major = fixture.transcript === 'farida' ? 'DMET' : 'CS';
-  const currentSemester = { reem: 5, farida: 7, graduate: 10 }[fixture.transcript];
+  const currentSemester = { reem: 5, amr: 5, farida: 7, graduate: 10 }[fixture.transcript];
   const electives = courses.filter(
     (c) => c.type === 'ELECTIVE' && c.creditHours === 4 && c.majors.includes(major),
   );
@@ -127,15 +129,16 @@ function historyAndProfile(fixture, courses, priorHistories, term) {
     ...new Map(results.filter((r) => r.grade).map((r) => [String(r.course), r])).values(),
   ];
   const gradedHours = graded.reduce((sum, row) => sum + row.creditHours, 0);
-  const gpa =
-    fixture.transcript === 'reem'
-      ? earlier.profile.gpa
-      : Math.round(
-          (100 *
-            graded.reduce((sum, row) => sum + (row.grade === 'F' ? 5 : 2) * row.creditHours, 0)) /
-            gradedHours,
-        ) / 100;
-  if (!(gpa < 3.7)) throw new Error(`Person 6 fixture ${fixture.studentId} requires good standing`);
+  const gpa = ['reem', 'amr'].includes(fixture.transcript)
+    ? earlier.profile.gpa
+    : Math.round(
+        (100 *
+          graded.reduce((sum, row) => sum + (row.grade === 'F' ? 5 : 2) * row.creditHours, 0)) /
+          gradedHours,
+      ) / 100;
+  const isProbation = fixture.transcript === 'amr';
+  if (!isProbation && !(gpa < 3.7))
+    throw new Error(`Person 6 fixture ${fixture.studentId} requires good standing`);
   return {
     results,
     profile: {
@@ -145,8 +148,12 @@ function historyAndProfile(fixture, courses, priorHistories, term) {
       currentSemester,
       gpa,
       completedHours,
-      academicStanding: 'GOOD_STANDING',
-      advisingReason: fixture.transcript === 'reem' ? 'UNATTENDED_COURSES' : 'TRANSFER',
+      academicStanding: isProbation ? 'PROBATION' : 'GOOD_STANDING',
+      advisingReason: isProbation
+        ? 'PROBATION'
+        : fixture.transcript === 'reem'
+          ? 'UNATTENDED_COURSES'
+          : 'TRANSFER',
     },
   };
 }
@@ -470,25 +477,31 @@ export const person6ExtraHoursSeeder = {
     const [courses, offerings, ...sources] = await Promise.all([
       Course.find().sort({ code: 1 }).lean(),
       CourseOffering.find({ term: term._id, isPublished: true }).lean(),
-      ...['55-2011', '55-2001'].map((studentId) =>
+      ...['55-2011', '55-2001', '55-2006'].map((studentId) =>
         User.findOne({ 'studentProfile.studentId': studentId }).select('studentProfile').lean(),
       ),
     ]);
     if (sources.some((source) => !source))
-      throw new Error('Person 6 requires the seeded Reem and Farida transcripts');
-    const [reem, farida] = await Promise.all(
+      throw new Error('Person 6 requires the seeded Reem, Farida and Amr transcripts');
+    const [reem, farida, amr] = await Promise.all(
       sources.map(async (source) => ({
         profile: source.studentProfile,
         results: await CourseResult.find({ student: source._id }).sort({ _id: 1 }).lean(),
       })),
     );
-    if (!reem.results.length || !farida.results.length)
+    if (!reem.results.length || !farida.results.length || !amr.results.length)
       throw new Error('Person 6 base transcripts are empty');
     const hashes = await Promise.all([
       bcrypt.hash(context.password, 10),
       bcrypt.hash(FIXTURE_PASSWORD, 10),
     ]);
-    const { batch, workflows } = buildBatch(context, courses, offerings, { reem, farida }, hashes);
+    const { batch, workflows } = buildBatch(
+      context,
+      courses,
+      offerings,
+      { reem, farida, amr },
+      hashes,
+    );
     return mongoose.connection.transaction(async (session) => {
       const users = batch.get(User);
       const collisions = await User.find({
@@ -501,9 +514,15 @@ export const person6ExtraHoursSeeder = {
         .select('email studentProfile.studentId')
         .session(session)
         .lean();
+      // REQ-83: allow the new fixture to be added to an intact earlier Person 6 batch.
+      const probationId = fixtureId(PROBATION_STUDENT_ID);
+      const isProbationDocument = (doc) => sameId(doc.student ?? doc._id, probationId);
+      const isAddingProbation =
+        collisions.length === users.length - 1 &&
+        !collisions.some((row) => sameId(row._id, probationId));
       if (collisions.length) {
         if (
-          collisions.length !== users.length ||
+          (collisions.length !== users.length && !isAddingProbation) ||
           collisions.some(
             (row) =>
               !users.some(
@@ -516,16 +535,24 @@ export const person6ExtraHoursSeeder = {
         )
           throw new Error('Person 6 student identity collision; no fixtures inserted');
         for (const [Model, documents] of batch) {
+          const existing = isAddingProbation
+            ? documents.filter((doc) => !isProbationDocument(doc))
+            : documents;
           const count = await Model.countDocuments({
-            _id: { $in: documents.map((doc) => doc._id) },
+            _id: { $in: existing.map((doc) => doc._id) },
           }).session(session);
-          if (count !== documents.length)
+          if (count !== existing.length)
             throw new Error('Incomplete Person 6 seed batch; no fixtures inserted');
         }
-        return '12 existing fixture accounts; no records changed';
+        if (!isAddingProbation)
+          return `${users.length} existing fixture accounts; no records changed`;
       }
-      for (const [Model, documents] of batch) await Model.insertMany(documents, { session });
+      for (const [Model, documents] of batch) {
+        const toInsert = isAddingProbation ? documents.filter(isProbationDocument) : documents;
+        if (toInsert.length) await Model.insertMany(toInsert, { session });
+      }
       for (const { studentKey, blockingStep } of workflows) {
+        if (isAddingProbation && !sameId(studentKey, probationId)) continue;
         const moved = await moveAdvisingWorkflow(
           studentKey,
           { from: ['NOT_STARTED'], to: 'DRAFT', blockingStep },
@@ -533,7 +560,9 @@ export const person6ExtraHoursSeeder = {
         );
         if (!moved) throw new Error('Person 6 fixture draft workflow could not be initialized');
       }
-      return '12 students, 13 requests, 3 graduation plans';
+      return isAddingProbation
+        ? 'Added Req 83 probation fixture to the existing Person 6 accounts'
+        : '13 students, 13 requests, 3 graduation plans';
     });
   },
 };
