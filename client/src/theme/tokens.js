@@ -51,13 +51,14 @@ export const palette = {
 };
 
 // Progress / "current" gradient: bars, completed steps, the avatar ring, one highlighted phrase
-export const liveGradient = 'linear-gradient(90deg, #0A84FF 0%, #7D5CF6 100%)';
+export const liveGradient =
+  'var(--advisa-progress-fill, linear-gradient(90deg, #0A84FF 0%, #7D5CF6 100%))';
 export const liveTextGradient = 'linear-gradient(90deg, #0A84FF 0%, #7D5CF6 100%)';
 export const inkGradient = 'linear-gradient(160deg, #3A3A3C 0%, #1D1D1F 60%)';
 
 export const gradient = {
   progress: liveGradient,
-  ring: 'conic-gradient(from 0deg, #0A84FF, #7D5CF6, #14B8A6, #0A84FF)',
+  ring: 'var(--advisa-progress-fill, conic-gradient(from 0deg, #0A84FF, #7D5CF6, #14B8A6, #0A84FF))',
   // The one main-action card on a page: blue deepening into violet
   hero: 'linear-gradient(135deg, #0A84FF 0%, #5B5BE6 55%, #5B2FB8 100%)',
   // Edge for featured cards and framed screenshots (border-box trick, see glowEdge)
@@ -176,7 +177,7 @@ export const glass = {
   // Cards, the rail, page sections
   card: {
     background:
-      'linear-gradient(140deg, rgba(255,255,255,.58), rgba(255,255,255,.18) 55%, rgba(255,255,255,.34))',
+      'var(--advisa-decoration-fill, linear-gradient(140deg, rgba(255,255,255,.58), rgba(255,255,255,.18) 55%, rgba(255,255,255,.34)))',
     backdropFilter: 'blur(12px) saturate(160%)',
     WebkitBackdropFilter: 'blur(12px) saturate(160%)',
     border: '1px solid rgba(255,255,255,.65)',
@@ -184,7 +185,8 @@ export const glass = {
   },
   // Search box, filter selects, small floating controls
   pill: {
-    background: 'linear-gradient(140deg, rgba(255,255,255,.7), rgba(255,255,255,.35))',
+    background:
+      'var(--advisa-decoration-fill, linear-gradient(140deg, rgba(255,255,255,.7), rgba(255,255,255,.35)))',
     backdropFilter: 'blur(12px) saturate(160%)',
     WebkitBackdropFilter: 'blur(12px) saturate(160%)',
     border: '1px solid rgba(255,255,255,.8)',
@@ -221,7 +223,8 @@ export const liquid = {
     border: '1px solid rgba(255,255,255,.5)',
     boxShadow: 'none',
   },
-  gloss: 'linear-gradient(180deg, rgba(255,255,255,.28), rgba(255,255,255,0) 55%)',
+  gloss:
+    'var(--advisa-decoration-fill, linear-gradient(180deg, rgba(255,255,255,.28), rgba(255,255,255,0) 55%))',
   glossInset: 'inset 0 1px 0 rgba(255,255,255,.5)',
   rim: () => ({ content: 'none' }),
 };
@@ -229,7 +232,8 @@ export const liquid = {
 // Featured card / framed screenshot: a soft blue → violet glow at the edge (sx spread)
 export const glowEdge = {
   border: '1px solid #FFFFFF',
-  background: 'linear-gradient(180deg, rgba(255,255,255,.95), rgba(255,255,255,.6))',
+  background:
+    'var(--advisa-decoration-fill, linear-gradient(180deg, rgba(255,255,255,.95), rgba(255,255,255,.6)))',
   boxShadow:
     '0 -1px 0 #FFFFFF, 0 -18px 60px rgba(10,132,255,.28), 12px -8px 50px rgba(125,92,246,.22), 0 50px 100px rgba(30,40,80,.18)',
 };

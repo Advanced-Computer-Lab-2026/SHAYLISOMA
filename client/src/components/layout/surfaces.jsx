@@ -45,8 +45,9 @@ export function InkPanel({ children, sx, component = 'section', ...rest }) {
       sx={{
         position: 'relative',
         borderRadius: '24px',
-        bgcolor: palette.ink[900],
-        color: '#FFFFFF',
+        bgcolor: 'var(--advisa-ink-card-bg, ' + palette.ink[900] + ')',
+        color: 'var(--advisa-ink-card-fg, #FFFFFF)',
+        boxShadow: 'inset 0 0 0 1px var(--advisa-ink-card-rule, transparent)',
         p: '20px 22px',
         minWidth: 0,
         '& a:not(.MuiButtonBase-root)': { color: palette.ember[500] },
@@ -70,7 +71,7 @@ export function InkRow({ label, value, tone }) {
         ? '#30D158'
         : tone === 'red'
           ? '#FF6B72'
-          : '#FFFFFF';
+          : 'var(--advisa-ink-card-fg, #FFFFFF)';
   return (
     <Box
       sx={{
@@ -79,10 +80,10 @@ export function InkRow({ label, value, tone }) {
         gap: 2,
         fontSize: 13,
         py: 0.75,
-        borderTop: '1px solid rgba(255,255,255,.1)',
+        borderTop: '1px solid var(--advisa-ink-card-rule, rgba(255,255,255,.1))',
       }}
     >
-      <Box component="span" sx={{ color: 'rgba(255,255,255,.72)' }}>
+      <Box component="span" sx={{ color: 'var(--advisa-ink-card-muted, rgba(255,255,255,.72))' }}>
         {label}
       </Box>
       <Box component="b" sx={{ color, fontWeight: 600, textAlign: 'right', minWidth: 0 }}>

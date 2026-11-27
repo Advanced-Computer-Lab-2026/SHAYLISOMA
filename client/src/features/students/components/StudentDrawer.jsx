@@ -23,7 +23,7 @@ import AccountStatusAction from '../../users/components/AccountStatusAction';
 import AssignAdvisorAction from '../../advisors/components/AssignAdvisorAction';
 import { studentsApi } from '../api';
 
-const muted = 'rgba(255,255,255,.6)';
+const muted = 'var(--advisa-ink-card-muted, rgba(255,255,255,.6))';
 
 // Buttons on the ink card: a light glass tint with white text (the theme's are for light cards)
 const inkButtons = {
@@ -32,10 +32,10 @@ const inkButtons = {
   gap: 1,
   '& .MuiButton-root': {
     width: '100%',
-    bgcolor: 'rgba(255,255,255,.16)',
-    color: '#FFFFFF',
+    bgcolor: 'var(--advisa-ink-card-tint, rgba(255,255,255,.16))',
+    color: 'var(--advisa-ink-card-fg, #FFFFFF)',
     border: 0,
-    '&:hover': { bgcolor: 'rgba(255,255,255,.24)', border: 0 },
+    '&:hover': { bgcolor: 'var(--advisa-ink-card-tint, rgba(255,255,255,.24))', border: 0 },
     '&.Mui-disabled': { color: muted },
   },
   '& .MuiButton-root.MuiButton-colorError': { color: '#FF6B72' },
@@ -84,8 +84,8 @@ export default function StudentDrawer({ studentId, position, onClose, onUpdated,
             width: 400,
             maxWidth: 'calc(100vw - 32px)',
             borderRadius: '24px',
-            bgcolor: palette.ink[900],
-            color: '#FFFFFF',
+            bgcolor: 'var(--advisa-ink-card-bg, ' + palette.ink[900] + ')',
+            color: 'var(--advisa-ink-card-fg, #FFFFFF)',
             p: '20px 22px',
             boxSizing: 'border-box',
             display: 'flex',
@@ -128,6 +128,7 @@ function DrawerBody({ studentId, position, onClose, onUpdated }) {
             flexShrink: 0,
             borderRadius: '50%',
             background: gradient.progress,
+            color: 'common.white',
             display: 'grid',
             placeItems: 'center',
             fontFamily: displayFamily,
@@ -168,9 +169,9 @@ function DrawerBody({ studentId, position, onClose, onUpdated }) {
           size="small"
           onClick={onClose}
           sx={{
-            bgcolor: 'rgba(255,255,255,.16)',
-            color: '#FFFFFF',
-            '&:hover': { bgcolor: 'rgba(255,255,255,.24)' },
+            bgcolor: 'var(--advisa-ink-card-tint, rgba(255,255,255,.16))',
+            color: 'var(--advisa-ink-card-fg, #FFFFFF)',
+            '&:hover': { bgcolor: 'var(--advisa-ink-card-tint, rgba(255,255,255,.24))' },
           }}
         >
           Close
@@ -182,10 +183,16 @@ function DrawerBody({ studentId, position, onClose, onUpdated }) {
         <EmptyState
           title="Student not found"
           description="This student record may have been removed or the link may be invalid."
-          sx={{ py: 2, '& p': { color: '#FFFFFF' } }}
+          sx={{ py: 2, '& p': { color: 'var(--advisa-ink-card-fg, #FFFFFF)' } }}
         />
       ) : error ? (
-        <Box sx={{ bgcolor: '#FFFFFF', color: 'text.primary', borderRadius: '16px' }}>
+        <Box
+          sx={{
+            bgcolor: 'var(--advisa-ink-card-fg, #FFFFFF)',
+            color: 'text.primary',
+            borderRadius: '16px',
+          }}
+        >
           <ErrorState error={error} onRetry={reload} />
         </Box>
       ) : loading ? (
@@ -327,7 +334,7 @@ function DrawerBody({ studentId, position, onClose, onUpdated }) {
           fontSize: 12,
           color: muted,
           pt: 1,
-          borderTop: '1px solid rgba(255,255,255,.1)',
+          borderTop: '1px solid var(--advisa-ink-card-rule, rgba(255,255,255,.1))',
         }}
       >
         <span>↑ ↓ next student · Esc close</span>

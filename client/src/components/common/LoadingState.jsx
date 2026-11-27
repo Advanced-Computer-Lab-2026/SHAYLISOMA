@@ -21,7 +21,7 @@ const loadingGlass = {
     zIndex: 2,
     pointerEvents: 'none',
     background:
-      'linear-gradient(100deg, rgba(255,255,255,0), rgba(255,255,255,.55) 45%, rgba(255,215,106,.18) 55%, rgba(255,255,255,0))',
+      'var(--advisa-decoration-fill, linear-gradient(100deg, rgba(255,255,255,0), rgba(255,255,255,.55) 45%, rgba(255,215,106,.18) 55%, rgba(255,255,255,0)))',
     animation: `${sweep} 1.8s cubic-bezier(0.4, 0, 0.2, 1) infinite`,
   },
   '@media (prefers-reduced-motion: reduce)': { '&::before': { display: 'none' } },

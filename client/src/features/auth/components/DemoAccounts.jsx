@@ -13,7 +13,7 @@ import { liquid } from '../../../theme/tokens';
 // builds ONLY. Each role has one account per situation worth testing, so every feature has a
 // login that lands right on it. `note` says what that account is in the middle of.
 const student = (name) => `${name}.demo@student.guc.edu.eg`;
-// REQ-103–115: development fixtures managed by graduationTestData.js.
+// REQ-103–115: shared graduation seed fixtures.
 const GRADUATION_TEST_ACCOUNTS = import.meta.env.DEV
   ? [
       ['Omar Hassan [Create Plan]', 'REQ-103'],
@@ -29,28 +29,89 @@ const GRADUATION_TEST_ACCOUNTS = import.meta.env.DEV
       name,
       note: `99-${9201 + index} · ${requirement}`,
       email: `p5.fixture.${9201 + index}@student.guc.edu.eg`,
-      isGraduationFixture: true,
     }))
   : [];
 
 // REQ-83–88, REQ-95–96: disposable demo logins for the Person 6 fixtures.
 const EXTRA_HOURS_TEST_ACCOUNTS = import.meta.env.DEV
   ? [
-      ['Mariam Ahmed', 'mariam.ahmed'],
-      ['Salma Hassan', 'salma.hassan'],
-      ['Menna Mohamed', 'menna.mohamed'],
-      ['Nour Khaled', 'nour.khaled'],
-      ['Omar Mahmoud', 'omar.mahmoud'],
-      ['Hager Ibrahim', 'hager.ibrahim'],
-      ['Yara Adel', 'yara.adel'],
-      ['Nada Ibrahim', 'nada.ibrahim'],
-      // These four fixtures have a dedicated password used only in development.
-      ['Amira Nabil', 'amira.nabil', 'Guc96-H7m2V9q4'],
-      ['Youssef Khaled', 'youssef.khaled', 'Guc96-H7m2V9q4'],
-      ['Karim Adel', 'karim.adel', 'Guc96-H7m2V9q4'],
-      ['Nourhan Fathy', 'nourhan.fathy', 'Guc96-H7m2V9q4'],
-      ['Req 83 Probation Demo', 'req83.probation'],
-    ].map(([name, address, password]) => ({ name, email: student(address), password }))
+      [
+        '55-2091',
+        'Mariam Ahmed',
+        'mariam.ahmed',
+        'REQ-83–87',
+        'Pending request with repeated and new courses',
+      ],
+      [
+        '55-2092',
+        'Salma Hassan',
+        'salma.hassan',
+        'REQ-84–87',
+        'Pending request for Coordinator review and filters',
+      ],
+      ['55-2093', 'Menna Mohamed', 'menna.mohamed', 'REQ-83', 'Draft graduation plan'],
+      ['55-2094', 'Nour Khaled', 'nour.khaled', 'REQ-83', 'Submitted graduation plan'],
+      ['55-2095', 'Omar Mahmoud', 'omar.mahmoud', 'REQ-83', 'Accepted graduation plan'],
+      [
+        '55-2096',
+        'Hager Ibrahim',
+        'hager.ibrahim',
+        'REQ-88, 95',
+        'Failed, cancelled, refunded and rejected history',
+      ],
+      [
+        '55-2097',
+        'Yara Adel',
+        'yara.adel',
+        'REQ-95–96',
+        'Pending requests from two advisors for withdrawal checks',
+      ],
+      ['55-2098', 'Nada Ibrahim', 'nada.ibrahim', 'REQ-95–96', 'Withdrawn request in history'],
+      [
+        '55-2101',
+        'Amira Nabil',
+        'amira.nabil',
+        'REQ-88, 95–96',
+        'Approved and awaiting payment choice',
+        'Guc96-H7m2V9q4',
+      ],
+      [
+        '55-2102',
+        'Youssef Khaled',
+        'youssef.khaled',
+        'REQ-95–96',
+        'Rejected request cannot be withdrawn',
+        'Guc96-H7m2V9q4',
+      ],
+      [
+        '55-2103',
+        'Karim Adel',
+        'karim.adel',
+        'REQ-88, 95–96',
+        'Paid request cannot be withdrawn',
+        'Guc96-H7m2V9q4',
+      ],
+      [
+        '55-2104',
+        'Nourhan Fathy',
+        'nourhan.fathy',
+        'REQ-88, 95–96',
+        'Deferred request cannot be withdrawn',
+        'Guc96-H7m2V9q4',
+      ],
+      [
+        '55-2105',
+        'Nabila Ahmed',
+        'req83.probation',
+        'REQ-83',
+        'Probation blocks extra-hours requests',
+      ],
+    ].map(([id, name, address, requirement, description, password]) => ({
+      name,
+      email: student(address),
+      note: [id, requirement, description].join(' · '),
+      password,
+    }))
   : [];
 
 // REQ-90–94, REQ-97–102, REQ-127: permanent demo fixtures from person10FinancialScenarios.js.
@@ -206,8 +267,6 @@ const accountCount = (role) =>
   (role.financialTests?.length ?? 0);
 
 const DEMO_PASSWORD = import.meta.env.VITE_DEMO_PASSWORD ?? '';
-// Vite exposes this value to the dev browser. Configure only a disposable fixture password.
-const P5_DEMO_PASSWORD = import.meta.env.DEV ? (import.meta.env.VITE_P5_DEMO_PASSWORD ?? '') : '';
 
 const chipsIn = {
   ...wordIn,
@@ -222,10 +281,7 @@ export default function DemoAccounts({ onPick }) {
   const [menu, setMenu] = useState(null); // { anchor, role }
   const pick = (account) => {
     setMenu(null);
-    onPick(
-      account.email,
-      account.isGraduationFixture ? P5_DEMO_PASSWORD : (account.password ?? DEMO_PASSWORD),
-    );
+    onPick(account.email, account.password ?? DEMO_PASSWORD);
   };
   return (
     <Box

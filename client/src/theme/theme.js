@@ -128,7 +128,7 @@ export const theme = createTheme({
           inset: 0,
           zIndex: -1,
           pointerEvents: 'none',
-          backgroundImage: gradient.page,
+          backgroundImage: 'var(--advisa-page-gradients, ' + gradient.page + ')',
           transform: 'translateZ(0)',
         },
         a: { color: palette.accent.link },

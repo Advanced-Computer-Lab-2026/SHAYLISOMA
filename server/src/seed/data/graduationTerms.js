@@ -26,7 +26,13 @@ import {
   User,
 } from '../../models/index.js';
 import { curriculumCodes } from '../../services/graduationAcademic.service.js';
-import { createExitRequest, decideExitRequest } from '../../services/graduationPlan.service.js';
+import {
+  createExitRequest,
+  createPlan,
+  decideExitRequest,
+  decidePlan,
+  submitPlan,
+} from '../../services/graduationPlan.service.js';
 import { demoTerm } from './calendar.js';
 
 dayjs.extend(utc);
@@ -71,7 +77,7 @@ async function graduatingStudent(fixture, { courses, advisor, passwordHash, prev
 
   const student = await User.create({
     fullName: fixture.fullName,
-    email: `${fixture.address}.demo@student.guc.edu.eg`,
+    email: fixture.email ?? `${fixture.address}.demo@student.guc.edu.eg`,
     passwordHash,
     role: 'STUDENT',
     isActive: true,
@@ -113,6 +119,72 @@ async function graduatingStudent(fixture, { courses, advisor, passwordHash, prev
     },
   ]);
   return { student, failed };
+}
+
+// REQ-103–115: use the same identities shown in Demo Accounts.
+const PLAN_FIXTURES = [
+  [9201, 'Omar Hassan', 'new'],
+  [9202, 'Mariam Adel', 'draft'],
+  [9203, 'Youssef Ahmed', 'draft'],
+  [9204, 'Salma Mostafa', 'incomplete'],
+  [9205, 'Ahmed Tarek', 'draft'],
+  [9206, 'Nour Khaled', 'exit-eligible'],
+  [9207, 'Farah Nabil', 'submitted'],
+  [9208, 'Hana Mohamed', 'accepted'],
+  [9209, 'Karim Ali', 'exit-pending'],
+];
+
+async function seedPlanFixtures(shared, terms, coordinator) {
+  for (const [id, fullName, scenario] of PLAN_FIXTURES) {
+    const needsExitExam = scenario === 'exit-eligible' || scenario === 'exit-pending';
+    const { student, failed } = await graduatingStudent(
+      {
+        studentId: '99-' + id,
+        fullName,
+        email: 'p5.fixture.' + id + '@student.guc.edu.eg',
+        failed: needsExitExam ? 'DMET 911' : 'CSEN 913',
+      },
+      shared,
+    );
+    const studentId = String(student._id);
+    const course = String(failed._id);
+    if (scenario === 'exit-pending') {
+      await createExitRequest(
+        {
+          student: studentId,
+          course,
+          terms,
+          reason: 'The course cannot be repeated before graduation.',
+        },
+        shared.advisor,
+      );
+      continue;
+    }
+    if (scenario === 'new' || scenario === 'exit-eligible') continue;
+
+    const plan = await createPlan(
+      {
+        student: studentId,
+        terms,
+        items: scenario === 'incomplete' ? [] : [{ course, term: terms[0] }],
+      },
+      shared.advisor,
+    );
+    if (scenario === 'submitted' || scenario === 'accepted') {
+      const submitted = await submitPlan(String(plan._id), plan.version, shared.advisor);
+      if (scenario === 'accepted') {
+        await decidePlan(
+          String(plan._id),
+          {
+            version: submitted.version,
+            decision: 'APPROVED',
+            responseNote: 'Graduation plan confirmed.',
+          },
+          coordinator,
+        );
+      }
+    }
+  }
 }
 
 export const graduationTermsSeeder = {
@@ -238,6 +310,7 @@ export const graduationTermsSeeder = {
     } catch (error) {
       return `${summary}; exit-exam requests skipped (${error.message})`;
     }
-    return `${summary}, 3 exit-exam requests`;
+    await seedPlanFixtures(shared, terms, coordinator);
+    return summary + ', 3 exit-exam requests, 9 graduation test accounts';
   },
 };

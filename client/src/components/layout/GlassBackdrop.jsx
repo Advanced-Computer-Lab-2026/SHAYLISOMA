@@ -91,6 +91,7 @@ export default function GlassBackdrop({ variant = 'app' }) {
     <Box
       aria-hidden
       sx={{
+        display: 'var(--advisa-backdrop-display, block)',
         position: 'fixed',
         inset: 0,
         zIndex: 0,

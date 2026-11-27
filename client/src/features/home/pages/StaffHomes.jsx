@@ -978,6 +978,7 @@ export function AdminHome({ user, term, home }) {
       fill={rows.length >= 5}
       top={
         <RedHero
+          solid={palette.accent[600]}
           loading={setupLoading}
           eyebrow="Term setup"
           title={heroTitle}
