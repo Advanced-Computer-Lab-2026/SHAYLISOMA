@@ -1,0 +1,150 @@
+{
+  "batch": "REQ86-MANUAL-20261104-A",
+  "database": "shaylisoma_merna",
+  "committed": true,
+  "createdAt": {
+    "$date": "2026-11-04T07:52:12.852Z"
+  },
+  "existingReferences": {
+    "term": {
+      "$oid": "6abf663c11facee6f6b08c4a"
+    },
+    "course": {
+      "$oid": "6aea4c42fa10569a61cdc114"
+    },
+    "offering": {
+      "$oid": "6aeaac849cf10755d190cd7e"
+    },
+    "mona": {
+      "$oid": "6abf663c11facee6f6b08c42"
+    },
+    "youssef": {
+      "$oid": "6abf663c11facee6f6b08c45"
+    },
+    "coordinator": {
+      "$oid": "6abf663c11facee6f6b08c41"
+    }
+  },
+  "students": [
+    {
+      "_id": {
+        "$oid": "6aeae42d1c9ad59fc62d1e20"
+      },
+      "studentId": "55-9861",
+      "email": "req86.mona.20261104a@student.guc.edu.eg",
+      "fullName": "REQ86-MANUAL-20261104-A Mona Student"
+    },
+    {
+      "_id": {
+        "$oid": "6aeae42d1c9ad59fc62d1e21"
+      },
+      "studentId": "55-9862",
+      "email": "req86.youssef.20261104a@student.guc.edu.eg",
+      "fullName": "REQ86-MANUAL-20261104-A Youssef Student"
+    }
+  ],
+  "schedules": [
+    {
+      "_id": {
+        "$oid": "6aeae42d1c9ad59fc62d1e22"
+      },
+      "student": {
+        "$oid": "6aeae42d1c9ad59fc62d1e20"
+      },
+      "term": {
+        "$oid": "6abf663c11facee6f6b08c4a"
+      }
+    },
+    {
+      "_id": {
+        "$oid": "6aeae42d1c9ad59fc62d1e23"
+      },
+      "student": {
+        "$oid": "6aeae42d1c9ad59fc62d1e21"
+      },
+      "term": {
+        "$oid": "6abf663c11facee6f6b08c4a"
+      }
+    }
+  ],
+  "requests": [
+    {
+      "_id": {
+        "$oid": "6aeae42d1c9ad59fc62d1e24"
+      },
+      "student": {
+        "$oid": "6aeae42d1c9ad59fc62d1e20"
+      },
+      "advisor": {
+        "$oid": "6abf663c11facee6f6b08c42"
+      },
+      "decision": "PENDING",
+      "settlementStatus": "NOT_APPLICABLE"
+    },
+    {
+      "_id": {
+        "$oid": "6aeae42d1c9ad59fc62d1e25"
+      },
+      "student": {
+        "$oid": "6aeae42d1c9ad59fc62d1e20"
+      },
+      "advisor": {
+        "$oid": "6abf663c11facee6f6b08c42"
+      },
+      "decision": "APPROVED",
+      "settlementStatus": "AWAITING_PAYMENT_CHOICE"
+    },
+    {
+      "_id": {
+        "$oid": "6aeae42d1c9ad59fc62d1e26"
+      },
+      "student": {
+        "$oid": "6aeae42d1c9ad59fc62d1e20"
+      },
+      "advisor": {
+        "$oid": "6abf663c11facee6f6b08c42"
+      },
+      "decision": "REJECTED",
+      "settlementStatus": "NOT_APPLICABLE"
+    },
+    {
+      "_id": {
+        "$oid": "6aeae42d1c9ad59fc62d1e27"
+      },
+      "student": {
+        "$oid": "6aeae42d1c9ad59fc62d1e21"
+      },
+      "advisor": {
+        "$oid": "6abf663c11facee6f6b08c45"
+      },
+      "decision": "PENDING",
+      "settlementStatus": "NOT_APPLICABLE"
+    },
+    {
+      "_id": {
+        "$oid": "6aeae42d1c9ad59fc62d1e28"
+      },
+      "student": {
+        "$oid": "6aeae42d1c9ad59fc62d1e21"
+      },
+      "advisor": {
+        "$oid": "6abf663c11facee6f6b08c45"
+      },
+      "decision": "APPROVED",
+      "settlementStatus": "AWAITING_PAYMENT_CHOICE"
+    },
+    {
+      "_id": {
+        "$oid": "6aeae42d1c9ad59fc62d1e29"
+      },
+      "student": {
+        "$oid": "6aeae42d1c9ad59fc62d1e21"
+      },
+      "advisor": {
+        "$oid": "6abf663c11facee6f6b08c45"
+      },
+      "decision": "REJECTED",
+      "settlementStatus": "NOT_APPLICABLE"
+    }
+  ]
+}

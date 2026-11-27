@@ -1,0 +1,294 @@
+{
+  "info": {
+    "name": "REQ-97 Student extra-hours financial history",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Read-only history scenarios. Use existing authorized financial fixtures. Change actor credentials for role/empty-history scenarios and run requests individually; do not seed or edit data."
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5000/api"
+    },
+    {
+      "key": "studentEmail",
+      "value": ""
+    },
+    {
+      "key": "studentPassword",
+      "value": ""
+    },
+    {
+      "key": "token",
+      "value": ""
+    },
+    {
+      "key": "ownerId",
+      "value": ""
+    },
+    {
+      "key": "otherStudentId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Log in as scenario actor",
+      "request": {
+        "method": "POST",
+        "auth": {
+          "type": "noauth"
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{studentEmail}}\",\n  \"password\": \"{{studentPassword}}\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.response.to.have.status(200);",
+              "const d = pm.response.json().data; pm.collectionVariables.set('token', d.tabToken); pm.collectionVariables.set('ownerId', d.user._id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "View own combined history",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/extra-hours-financial-records/mine"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.response.to.have.status(200);",
+              "const result = pm.response.json();",
+              "pm.test('List contract', () => { pm.expect(result.data).to.be.an('array'); pm.expect(result.meta.page).to.be.a('number'); pm.expect(result.meta.limit).to.be.a('number'); pm.expect(result.meta.total).to.be.a('number'); });",
+              "pm.test('Public authoritative financial fields', () => { result.data.forEach(r => { ['_id','kind','student','request','amount','currency','settlementOption','reference','relevantAt','status'].forEach(k => pm.expect(r).to.have.property(k)); pm.expect(r.kind).to.be.oneOf(['PAYMENT','DEFERRED_CHARGE']); pm.expect(r.currency).to.eql('EGP'); pm.expect(r).not.to.have.property('checkoutUrl'); pm.expect(r.student).not.to.have.property('passwordHash'); }); });",
+              "pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store');",
+              "pm.test('Every row belongs to authenticated owner', () => pm.response.json().data.forEach(r => pm.expect(r.student._id).to.eql(pm.collectionVariables.get('ownerId'))));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Global page 1 with one record",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/extra-hours-financial-records/mine?page=1&limit=1"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.response.to.have.status(200);",
+              "const result = pm.response.json();",
+              "pm.test('List contract', () => { pm.expect(result.data).to.be.an('array'); pm.expect(result.meta.page).to.be.a('number'); pm.expect(result.meta.limit).to.be.a('number'); pm.expect(result.meta.total).to.be.a('number'); });",
+              "pm.test('Public authoritative financial fields', () => { result.data.forEach(r => { ['_id','kind','student','request','amount','currency','settlementOption','reference','relevantAt','status'].forEach(k => pm.expect(r).to.have.property(k)); pm.expect(r.kind).to.be.oneOf(['PAYMENT','DEFERRED_CHARGE']); pm.expect(r.currency).to.eql('EGP'); pm.expect(r).not.to.have.property('checkoutUrl'); pm.expect(r.student).not.to.have.property('passwordHash'); }); });",
+              "pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store');",
+              "pm.test('Every row belongs to authenticated owner', () => pm.response.json().data.forEach(r => pm.expect(r.student._id).to.eql(pm.collectionVariables.get('ownerId'))));",
+              "pm.expect(pm.response.json().data.length).to.be.at.most(1);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Global page 2 with one record",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/extra-hours-financial-records/mine?page=2&limit=1"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.response.to.have.status(200);",
+              "const result = pm.response.json();",
+              "pm.test('List contract', () => { pm.expect(result.data).to.be.an('array'); pm.expect(result.meta.page).to.be.a('number'); pm.expect(result.meta.limit).to.be.a('number'); pm.expect(result.meta.total).to.be.a('number'); });",
+              "pm.test('Public authoritative financial fields', () => { result.data.forEach(r => { ['_id','kind','student','request','amount','currency','settlementOption','reference','relevantAt','status'].forEach(k => pm.expect(r).to.have.property(k)); pm.expect(r.kind).to.be.oneOf(['PAYMENT','DEFERRED_CHARGE']); pm.expect(r.currency).to.eql('EGP'); pm.expect(r).not.to.have.property('checkoutUrl'); pm.expect(r.student).not.to.have.property('passwordHash'); }); });",
+              "pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store');",
+              "pm.test('Every row belongs to authenticated owner', () => pm.response.json().data.forEach(r => pm.expect(r.student._id).to.eql(pm.collectionVariables.get('ownerId'))));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Empty-history actor scenario",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/extra-hours-financial-records/mine"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.response.to.have.status(200);",
+              "const result = pm.response.json();",
+              "pm.test('List contract', () => { pm.expect(result.data).to.be.an('array'); pm.expect(result.meta.page).to.be.a('number'); pm.expect(result.meta.limit).to.be.a('number'); pm.expect(result.meta.total).to.be.a('number'); });",
+              "pm.test('Public authoritative financial fields', () => { result.data.forEach(r => { ['_id','kind','student','request','amount','currency','settlementOption','reference','relevantAt','status'].forEach(k => pm.expect(r).to.have.property(k)); pm.expect(r.kind).to.be.oneOf(['PAYMENT','DEFERRED_CHARGE']); pm.expect(r.currency).to.eql('EGP'); pm.expect(r).not.to.have.property('checkoutUrl'); pm.expect(r.student).not.to.have.property('passwordHash'); }); });",
+              "pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store');",
+              "pm.test('Every row belongs to authenticated owner', () => pm.response.json().data.forEach(r => pm.expect(r.student._id).to.eql(pm.collectionVariables.get('ownerId'))));",
+              "pm.expect(pm.response.json().meta.total).to.eql(0); pm.expect(pm.response.json().data).to.eql([]);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject another student override",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/extra-hours-financial-records/mine?student={{otherStudentId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.test('Expected rejection', () => pm.response.to.have.status(400));"]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Student cannot access staff list",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/extra-hours-financial-records"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.test('Expected rejection', () => pm.response.to.have.status(403));"]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject unsupported search",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/extra-hours-financial-records/mine?search=PAY"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.test('Expected rejection', () => pm.response.to.have.status(400));"]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject unsupported status filter",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/extra-hours-financial-records/mine?status=PAID"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.test('Expected rejection', () => pm.response.to.have.status(400));"]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject client sort override",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/extra-hours-financial-records/mine?sort=-amount"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.test('Expected rejection', () => pm.response.to.have.status(400));"]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject page zero",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/extra-hours-financial-records/mine?page=0"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.test('Expected rejection', () => pm.response.to.have.status(400));"]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject over-limit page size",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/extra-hours-financial-records/mine?limit=101"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.test('Expected rejection', () => pm.response.to.have.status(400));"]
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -21,6 +21,8 @@ try {
 
   // Seeders share a context so later ones can use what earlier ones created.
   const context = { password: env.SEED_PASSWORD };
+  if (process.env.SKIP_GRADUATION_SEED === '1')
+    console.info('   ⏭ Graduation terms and exit exams seeder skipped (SKIP_GRADUATION_SEED=1)');
   for (const seeder of seeders) {
     const summary = await seeder.run(context);
     console.info(`   ✓ ${seeder.name}${summary ? ` — ${summary}` : ''}`);

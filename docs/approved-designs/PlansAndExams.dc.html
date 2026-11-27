@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Graduation plans and exit exams</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./ui.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&amp;family=Geist+Mono:wght@400;500&amp;family=Sora:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.tm{flex:1;min-width:0;border-radius:14px;background:rgba(17,17,17,.045);padding:10px 12px;font-size:12.5px}
+.tm p{margin:5px 0 0;display:flex;justify-content:space-between;gap:6px}
+.tm p span{font:500 11px 'Geist Mono',monospace;opacity:.65}
+</style>
+</helmet>
+<div class="pg">
+  <nav class="nav" aria-label="Main">
+    <b>Advisa</b>
+    <a href="#">Home</a><a href="#">Pending work</a><a href="#">Students</a><a href="#">Advisors</a><a href="#">Schedule groups</a><a href="#">Student schedules</a><a href="#">Slot-change requests</a><a href="#">Extra-hours requests</a><a href="#" class="on">Graduation plans</a><a href="#">Exit-exam decisions</a><a href="#">Schedule history</a><a href="#">Financial records</a><a href="#">Notifications</a>
+  </nav>
+  <main class="mn">
+    <header class="hd">
+      <div><small>Home › Graduation plans</small><h1>Graduation plans and exit exams</h1></div>
+      <div class="sp"><div class="tabs"><button type="button" class="on">Plans 2</button><button type="button">Exit exams 1</button></div><span class="se" style="min-width: 200px">Search by student or advisor</span></div>
+    </header>
+    <div class="row fill">
+      <section class="c" style="width: 430px; box-sizing: border-box; display: flex; flex-direction: column; padding-bottom: 12px">
+        <div style="display: flex; gap: 6px; margin-bottom: 6px"><span class="fp">Status: Submitted ▾</span><span class="fp">Advisor ▾</span><span class="fp">Submitted on ▾</span></div>
+        <table>
+          <thead><tr><th>Student</th><th>Graduates</th><th>Status</th></tr></thead>
+          <tbody>
+            <tr class="sel"><td><b>Youssef Adel</b><br><span class="m mu">52-1187 · v2 · Mona Hassan</span></td><td>Winter 27/28</td><td><span class="t or">Submitted</span></td></tr>
+            <tr><td><b>Dina Ashraf</b><br><span class="m mu">58-2219 · v1 · Salma Adel</span></td><td>Spring 28/29</td><td><span class="t or">Submitted</span></td></tr>
+            <tr><td><b>Farida Samir</b><br><span class="m mu">55-2001 · v3 · Mona Hassan</span></td><td>Spring 27/28</td><td><span class="t gr">Accepted</span></td></tr>
+            <tr><td><b>Omar Khaled</b><br><span class="m mu">49-2276 · v2 · Mona Hassan</span></td><td>Spring 26/27</td><td><span class="t rd">Returned</span></td></tr>
+            <tr><td><b>Laila Mostafa</b><br><span class="m mu">52-4410 · v1 · Omar Fathy</span></td><td>Winter 27/28</td><td><span class="t gr">Accepted</span></td></tr>
+            <tr><td><b>Hana Wael</b><br><span class="m mu">55-0471 · v1 · Mona Hassan</span></td><td>Spring 27/28</td><td><span class="t gr">Accepted</span></td></tr>
+            <tr><td><b>Kareem Fawzy</b><br><span class="m mu">52-7731 · v1 · Omar Fathy</span></td><td>Winter 27/28</td><td><span class="t gr">Accepted</span></td></tr>
+            <tr><td><b>Salma Hesham</b><br><span class="m mu">55-0912 · v2 · Mona Hassan</span></td><td>Spring 27/28</td><td><span class="t gr">Accepted</span></td></tr>
+            <tr><td><b>Noha Emad</b><br><span class="m mu">52-9014 · v1 · Omar Fathy</span></td><td>Winter 27/28</td><td><span class="t gy">Draft</span></td></tr>
+          </tbody>
+        </table>
+        <div class="ft"><span>Showing 1–9 of 19</span><span>‹ <b>1</b> 2 3 4 ›</span></div>
+      </section>
+      <div class="col f1">
+        <section class="c f1" style="display: flex; flex-direction: column">
+          <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 10px"><span class="av">YA</span><span class="f1"><b style="font-weight: 600; font-size: 16px">Youssef Adel · version 2</b><br><span class="m mu">52-1187 · CS · sem 9 · submitted by Mona Hassan, 21 Oct</span></span><a href="#" class="b o sm">Compare with version 1</a></div>
+          <div class="row fill">
+            <div class="tm"><b>Winter 26/27</b> · 24 hrs<p>Data Base I <span>CSEN 501</span></p><p>Theory of Computation <span>CSEN 502</span></p><p>Computer Networks <span>CSEN 503</span></p><p>Operating Systems <span>CSEN 602</span></p><p>Software Engineering <span>CSEN 603</span></p><p>German 4 <span>DE 404</span></p></div>
+            <div class="tm"><b>Spring 26/27</b> · 24 hrs<p>Compilers <span>CSEN 1002</span></p><p>Computer Graphics <span>DMET 502</span></p><p>Analysis of Algorithms <span>CSEN 703</span></p><p>Artificial Intelligence <span>CSEN 901</span></p><p>Seminar <span>HUMA 801</span></p><p>Elective I <span>ELCT 9xx</span></p></div>
+            <div class="tm" style="background: #111; color: #fff"><b>Winter 27/28</b> · graduation<p><b>Bachelor project</b> <span>CSEN 1001</span></p><p>Elective II <span>ELCT 9xx</span></p><p>Project Management <span>MNGT 901</span></p><p>German 5 <span>DE 505</span></p></div>
+          </div>
+        </section>
+        <div class="row">
+          <section class="k f1">
+            <div class="mu">Checked for you</div>
+            <div class="ck" style="border-top: 0"><i>✓</i>All 16 remaining courses placed</div>
+            <div class="ck"><i>✓</i>Prerequisites in order</div>
+            <div class="ck"><i>✓</i>Each term within the hours limit</div>
+            <div class="ck"><i class="w">!</i>Changed since version 1<b>2 courses moved</b></div>
+          </section>
+          <section class="c f1" style="display: flex; flex-direction: column">
+            <h2>Your decision</h2>
+            <span class="lb" style="margin-top: 10px">Comment (needed to return it)</span>
+            <div class="in" style="flex: 1; color: #8A8A8A">The advisor sees this</div>
+            <div style="display: flex; gap: 8px; margin-top: 12px"><a href="#" class="b r" style="flex: 1; text-align: center">Return to advisor</a><a href="#" class="b" style="flex: 1; text-align: center">Accept plan</a></div>
+          </section>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

@@ -4,6 +4,7 @@ import Button from '@mui/material/Button';
 import { Link as RouterLink } from 'react-router-dom';
 import { ROLES, STUDENT_TYPES } from '../../../constants/enums';
 import { useAuth } from '../../../hooks/useAuth';
+import { advisingScheduleLabel } from '../advisingScheduleLabel';
 
 /**
  * REQ-54–56, 58, 61 are "Advisor / Coordinator": staff open an advising student's academic
@@ -12,6 +13,7 @@ import { useAuth } from '../../../hooks/useAuth';
 export default function AdvisingRecordLinks({ student }) {
   const { user } = useAuth();
   if (student?.studentProfile?.studentType !== STUDENT_TYPES.ADVISING) return null;
+
   return (
     <>
       <Button
@@ -20,16 +22,16 @@ export default function AdvisingRecordLinks({ student }) {
         to={`/student-transcript/${student._id}`}
         startIcon={<DescriptionRounded sx={{ fontSize: 16 }} />}
       >
-        Academic history
+        View transcript
       </Button>
       {user?.role === ROLES.COORDINATOR && (
         <Button
-          variant="outlined"
+          variant="contained"
           component={RouterLink}
           to={`/advising-schedules/${student._id}`}
           startIcon={<EditCalendarRounded sx={{ fontSize: 16 }} />}
         >
-          Advising schedule
+          {advisingScheduleLabel(student.studentProfile.workflowStatus)}
         </Button>
       )}
     </>

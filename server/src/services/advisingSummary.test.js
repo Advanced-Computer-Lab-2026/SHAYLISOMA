@@ -179,13 +179,36 @@ test('REQ-59 summary: reason, system-calculated allowance, derived status and el
 });
 
 test('REQ-59 "semester 8 and above" has no upper bound in the allowance band', async (t) => {
-  mockSummaryData(t, { currentSemester: 9, academicStanding: 'GOOD_STANDING' });
+  mockSummaryData(t, { currentSemester: 9, gpa: 2.1, academicStanding: 'GOOD_STANDING' });
   const { creditHourAllowance } = await getAdvisingSummary('s1', { role: 'COORDINATOR' });
   assert.deepEqual(
     [creditHourAllowance.allowed, creditHourAllowance.fromSemester, creditHourAllowance.toSemester],
     [24, 8, null],
   );
   assert.equal(creditHourAllowance.canReceiveExtraHours, true);
+});
+
+test('REQ-59 probation is decided by the GPA (3.70 or above), not by a stored flag', async (t) => {
+  // A stored PROBATION flag with a good GPA is good standing, with the full allowance
+  mockSummaryData(t, { currentSemester: 7, gpa: 3.42, academicStanding: 'PROBATION' });
+  const good = await getAdvisingSummary('s1', { role: 'ADVISOR' });
+  assert.equal(good.student.academicStanding, 'GOOD_STANDING');
+  assert.equal(good.creditHourAllowance.isOnProbation, false);
+  assert.equal(good.creditHourAllowance.allowed, 28);
+  t.mock.restoreAll();
+
+  // Exactly 3.70 is probation; the stored flag saying otherwise doesn't matter
+  mockSummaryData(t, { currentSemester: 7, gpa: 3.7, academicStanding: 'GOOD_STANDING' });
+  const probation = await getAdvisingSummary('s1', { role: 'ADVISOR' });
+  assert.equal(probation.student.academicStanding, 'PROBATION');
+  assert.equal(probation.creditHourAllowance.allowed, 21);
+});
+
+test('REQ-59 without a GPA yet, the stored standing is used', async (t) => {
+  mockSummaryData(t, { currentSemester: 3, gpa: null, academicStanding: 'PROBATION' });
+  const { student, creditHourAllowance } = await getAdvisingSummary('s1', { role: 'ADVISOR' });
+  assert.equal(student.academicStanding, 'PROBATION');
+  assert.equal(creditHourAllowance.allowed, 26); // 34 less 25%, rounded up
 });
 
 test('REQ-59 an unknown or non-advising student is not found', async (t) => {

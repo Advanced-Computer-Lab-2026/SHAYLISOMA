@@ -1,11 +1,12 @@
 import { AcademicTerm } from '../models/AcademicTerm.js';
 import { AppError } from '../utils/AppError.js';
-import { paginate } from '../utils/query.js';
+import { paginate, searchFilter } from '../utils/query.js';
 import { createAcademicTermSchema } from '../validators/academicTerm.validators.js';
 
 export function listAcademicTerms(query) {
   // newest term first by its dates, not by when it was typed in
-  return paginate(AcademicTerm, {}, {
+  // "winter", "2026" or "2026/2027" all find the term
+  return paginate(AcademicTerm, searchFilter(query.search, ['season', 'academicYear']), {
     query: { ...query, sort: query.sort ?? '-startDate' },
     sortable: ['startDate'],
   });

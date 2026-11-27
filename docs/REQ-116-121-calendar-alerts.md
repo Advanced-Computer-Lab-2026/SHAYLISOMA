@@ -115,8 +115,7 @@ consecutive semesters. The receipt is per student/current term. Seeded Noha Emad
 No OAuth credentials are seeded. Use `EMAIL_OVERRIDE_TO` for a consenting email demonstration.
 SMTP-disabled output is not successful delivery. Retries back off from one minute to one hour.
 
-Reminders include active, assigned Advising Students whose derived status is not `PROCESSED`,
-including Not Started students without drafts. Advisors receive their own open students;
+Reminders include active, assigned Advising Students who have an unprocessed `ADVISING` `StudentSchedule` (`processedAt: null`) in the current `AcademicTerm` and whose derived workflow status is not `PROCESSED` (students without an open current-term schedule are excluded). Advisors receive their own open students;
 Coordinators receive a summary across Advisors. Delivery rechecks current assignments,
 activity, processing and deadline values. After downtime only the latest eligible milestone
 is sent, before the deadline. Existing delivered notifications remain historical records.

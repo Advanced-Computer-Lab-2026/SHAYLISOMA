@@ -3,11 +3,10 @@ import Alert from '@mui/material/Alert';
 import AlertTitle from '@mui/material/AlertTitle';
 import Box from '@mui/material/Box';
 import TextField from '@mui/material/TextField';
-import Typography from '@mui/material/Typography';
-import DetailsCard from '../../../components/common/DetailsCard';
 import FormDialog from '../../../components/common/FormDialog';
 import { labelAbove } from '../../../theme/fieldProps';
 import { advisorsApi } from '../api';
+import AdvisorLookupPreview from './AdvisorLookupPreview';
 
 const SHOWN_STUDENTS = 8;
 const studentCount = (count) => `${count} advising ${count === 1 ? 'student' : 'students'}`;
@@ -38,9 +37,10 @@ function UnassignWarning({ students }) {
 // REQ-12: find by email and confirm the account before removing advising membership.
 // REQ-13: show the email outcome even when removal succeeded but delivery failed.
 // Errors and the success message show once (inline / page banner), never as a toast too.
-export default function RemoveAdvisorDialog({ onClose, onRemoved }) {
-  const [email, setEmail] = useState('');
-  const [advisor, setAdvisor] = useState(null);
+// `initialAdvisor` (looked up by the row's Remove button) opens straight on the confirmation step.
+export default function RemoveAdvisorDialog({ initialAdvisor = null, onClose, onRemoved }) {
+  const [email, setEmail] = useState(initialAdvisor?.email ?? '');
+  const [advisor, setAdvisor] = useState(initialAdvisor);
   const [isSaving, setIsSaving] = useState(false);
   const [fieldError, setFieldError] = useState('');
   const [message, setMessage] = useState('');
@@ -99,7 +99,11 @@ export default function RemoveAdvisorDialog({ onClose, onRemoved }) {
     <FormDialog
       open
       title="Remove advisor"
-      description="Find the advisor using their GUC email before removing their advising membership."
+      description={
+        initialAdvisor
+          ? 'Check who becomes unassigned, then confirm the removal.'
+          : 'Look up the advisor by GUC email, then review the impact before confirming.'
+      }
       submitLabel={advisor ? (isMember ? 'Remove advisor' : 'Close') : 'Find advisor'}
       loading={isSaving}
       onSubmit={findOrConfirm}
@@ -123,19 +127,7 @@ export default function RemoveAdvisorDialog({ onClose, onRemoved }) {
           setMessage('');
         }}
       />
-      {advisor && (
-        <DetailsCard
-          title="Advisor found"
-          columns={1}
-          items={[
-            { label: 'Full name', value: advisor.fullName },
-            {
-              label: 'GUC email',
-              value: <Typography variant="mono">{advisor.email}</Typography>,
-            },
-          ]}
-        />
-      )}
+      {advisor && <AdvisorLookupPreview advisor={advisor} />}
       {advisor && isMember && <UnassignWarning students={advisor.assignedStudents ?? []} />}
       {advisor && !isMember && (
         <Alert severity="info">This advisor is not in the advising system.</Alert>

@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pending work</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./ui.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&amp;family=Geist+Mono:wght@400;500&amp;family=Sora:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.kc{flex:1;min-width:0;border-radius:22px;background:rgba(255,255,255,.6);padding:14px;display:flex;flex-direction:column;gap:8px}
+.kc.k2{background:#111;color:#fff}
+.kc h2{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}
+.cd{border-radius:14px;background:#fff;padding:11px 12px;font-size:13px;color:#111}
+.cd .mu{font-size:12px}
+.cd .rw{display:flex;justify-content:space-between;align-items:center;margin-top:8px}
+</style>
+</helmet>
+<div class="pg">
+  <nav class="nav" aria-label="Main">
+    <b>Advisa</b>
+    <a href="#">Home</a><a href="#" class="on">Pending work</a><a href="#">Students</a><a href="#">Advisors</a><a href="#">Schedule groups</a><a href="#">Student schedules</a><a href="#">Slot-change requests</a><a href="#">Extra-hours requests</a><a href="#">Graduation plans</a><a href="#">Exit-exam decisions</a><a href="#">Schedule history</a><a href="#">Financial records</a><a href="#">Notifications</a>
+  </nav>
+  <main class="mn">
+    <header class="hd">
+      <div><small>Home › Pending work</small><h1>Pending work</h1></div>
+      <div class="sp"><div class="tabs"><button type="button" class="on">Waiting on me 7</button><button type="button">Waiting on advisors 10</button><button type="button">Waiting on students 9</button></div><span class="se" style="min-width: 190px">Search</span></div>
+    </header>
+    <div class="row" style="align-items: flex-start">
+      <div class="kc k2">
+        <h2>Extra hours <span class="t gd">3</span></h2>
+        <div class="cd"><b style="font-weight: 600">Farida Samir</b> <span class="m mu">55-2001</span><br><span class="mu">5 hours · EGP 4,400 · from Mona Hassan</span><div class="rw"><span class="t rd">3 days</span><a href="#" class="b sm">Review</a></div></div>
+        <div class="cd"><b style="font-weight: 600">Kareem Fawzy</b> <span class="m mu">52-7731</span><br><span class="mu">2 hours · EGP 2,000 · from Omar Fathy</span><div class="rw"><span class="t gy">Yesterday</span><a href="#" class="b sm">Review</a></div></div>
+        <div class="cd"><b style="font-weight: 600">Amr Wael</b> <span class="m mu">49-3320</span><br><span class="mu">4 hours · EGP 3,200 · from Omar Fathy</span><div class="rw"><span class="t gy">Today</span><a href="#" class="b sm">Review</a></div></div>
+        <div class="mu">Students can't be processed until these are decided.</div>
+      </div>
+      <div class="kc">
+        <h2>Graduation plans <span class="t bl">2</span></h2>
+        <div class="cd"><b style="font-weight: 600">Youssef Adel</b> <span class="m mu">52-1187</span><br><span class="mu">Version 2 · graduates Winter 27/28</span><div class="rw"><span class="t or">2 days</span><a href="#" class="b sm">Review</a></div></div>
+        <div class="cd"><b style="font-weight: 600">Dina Ashraf</b> <span class="m mu">58-2219</span><br><span class="mu">Version 1 · graduates Spring 28/29</span><div class="rw"><span class="t gy">Today</span><a href="#" class="b sm">Review</a></div></div>
+      </div>
+      <div class="kc">
+        <h2>Exit exams <span class="t bl">1</span></h2>
+        <div class="cd"><b style="font-weight: 600">Farida Samir</b> <span class="m mu">55-2001</span><br><span class="mu">Scientific Methods · SM 101 · clashes with the bachelor project</span><div class="rw"><span class="t or">2 days</span><a href="#" class="b sm">Decide</a></div></div>
+        <div class="mu">8 decided this term · 6 approved</div>
+      </div>
+      <div class="kc">
+        <h2>Slot changes <span class="t bl">1</span></h2>
+        <div class="cd"><b style="font-weight: 600">Hana Wael</b> <span class="m mu">55-0471</span><br><span class="mu">CSEN 502 tutorial T1 → T2 · 3 seats left</span><div class="rw"><span class="t gy">Yesterday</span><a href="#" class="b sm">Review</a></div></div>
+        <div class="mu">Her advisor can decide this too.</div>
+      </div>
+    </div>
+    <section class="c fill" style="display: flex; flex-direction: column; padding-bottom: 12px">
+      <div style="display: flex; align-items: center"><h2>Waiting on someone else</h2><span class="mu" style="margin-left: auto">Nudge them when a student is stuck</span></div>
+      <table style="margin-top: 4px">
+        <thead><tr><th>Student</th><th>Stuck at</th><th>Waiting on</th><th>For</th><th></th></tr></thead>
+        <tbody>
+          <tr><td><b>Mariam Nasser</b> <span class="m mu">52-6120</span></td><td><span class="t gy">Not started</span></td><td>No advisor assigned</td><td><span class="t rd">9 days</span></td><td style="text-align: right"><a href="#" class="b sm">Assign advisor</a></td></tr>
+          <tr><td><b>Youssef Adel</b> <span class="m mu">52-1187</span></td><td><span class="t gy">Not started</span></td><td>Mona Hassan · build the schedule</td><td><span class="t or">6 days</span></td><td style="text-align: right"><a href="#" class="b o sm">Email advisor</a></td></tr>
+          <tr><td><b>Salma Hesham</b> <span class="m mu">55-0912</span></td><td><span class="t gr">Ready for Student Review</span></td><td>The student · accept or ask for changes</td><td><span class="t or">5 days</span></td><td style="text-align: right"><a href="#" class="b o sm">Remind student</a></td></tr>
+          <tr><td><b>Rana Khalil</b> <span class="m mu">55-6402</span></td><td><span class="t or">Awaiting Payment Choice</span></td><td>The student · choose how to pay EGP 3,200</td><td><span class="t gy">4 days</span></td><td style="text-align: right"><a href="#" class="b o sm">Remind student</a></td></tr>
+          <tr><td><b>Laila Mostafa</b> <span class="m mu">52-4410</span></td><td><span class="t gr">Ready to Process</span></td><td>Omar Fathy · process the schedule</td><td><span class="t gy">2 days</span></td><td style="text-align: right"><a href="#" class="b o sm">Email advisor</a></td></tr>
+        </tbody>
+      </table>
+      <div class="ft"><span>Showing 5 of 19</span><span>‹ <b>1</b> 2 3 4 ›</span></div>
+    </section>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

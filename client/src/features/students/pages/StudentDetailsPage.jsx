@@ -1,23 +1,26 @@
+import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
-import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import { Link as RouterLink, useParams } from 'react-router-dom';
-import DetailsCard from '../../../components/common/DetailsCard';
 import EmptyState from '../../../components/common/EmptyState';
 import ErrorState from '../../../components/common/ErrorState';
 import LoadingState from '../../../components/common/LoadingState';
 import StatusChip from '../../../components/common/StatusChip';
 import PageLayout from '../../../components/layout/PageLayout';
+import { Facts, InkPanel, InkRow, Panel, PanelTitle } from '../../../components/layout/surfaces';
+import { rowRule } from '../../../components/layout/surfaceTokens';
 import { SCHEDULE_SOURCES, STUDENT_TYPES } from '../../../constants/enums';
 import { labelFor } from '../../../constants/labels';
 import { useFetch } from '../../../hooks/useFetch';
-import { formatDateTime } from '../../../utils/format';
+import { displayFamily, progressColor, monoFamily } from '../../../theme/tokens';
+import { formatDateTime, initials } from '../../../utils/format';
 import { studentsApi } from '../api';
 import AdvisingRecordLinks from '../components/AdvisingRecordLinks';
 import AccountStatusAction from '../../users/components/AccountStatusAction';
 import AssignAdvisorAction from '../../advisors/components/AssignAdvisorAction';
 import AssignScheduleAction from '../../schedules/components/AssignScheduleAction';
 import { schedulesApi } from '../../schedules/api';
+import ScheduleActivityHistory from '../../scheduleHistory/components/ScheduleActivityHistory';
 import AdvisingSummaryCard from '../../schedules/components/advising/AdvisingSummaryCard';
 
 // REQ-30: the student's schedule for the current term, e.g. "CS 5 · Group 2"
@@ -40,6 +43,7 @@ export default function StudentDetailsPage() {
   const schedule = useFetch(() => schedulesApi.get(id), [id]);
   const profile = student?.studentProfile;
   const advisor = profile?.assignedAdvisor;
+  const advising = profile?.studentType === STUDENT_TYPES.ADVISING;
   const reloadAll = () => {
     reload();
     schedule.reload();
@@ -47,7 +51,7 @@ export default function StudentDetailsPage() {
 
   return (
     <PageLayout
-      title="Student details"
+      title={student?.fullName ?? 'Student details'}
       actions={
         !loading &&
         !error && (
@@ -82,74 +86,138 @@ export default function StudentDetailsPage() {
       ) : error ? (
         <ErrorState error={error} onRetry={reload} />
       ) : (
-        <Stack spacing={2}>
-          <DetailsCard
-            title="Student information"
-            columns={2}
-            items={[
-              { label: 'Full name', value: student?.fullName },
-              { label: 'GUC email', value: student?.email },
-              { label: 'Student ID', value: profile?.studentId },
-              { label: 'Student type', value: labelFor(profile?.studentType) },
-              { label: 'Major', value: labelFor(profile?.major) },
-              { label: 'Current semester', value: profile?.currentSemester },
-              {
-                label: 'Assigned Advisor',
-                value: advisor
-                  ? `${advisor.fullName}${advisor.email ? ` · ${advisor.email}` : ''}`
-                  : '—',
-              },
-              {
-                label: 'Schedule group',
-                value: (
-                  <Typography
-                    component="span"
+        <Box
+          sx={{
+            display: 'grid',
+            gap: 2,
+            alignItems: 'start',
+            gridTemplateColumns: { xs: '1fr', lg: '340px minmax(0, 1fr)' },
+          }}
+        >
+          {/* The focal card: who this is and where their scheduling stands */}
+          <InkPanel sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+              <Box
+                aria-hidden
+                sx={{
+                  width: 52,
+                  height: 52,
+                  flexShrink: 0,
+                  borderRadius: '50%',
+                  background: `var(--advisa-progress-fill, ${progressColor})`,
+                  color: 'common.white',
+                  display: 'grid',
+                  placeItems: 'center',
+                  fontFamily: displayFamily,
+                  fontWeight: 700,
+                  fontSize: 18,
+                }}
+              >
+                {initials(student?.fullName)}
+              </Box>
+              <Box sx={{ minWidth: 0 }}>
+                <Typography
+                  noWrap
+                  sx={{ fontFamily: displayFamily, fontWeight: 600, fontSize: 21 }}
+                >
+                  {student?.fullName}
+                </Typography>
+                <Typography
+                  sx={{
+                    fontFamily: monoFamily,
+                    fontSize: 13,
+                    color: 'var(--advisa-ink-card-muted, rgba(255,255,255,.6))',
+                  }}
+                  noWrap
+                >
+                  {profile?.studentId} · {labelFor(profile?.major)} · semester{' '}
+                  {profile?.currentSemester ?? '—'}
+                </Typography>
+              </Box>
+            </Box>
+            <Box sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap' }}>
+              <StatusChip status={profile?.academicStanding} size="small" />
+              <StatusChip status={student?.isActive ? 'ACTIVE' : 'INACTIVE'} size="small" />
+            </Box>
+            <Box>
+              <InkRow label="Student type" value={labelFor(profile?.studentType)} />
+              <InkRow
+                label="Workflow status"
+                value={<StatusChip status={profile?.workflowStatus} size="small" />}
+              />
+              <InkRow label="Blocking step" value={labelFor(profile?.blockingStep)} tone="gold" />
+              <InkRow label="Last update" value={formatDateTime(profile?.workflowUpdatedAt)} />
+              <InkRow label="Schedule group" value={scheduleGroupLabel(schedule)} />
+            </Box>
+            <Typography
+              sx={{ fontSize: 12.5, color: 'var(--advisa-ink-card-muted, rgba(255,255,255,.6))' }}
+            >
+              The scheduling workflow is read only here.
+            </Typography>
+          </InkPanel>
+
+          <Box sx={{ display: 'grid', gap: 2, minWidth: 0 }}>
+            <Panel>
+              <PanelTitle>Student information</PanelTitle>
+              <Facts
+                columns={3}
+                items={[
+                  { label: 'Full name', value: student?.fullName },
+                  { label: 'GUC email', value: student?.email, mono: true },
+                  { label: 'Student ID', value: profile?.studentId, mono: true },
+                  { label: 'Student type', value: labelFor(profile?.studentType) },
+                  { label: 'Major', value: labelFor(profile?.major) },
+                  { label: 'Current semester', value: profile?.currentSemester },
+                  {
+                    label: 'Assigned Advisor',
+                    value: advisor
+                      ? `${advisor.fullName}${advisor.email ? ` · ${advisor.email}` : ''}`
+                      : '—',
+                    span: 2,
+                  },
+                  {
+                    label: 'Academic standing',
+                    value: <StatusChip status={profile?.academicStanding} size="small" />,
+                  },
+                ]}
+              />
+            </Panel>
+            {profile?.advisorHistory?.length > 0 && (
+              // REQ-14: reassignment keeps the history; newest assignment first
+              <Panel>
+                <PanelTitle color="gold">Advisor history</PanelTitle>
+                {[...profile.advisorHistory].reverse().map((entry, index) => (
+                  <Box
+                    key={`${entry.advisor?._id ?? 'removed'}-${index}`}
                     sx={{
-                      font: 'inherit',
-                      color: schedule.data?.schedule ? 'inherit' : 'text.secondary',
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      gap: 2,
+                      py: 1,
+                      borderTop: index ? rowRule : 0,
+                      fontSize: 14,
                     }}
                   >
-                    {scheduleGroupLabel(schedule)}
-                  </Typography>
-                ),
-              },
-              {
-                label: 'Academic standing',
-                value: <StatusChip status={profile?.academicStanding} />,
-              },
-              {
-                label: 'Account status',
-                value: <StatusChip status={student?.isActive ? 'ACTIVE' : 'INACTIVE'} />,
-              },
-            ]}
-          />
-          <DetailsCard
-            title="Scheduling workflow (read only)"
-            columns={2}
-            items={[
-              { label: 'Workflow status', value: <StatusChip status={profile?.workflowStatus} /> },
-              { label: 'Blocking step', value: labelFor(profile?.blockingStep) },
-              { label: 'Last workflow update', value: formatDateTime(profile?.workflowUpdatedAt) },
-            ]}
-          />
-          {/* REQ-59: Coordinators and Administrators see the advising summary too */}
-          {profile?.studentType === STUDENT_TYPES.ADVISING && (
-            <AdvisingSummaryCard studentId={id} />
-          )}
-          {profile?.advisorHistory?.length > 0 && (
-            // REQ-14: reassignment keeps the history; newest assignment first
-            <DetailsCard
-              title="Advisor history"
-              columns={1}
-              items={[...profile.advisorHistory].reverse().map((entry) => ({
-                label: entry.advisor?.fullName ?? 'Removed account',
-                value: `${entry.from ? formatDateTime(entry.from) : 'Before records'} → ${
-                  entry.to ? formatDateTime(entry.to) : 'now'
-                }`,
-              }))}
-            />
-          )}
-        </Stack>
+                    <Box component="span" sx={{ fontWeight: 600 }}>
+                      {entry.advisor?.fullName ?? 'Removed account'}
+                    </Box>
+                    <Box
+                      component="span"
+                      sx={{ fontFamily: monoFamily, fontSize: 13, color: 'text.secondary' }}
+                    >
+                      {entry.from ? formatDateTime(entry.from) : 'Before records'} →{' '}
+                      {entry.to ? formatDateTime(entry.to) : 'now'}
+                    </Box>
+                  </Box>
+                ))}
+              </Panel>
+            )}
+            {/* REQ-59: Coordinators and Administrators see the advising summary too */}
+            {advising && <AdvisingSummaryCard studentId={id} />}
+            {/* REQ-123 */}
+            {advising && <ScheduleActivityHistory studentId={id} />}
+          </Box>
+        </Box>
       )}
     </PageLayout>
   );

@@ -1,0 +1,493 @@
+{
+  "info": {
+    "name": "REQ-91 Wallet and Stripe Test Mode",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Run individual scenarios on separately approved test requests. Payment requests mutate authorized test data; never run the entire collection blindly. Stripe cards are entered only in Stripe-hosted Checkout."
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5000/api"
+    },
+    {
+      "key": "requestId",
+      "value": ""
+    },
+    {
+      "key": "paymentId",
+      "value": ""
+    },
+    {
+      "key": "studentEmail",
+      "value": ""
+    },
+    {
+      "key": "studentPassword",
+      "value": ""
+    },
+    {
+      "key": "token",
+      "value": ""
+    },
+    {
+      "key": "checkoutUrl",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "01 Log in as scenario actor",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{studentEmail}}\",\n  \"password\": \"{{studentPassword}}\"\n}"
+        },
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.response.to.have.status(200);",
+              "pm.collectionVariables.set('token', pm.response.json().data.tabToken);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 Inspect own approved request",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/extra-hours-review/mine/{{requestId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.response.to.have.status(200);",
+              "const r = pm.response.json().data;",
+              "pm.test('Approved awaiting request', () => { pm.expect(r.decision).to.eql('APPROVED'); pm.expect(r.settlementStatus).to.eql('AWAITING_PAYMENT_CHOICE'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 Select PAY_NOW (existing REQ-90)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/extra-hours-review/mine/{{requestId}}/select-settlement-option",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"settlementOption\": \"PAY_NOW\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.response.to.have.status(200);",
+              "pm.expect(pm.response.json().data.settlementStatus).to.eql('AWAITING_PAYMENT_CHOICE');"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Wallet: pay approved amount",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/extra-hours-payments/requests/{{requestId}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"method\": \"WALLET\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Successful API response', () => pm.expect(pm.response.code).to.be.oneOf([200, 201]));",
+              "const data = pm.response.json().data;",
+              "if (data && data._id) pm.collectionVariables.set('paymentId', data._id);",
+              "if (data && data.checkoutUrl) pm.collectionVariables.set('checkoutUrl', data.checkoutUrl);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Stripe: start test Checkout (separate request)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/extra-hours-payments/requests/{{requestId}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"method\": \"STRIPE\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Successful API response', () => pm.expect(pm.response.code).to.be.oneOf([200, 201]));",
+              "const data = pm.response.json().data;",
+              "if (data && data._id) pm.collectionVariables.set('paymentId', data._id);",
+              "if (data && data.checkoutUrl) pm.collectionVariables.set('checkoutUrl', data.checkoutUrl);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Inspect latest attempt / recover paymentId",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/extra-hours-payments/requests/{{requestId}}/latest"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Successful API response', () => pm.expect(pm.response.code).to.be.oneOf([200, 201]));",
+              "const data = pm.response.json().data;",
+              "if (data && data._id) pm.collectionVariables.set('paymentId', data._id);",
+              "if (data && data.checkoutUrl) pm.collectionVariables.set('checkoutUrl', data.checkoutUrl);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Check same payment / finish verified success",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/extra-hours-payments/{{paymentId}}/reconcile",
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Successful API response', () => pm.expect(pm.response.code).to.be.oneOf([200, 201]));",
+              "const data = pm.response.json().data;",
+              "if (data && data._id) pm.collectionVariables.set('paymentId', data._id);",
+              "if (data && data.checkoutUrl) pm.collectionVariables.set('checkoutUrl', data.checkoutUrl);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Cancel pending Stripe checkout",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/extra-hours-payments/{{paymentId}}/cancel",
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Successful API response', () => pm.expect(pm.response.code).to.be.oneOf([200, 201]));",
+              "const data = pm.response.json().data;",
+              "if (data && data._id) pm.collectionVariables.set('paymentId', data._id);",
+              "if (data && data.checkoutUrl) pm.collectionVariables.set('checkoutUrl', data.checkoutUrl);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Inspect wallet balance",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/wallet"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.response.to.have.status(200);"]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Inspect wallet ledger",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/wallet/transactions"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.response.to.have.status(200);"]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject forged amount",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/extra-hours-payments/requests/{{requestId}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"method\": \"WALLET\",\n  \"amount\": 1\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.test('Expected rejection', () => pm.response.to.have.status(400));"]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject forged status",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/extra-hours-payments/requests/{{requestId}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"method\": \"STRIPE\",\n  \"status\": \"PAID\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.test('Expected rejection', () => pm.response.to.have.status(400));"]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject unsupported method",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/extra-hours-payments/requests/{{requestId}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"method\": \"CARD\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.test('Expected rejection', () => pm.response.to.have.status(400));"]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject malformed request ID",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/extra-hours-payments/requests/bad",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"method\": \"WALLET\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.test('Expected rejection', () => pm.response.to.have.status(400));"]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject duplicate / locked / stale attempt (select scenario first)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/extra-hours-payments/requests/{{requestId}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"method\": \"WALLET\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.test('Expected rejection', () => pm.response.to.have.status(409));"]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject another owner (log in as other student first)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/extra-hours-payments/requests/{{requestId}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"method\": \"WALLET\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.test('Expected rejection', () => pm.response.to.have.status(404));"]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject unsigned Stripe event",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/extra-hours-payments/stripe-webhook",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"livemode\": false\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.test('Expected rejection', () => pm.response.to.have.status(400));"]
+          }
+        }
+      ]
+    }
+  ]
+}

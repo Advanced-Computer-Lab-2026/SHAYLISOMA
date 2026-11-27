@@ -1,7 +1,7 @@
 import { ROLES } from '../constants/enums.js';
 import { User } from '../models/User.js';
 import { AppError } from '../utils/AppError.js';
-import { paginate } from '../utils/query.js';
+import { paginate, searchFilter } from '../utils/query.js';
 
 const ADVISOR_FIELDS = '_id fullName email isActive advisorProfile';
 
@@ -9,7 +9,11 @@ const ADVISOR_FIELDS = '_id fullName email isActive advisorProfile';
 export function listAdvisors(query) {
   return paginate(
     User,
-    { role: ROLES.ADVISOR, 'advisorProfile.isInAdvisingSystem': true },
+    {
+      role: ROLES.ADVISOR,
+      'advisorProfile.isInAdvisingSystem': true,
+      ...searchFilter(query.search, ['fullName', 'email']),
+    },
     { query, select: ADVISOR_FIELDS },
   );
 }

@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Duplicate offerings</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./ui.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&amp;family=Geist+Mono:wght@400;500&amp;family=Sora:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.bx{display:inline-grid;width:18px;height:18px;border-radius:5px;background:#111;color:#fff;place-items:center;font-size:11px;font-weight:700}
+.bx.off{background:none;box-shadow:inset 0 0 0 1.5px rgba(17,17,17,.3)}
+</style>
+</helmet>
+<div class="pg">
+  <nav class="nav" aria-label="Main">
+    <b>Advisa</b>
+    <a href="#">Home</a><a href="#">Users</a><a href="#">Students</a><a href="#">Academic terms</a><a href="#">Course catalogue</a><a href="#">Course offerings</a><a href="#" class="on">Duplicate offerings</a><a href="#">Student schedules</a><a href="#">Schedule history</a><a href="#">Financial records</a><a href="#">Notifications</a>
+  </nav>
+  <main class="mn">
+    <header class="hd">
+      <div><small>Home › Duplicate offerings</small><h1>Copy offerings to another term</h1></div>
+    </header>
+    <div class="row" style="align-items: center">
+      <section class="c f1"><span class="mu">Copy from</span><div class="n" style="margin-top: 4px">Winter 2025/2026 ▾</div><span class="mu">46 offerings · same season last year</span></section>
+      <span class="n" style="font-size: 30px">→</span>
+      <section class="k f1"><span class="mu">Into</span><div class="n" style="margin-top: 4px">Winter 2026/2027 ▾</div><span class="mu">48 offerings already there</span></section>
+    </div>
+    <div class="row fill">
+      <section class="c f1" style="display: flex; flex-direction: column; padding-bottom: 12px">
+        <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 6px"><h2>Choose what to copy</h2><span class="se" style="margin-left: auto; min-width: 200px">Search courses</span><span class="fp">Major ▾</span><a href="#" style="font-weight: 600">Select all that can be copied</a></div>
+        <table>
+          <thead><tr><th style="width: 30px"></th><th>Course</th><th>Groups copied</th><th>Instructor</th><th>In the target term</th></tr></thead>
+          <tbody>
+            <tr><td><span class="bx">✓</span></td><td><b>Game Development</b> <span class="m mu">DMET 802</span></td><td><span class="s L">1</span> <span class="s T">2</span> <span class="s B">2</span></td><td>Dr. Rimon Elias</td><td><span class="t gr">Will be created</span></td></tr>
+            <tr><td><span class="bx">✓</span></td><td><b>Machine Learning</b> <span class="m mu">CSEN 905</span></td><td><span class="s L">1</span> <span class="s T">3</span></td><td>Dr. Seif Eldawlatly</td><td><span class="t gr">Will be created</span></td></tr>
+            <tr><td><span class="bx">✓</span></td><td><b>Mobile App Development</b> <span class="m mu">CSEN 913</span></td><td><span class="s L">1</span> <span class="s B">3</span></td><td>Dr. Milad Ghantous</td><td><span class="t gr">Will be created</span></td></tr>
+            <tr><td><span class="bx off"></span></td><td><b>Data Base I</b> <span class="m mu">CSEN 501</span></td><td><span class="s L">2</span> <span class="s T">6</span> <span class="s B">6</span></td><td>Dr. Wael Abouelsaadat</td><td><span class="t gy">Already offered · skipped</span></td></tr>
+            <tr><td><span class="bx off"></span></td><td><b>Theory of Computation</b> <span class="m mu">CSEN 502</span></td><td><span class="s L">2</span> <span class="s T">6</span></td><td>Dr. Haythem Ismail</td><td><span class="t gy">Already offered · skipped</span></td></tr>
+            <tr><td><span class="bx off"></span></td><td><b>Compilers</b> <span class="m mu">CSEN 1002</span></td><td><span class="s L">1</span> <span class="s T">3</span></td><td>Dr. Haythem Ismail</td><td><span class="t or">Not a winter course</span></td></tr>
+            <tr><td><span class="bx off"></span></td><td><b>Operating Systems</b> <span class="m mu">CSEN 602</span></td><td><span class="s L">2</span> <span class="s T">4</span> <span class="s B">4</span></td><td>Dr. Hany Soubra</td><td><span class="t gy">Already offered · skipped</span></td></tr>
+            <tr><td><span class="bx off"></span></td><td><b>Software Engineering</b> <span class="m mu">CSEN 603</span></td><td><span class="s L">1</span> <span class="s B">4</span></td><td>Dr. Mervat Abuelkheir</td><td><span class="t gy">Already offered · skipped</span></td></tr>
+          </tbody>
+        </table>
+        <div class="ft"><span>Showing 1–8 of 46 · 3 selected</span><span>‹ <b>1</b> 2 3 … 8 ›</span></div>
+      </section>
+      <aside class="col" style="width: 340px">
+        <section class="k">
+          <div class="mu">This will create</div>
+          <div class="big">3 offerings</div>
+          <div class="mu">with 3 lecture, 5 tutorial and 5 lab groups</div>
+          <div class="ln" style="margin-top: 10px"><span>Days, times, rooms, capacity</span><b>Copied</b></div>
+          <div class="ln"><span>Assigned students</span><b>Not copied</b></div>
+          <div class="ln"><span>Status</span><span class="t gy">Unpublished</span></div>
+          <a href="#" class="b g lg" style="display: block; text-align: center; margin-top: 12px">Copy 3 offerings</a>
+        </section>
+        <section class="c f1">
+          <h2>Left out</h2>
+          <div class="ln" style="margin-top: 6px"><span>Already offered</span><b>42</b></div>
+          <div class="ln"><span>Wrong season</span><b>1</b></div>
+          <div class="mu" style="margin-top: 8px">Nothing in the target term is overwritten. Check rooms and publish each copy from Course offerings.</div>
+        </section>
+      </aside>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

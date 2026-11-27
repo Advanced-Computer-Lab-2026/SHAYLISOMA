@@ -3,6 +3,8 @@ import utc from 'dayjs/plugin/utc.js';
 import timezone from 'dayjs/plugin/timezone.js';
 import { User } from '../models/User.js';
 import { AcademicTerm } from '../models/AcademicTerm.js';
+import { StudentSchedule } from '../models/StudentSchedule.js';
+import { SCHEDULE_SOURCES } from '../constants/enums.js';
 import { queueDelivery } from './notificationPublisher.service.js';
 
 dayjs.extend(utc);
@@ -28,6 +30,22 @@ export const openStudentFilter = {
   'studentProfile.workflowStatus': { $ne: 'PROCESSED' },
 };
 
+// REQ-121: count only active, assigned advising students with an unprocessed current-term schedule.
+async function findOpenAdvisingStudents(termId, selectFields, advisorId = null) {
+  const openSchedules = await StudentSchedule.find({
+    term: termId,
+    source: SCHEDULE_SOURCES.ADVISING,
+    processedAt: null,
+  }).select('student');
+  if (!openSchedules.length) return [];
+  const openStudentIds = openSchedules.map((schedule) => schedule.student);
+  return User.find({
+    ...openStudentFilter,
+    _id: { $in: openStudentIds },
+    ...(advisorId && { 'studentProfile.assignedAdvisor': advisorId }),
+  }).select(selectFields);
+}
+
 export async function queueAdvisingAlerts(now = new Date()) {
   const term = await AcademicTerm.findOne({ isCurrent: true });
   if (!term) return;
@@ -51,7 +69,7 @@ export async function queueAdvisingAlerts(now = new Date()) {
   // REQ-121: one summary per recipient, term, deadline revision and milestone.
   const milestone = reminderMilestone(term.advisingDeadline, now);
   if (!milestone) return;
-  const open = await User.find(openStudentFilter).select('studentProfile.assignedAdvisor');
+  const open = await findOpenAdvisingStudents(term._id, 'studentProfile.assignedAdvisor');
   if (!open.length) return;
   const advisors = [
     ...new Set(open.map((student) => String(student.studentProfile.assignedAdvisor))),
@@ -104,12 +122,10 @@ export async function resolveAlert(delivery, recipient, now) {
     return null;
   if (!['ADVISOR', 'COORDINATOR'].includes(recipient.role)) return null;
   if (recipient.role === 'ADVISOR' && !recipient.advisorProfile?.isInAdvisingSystem) return null;
-  const filter = {
-    ...openStudentFilter,
-    ...(recipient.role === 'ADVISOR' && { 'studentProfile.assignedAdvisor': recipient._id }),
-  };
-  const students = await User.find(filter).select(
+  const students = await findOpenAdvisingStudents(
+    term._id,
     'fullName studentProfile.studentId studentProfile.assignedAdvisor',
+    recipient.role === 'ADVISOR' ? recipient._id : null,
   );
   if (!students.length) return null;
   const names = students.map(

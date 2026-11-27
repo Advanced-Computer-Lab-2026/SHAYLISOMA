@@ -4,7 +4,8 @@ import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
 import TableContainer from '@mui/material/TableContainer';
 import TableHead from '@mui/material/TableHead';
-import TablePagination from '@mui/material/TablePagination';
+import Box from '@mui/material/Box';
+import Pagination from '@mui/material/Pagination';
 import TableRow from '@mui/material/TableRow';
 // (TableRow is used for the header; body rows are MotionTableRow)
 import TableSortLabel from '@mui/material/TableSortLabel';
@@ -15,7 +16,9 @@ import EmptyState from './EmptyState';
 import ErrorState from './ErrorState';
 import LoadingState from './LoadingState';
 
-const PAGE_SIZE = 20;
+// Browser-paged lists show 10 rows a page; server-paged lists follow the API's limit (20)
+const PAGE_SIZE = 10;
+const SERVER_PAGE_SIZE = 20;
 
 /**
  * Every list in the app (AGENTS.md §7.2).
@@ -32,6 +35,7 @@ const PAGE_SIZE = 20;
  * Server-side sorting: pass `sort` ("-name") and `onSortChange(sort)`.
  * `selectedId` highlights one row (e.g. the student open in a side drawer).
  * Without them, paging and sorting happen in the browser.
+ * Long lists are split into pages (10 rows, or the server's 20) with a glass pager underneath.
  */
 export default function DataTable({
   columns,
@@ -47,11 +51,12 @@ export default function DataTable({
   onPageChange,
   sort,
   onSortChange,
+  fill = true, // false: never stretch to the page height (for pages that scroll)
   emptyTitle = 'Nothing here yet',
   emptyDescription,
   emptyAction,
   emptyIcon,
-  pageSize = PAGE_SIZE,
+  pageSize: pageSizeProp,
 }) {
   const [localPage, setLocalPage] = useState(1);
   const [localSort, setLocalSort] = useState(null);
@@ -84,6 +89,7 @@ export default function DataTable({
   }
 
   const serverPaging = typeof total === 'number';
+  const pageSize = pageSizeProp ?? (serverPaging ? SERVER_PAGE_SIZE : PAGE_SIZE);
   const activeSort = onSortChange ? sort : localSort;
   const currentPage = serverPaging ? (page ?? 1) : localPage;
 
@@ -103,23 +109,38 @@ export default function DataTable({
     else setLocalSort(next);
   };
 
-  const handlePage = (_event, zeroBasedPage) => {
-    if (serverPaging) onPageChange?.(zeroBasedPage + 1);
-    else setLocalPage(zeroBasedPage + 1);
+  const handlePage = (_event, nextPage) => {
+    if (serverPaging) onPageChange?.(nextPage);
+    else setLocalPage(nextPage);
   };
 
   const count = serverPaging ? total : list.length;
+  // A long table takes the page's leftover height and its rows share it (up to 84px each)
+  const fills = fill && visibleRows.length >= 6;
 
   return (
-    <Card sx={{ opacity: loading ? 0.6 : 1, transition: 'opacity 150ms' }} aria-busy={loading}>
+    <Card
+      className={fills ? 'table-fill' : undefined}
+      sx={{
+        opacity: loading ? 0.6 : 1,
+        transition: 'opacity 150ms',
+        ...(fills && {
+          display: 'flex',
+          flexDirection: 'column',
+          minHeight: 0,
+          maxHeight: visibleRows.length * 84 + 130,
+        }),
+      }}
+      aria-busy={loading}
+    >
       <Typography
         variant="caption"
         sx={{ display: { xs: 'block', md: 'none' }, color: 'text.secondary', px: 2, pt: 1 }}
       >
         Swipe the table sideways to see every column.
       </Typography>
-      <TableContainer>
-        <Table>
+      <TableContainer sx={fills ? { flex: 1, minHeight: 0, overflowY: 'auto' } : undefined}>
+        <Table sx={fills ? { height: '100%' } : undefined}>
           <TableHead>
             <TableRow>
               {columns.map((column) => {
@@ -185,15 +206,37 @@ export default function DataTable({
         </Table>
       </TableContainer>
       {count > pageSize && (
-        <TablePagination
-          component="div"
-          count={count}
-          page={currentPage - 1}
-          rowsPerPage={pageSize}
-          rowsPerPageOptions={[]}
-          onPageChange={handlePage}
-          sx={{ borderTop: 1, borderColor: 'divider' }}
-        />
+        <Box
+          sx={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 1.5,
+            px: 2.5,
+            py: 1.75,
+            borderTop: '1px solid rgba(17,17,17,.06)',
+            background: 'var(--advisa-decoration-fill, rgba(255,255,255,.25))',
+          }}
+        >
+          <Typography
+            sx={{
+              fontSize: '0.875rem',
+              color: 'text.secondary',
+              fontVariantNumeric: 'tabular-nums',
+            }}
+          >
+            Showing {(currentPage - 1) * pageSize + 1}–{Math.min(currentPage * pageSize, count)} of{' '}
+            {count.toLocaleString('en-US')}
+          </Typography>
+          <Pagination
+            count={Math.ceil(count / pageSize)}
+            page={currentPage}
+            onChange={handlePage}
+            siblingCount={1}
+            aria-label="Pages"
+          />
+        </Box>
       )}
     </Card>
   );

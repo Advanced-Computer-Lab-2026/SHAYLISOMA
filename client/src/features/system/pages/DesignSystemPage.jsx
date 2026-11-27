@@ -4,12 +4,18 @@ import AccountBalanceWalletRounded from '@mui/icons-material/AccountBalanceWalle
 import AddRounded from '@mui/icons-material/AddRounded';
 import PendingActionsRounded from '@mui/icons-material/PendingActionsRounded';
 import SchoolRounded from '@mui/icons-material/SchoolRounded';
+import SearchOffRounded from '@mui/icons-material/SearchOffRounded';
+import TaskAltRounded from '@mui/icons-material/TaskAltRounded';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Card from '@mui/material/Card';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
+import Tab from '@mui/material/Tab';
+import Tabs from '@mui/material/Tabs';
+import { useSearchParams } from 'react-router';
+import DesignDirection from '../components/DesignDirection';
 import { useMemo, useState } from 'react';
 import ConfirmDialog from '../../../components/common/ConfirmDialog';
 import DataTable from '../../../components/common/DataTable';
@@ -29,19 +35,55 @@ import PageLayout from '../../../components/layout/PageLayout';
 import { MAJORS, WORKFLOW_STATUSES } from '../../../constants/enums';
 import { optionsFor } from '../../../constants/labels';
 import { useToast } from '../../../hooks/useToast';
-import { HoverLift, Stagger, StaggerItem, useShake } from '../../../motion';
-import { glass, liveGradient, palette } from '../../../theme/tokens';
+import { FadeIn, HoverLift, Stagger, StaggerItem, useShake } from '../../../motion';
+import { liquid, progressColor, palette } from '../../../theme/tokens';
 import { formatMoney } from '../../../utils/format';
 
-const SAMPLE_STUDENTS = [
-  ['58-1001', 'Ali Hamdy', 'CS', 5, 'SCHEDULE_ASSIGNED'],
-  ['55-2001', 'Farida Samir', 'DMET', 7, 'READY_FOR_STUDENT_REVIEW'],
-  ['61-3102', 'Omar Khaled', 'CS', 3, 'DRAFT'],
-  ['59-4410', 'Laila Mahmoud', 'DMET', 6, 'PENDING_APPROVAL'],
-  ['57-1287', 'Youssef Adel', 'CS', 8, 'PROCESSED'],
-  ['62-0931', 'Nour Hesham', 'CS', 4, 'REOPENED'],
-  ['60-5561', 'Hana Tarek', 'DMET', 5, 'AWAITING_PAYMENT_CHOICE'],
-].map(([studentId, fullName, major, currentSemester, workflowStatus]) => ({
+const FIRST = [
+  'Ali',
+  'Farida',
+  'Omar',
+  'Laila',
+  'Youssef',
+  'Nour',
+  'Hana',
+  'Karim',
+  'Mariam',
+  'Seif',
+  'Salma',
+  'Ziad',
+  'Jana',
+  'Hassan',
+];
+const LAST = [
+  'Hamdy',
+  'Samir',
+  'Khaled',
+  'Mahmoud',
+  'Adel',
+  'Hesham',
+  'Tarek',
+  'Fouad',
+  'Nabil',
+  'Ezzat',
+];
+const STATUSES = [
+  'SCHEDULE_ASSIGNED',
+  'READY_FOR_STUDENT_REVIEW',
+  'DRAFT',
+  'PENDING_APPROVAL',
+  'PROCESSED',
+  'REOPENED',
+  'AWAITING_PAYMENT_CHOICE',
+];
+// 34 made-up students, so the list pages (10 a page)
+const SAMPLE_STUDENTS = Array.from({ length: 34 }, (_, i) => [
+  `${55 + (i % 8)}-${String(1001 + i * 137).padStart(4, '0')}`,
+  `${FIRST[i % FIRST.length]} ${LAST[(i * 3) % LAST.length]}`,
+  i % 3 ? 'CS' : 'DMET',
+  3 + (i % 6),
+  STATUSES[i % STATUSES.length],
+]).map(([studentId, fullName, major, currentSemester, workflowStatus]) => ({
   _id: studentId,
   studentId,
   fullName,
@@ -82,23 +124,33 @@ const columns = [
   },
 ];
 
-// Sample week for the SlotBlock demo: [day column, slot row, span, type, code, room, state]
+// Sample week for the grid: [day index, slot index (0–4), span, type, name, code, room, state]
 const WEEK = [
-  [2, 2, 1, 'LECTURE', 'DMET 702', 'H14'],
-  [2, 3, 1, 'TUTORIAL', 'DMET 702', 'C7.203'],
-  [3, 3, 1, 'LECTURE', 'DMET 703', 'H13'],
-  [3, 4, 1, 'LECTURE', 'DMET 704', 'H12'],
-  [4, 4, 2, 'LAB', 'DMET 706', 'C7.02'],
-  [5, 2, 1, 'LAB', 'DMET 702', 'C6.05', 'past'],
-  [5, 5, 1, 'TUTORIAL', 'DMET 704', 'C3.201', 'next'],
-  [7, 2, 1, 'LECTURE', 'DMET 703', 'H13'],
+  [0, 0, 1, 'LECTURE', 'Visualization and Animation', 'DMET 702', 'H14'],
+  [0, 1, 1, 'TUTORIAL', 'Visualization and Animation', 'DMET 702', 'C7.203'],
+  [1, 1, 1, 'LECTURE', 'Video and Audio Technology', 'DMET 703', 'H13'],
+  [1, 2, 1, 'LECTURE', 'Multimedia & Networking', 'DMET 704', 'H12'],
+  [2, 2, 2, 'LAB', 'Advanced Media Lab', 'DMET 706', 'C7.02'],
+  [3, 0, 1, 'LAB', 'Visualization and Animation', 'DMET 702', 'C6.05', 'past'],
+  [3, 3, 1, 'TUTORIAL', 'Multimedia & Networking', 'DMET 704', 'C3.201', 'next'],
+  [5, 0, 1, 'LECTURE', 'Video and Audio Technology', 'DMET 703', 'H13'],
 ];
-const DAYS = ['SAT', 'SUN', 'MON', 'TUE', 'WED', 'THU'];
-const TIMES = ['08:15', '10:00', '11:45', '13:45', '15:45'];
+const DAYS = ['Saturday', 'Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday'];
+const SLOTS = [
+  ['1st', '08:15'],
+  ['2nd', '10:00'],
+  ['3rd', '11:45'],
+  ['4th', '13:45'],
+  ['5th', '15:45'],
+];
+const TODAY = 3; // Tuesday
+const DAY_OFF = 4; // Wednesday
 
 function Section({ title, description, children }) {
+  const [params] = useSearchParams();
+  if (params.get('tab') !== title.toLowerCase().replaceAll(' ', '-')) return null;
   return (
-    <Box component="section" sx={{ mb: 7 }}>
+    <Box component="section" sx={{ mb: 3 }}>
       <Typography variant="overline" component="h2" sx={{ color: 'text.secondary' }}>
         {title}
       </Typography>
@@ -126,13 +178,34 @@ function Swatch({ name, value, dark }) {
         {name}
       </Typography>
       <Typography variant="mono" sx={{ fontSize: 11, color: 'text.secondary' }}>
-        {value.startsWith('#') ? value : 'gradient'}
+        {value}
       </Typography>
     </Box>
   );
 }
 
 export default function DesignSystemPage() {
+  const [params, setParams] = useSearchParams();
+  const sections = [
+    'Direction',
+    'Colour',
+    'Type',
+    'Actions',
+    'Status',
+    'The rail',
+    'The grid',
+    'Numbers',
+    'Lists',
+    'Details',
+    'States',
+    'Feedback',
+    'Motion',
+  ];
+  const selected = sections
+    .map((label) => label.toLowerCase().replaceAll(' ', '-'))
+    .includes(params.get('tab'))
+    ? params.get('tab')
+    : 'direction';
   const toast = useToast();
   const [filters, setFilters] = useState({ search: '', major: '', workflowStatus: '' });
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -156,7 +229,7 @@ export default function DesignSystemPage() {
   return (
     <PageLayout
       title="Design system"
-      subtitle="Liquid Glass: every shared component, token and motion pattern. Development builds only. Full style guide: the Advisa project in Claude Design."
+      subtitle="Flat glass, confident colour. Review the visual direction, then explore the components."
       breadcrumbs={[{ label: 'Home', to: '/' }, { label: 'Design system' }]}
       actions={
         <Button variant="contained" startIcon={<AddRounded />} onClick={() => setFormOpen(true)}>
@@ -164,18 +237,38 @@ export default function DesignSystemPage() {
         </Button>
       }
     >
+      <Tabs
+        value={selected}
+        variant="scrollable"
+        scrollButtons="auto"
+        aria-label="Design system sections"
+        onChange={(_, value) =>
+          setParams((current) => {
+            const next = new URLSearchParams(current);
+            next.set('tab', value);
+            return next;
+          })
+        }
+        sx={{ mb: 3 }}
+      >
+        {sections.map((label) => (
+          <Tab key={label} label={label} value={label.toLowerCase().replaceAll(' ', '-')} />
+        ))}
+      </Tabs>
+      {selected === 'direction' && <DesignDirection />}
       <Section
         title="Colour"
-        description="Ink and greys carry the interface. Blue is the only action colour; the blue → violet gradient marks progress. Every surface is glass over the drifting colour field."
+        description="Ink and greys carry the interface; primary buttons are ink. Blue marks links, focus, active states and progress. Translucent glass surfaces sit over a softly coloured page background."
       >
         <Stack direction="row" useFlexGap sx={{ flexWrap: 'wrap', gap: 2 }}>
           <Swatch name="Ink" value={palette.ink[900]} dark />
           <Swatch name="Surface" value={palette.background} />
-          <Swatch name="Glass" value={glass.card.background} />
+          <Swatch name="Liquid glass" value={liquid.card.background} />
           <Swatch name="Text 2" value={palette.text.secondary} dark />
-          <Swatch name="Blue" value={palette.accent[500]} dark />
+          <Swatch name="GUC red" value={palette.accent[500]} dark />
+          <Swatch name="Gold" value={palette.ember[500]} />
           <Swatch name="Link" value={palette.accent.link} dark />
-          <Swatch name="Progress" value={liveGradient} dark />
+          <Swatch name="Progress" value={progressColor} dark />
         </Stack>
       </Section>
 
@@ -203,14 +296,23 @@ export default function DesignSystemPage() {
 
       <Section
         title="Actions"
-        description="Pill buttons: hover lifts 1px, press sinks to 0.97. One ink primary per page, top right."
+        description="Flat liquid glass, no 3D: a see-through tint over a blur with a hairline edge. No gloss, bevel, shadow or lift; hover deepens the tint, press dips to 0.98. One ink primary per page, top right; clear glass for the rest."
       >
         <Stack direction="row" useFlexGap sx={{ flexWrap: 'wrap', gap: 1.5, alignItems: 'center' }}>
           <Button variant="contained">Process schedule</Button>
           <Button variant="outlined">Save draft</Button>
           <Button>Cancel</Button>
+          <Button variant="contained" color="secondary" startIcon={<AddRounded />}>
+            Add offering
+          </Button>
           <Button variant="contained" color="error">
             Delete course
+          </Button>
+          <Button variant="contained" color="success">
+            Approve
+          </Button>
+          <Button variant="outlined" color="error">
+            Reject
           </Button>
           <Button variant="contained" size="small">
             Small
@@ -226,7 +328,7 @@ export default function DesignSystemPage() {
 
       <Section
         title="Status"
-        description="Soft pills. Click the first one to watch the colour crossfade."
+        description="Flat tinted pills with a dot. Anything waiting on someone (in review, pending) pulses. Click the first one to watch the colour crossfade."
       >
         <Stack direction="row" useFlexGap sx={{ flexWrap: 'wrap', gap: 1 }}>
           <Box
@@ -250,7 +352,7 @@ export default function DesignSystemPage() {
 
       <Section
         title="The rail"
-        description="Progress through time. The line draws in; the current step breathes."
+        description="Progress through time. A flat track fills red → gold up to the current step; every step is a flat circle, and the current one sends out ripples."
       >
         <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { md: '3fr 2fr' } }}>
           <Card sx={{ p: 3.5, display: 'grid', gap: 4 }}>
@@ -311,86 +413,121 @@ export default function DesignSystemPage() {
 
       <Section
         title="The grid"
-        description="Timetable blocks are tinted by subject (CSEN blue, DMET violet, MATH teal). The GUC week runs Sat–Thu."
+        description="Days down the left, GUC's five slots across. Every block shows the course name, with its code smaller underneath; blocks are coloured by session type: lecture red, tutorial rose, lab gold."
       >
-        <Card sx={{ p: 3 }}>
+        <Card sx={{ p: { xs: 2, md: 3 }, overflowX: 'auto' }}>
           <Box
             sx={{
               display: 'grid',
-              gridTemplateColumns: '56px repeat(6, minmax(0, 1fr))',
-              gridTemplateRows: '28px repeat(5, 48px)',
-              gap: 0.75,
+              gridTemplateColumns: '112px repeat(5, minmax(150px, 1fr))',
+              gridTemplateRows: '44px repeat(6, 76px)',
+              gap: 1,
+              minWidth: 880,
             }}
           >
+            {SLOTS.map(([slot, time], i) => (
+              <Box
+                key={slot}
+                sx={{ gridColumn: i + 2, gridRow: 1, alignSelf: 'center', textAlign: 'center' }}
+              >
+                <Typography sx={{ fontSize: '0.875rem', fontWeight: 600 }}>{slot}</Typography>
+                <Typography variant="mono" sx={{ color: 'text.secondary' }}>
+                  {time}
+                </Typography>
+              </Box>
+            ))}
+            {DAYS.map((day, i) => (
+              <Box
+                key={day}
+                sx={{
+                  ...(i === TODAY && liquid.tile),
+                  gridColumn: 1,
+                  gridRow: i + 2,
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 1,
+                  px: 1.5,
+                  borderRadius: '14px',
+                }}
+              >
+                {i === TODAY && (
+                  <Box
+                    sx={{
+                      width: 7,
+                      height: 7,
+                      borderRadius: '50%',
+                      background: progressColor,
+                      flexShrink: 0,
+                    }}
+                  />
+                )}
+                <Typography
+                  sx={{
+                    fontSize: '0.9375rem',
+                    fontWeight: i === TODAY ? 700 : 500,
+                    color: i === TODAY ? 'accent.700' : 'text.primary',
+                  }}
+                >
+                  {day}
+                </Typography>
+              </Box>
+            ))}
+            {/* Empty slots: faint glass wells */}
+            {DAYS.flatMap((day, d) =>
+              d === DAY_OFF
+                ? []
+                : SLOTS.map(([slot], i) => (
+                    <Box
+                      key={`${day}-${slot}`}
+                      sx={{
+                        gridColumn: i + 2,
+                        gridRow: d + 2,
+                        borderRadius: '14px',
+                        ...liquid.groove,
+                        opacity: 0.55,
+                      }}
+                    />
+                  )),
+            )}
             <Box
               sx={{
-                gridColumn: 5,
-                gridRow: '1 / span 6',
+                ...liquid.tile,
+                gridColumn: '2 / span 5',
+                gridRow: DAY_OFF + 2,
                 borderRadius: '14px',
-                bgcolor: 'accent.50',
-              }}
-            />
-            <Box
-              sx={{
-                gridColumn: 6,
-                gridRow: '2 / span 5',
-                borderRadius: '14px',
-                border: '1px dashed',
-                borderColor: 'grey.200',
                 display: 'grid',
                 placeItems: 'center',
               }}
             >
-              <Typography variant="overline" sx={{ color: 'text.secondary' }}>
+              <Typography sx={{ fontSize: '0.875rem', color: 'text.secondary', fontWeight: 500 }}>
                 Day off
               </Typography>
             </Box>
-            {DAYS.map((day, i) => (
-              <Typography
-                key={day}
-                variant="overline"
-                sx={{
-                  gridColumn: i + 2,
-                  gridRow: 1,
-                  textAlign: 'center',
-                  alignSelf: 'center',
-                  color: i === 3 ? 'accent.700' : 'text.secondary',
-                  fontWeight: i === 3 ? 600 : 500,
-                }}
+            {WEEK.map(([day, slot, span, type, name, code, room, state], index) => (
+              <FadeIn
+                key={`${day}-${slot}`}
+                variant="pop"
+                delay={0.1 + index * 0.05}
+                sx={{ gridColumn: `${slot + 2} / span ${span}`, gridRow: day + 2, display: 'grid' }}
               >
-                {day}
-              </Typography>
-            ))}
-            {TIMES.map((time, i) => (
-              <Typography
-                key={time}
-                variant="mono"
-                sx={{
-                  gridColumn: 1,
-                  gridRow: i + 2,
-                  alignSelf: 'center',
-                  fontSize: 11,
-                  color: 'text.secondary',
-                }}
-              >
-                {time}
-              </Typography>
-            ))}
-            {WEEK.map(([col, row, span, type, code, room, state]) => (
-              <SlotBlock
-                key={`${col}-${row}`}
-                code={code}
-                type={type}
-                room={room}
-                state={state}
-                sx={{ gridColumn: col, gridRow: `${row} / span ${span}` }}
-              />
+                <SlotBlock
+                  name={name}
+                  code={code}
+                  type={type}
+                  room={room}
+                  time={SLOTS[slot][1]}
+                  state={state}
+                />
+              </FadeIn>
             ))}
           </Box>
         </Card>
       </Section>
 
-      <Section title="Numbers" description="StatCard counts up; progress bars grow in.">
+      <Section
+        title="Numbers"
+        description="Flat liquid-glass stat cards: a soft tint of the tone sits behind the glass and drifts toward the cursor; numbers count up and progress fills a flat track."
+      >
         <Box
           sx={{
             display: 'grid',
@@ -419,13 +556,22 @@ export default function DesignSystemPage() {
             label="Requests awaiting you"
             value={7}
             tone="warning"
+            sub="Oldest waiting 2 days"
+          />
+          <StatCard
+            icon={TaskAltRounded}
+            label="Schedules processed"
+            value={128}
+            suffix="/ 140"
+            progress={128 / 140}
+            tone="success"
           />
         </Box>
       </Section>
 
       <Section
         title="Lists"
-        description="FilterBar (search is debounced) + DataTable (rows stagger on first load only)."
+        description="FilterBar (search is debounced) + DataTable in liquid glass, with larger type. Long lists are split into pages of 10 with a flat pager; rows stagger in on the first load only."
       >
         <FilterBar
           values={filters}
@@ -452,7 +598,10 @@ export default function DesignSystemPage() {
         />
       </Section>
 
-      <Section title="Details">
+      <Section
+        title="Details"
+        description="Every field is its own glass tile; values are large enough to read at a glance."
+      >
         <DetailsCard
           title="Student"
           action={<StatusChip status="GOOD_STANDING" />}
@@ -469,9 +618,16 @@ export default function DesignSystemPage() {
 
       <Section
         title="States"
-        description="Never a blank page: empty, error and loading all have a designed state."
+        description="Never a blank page. Empty and error states float a flat glass circle with dots orbiting it (the error one is tinted red and wobbles as it arrives); loading shows glass skeletons with light sweeping across."
       >
-        <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { md: '1fr 1fr' } }}>
+        <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { md: '1fr 1fr 1fr' } }}>
+          <Card>
+            <EmptyState
+              icon={SearchOffRounded}
+              title="No students match"
+              description="Try a different search or clear the filters."
+            />
+          </Card>
           <Card>
             <EmptyState
               title="No offerings yet"
@@ -490,8 +646,9 @@ export default function DesignSystemPage() {
             />
           </Card>
         </Box>
-        <Box sx={{ mt: 2 }}>
+        <Box sx={{ mt: 2, display: 'grid', gap: 2, gridTemplateColumns: { md: '3fr 2fr' } }}>
           <LoadingState variant="table" rows={3} />
+          <LoadingState variant="details" rows={4} />
         </Box>
       </Section>
 
@@ -522,7 +679,7 @@ export default function DesignSystemPage() {
 
       <Section
         title="Motion"
-        description="Stagger + HoverLift. Hover the cards: they lift and a soft light follows the cursor."
+        description='Cards land like drops of liquid (Stagger with variant="drop"). Everything stays flat (2D): hover one and the glass brightens, a soft glare follows the cursor and the edge turns faintly red; press it and it dips.'
       >
         <Button size="small" onClick={() => setReplayKey((k) => k + 1)} sx={{ mb: 1.5 }}>
           Replay
@@ -535,23 +692,18 @@ export default function DesignSystemPage() {
             gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))',
           }}
         >
-          {[
-            'Course catalogue',
-            'Offerings',
-            'Schedule groups',
-            'Students',
-            'Advisors',
-            'Transcript',
-          ].map((label, index) => (
-            <StaggerItem key={label} index={index}>
-              <HoverLift sx={{ p: 2.75 }}>
-                <Typography variant="h6">{label}</Typography>
-                <Typography variant="mono" sx={{ fontSize: 11, color: 'text.secondary' }}>
-                  HOVER ME
-                </Typography>
-              </HoverLift>
-            </StaggerItem>
-          ))}
+          {['Course catalogue', 'Offerings', 'Tutorials', 'Students', 'Advisors', 'Transcript'].map(
+            (label, index) => (
+              <StaggerItem key={label} index={index} variant="drop">
+                <HoverLift sx={{ p: 2.75, minHeight: 110 }}>
+                  <Typography variant="h6">{label}</Typography>
+                  <Typography variant="mono" sx={{ fontSize: 11, color: 'text.secondary' }}>
+                    HOVER ME
+                  </Typography>
+                </HoverLift>
+              </StaggerItem>
+            ),
+          )}
         </Stagger>
       </Section>
 

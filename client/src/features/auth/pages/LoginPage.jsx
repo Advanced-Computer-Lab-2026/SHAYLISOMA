@@ -6,7 +6,7 @@ import Link from '@mui/material/Link';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { AnimatePresence, motion } from 'motion/react';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Navigate, Link as RouterLink, useLocation, useNavigate } from 'react-router-dom';
 import AuthLayout from '../../../components/layout/AuthLayout';
 import { isGucEmail } from '../../../constants/app';
@@ -15,6 +15,8 @@ import { useDocumentTitle } from '../../../hooks/useDocumentTitle';
 import { useToast } from '../../../hooks/useToast';
 import { duration, ease, useShake } from '../../../motion';
 import { palette } from '../../../theme/tokens';
+import { homeApi } from '../../home/api';
+import { waitForDevApi } from '../api';
 import DemoAccounts from '../components/DemoAccounts';
 import LoginShowcase from '../components/LoginShowcase';
 import PasswordField from '../components/PasswordField';
@@ -70,16 +72,19 @@ export default function LoginPage() {
   const toast = useToast();
   const [scope, shake] = useShake();
   const submitRef = useRef(null);
+  const readinessRef = useRef(null);
 
   // After a password reset we come back with the email already known
   const [values, setValues] = useState({ email: location.state?.email ?? '', password: '' });
   const [fieldErrors, setFieldErrors] = useState({});
   const [formError, setFormError] = useState('');
-  const [phase, setPhase] = useState('idle'); // idle | submitting | success
+  const [phase, setPhase] = useState('idle');
   const [exiting, setExiting] = useState(false);
   const [firstName, setFirstName] = useState('');
 
   const redirectTo = location.state?.from?.pathname ?? '/';
+
+  useEffect(() => () => readinessRef.current?.abort(), []);
 
   // Already logged in (e.g. opened /login in a new tab)
   if (status === 'authenticated' && phase === 'idle') return <Navigate to={redirectTo} replace />;
@@ -101,15 +106,25 @@ export default function LoginPage() {
       return;
     }
 
-    setPhase('submitting');
     try {
+      if (import.meta.env.DEV) {
+        const readiness = new AbortController();
+        readinessRef.current = readiness;
+        setPhase('waiting');
+        await waitForDevApi(readiness.signal);
+        if (readiness.signal.aborted) return;
+      }
+      setPhase('submitting');
       const user = await login(values.email.trim(), values.password);
       setFirstName(user.firstName ?? user.fullName?.split(' ')[0] ?? '');
       setPhase('success');
       toast.success(`Welcome back, ${user.firstName ?? user.fullName}`);
+      // Prefetch Home chunk and data during the success animation so navigation is instant
+      void import('../../home/pages/HomePage');
+      void homeApi.get().catch(() => {});
       // Let the ✓, the logo and the timetable land, then fade the page out and go
-      setTimeout(() => setExiting(true), 1300);
-      setTimeout(() => navigate(redirectTo, { replace: true }), 1900);
+      setTimeout(() => setExiting(true), 550);
+      setTimeout(() => navigate(redirectTo, { replace: true }), 850);
     } catch (error) {
       setPhase('idle');
       setFieldErrors(error.fieldErrors ?? {});
@@ -120,12 +135,13 @@ export default function LoginPage() {
 
   const busy = phase !== 'idle';
   const typed = values.email.length + values.password.length;
-  const label =
-    phase === 'submitting'
-      ? 'Logging in…'
-      : phase === 'success'
-        ? `Welcome, ${firstName}`
-        : 'Log in';
+  const pending = phase === 'waiting' || phase === 'submitting';
+  const labels = {
+    idle: 'Log in',
+    waiting: 'Waiting for the server…',
+    submitting: 'Logging in…',
+    success: `Welcome, ${firstName}`,
+  };
 
   return (
     <AuthLayout
@@ -250,7 +266,7 @@ export default function LoginPage() {
           size="large"
           fullWidth
           color={phase === 'success' ? 'success' : 'primary'}
-          aria-busy={phase === 'submitting'}
+          aria-busy={pending}
           sx={{
             mt: 0.5,
             minHeight: 46,
@@ -269,7 +285,7 @@ export default function LoginPage() {
               transition={{ duration: duration.fast }}
               sx={{ display: 'inline-flex', alignItems: 'center', gap: 1.25 }}
             >
-              {phase === 'submitting' && <CircularProgress size={16} color="inherit" />}
+              {pending && <CircularProgress size={16} color="inherit" />}
               {phase === 'success' && (
                 <Box
                   component={motion.span}
@@ -281,7 +297,7 @@ export default function LoginPage() {
                   <CheckRounded sx={{ fontSize: 18 }} />
                 </Box>
               )}
-              {label}
+              {labels[phase]}
             </Box>
           </AnimatePresence>
         </Button>

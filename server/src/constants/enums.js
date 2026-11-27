@@ -108,6 +108,13 @@ export const SCHEDULE_SOURCES = Object.freeze({
   ADVISING: 'ADVISING',
 });
 
+// REQ-103–115
+export const GRADUATION_PLAN_STATUSES = Object.freeze({
+  DRAFT: 'DRAFT',
+  SUBMITTED: 'SUBMITTED',
+  ACCEPTED: 'ACCEPTED',
+});
+
 export const REQUEST_STATUSES = Object.freeze({
   PENDING: 'PENDING',
   APPROVED: 'APPROVED',

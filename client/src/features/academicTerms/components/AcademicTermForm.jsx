@@ -43,11 +43,46 @@ export default function AcademicTermForm({ term, onClose, onSaved }) {
   const [message, setMessage] = useState('');
   const [isSaving, setIsSaving] = useState(false);
 
-  const change = (field) => (event) => {
-    setValues((previous) => ({ ...previous, [field]: event.target.value }));
+  function updateField(field, value) {
+    setValues((previous) => ({ ...previous, [field]: value }));
     setErrors((previous) => ({ ...previous, [field]: undefined }));
     setMessage('');
-  };
+  }
+
+  const change = (field) => (event) => updateField(field, event.target.value);
+
+  function changeAcademicYear(event) {
+    const input = event.target;
+    const { value, selectionStart } = input;
+    const operation = event.nativeEvent.inputType;
+    const digits = value.replace(/\D/g, '').slice(0, 8);
+    const digitsBeforeCaret = Math.min(value.slice(0, selectionStart).replace(/\D/g, '').length, 8);
+    const deletedSlash = !value.includes('/') && values.academicYear.replace('/', '') === value;
+    // The slash is a formatting character. Backspacing over a trailing slash removes the digit.
+    const year =
+      deletedSlash && digits.length === 4 && operation === 'deleteContentBackward'
+        ? digits.slice(0, 3)
+        : digits.length >= 4
+          ? `${digits.slice(0, 4)}/${digits.slice(4)}`
+          : digits;
+    const caret = Math.min(
+      year.length,
+      digitsBeforeCaret +
+        Number(
+          digitsBeforeCaret > 4 ||
+            (digitsBeforeCaret === 4 &&
+              (operation === 'deleteContentForward' ||
+                (!operation?.startsWith('delete') &&
+                  (!value.includes('/') || selectionStart > value.indexOf('/'))))),
+        ),
+    );
+    updateField('academicYear', year);
+    requestAnimationFrame(() => {
+      if (document.activeElement === input && input.value === year) {
+        input.setSelectionRange(caret, caret);
+      }
+    });
+  }
 
   async function submit() {
     const fieldErrors = {};
@@ -150,7 +185,8 @@ export default function AcademicTermForm({ term, onClose, onSaved }) {
         label="Academic year"
         placeholder="2026/2027"
         value={values.academicYear}
-        onChange={change('academicYear')}
+        onChange={changeAcademicYear}
+        slotProps={{ ...labelAbove.slotProps, htmlInput: { inputMode: 'numeric' } }}
         disabled={isSaving}
         error={Boolean(errors.academicYear)}
         helperText={errors.academicYear}

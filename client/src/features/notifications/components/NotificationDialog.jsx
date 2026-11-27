@@ -19,12 +19,27 @@ export default function NotificationDialog({ notification, onClose }) {
   const link = notification?.link;
 
   return (
-    <Dialog open={Boolean(notification)} onClose={onClose} maxWidth="xs" fullWidth>
+    <Dialog
+      open={Boolean(notification)}
+      onClose={onClose}
+      maxWidth="sm"
+      fullWidth
+      aria-labelledby="notification-title"
+    >
       {notification && (
         <>
-          <DialogTitle>{notification.title}</DialogTitle>
+          <DialogTitle id="notification-title" sx={{ overflowWrap: 'anywhere' }}>
+            {notification.title}
+          </DialogTitle>
           <DialogContent>
-            <DialogContentText variant="body2" sx={{ color: 'text.primary' }}>
+            <DialogContentText
+              sx={{
+                color: 'text.primary',
+                fontSize: 15,
+                whiteSpace: 'pre-wrap',
+                overflowWrap: 'anywhere',
+              }}
+            >
               {notification.message}
             </DialogContentText>
             <Typography

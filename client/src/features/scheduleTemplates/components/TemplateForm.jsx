@@ -15,11 +15,12 @@ import { useFetch } from '../../../hooks/useFetch';
 import { useToast } from '../../../hooks/useToast';
 import { useShake } from '../../../motion';
 import { labelAbove } from '../../../theme/fieldProps';
+import { liquid, sessionTone } from '../../../theme/tokens';
 import { templatesApi } from '../api';
 
 // The number inputs keep what was typed (a string) so an empty or partial value can be
 // explained instead of silently becoming 0.
-function cohortIssues({ semester, groupNumber }) {
+function cohortIssues({ semester, groupNumber, tutorialNumber }) {
   const issues = {};
   // Number('') is 0, so an empty field fails the range check too.
   const semesterValue = Number(semester);
@@ -28,6 +29,9 @@ function cohortIssues({ semester, groupNumber }) {
   const groupValue = Number(groupNumber);
   if (!Number.isInteger(groupValue) || groupValue < 1)
     issues.groupNumber = 'Use a positive whole number, e.g. 1';
+  const tutorialValue = Number(tutorialNumber);
+  if (!Number.isInteger(tutorialValue) || tutorialValue < 1)
+    issues.tutorialNumber = 'Use a positive whole number, e.g. 1';
   return issues;
 }
 
@@ -38,6 +42,7 @@ export default function TemplateForm({ template, terms, onClose, onSaved }) {
     major: template?.major ?? MAJORS.CS,
     semester: String(template?.semester ?? 3),
     groupNumber: String(template?.groupNumber ?? 1),
+    tutorialNumber: String(template?.tutorialNumber ?? 1),
     slots: template?.slots.map((s) => s._id) ?? [],
   });
   const [saving, setSaving] = useState(false);
@@ -89,6 +94,7 @@ export default function TemplateForm({ template, terms, onClose, onSaved }) {
       ...values,
       semester: Number(values.semester),
       groupNumber: Number(values.groupNumber),
+      tutorialNumber: Number(values.tutorialNumber),
       // the version this editor opened: a save from an outdated tab is refused instead of
       // silently erasing the other change
       ...(template && template.version !== undefined && { version: template.version }),
@@ -155,12 +161,14 @@ export default function TemplateForm({ template, terms, onClose, onSaved }) {
               </MenuItem>
             ))}
           </TextField>
-          {['semester', 'groupNumber'].map((field) => (
+          {['semester', 'groupNumber', 'tutorialNumber'].map((field) => (
             <TextField
               {...labelAbove}
               key={field}
               type="number"
-              label={field === 'semester' ? 'Semester' : 'Study group'}
+              label={
+                { semester: 'Semester', groupNumber: 'Group', tutorialNumber: 'Tutorial' }[field]
+              }
               value={values[field]}
               disabled={saving}
               onChange={(e) => change(field, e.target.value)}
@@ -183,7 +191,7 @@ export default function TemplateForm({ template, terms, onClose, onSaved }) {
         ) : error ? (
           <ErrorState error={error} onRetry={reload} />
         ) : (
-          <Box sx={{ maxHeight: 360, overflowY: 'auto', display: 'grid', gap: 1 }}>
+          <Box sx={{ maxHeight: 360, overflowY: 'auto', display: 'grid', gap: 1, p: 0.5 }}>
             {data?.slots.length === 0 && (
               <Typography sx={{ color: 'text.secondary' }}>
                 No published offerings for this cohort. Ask the Administrator to publish the term’s
@@ -194,6 +202,20 @@ export default function TemplateForm({ template, terms, onClose, onSaved }) {
               <FormControlLabel
                 key={slot._id}
                 disabled={saving}
+                // Each group is a glass tile; once picked it turns whiter, edged with its session colour
+                sx={{
+                  ...liquid.tile,
+                  m: 0,
+                  pr: 2,
+                  py: 0.75,
+                  borderRadius: '14px',
+                  alignItems: 'flex-start',
+                  '& .MuiCheckbox-root': { mt: 0.25 },
+                  ...(values.slots.includes(slot._id) && {
+                    bgcolor: 'common.white',
+                    borderColor: sessionTone(slot.type).bg,
+                  }),
+                }}
                 control={
                   <Checkbox
                     checked={values.slots.includes(slot._id)}
@@ -208,12 +230,21 @@ export default function TemplateForm({ template, terms, onClose, onSaved }) {
                   />
                 }
                 label={
-                  <Box>
-                    <Typography variant="body2">
-                      {slot.course.code} · {slot.course.name} · {labelFor(slot.type)} group{' '}
-                      {slot.groupNumber}
+                  <Box sx={{ py: 0.75 }}>
+                    <Typography sx={{ fontSize: '0.9375rem', fontWeight: 600 }}>
+                      {slot.course.name}
                     </Typography>
-                    <Typography variant="mono" sx={{ color: 'text.secondary' }}>
+                    <Typography sx={{ fontSize: '0.8125rem', color: 'text.secondary' }}>
+                      <Typography component="span" variant="mono" sx={{ fontSize: 'inherit' }}>
+                        {slot.course.code}
+                      </Typography>{' '}
+                      · {labelFor(slot.type)} group {slot.groupNumber}
+                    </Typography>
+                    <Typography
+                      variant="mono"
+                      component="p"
+                      sx={{ color: 'text.secondary', fontSize: '0.75rem', mt: 0.25 }}
+                    >
                       {slot.meetings
                         .map(
                           (m) =>

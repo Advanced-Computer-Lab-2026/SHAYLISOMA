@@ -1,140 +1,137 @@
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import { motion } from 'motion/react';
-import { ease } from '../../../motion';
-import { subjectFor } from '../../../theme/tokens';
+import SlotBlock from '../../../components/common/SlotBlock';
+import { FadeIn } from '../../../motion';
+import { liquid, progressColor } from '../../../theme/tokens';
 
 const DAYS = ['Sat', 'Sun', 'Mon', 'Tue', 'Wed', 'Thu'];
 const SLOT_TIMES = ['08:15', '10:00', '11:45', '13:45', '15:45'];
-const KIND_SHORT = { LECTURE: 'Lec', TUTORIAL: 'Tut', LAB: 'Lab' };
 
 /**
- * The GUC week (Sat–Thu × 5 slots). `blocks`: [{ code: 'CSEN 301', type: 'LECTURE', day: 0–5,
- * slot: 0–4 }]. With no blocks it shows the empty grid and `emptyText`.
+ * The GUC week: days down the left, 5 slots across. `blocks`: [{ code: 'CSEN 301', name?,
+ * type: 'LECTURE', day: 0–5, slot: 0–4 }]. With no blocks it shows the empty grid and `emptyText`.
  */
 export default function WeekTimetable({ blocks = [], highlightDay = 0, emptyText }) {
   const empty = blocks.length === 0;
 
   return (
-    <Box
-      sx={{
-        flex: 1,
-        display: 'grid',
-        gridTemplateColumns: '44px minmax(0, 1fr)',
-        gridTemplateRows: 'auto 1fr',
-        gap: '8px 6px',
-        minHeight: 260,
-      }}
-    >
-      <span />
-      <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)' }}>
-        {DAYS.map((day, index) => (
-          <Box
-            key={day}
-            component="span"
-            sx={{
-              textAlign: 'center',
-              fontSize: 10,
-              fontWeight: 600,
-              letterSpacing: '.08em',
-              textTransform: 'uppercase',
-              color: index === highlightDay && !empty ? 'accent.600' : 'text.disabled',
-            }}
-          >
-            {day}
-          </Box>
-        ))}
-      </Box>
-      <Box sx={{ display: 'grid', gridTemplateRows: 'repeat(5, 1fr)' }}>
-        {SLOT_TIMES.map((time) => (
+    <Box sx={{ position: 'relative', flex: 1, overflowX: 'auto' }}>
+      <Box
+        sx={{
+          display: 'grid',
+          gridTemplateColumns: '52px repeat(5, minmax(96px, 1fr))',
+          gridTemplateRows: '28px repeat(6, 48px)',
+          gap: '6px',
+          minWidth: 560,
+        }}
+      >
+        {SLOT_TIMES.map((time, i) => (
           <Typography
             key={time}
             variant="mono"
-            sx={{ fontSize: 10, color: 'text.disabled', pt: 0.5 }}
+            sx={{
+              gridColumn: i + 2,
+              gridRow: 1,
+              alignSelf: 'center',
+              textAlign: 'center',
+              fontSize: 12,
+              color: 'text.secondary',
+            }}
           >
             {time}
           </Typography>
         ))}
-      </Box>
-      <Box
-        sx={{
-          position: 'relative',
-          borderRadius: '12px',
-          background:
-            'repeating-linear-gradient(90deg, rgba(0,0,0,.035) 0 1px, transparent 1px calc(100% / 6)), repeating-linear-gradient(180deg, rgba(0,0,0,.03) 0 1px, transparent 1px 20%)',
-        }}
-      >
-        {!empty && (
-          <Box
-            sx={{
-              position: 'absolute',
-              left: `calc(${highlightDay} * 100% / 6)`,
-              top: 0,
-              bottom: 0,
-              width: 'calc(100% / 6)',
-              borderRadius: '12px',
-              bgcolor: 'rgba(10,132,255,.06)',
-            }}
-          />
-        )}
-        {blocks.map((block, index) => {
-          const tint = subjectFor(block.code);
-          const [prefix, number] = String(block.code).split(' ');
+        {DAYS.map((day, i) => {
+          const today = i === highlightDay && !empty;
           return (
             <Box
-              key={`${block.code}-${block.type}-${block.day}-${block.slot}`}
-              component={motion.div}
-              initial={{ opacity: 0, scale: 0.4 }}
-              animate={{ opacity: 1, scale: 1 }}
-              whileHover={{ scale: 1.04 }}
-              transition={{ duration: 0.5, ease: ease.overshoot, delay: 0.5 + index * 0.06 }}
+              key={day}
               sx={{
-                position: 'absolute',
-                left: `calc(${block.day} * 100% / 6 + 3px)`,
-                top: `calc(${block.slot} * 20% + 3px)`,
-                width: 'calc(100% / 6 - 6px)',
-                height: 'calc(20% - 6px)',
-                boxSizing: 'border-box',
-                p: '4px 6px',
-                borderRadius: '9px',
-                bgcolor: tint.bg,
-                color: tint.fg,
-                border: '1px solid rgba(255,255,255,.85)',
+                ...(today && liquid.tile),
+                gridColumn: 1,
+                gridRow: i + 2,
                 display: 'flex',
-                flexDirection: 'column',
-                justifyContent: 'space-between',
-                overflow: 'hidden',
+                alignItems: 'center',
+                gap: 0.75,
+                px: 1,
+                borderRadius: '12px',
               }}
             >
-              <Typography variant="mono" sx={{ fontSize: 10, lineHeight: 1.15, fontWeight: 600 }}>
-                <Box component="span" sx={{ display: 'block', opacity: 0.75, fontWeight: 500 }}>
-                  {prefix}
-                </Box>
-                {number}
+              {today && (
+                <Box
+                  component="span"
+                  aria-hidden
+                  sx={{ width: 6, height: 6, borderRadius: '50%', background: progressColor }}
+                />
+              )}
+              <Typography
+                sx={{
+                  fontSize: 13,
+                  fontWeight: today ? 700 : 500,
+                  color: today ? 'accent.700' : 'text.primary',
+                }}
+              >
+                {day}
               </Typography>
-              <Box component="span" sx={{ fontSize: 9, opacity: 0.7 }}>
-                {KIND_SHORT[block.type] ?? block.type}
-              </Box>
             </Box>
           );
         })}
-        {empty && emptyText && (
-          <Box
+        {/* Empty slots: faint glass wells */}
+        {DAYS.flatMap((day, d) =>
+          SLOT_TIMES.map((time, s) => (
+            <Box
+              key={`${day}-${time}`}
+              sx={{
+                ...liquid.groove,
+                gridColumn: s + 2,
+                gridRow: d + 2,
+                borderRadius: '12px',
+                opacity: 0.55,
+              }}
+            />
+          )),
+        )}
+        {blocks.map((block, index) => (
+          <FadeIn
+            key={`${block.code}-${block.type}-${block.day}-${block.slot}`}
+            variant="pop"
+            delay={0.3 + index * 0.05}
+            sx={{ gridColumn: block.slot + 2, gridRow: block.day + 2, display: 'grid' }}
+          >
+            <SlotBlock
+              name={block.name}
+              code={block.code}
+              type={block.type}
+              sx={{ minHeight: 0, py: 0.5, '& > span:first-of-type': { WebkitLineClamp: 1 } }}
+            />
+          </FadeIn>
+        ))}
+      </Box>
+      {empty && emptyText && (
+        <Box
+          sx={{
+            position: 'absolute',
+            inset: 0,
+            display: 'grid',
+            placeItems: 'center',
+            p: 3,
+            textAlign: 'center',
+          }}
+        >
+          <Typography
             sx={{
-              position: 'absolute',
-              inset: 0,
-              display: 'grid',
-              placeItems: 'center',
-              p: 3,
-              textAlign: 'center',
+              ...liquid.tile,
+              fontSize: 14,
+              px: 2,
+              py: 1.25,
+              borderRadius: '14px',
+              maxWidth: 320,
             }}
           >
-            <Typography sx={{ fontSize: 13, color: 'text.secondary', maxWidth: 280 }}>
-              {emptyText}
-            </Typography>
-          </Box>
-        )}
-      </Box>
+            {emptyText}
+          </Typography>
+        </Box>
+      )}
     </Box>
   );
 }

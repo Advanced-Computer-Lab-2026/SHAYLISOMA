@@ -2,7 +2,16 @@ import { NAVIGATION } from '../../constants/navigation';
 
 // Pages a notification can point at that aren't sidebar items
 const EXTRA_PAGES = { '/profile': 'My profile', '/notifications': 'Notifications' };
-const DETAIL_PAGES = { '/advising-students/': 'Student details', '/students/': 'Student details' };
+const DETAIL_PAGES = {
+  '/advising-students/': 'Student details',
+  '/students/': 'Student details',
+  '/extra-hours-financial-records/': 'Financial record details',
+  '/extra-hours-review/': 'Extra-hours request review',
+  '/approved-extra-hours/': 'Approved extra-hours request',
+  '/extra-hours-history/': 'Extra-hours request history',
+  '/my-graduation-plans/': 'My graduation plan',
+  '/my-exit-exams/': 'My exit-exam request',
+};
 
 /** "Go to Wallet": the page a notification link opens, named like the sidebar names it. */
 export function linkLabel(link) {

@@ -1,0 +1,81 @@
+/* Shared look for the Advisa page boards: flat 2D liquid glass. */
+a{color:#B8001A}a:hover{color:#7D0011}
+.pg{width:1440px;height:900px;box-sizing:border-box;padding:20px;display:flex;gap:20px;font-family:Geist,sans-serif;color:#111;font-size:14px;background:radial-gradient(800px 500px at 70% -10%,#fff,transparent 60%),radial-gradient(600px 400px at 100% 100%,rgba(255,194,14,.18),transparent 60%),#E4E2E3}
+.nav{width:212px;flex-shrink:0;border-radius:22px;background:rgba(255,255,255,.62);padding:16px 10px;display:flex;flex-direction:column;gap:2px;font-size:13px}
+.nav b{font:600 16px Sora,sans-serif;padding:0 8px 12px;display:block}
+.nav a{padding:8px 12px;border-radius:999px;color:#3C3C3C;text-decoration:none}
+.nav a.on{background:#111;color:#fff;font-weight:600}
+.nav a.cta{background:linear-gradient(135deg,#E2001A,#7D0011);color:#fff;font-weight:600;text-align:center;padding:11px 12px;margin-bottom:10px}
+.nav a.me{margin-top:auto;background:rgba(17,17,17,.06);font-weight:600}
+.mn{flex:1;min-width:0;display:flex;flex-direction:column;gap:14px}
+.hd{display:flex;align-items:flex-end;gap:12px}
+.hd h1{margin:0;font:600 30px Sora,sans-serif;letter-spacing:-.04em}
+.hd small{display:block;font-size:12px;color:#5E5E5E}
+.sp{margin-left:auto;display:flex;gap:8px;align-items:center}
+.c{border-radius:22px;background:rgba(255,255,255,.72);padding:18px 20px}
+.k{border-radius:22px;background:#111;color:#fff;padding:20px}
+.h{border-radius:22px;background:linear-gradient(135deg,#E2001A 0%,#8A0014 60%,#3A0008 100%);color:#fff;padding:24px 26px}
+h2{margin:0;font:600 16px Geist,sans-serif}
+.mu{color:#5E5E5E;font-size:12.5px}
+.k .mu,.h .mu{color:rgba(255,255,255,.72)}
+.n{font:600 26px Sora,sans-serif;letter-spacing:-.03em}
+.big{font:600 34px/1.1 Sora,sans-serif;letter-spacing:-.04em}
+.m{font-family:'Geist Mono',monospace;font-size:12px}
+.b{display:inline-block;border-radius:999px;padding:8px 16px;font:600 13px Geist,sans-serif;background:rgba(17,17,17,.88);color:#fff;text-decoration:none;white-space:nowrap}
+.b.o{background:rgba(255,255,255,.7);color:#111;box-shadow:inset 0 0 0 1px rgba(17,17,17,.12)}
+.b.w{background:#fff;color:#111}
+.b.g{background:#FFC20E;color:#111}
+.b.r{background:rgba(226,0,26,.1);color:#B8001A}
+.b.d{background:rgba(255,255,255,.16);color:#fff}
+.b.sm{padding:6px 14px;font-size:12.5px}
+.b.lg{padding:12px 24px;font-size:14px}
+.t{display:inline-block;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:600;white-space:nowrap}
+.t.gr{background:rgba(52,199,89,.16);color:#1F7A3A}.t.rd{background:rgba(226,0,26,.12);color:#B8001A}.t.or{background:rgba(255,149,0,.16);color:#A54D00}.t.gy{background:rgba(118,118,128,.14);color:#4A4A50}.t.gd{background:#FFC20E;color:#111}.t.bl{background:#111;color:#fff}
+.k .t.gy{background:rgba(255,255,255,.14);color:#fff}
+.s{display:inline-block;border-radius:7px;padding:2px 7px;font-size:11px;font-weight:600}
+.s.L{background:#E2001A;color:#fff}.s.T{background:#F5A3AD;color:#7D0011}.s.B{background:#FFC20E;color:#5A3D00}.s.p{box-shadow:inset 0 0 0 1px rgba(17,17,17,.3);color:#5E5E5E;font-weight:500}
+table{width:100%;border-collapse:collapse}
+th{text-align:left;font-size:12.5px;color:#5E5E5E;font-weight:600;padding:8px 10px}
+td{padding:9px 10px;border-top:1px solid rgba(17,17,17,.06)}
+tr.sel td{background:rgba(17,17,17,.045)}
+.row{display:flex;gap:14px}.col{display:flex;flex-direction:column;gap:14px}.f1{flex:1;min-width:0}
+.fill{flex:1;min-height:0}
+.ln{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 0;border-top:1px solid rgba(17,17,17,.06)}
+.k .ln,.h .ln{border-top:1px solid rgba(255,255,255,.12)}
+.tabs{display:flex;gap:6px}.tabs button{border:0;background:none;font:inherit;font-size:13px;padding:7px 14px;border-radius:999px}.tabs .on{background:#111;color:#fff;font-weight:600}
+.se{border-radius:999px;background:rgba(255,255,255,.8);box-shadow:inset 0 0 0 1px rgba(17,17,17,.08);padding:9px 16px;color:#8A8A8A;font-size:13px;min-width:230px}
+.fp{border-radius:999px;background:rgba(255,255,255,.8);box-shadow:inset 0 0 0 1px rgba(17,17,17,.08);padding:8px 14px;font-size:13px;color:#3C3C3C}
+.ft{margin-top:auto;display:flex;justify-content:space-between;align-items:center;color:#5E5E5E;font-size:13px;padding-top:8px}
+.ft b{background:#111;color:#fff;border-radius:50%;padding:3px 8px}
+.bar{display:flex;gap:3px;height:10px;margin:12px 0 6px}.bar i{border-radius:99px}
+.pr{display:inline-block;width:70px;height:6px;border-radius:99px;background:rgba(17,17,17,.1);vertical-align:middle;margin-right:8px;overflow:hidden}
+.pr i{display:block;height:100%;border-radius:99px;background:#111}
+.k .pr{background:rgba(255,255,255,.16)}.k .pr i{background:linear-gradient(90deg,#E2001A,#FFB000)}
+.av{width:38px;height:38px;border-radius:50%;background:linear-gradient(135deg,#E2001A,#FFB000);color:#fff;display:inline-grid;place-items:center;font:700 14px Sora,sans-serif;flex-shrink:0}
+.lb{display:block;font-size:12.5px;color:#5E5E5E;margin:0 0 5px}
+.in{display:block;box-sizing:border-box;width:100%;border-radius:12px;padding:11px 14px;background:#F1F1F3;font-size:14px}
+.in.on{background:#fff;box-shadow:0 0 0 1px #E2001A,0 0 0 4px rgba(226,0,26,.12)}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:12px 14px}
+.tile{border-radius:16px;background:rgba(255,255,255,.8);padding:12px 14px}
+.tile.on{background:#fff;box-shadow:inset 0 0 0 1.5px #111}
+.wk{display:grid;grid-template-columns:38px repeat(5,1fr);grid-template-rows:26px repeat(6,minmax(0,1fr));gap:5px;flex:1;min-height:0}
+.wk .th{font-size:11px;color:#5E5E5E;text-align:center;line-height:1.15}
+.wk .dy{font-weight:600;font-size:12.5px;display:flex;align-items:center}
+.e{border-radius:10px;background:rgba(17,17,17,.035)}
+.bk{border-radius:10px;padding:7px 8px;font-size:11.5px;line-height:1.2;font-weight:600;display:flex;flex-direction:column;justify-content:space-between;min-width:0}
+.bk small{font:500 10.5px 'Geist Mono',monospace;opacity:.85}
+.bk.L{background:#E2001A;color:#fff}.bk.T{background:#F5A3AD;color:#7D0011}.bk.B{background:#FFC20E;color:#5A3D00}
+.ck{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid rgba(255,255,255,.1);font-size:13px}
+.ck i{width:18px;height:18px;border-radius:50%;background:#30D158;color:#111;font:700 11px Geist,sans-serif;display:grid;place-items:center;font-style:normal;flex-shrink:0}
+.ck i.w{background:#FFC20E}
+.ck b{margin-left:auto;font-weight:600;white-space:nowrap}
+/* Elastic pieces: the leftover page height goes to these, never to blank card space */
+.xt{flex:1}
+.xl{display:flex;flex-direction:column}
+.xl>.ln,.xl>.ck{flex:1}
+.c>table{flex:1}
+.fill aside.col>.c,.fill aside.col>.k{display:flex;flex-direction:column;flex:1 1 auto}
+.fill aside.col>*>.ln,.fill aside.col>*>.ck{flex:1}
+.nx{flex:none!important}
+.tm{display:flex;flex-direction:column}
+.tm p,.tm .ch{flex:1;align-items:center}

@@ -1,0 +1,422 @@
+{
+  "info": {
+    "name": "REQ-93 Retry terminal Stripe Test Mode payments",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Run individual scenarios later on authorized test requests. No seeding/provisioning. Retrying creates a new TEST Checkout only after authoritative closure and academic revalidation; preserve sourcePaymentId separately."
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5000/api"
+    },
+    {
+      "key": "studentEmail",
+      "value": ""
+    },
+    {
+      "key": "studentPassword",
+      "value": ""
+    },
+    {
+      "key": "token",
+      "value": ""
+    },
+    {
+      "key": "requestId",
+      "value": ""
+    },
+    {
+      "key": "sourcePaymentId",
+      "value": ""
+    },
+    {
+      "key": "retryPaymentId",
+      "value": ""
+    },
+    {
+      "key": "checkoutUrl",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Log in as scenario actor",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{studentEmail}}\",\n  \"password\": \"{{studentPassword}}\"\n}"
+        },
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.response.to.have.status(200);",
+              "pm.collectionVariables.set('token', pm.response.json().data.tabToken);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Optional preparation: start source Stripe Checkout (valid approved PAY_NOW request)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/extra-hours-payments/requests/{{requestId}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"method\": \"STRIPE\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.response.to.have.status(201);",
+              "if (pm.response.code === 201) { const p = pm.response.json().data; pm.collectionVariables.set('sourcePaymentId', p._id); pm.collectionVariables.set('checkoutUrl', p.checkoutUrl); }"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Optional preparation: cancel source checkout (CANCELLED scenario)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/extra-hours-payments/{{sourcePaymentId}}/cancel",
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.response.to.have.status(200);",
+              "pm.expect(pm.response.json().data.status).to.eql('CANCELLED');"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Prepare or inspect latest terminal gateway source",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/extra-hours-payments/requests/{{requestId}}/latest"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.response.to.have.status(200);",
+              "const p = pm.response.json().data;",
+              "pm.test('Definitively terminal Stripe source', () => { pm.expect(p.method).to.eql('STRIPE'); pm.expect(p.status).to.be.oneOf(['FAILED', 'CANCELLED']); pm.expect(p.active).to.eql(false); pm.expect(p.inFlight).to.eql(false); });",
+              "if (p && ['FAILED', 'CANCELLED'].includes(p.status)) pm.collectionVariables.set('sourcePaymentId', p._id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Retry source once",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/extra-hours-payments/{{sourcePaymentId}}/retry",
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('New attempt created', () => pm.response.to.have.status(201));",
+              "if (pm.response.code === 201) { const p = pm.response.json().data; pm.expect(p.status).to.eql('PENDING'); pm.expect(p._id).not.to.eql(pm.collectionVariables.get('sourcePaymentId')); pm.collectionVariables.set('retryPaymentId', p._id); pm.collectionVariables.set('checkoutUrl', p.checkoutUrl); }"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Check replacement after test Checkout",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/extra-hours-payments/{{retryPaymentId}}/reconcile",
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.response.to.have.status(200);",
+              "const p = pm.response.json().data; pm.test('Known replacement state', () => pm.expect(p.status).to.be.oneOf(['PENDING', 'PAID']));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Duplicate old-source retry",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/extra-hours-payments/{{sourcePaymentId}}/retry",
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.test('Expected rejection', () => pm.response.to.have.status(409));"]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject forged amount",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/extra-hours-payments/{{sourcePaymentId}}/retry",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"amount\": 1\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.test('Expected rejection', () => pm.response.to.have.status(400));"]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject forged method",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/extra-hours-payments/{{sourcePaymentId}}/retry",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"method\": \"WALLET\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.test('Expected rejection', () => pm.response.to.have.status(400));"]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject malformed ID",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/extra-hours-payments/bad/retry",
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.test('Expected rejection', () => pm.response.to.have.status(400));"]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject another owner (log in as other student first)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/extra-hours-payments/{{sourcePaymentId}}/retry",
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.test('Expected rejection', () => pm.response.to.have.status(404));"]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject PENDING/PAID/activation-pending source (set sourcePaymentId scenario)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/extra-hours-payments/{{sourcePaymentId}}/retry",
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.test('Expected rejection', () => pm.response.to.have.status(409));"]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject changed eligibility/selection/stale version (prepared scenario)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/extra-hours-payments/{{sourcePaymentId}}/retry",
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.test('Expected rejection', () => pm.response.to.have.status(409));"]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Inspect latest replacement without retrying source",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/extra-hours-payments/requests/{{requestId}}/latest"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.response.to.have.status(200);"]
+          }
+        }
+      ]
+    }
+  ]
+}

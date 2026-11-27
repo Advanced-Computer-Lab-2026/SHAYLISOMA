@@ -1,42 +1,120 @@
 import DownloadRounded from '@mui/icons-material/DownloadRounded';
+import HistoryEduRounded from '@mui/icons-material/HistoryEduRounded';
+import SearchRounded from '@mui/icons-material/SearchRounded';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
-import Card from '@mui/material/Card';
-import CardContent from '@mui/material/CardContent';
 import CircularProgress from '@mui/material/CircularProgress';
-import Divider from '@mui/material/Divider';
-import FormControl from '@mui/material/FormControl';
-import InputLabel from '@mui/material/InputLabel';
+import IconButton from '@mui/material/IconButton';
+import InputAdornment from '@mui/material/InputAdornment';
 import MenuItem from '@mui/material/MenuItem';
-import Select from '@mui/material/Select';
+import Skeleton from '@mui/material/Skeleton';
 import Stack from '@mui/material/Stack';
-import Table from '@mui/material/Table';
-import TableBody from '@mui/material/TableBody';
-import TableCell from '@mui/material/TableCell';
-import TableContainer from '@mui/material/TableContainer';
-import TableHead from '@mui/material/TableHead';
-import TableRow from '@mui/material/TableRow';
+import TextField from '@mui/material/TextField';
+import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 
 import ErrorState from '../../../components/common/ErrorState';
+import StatusChip from '../../../components/common/StatusChip';
+import DenseTable from '../../../components/layout/DenseTable';
 import PageLayout from '../../../components/layout/PageLayout';
+import SearchPill from '../../../components/layout/SearchPill';
+import { NameCode, Panel, PanelBar, PillTabs } from '../../../components/layout/surfaces';
 import { labelFor } from '../../../constants/labels';
 import { useFetch } from '../../../hooks/useFetch';
+import { pillFieldSx } from '../../../theme/fieldProps';
+import { displayFamily, monoFamily, tones } from '../../../theme/tokens';
 import { transcriptApi } from '../api';
+import DegreeMap from './DegreeMap';
+import TranscriptSummary from './TranscriptSummary';
 
 const PERIOD_ORDER = ['WINTER', 'SPRING', 'SUMMER', 'FIRST_MAKEUP', 'SECOND_MAKEUP'];
+
+const activeFilterSx = {
+  ...pillFieldSx,
+  '& .MuiOutlinedInput-root': {
+    ...pillFieldSx['& .MuiOutlinedInput-root'],
+    bgcolor: tones.blue.bg,
+    color: tones.blue.fg,
+    '& .MuiSelect-icon': { color: 'inherit' },
+  },
+};
+
+// GUC grading: 0.7 is the best grade point, 5.0 a fail.
+const GRADE_POINTS = {
+  'A+': 0.7,
+  A: 1.0,
+  'A-': 1.3,
+  'B+': 1.7,
+  B: 2.0,
+  'B-': 2.3,
+  'C+': 2.7,
+  C: 3.0,
+  'C-': 3.3,
+  'D+': 3.7,
+  D: 4.0,
+  F: 5.0,
+};
+
+const mono = (value) => (
+  <Box component="span" sx={{ fontFamily: monoFamily, fontSize: 13 }}>
+    {value}
+  </Box>
+);
+
+// The five views of one transcript (docs/design-system.md §3.2). `rows` picks the list from the
+// API answer; "By term" uses the results for the selected term.
+const VIEWS = [
+  { value: 'term', label: 'By term' },
+  {
+    value: 'completed',
+    label: 'Completed',
+    rows: (data) => data?.completedCourses,
+    columns: ['term', 'grade', 'credits'],
+    empty: 'No completed courses yet.',
+  },
+  {
+    value: 'current',
+    label: 'In progress',
+    rows: (data) => data?.currentCourses,
+    columns: ['term', 'credits'],
+    empty: 'No courses in progress.',
+  },
+  {
+    value: 'remaining',
+    label: 'Remaining',
+    rows: (data) => data?.remainingCourses,
+    columns: ['prerequisites', 'seasons', 'semester', 'credits'],
+    empty: 'No remaining curriculum courses.',
+  },
+  {
+    value: 'mandatory',
+    label: 'Mandatory',
+    rows: (data) => data?.mandatoryCourseCandidates,
+    columns: ['term', 'status', 'credits'],
+    empty: 'No failed or unattended courses.',
+  },
+];
 
 /**
  * REQ-54 (academic history) + REQ-55 (transcript per attended year) + REQ-56 (PDF) + REQ-61.
  * Shared by the student's own page (no studentId) and the staff page for one advising student.
  * `breadcrumbs` may be a function of the loaded student, so a crumb can show their name.
+ *
+ * The transcript view is kept in the URL (?tab=) so refresh retains it.
  */
 export default function TranscriptView({ studentId, title, breadcrumbs, intro }) {
   const [academicYear, setAcademicYear] = useState('');
+  const [pickedTerm, setPickedTerm] = useState('');
+  const [courseSearch, setCourseSearch] = useState('');
   const [downloading, setDownloading] = useState(false);
   const [downloadError, setDownloadError] = useState('');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const view = VIEWS.find((v) => v.value === searchParams.get('tab')) ?? VIEWS[0];
+  // The approved design includes an optional curriculum view (?view=map).
+  const isMap = searchParams.get('view') === 'map';
 
   const { data, loading, error, reload } = useFetch(
     () =>
@@ -47,6 +125,20 @@ export default function TranscriptView({ studentId, title, breadcrumbs, intro })
   const student = data?.student;
   const profile = student?.studentProfile;
   const summary = data?.academicSummary;
+
+  const changeView = (next) => {
+    const params = new URLSearchParams(searchParams);
+    if (next === VIEWS[0].value) params.delete('tab');
+    else params.set('tab', next);
+    setSearchParams(params, { replace: true });
+  };
+
+  const changeMode = (next) => {
+    const params = new URLSearchParams(searchParams);
+    if (next === 'map') params.set('view', 'map');
+    else params.delete('view');
+    setSearchParams(params, { replace: true });
+  };
 
   const downloadPdf = async () => {
     setDownloading(true);
@@ -70,11 +162,41 @@ export default function TranscriptView({ studentId, title, breadcrumbs, intro })
     }
   };
 
-  const layout = (children, actions) => (
+  const actions = (
+    <>
+      {isMap && <Button onClick={() => changeMode('table')}>Back to courses</Button>}
+      {data && (
+        <Tooltip title="Download PDF">
+          <span>
+            <IconButton
+              aria-label="Download PDF"
+              aria-busy={downloading}
+              disabled={downloading}
+              onClick={downloadPdf}
+              sx={{
+                color: tones.blue.fg,
+                width: 44,
+                height: 44,
+                '&:hover': { bgcolor: tones.blue.bg },
+              }}
+            >
+              {downloading ? <CircularProgress size={20} color="inherit" /> : <DownloadRounded />}
+            </IconButton>
+          </span>
+        </Tooltip>
+      )}
+      <SearchPill
+        sx={{ display: { xs: 'none', md: 'flex' }, minWidth: { md: 272, lg: 320 }, height: 44 }}
+      />
+    </>
+  );
+
+  const layout = (children) => (
     <PageLayout
-      title={title}
+      title={isMap ? 'Degree map' : title}
       breadcrumbs={typeof breadcrumbs === 'function' ? breadcrumbs(student) : breadcrumbs}
       actions={actions}
+      showSearch={false}
     >
       {children}
     </PageLayout>
@@ -82,239 +204,259 @@ export default function TranscriptView({ studentId, title, breadcrumbs, intro })
 
   if (loading && !data) {
     return layout(
-      <Box sx={{ minHeight: 300, display: 'grid', placeItems: 'center' }}>
-        <CircularProgress />
-      </Box>,
+      <Stack spacing={2}>
+        <Skeleton variant="text" width={320} />
+        <Skeleton variant="rounded" height={520} sx={{ borderRadius: '24px' }} />
+      </Stack>,
     );
   }
 
-  if (error) {
+  if (error && (!data || isMap)) {
     return layout(<ErrorState error={error} onRetry={reload} />);
   }
 
+  const results = data?.results ?? [];
+  const countFor = (v) => (v.rows ? (v.rows(data) ?? []).length : undefined);
+  const mandatoryCount = data?.mandatoryCourseCandidates?.length ?? 0;
+
+  if (isMap) {
+    return layout(
+      <Stack spacing={2} sx={{ minHeight: 0 }}>
+        {downloadError && (
+          <Alert severity="error" onClose={() => setDownloadError('')}>
+            {downloadError}
+          </Alert>
+        )}
+        <DegreeMap data={data} />
+      </Stack>,
+    );
+  }
+
+  const query = courseSearch.trim().toLowerCase();
+  const isTermView = view.value === 'term';
+  const terms = isTermView ? groupByTerm(results) : new Map();
+  const termKeys = [...terms.keys()].sort(compareTerms);
+  const term = terms.has(pickedTerm) ? pickedTerm : (termKeys.at(-1) ?? '');
+  const termRows = terms.get(term) ?? [];
+  const rows = filterCourses(isTermView ? termRows : (view.rows(data) ?? []), query);
+  const gpa = isTermView ? termGpa(termRows) : null;
+  const resultLabel = isTermView && term ? termLabel(term) : view.label;
+
   return layout(
-    <Stack spacing={2.5}>
+    <Stack spacing={2}>
       {downloadError && (
         <Alert severity="error" onClose={() => setDownloadError('')}>
           {downloadError}
         </Alert>
       )}
+      {intro && <Typography sx={{ color: 'text.secondary' }}>{intro}</Typography>}
 
-      <Card>
-        <CardContent>
-          <Stack
-            direction={{ xs: 'column', md: 'row' }}
-            spacing={2}
-            sx={{ alignItems: { xs: 'stretch', md: 'center' }, justifyContent: 'space-between' }}
-          >
-            <Box>
-              <Typography variant="h5" component="h2">
-                {student?.fullName ?? 'Student'}
-              </Typography>
-              <Typography variant="body2" sx={{ color: 'text.secondary', mt: 0.5 }}>
-                {profile?.studentId ?? '—'} · {labelFor(profile?.major)}
-              </Typography>
-              <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-                Advisor: {profile?.assignedAdvisor?.fullName ?? 'Not assigned'}
-              </Typography>
-            </Box>
-            <Stack direction="row" spacing={1.5} useFlexGap sx={{ flexWrap: 'wrap' }}>
-              <SummaryItem
-                label="GPA"
-                value={typeof summary?.gpa === 'number' ? summary.gpa.toFixed(2) : '—'}
-              />
-              <SummaryItem label="Completed hours" value={summary?.completedHours ?? 0} />
-              <SummaryItem label="Current semester" value={summary?.currentSemester ?? '—'} />
-              <SummaryItem label="Standing" value={labelFor(summary?.academicStanding)} />
-            </Stack>
-          </Stack>
-          {intro && (
-            <Typography variant="body2" sx={{ color: 'text.secondary', mt: 1.5 }}>
-              {intro}
-            </Typography>
-          )}
-        </CardContent>
-      </Card>
+      <TranscriptSummary student={student} summary={summary} />
 
-      <Card>
-        <CardContent sx={{ p: 0 }}>
-          <Stack
-            direction={{ xs: 'column', sm: 'row' }}
-            spacing={2}
+      <Panel flush aria-label="Transcript">
+        <PanelBar
+          end={
+            view.value === 'remaining' && (
+              <Button size="small" onClick={() => changeMode('map')}>
+                View degree map
+              </Button>
+            )
+          }
+        >
+          <PillTabs
+            label="Transcript view"
+            value={view.value}
+            onChange={changeView}
+            items={VIEWS.map((v) => ({
+              value: v.value,
+              label: v.label,
+              count: countFor(v),
+            }))}
             sx={{
-              p: 2.5,
-              pb: 1.5,
-              alignItems: { xs: 'stretch', sm: 'center' },
-              justifyContent: 'space-between',
+              '& [role="tab"][aria-selected="true"]': {
+                bgcolor: tones.blue.bg,
+                color: tones.blue.fg,
+                '& span': { color: 'inherit' },
+              },
+              ...(mandatoryCount > 0 && {
+                '& [role="tab"]:last-child': {
+                  color: tones.red.fg,
+                  fontWeight: 600,
+                  '& span': { color: 'inherit' },
+                  '&[aria-selected="true"]': { bgcolor: tones.red.bg, color: tones.red.fg },
+                },
+              }),
+            }}
+          />
+        </PanelBar>
+        <PanelBar sx={{ '& > :first-child': { flex: 1 } }}>
+          <TextField
+            select
+            size="small"
+            value={academicYear}
+            onChange={(event) => {
+              setAcademicYear(event.target.value);
+              setPickedTerm('');
+            }}
+            sx={{
+              ...(academicYear ? activeFilterSx : pillFieldSx),
+              minWidth: 0,
+              flex: { xs: '1 1 130px', sm: '0 0 175px' },
+            }}
+            slotProps={{
+              select: {
+                displayEmpty: true,
+                inputProps: { 'aria-label': 'Academic year' },
+                renderValue: (value) => value || 'All academic years',
+              },
             }}
           >
-            <Box>
-              <Typography variant="h6">Transcript</Typography>
-              <Typography variant="body2" sx={{ color: 'text.secondary', mt: 0.5 }}>
-                {academicYear
-                  ? `Winter, Spring, Summer and makeup results for ${academicYear}.`
-                  : 'Every attended academic year. Pick one to see only that year.'}
-              </Typography>
-            </Box>
-            <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-              <FormControl size="small" sx={{ minWidth: 190 }}>
-                {/* shrink + displayEmpty: "All academic years" stays visible when nothing is picked */}
-                <InputLabel id="academic-year-label" shrink>
-                  Academic year
-                </InputLabel>
-                <Select
-                  labelId="academic-year-label"
-                  value={academicYear}
-                  label="Academic year"
-                  notched
-                  displayEmpty
-                  renderValue={(value) => value || 'All academic years'}
-                  onChange={(event) => setAcademicYear(event.target.value)}
-                >
-                  <MenuItem value="">All academic years</MenuItem>
-                  {(data?.academicYears ?? []).map((year) => (
-                    <MenuItem key={year} value={year}>
-                      {year}
-                    </MenuItem>
-                  ))}
-                </Select>
-              </FormControl>
-              <Button
-                variant="contained"
-                startIcon={
-                  downloading ? <CircularProgress size={18} color="inherit" /> : <DownloadRounded />
-                }
-                disabled={downloading}
-                onClick={downloadPdf}
-              >
-                {downloading ? 'Preparing…' : 'Download PDF'}
-              </Button>
-            </Stack>
-          </Stack>
-          <Divider />
-          <TranscriptByTerm results={data?.results ?? []} />
-        </CardContent>
-      </Card>
-
-      <CourseTable
-        title="Completed courses"
-        description="Passed courses and their grades."
-        rows={data?.completedCourses ?? []}
-        empty="No completed courses yet."
-        columns={['academicYear', 'period', 'grade', 'credits']}
-      />
-
-      <CourseTable
-        title="Current courses"
-        description="Courses in progress this term."
-        rows={data?.currentCourses ?? []}
-        empty="No courses in progress."
-        columns={['academicYear', 'period', 'credits']}
-      />
-
-      <CourseTable
-        title="Mandatory-course candidates"
-        description="Failed and unattended courses not passed since. They are mandatory unless an approved removal applies."
-        rows={data?.mandatoryCourseCandidates ?? []}
-        empty="No failed or unattended courses."
-        columns={['academicYear', 'period', 'status', 'credits']}
-        highlighted
-      />
-
-      <CourseTable
-        title="Remaining courses"
-        description="Curriculum courses not passed or in progress yet."
-        rows={data?.remainingCourses ?? []}
-        empty="No remaining curriculum courses."
-        columns={['credits', 'prerequisites', 'seasons', 'semester']}
-      />
+            <MenuItem value="">All academic years</MenuItem>
+            {(data?.academicYears ?? []).map((year) => (
+              <MenuItem key={year} value={year}>
+                {year}
+              </MenuItem>
+            ))}
+          </TextField>
+          {isTermView && term && (
+            <TextField
+              select
+              size="small"
+              value={term}
+              onChange={(event) => setPickedTerm(event.target.value)}
+              sx={{ ...activeFilterSx, minWidth: 0, flex: { xs: '1 1 130px', sm: '0 0 188px' } }}
+              slotProps={{ select: { inputProps: { 'aria-label': 'Term' } } }}
+            >
+              {termKeys.map((key) => (
+                <MenuItem key={key} value={key}>
+                  {termLabel(key)}
+                </MenuItem>
+              ))}
+            </TextField>
+          )}
+          <TextField
+            type="search"
+            size="small"
+            placeholder="Find a course…"
+            value={courseSearch}
+            onChange={(event) => setCourseSearch(event.target.value)}
+            sx={{ ...pillFieldSx, width: { xs: '100%', sm: 240 }, ml: { sm: 'auto' } }}
+            slotProps={{
+              htmlInput: { 'aria-label': 'Find a course by name or code' },
+              input: {
+                startAdornment: (
+                  <InputAdornment position="start">
+                    <SearchRounded fontSize="small" />
+                  </InputAdornment>
+                ),
+              },
+            }}
+          />
+        </PanelBar>
+        {error ? (
+          <ErrorState error={error} onRetry={reload} sx={{ m: 2 }} />
+        ) : (
+          <DenseTable
+            key={`${view.value}|${academicYear}|${term}|${query}`}
+            columns={isTermView ? TERM_COLUMNS : columnsFor(view.columns)}
+            rows={rows}
+            getRowId={rowId}
+            emptyIcon={HistoryEduRounded}
+            emptyTitle={
+              query ? 'No courses match your search' : (view.empty ?? 'No academic results found')
+            }
+            summary={`${courseSummary(rows, resultLabel)}${gpa ? ` · Term GPA ${gpa}` : ''}`}
+          />
+        )}
+      </Panel>
     </Stack>,
   );
 }
 
-function SummaryItem({ label, value }) {
-  return (
-    <Box sx={{ minWidth: 105, px: 1.5, py: 1, borderRadius: 2, backgroundColor: 'action.hover' }}>
-      <Typography variant="caption" sx={{ display: 'block', color: 'text.secondary' }}>
-        {label}
-      </Typography>
-      <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
-        {value}
-      </Typography>
-    </Box>
-  );
+const termKey = (result) => `${result.academicYear}|${result.period}`;
+const termLabel = (key) => {
+  const [year, period] = key.split('|');
+  return `${labelFor(period)} ${year}`;
+};
+const creditsOf = (row) => Number(row.creditHours ?? row.course?.creditHours) || 0;
+
+// Credit-weighted grade points of the graded results (GUC scale)
+function termGpa(rows) {
+  let points = 0;
+  let hours = 0;
+  rows.forEach((row) => {
+    const point = GRADE_POINTS[row.grade];
+    if (point === undefined) return;
+    points += point * creditsOf(row);
+    hours += creditsOf(row);
+  });
+  return hours ? (points / hours).toFixed(1) : null;
 }
 
-// REQ-55: results grouped by academic year, then Winter → Spring → Summer → makeups
-function TranscriptByTerm({ results }) {
-  if (!results.length) {
-    return (
-      <Typography sx={{ color: 'text.secondary', p: 2.5 }}>No academic results found.</Typography>
-    );
-  }
+function courseSummary(rows, label) {
+  const credits = rows.reduce((sum, row) => sum + creditsOf(row), 0);
+  return `${label} · ${rows.length} ${rows.length === 1 ? 'course' : 'courses'} · ${credits} credit hours`;
+}
+
+function filterCourses(rows, query) {
+  if (!query) return rows;
+  return rows.filter((row) => {
+    const { name, code } = row.course ?? row;
+    return name?.toLowerCase().includes(query) || code?.toLowerCase().includes(query);
+  });
+}
+
+// REQ-55: show results one term at a time, with the latest term selected by default.
+function groupByTerm(results) {
   const terms = new Map();
   for (const result of results) {
-    const key = `${result.academicYear}|${result.period}`;
+    const key = termKey(result);
     if (!terms.has(key)) terms.set(key, []);
     terms.get(key).push(result);
   }
-  const ordered = [...terms.entries()].sort(([a], [b]) => {
-    const [yearA, periodA] = a.split('|');
-    const [yearB, periodB] = b.split('|');
-    return (
-      yearA.localeCompare(yearB) || PERIOD_ORDER.indexOf(periodA) - PERIOD_ORDER.indexOf(periodB)
-    );
-  });
-
-  return (
-    <TableContainer sx={{ overflowX: 'auto' }}>
-      <Table size="small">
-        <TableHead>
-          <TableRow>
-            <TableCell>Course</TableCell>
-            <TableCell>Name</TableCell>
-            <TableCell>Grade</TableCell>
-            <TableCell>Status</TableCell>
-            <TableCell align="right">Credits</TableCell>
-          </TableRow>
-        </TableHead>
-        <TableBody>
-          {ordered.map(([key, rows]) => {
-            const [year, period] = key.split('|');
-            return [
-              <TableRow key={key}>
-                <TableCell colSpan={5} sx={{ bgcolor: 'action.hover', fontWeight: 600 }}>
-                  {labelFor(period)} {year}
-                </TableCell>
-              </TableRow>,
-              ...rows.map((result) => (
-                <TableRow key={result._id}>
-                  <TableCell sx={{ fontWeight: 600 }}>{result.course?.code ?? '—'}</TableCell>
-                  <TableCell>{result.course?.name ?? '—'}</TableCell>
-                  <TableCell>{result.grade ?? '—'}</TableCell>
-                  <TableCell>{labelFor(result.status)}</TableCell>
-                  <TableCell align="right">
-                    {result.creditHours ?? result.course?.creditHours ?? '—'}
-                  </TableCell>
-                </TableRow>
-              )),
-            ];
-          })}
-        </TableBody>
-      </Table>
-    </TableContainer>
-  );
+  return terms;
 }
 
+function compareTerms(a, b) {
+  const [yearA, periodA] = a.split('|');
+  const [yearB, periodB] = b.split('|');
+  return (
+    yearA.localeCompare(yearB) || PERIOD_ORDER.indexOf(periodA) - PERIOD_ORDER.indexOf(periodB)
+  );
+}
+const rowId = (row) =>
+  row._id ?? `${(row.course ?? row).code}-${row.academicYear ?? ''}-${row.period ?? ''}`;
+
 const COLUMN = {
-  academicYear: ['Academic year', (row) => row.academicYear ?? '—'],
-  period: ['Period', (row) => labelFor(row.period)],
-  grade: ['Grade', (row) => row.grade ?? '—'],
-  status: ['Status', (row) => labelFor(row.status)],
+  term: [
+    'Term',
+    (row) => (
+      <Box component="span" sx={{ color: 'text.secondary' }}>
+        {labelFor(row.period)} {mono(row.academicYear ?? '—')}
+      </Box>
+    ),
+  ],
+  grade: [
+    'Grade',
+    (row) => (
+      <Box
+        component="span"
+        sx={{
+          fontFamily: displayFamily,
+          fontWeight: 600,
+          color: row.grade === 'F' ? tones.red.fg : 'text.primary',
+        }}
+      >
+        {row.grade ?? '—'}
+      </Box>
+    ),
+  ],
+  status: ['Status', (row) => <StatusChip status={row.status} size="small" />],
   credits: ['Credits', (row, course) => row.creditHours ?? course.creditHours ?? '—'],
   prerequisites: [
     'Prerequisites',
-    (row, course) => (course.prerequisites?.length ? course.prerequisites.join(', ') : 'None'),
+    (row, course) =>
+      course.prerequisites?.length ? mono(course.prerequisites.join(', ')) : 'None',
   ],
   seasons: [
     'Offered',
@@ -322,50 +464,23 @@ const COLUMN = {
   ],
   semester: ['Semester', (row, course) => course.recommendedSemester ?? '—'],
 };
+const NUMERIC = ['credits', 'semester'];
 
-function CourseTable({ title, description, rows, empty, columns, highlighted = false }) {
-  return (
-    <Card sx={highlighted ? { border: 1, borderColor: 'warning.main' } : undefined}>
-      <CardContent sx={{ p: 0 }}>
-        <Box sx={{ p: 2.5, pb: 1.5 }}>
-          <Typography variant="h6">{title}</Typography>
-          <Typography variant="body2" sx={{ color: 'text.secondary', mt: 0.5 }}>
-            {description}
-          </Typography>
-        </Box>
-        <Divider />
-        {rows.length === 0 ? (
-          <Typography sx={{ color: 'text.secondary', p: 2.5 }}>{empty}</Typography>
-        ) : (
-          <TableContainer sx={{ overflowX: 'auto' }}>
-            <Table size="small">
-              <TableHead>
-                <TableRow>
-                  <TableCell>Course</TableCell>
-                  <TableCell>Name</TableCell>
-                  {columns.map((column) => (
-                    <TableCell key={column}>{COLUMN[column][0]}</TableCell>
-                  ))}
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {rows.map((row, index) => {
-                  const course = row.course ?? row;
-                  return (
-                    <TableRow key={row._id ?? `${course.code}-${index}`}>
-                      <TableCell sx={{ fontWeight: 600 }}>{course.code ?? '—'}</TableCell>
-                      <TableCell>{course.name ?? '—'}</TableCell>
-                      {columns.map((column) => (
-                        <TableCell key={column}>{COLUMN[column][1](row, course)}</TableCell>
-                      ))}
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
-          </TableContainer>
-        )}
-      </CardContent>
-    </Card>
-  );
-}
+// The course (name bold, code in mono under it), then the view's own columns
+const columnsFor = (names) => [
+  {
+    field: 'course',
+    headerName: 'Course',
+    wrap: true,
+    render: (row) => <NameCode name={(row.course ?? row).name} code={(row.course ?? row).code} />,
+  },
+  ...names.map((name) => ({
+    field: name,
+    headerName: COLUMN[name][0],
+    numeric: NUMERIC.includes(name),
+    align: NUMERIC.includes(name) ? 'right' : undefined,
+    width: name === 'credits' ? 110 : undefined,
+    render: (row) => COLUMN[name][1](row, row.course ?? row),
+  })),
+];
+const TERM_COLUMNS = columnsFor(['grade', 'status', 'credits']);

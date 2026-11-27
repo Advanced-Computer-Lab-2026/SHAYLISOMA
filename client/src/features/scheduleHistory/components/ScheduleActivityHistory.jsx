@@ -1,0 +1,440 @@
+import { useState } from 'react';
+import dayjs from 'dayjs';
+import timezone from 'dayjs/plugin/timezone';
+import utc from 'dayjs/plugin/utc';
+import DownloadRounded from '@mui/icons-material/DownloadRounded';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Stack from '@mui/material/Stack';
+import Typography from '@mui/material/Typography';
+import ErrorState from '../../../components/common/ErrorState';
+import FilterBar from '../../../components/common/FilterBar';
+import HistoryRail from '../../../components/common/HistoryRail';
+import LoadingState from '../../../components/common/LoadingState';
+import StatusChip from '../../../components/common/StatusChip';
+import DenseTable from '../../../components/layout/DenseTable';
+import PageLayout from '../../../components/layout/PageLayout';
+import {
+  InkNumber,
+  InkPanel,
+  InkRow,
+  NameCode,
+  Panel,
+  PanelTitle,
+} from '../../../components/layout/surfaces';
+import { rowRule } from '../../../components/layout/surfaceTokens';
+import { TIMEZONE } from '../../../constants/app';
+import { labelFor } from '../../../constants/labels';
+import { useFetch } from '../../../hooks/useFetch';
+import { useToast } from '../../../hooks/useToast';
+import { monoFamily, palette } from '../../../theme/tokens';
+import { formatDateTime, formatShortDateTime } from '../../../utils/format';
+import { scheduleHistoryApi } from '../api';
+
+const PAGE_SIZE = 20;
+const EXPORT_PAGE_SIZE = 100;
+const ACTIONS = [
+  { value: 'processed', label: 'Processed' },
+  { value: 'reopened', label: 'Reopened' },
+];
+const WEEK_DAYS = ['Sat', 'Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
+
+dayjs.extend(utc);
+dayjs.extend(timezone);
+
+const actionLabel = (action) => action[0].toUpperCase() + action.slice(1);
+const eventTitle = (item) =>
+  `${actionLabel(item.action)} schedule · version ${item.scheduleVersion}`;
+const csvColumns = [
+  ['Student ID', (row) => row.studentId],
+  ['Action', (row) => actionLabel(row.action)],
+  ['Schedule version', (row) => row.scheduleVersion],
+  ['Staff full name', (row) => row.staffFullName],
+  ['Staff GUC email', (row) => row.staffEmail],
+  ['Staff role', (row) => row.staffRole],
+  ['Date and time', (row) => formatDateTime(row.occurredAt)],
+  ['Reopening reason', (row) => row.reason ?? ''],
+];
+
+const mono = { fontFamily: monoFamily, fontSize: 13 };
+const tableColumns = [
+  {
+    field: 'occurredAt',
+    headerName: 'When',
+    render: (row) => (
+      <Box component="span" sx={{ ...mono, color: 'text.secondary' }}>
+        {formatShortDateTime(row.occurredAt)}
+      </Box>
+    ),
+  },
+  {
+    field: 'action',
+    headerName: 'What happened',
+    render: (row) => (
+      <StatusChip status={row.action.toUpperCase()} label={actionLabel(row.action)} size="small" />
+    ),
+  },
+  {
+    field: 'studentId',
+    headerName: 'Student',
+    render: (row) => (
+      <Box component="span" sx={mono}>
+        {row.studentId}
+      </Box>
+    ),
+  },
+  {
+    field: 'scheduleVersion',
+    headerName: 'Version',
+    render: (row) => (
+      <Box component="span" sx={mono}>
+        v{row.scheduleVersion}
+      </Box>
+    ),
+  },
+  {
+    field: 'staffFullName',
+    headerName: 'By',
+    minWidth: 180,
+    render: (row) => (
+      <NameCode name={row.staffFullName} code={`${row.staffEmail} · ${labelFor(row.staffRole)}`} />
+    ),
+  },
+  {
+    field: 'reason',
+    headerName: 'Note',
+    wrap: true,
+    minWidth: 180,
+    render: (row) =>
+      row.reason ? (
+        `"${row.reason}"`
+      ) : (
+        <Box component="span" sx={{ color: 'text.secondary' }}>
+          —
+        </Box>
+      ),
+  },
+];
+
+function csvCell(value) {
+  const safe = String(value ?? '')
+    .replace(/[\r\n]+/g, ' ')
+    .replace(/^([=+\-@])/, "'$1");
+  return `"${safe.replaceAll('"', '""')}"`;
+}
+
+function downloadCsv(rows) {
+  const content = [
+    csvColumns.map(([header]) => csvCell(header)).join(','),
+    ...rows.map((row) => csvColumns.map(([, value]) => csvCell(value(row))).join(',')),
+  ].join('\r\n');
+  const blob = new Blob([`\uFEFF${content}`], { type: 'text/csv;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = 'schedule-activity-history.csv';
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+// The Saturday that starts this teaching week, as YYYY-MM-DD (the API's date filter format)
+function weekStart() {
+  const date = dayjs().tz(TIMEZONE);
+  return date.subtract((date.day() + 1) % 7, 'day').format('YYYY-MM-DD');
+}
+
+// REQ-123–126: shared by the global history page and selected advising student details.
+export default function ScheduleActivityHistory({ studentId }) {
+  const isGlobal = !studentId;
+  const [filters, setFilters] = useState({ search: '', action: '', fromDate: '', toDate: '' });
+  const [page, setPage] = useState(1);
+  const [isExporting, setIsExporting] = useState(false);
+  const [fromThisWeek] = useState(weekStart);
+  const search = filters.search;
+  const query = {
+    ...(studentId && { studentId }),
+    ...(isGlobal && {
+      search,
+      action: filters.action,
+      fromDate: filters.fromDate,
+      toDate: filters.toDate,
+    }),
+    page,
+    limit: PAGE_SIZE,
+  };
+  const { data, meta, loading, error, reload } = useFetch(
+    () => scheduleHistoryApi.list(query),
+    [studentId, search, filters.action, filters.fromDate, filters.toDate, page],
+  );
+  // This week's records (the black card and "Most active"): counted from what the API returns
+  const week = useFetch(
+    () =>
+      isGlobal
+        ? scheduleHistoryApi.listAll({ fromDate: fromThisWeek })
+        : Promise.resolve({ data: null }),
+    [isGlobal, fromThisWeek],
+  );
+  const toast = useToast();
+
+  function updateFilters(next) {
+    setFilters(next);
+    setPage(1);
+  }
+
+  async function exportDisplayedHistory() {
+    setIsExporting(true);
+    try {
+      const exportRows = [];
+      let exportPage = 1;
+      let total = Infinity;
+      const exportQuery = {
+        search,
+        action: filters.action,
+        fromDate: filters.fromDate,
+        toDate: filters.toDate,
+        limit: EXPORT_PAGE_SIZE,
+      };
+      while (exportRows.length < total) {
+        const response = await scheduleHistoryApi.list({ ...exportQuery, page: exportPage });
+        exportRows.push(...response.data);
+        total = response.meta.total;
+        exportPage++;
+      }
+      downloadCsv(exportRows);
+      toast.success(`Exported ${exportRows.length} history entries`);
+    } catch (exportError) {
+      toast.error(exportError);
+    } finally {
+      setIsExporting(false);
+    }
+  }
+
+  if (!isGlobal) {
+    const railItems = (data ?? []).map((item) => ({
+      title: eventTitle(item),
+      meta: `${item.studentId} · ${item.staffFullName} · ${item.staffEmail} · ${item.staffRole} · ${formatDateTime(item.occurredAt)}`,
+      detail: item.action === 'reopened' ? `Reason: ${item.reason}` : null,
+      tone: item.action === 'reopened' ? 'warning' : 'success',
+    }));
+    return (
+      <Panel>
+        <PanelTitle>Schedule activity history</PanelTitle>
+        {loading && !data ? (
+          <LoadingState variant="details" rows={3} />
+        ) : error ? (
+          <ErrorState error={error} onRetry={reload} />
+        ) : !railItems.length ? (
+          <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+            No processing or reopening history has been recorded for this student.
+          </Typography>
+        ) : (
+          <HistoryRail items={railItems} />
+        )}
+        {meta?.total > PAGE_SIZE && (
+          <Stack
+            direction="row"
+            spacing={1}
+            sx={{ alignItems: 'center', justifyContent: 'end', mt: 2 }}
+          >
+            <Button disabled={page === 1} onClick={() => setPage((current) => current - 1)}>
+              Previous
+            </Button>
+            <Typography variant="mono">
+              {meta.page} / {Math.ceil(meta.total / meta.limit)}
+            </Typography>
+            <Button
+              disabled={page >= Math.ceil(meta.total / meta.limit)}
+              onClick={() => setPage((current) => current + 1)}
+            >
+              Next
+            </Button>
+          </Stack>
+        )}
+      </Panel>
+    );
+  }
+
+  const hasFilters = Object.values(filters).some(Boolean);
+  const clearAllFilters = () => updateFilters({ search: '', action: '', fromDate: '', toDate: '' });
+  const filterDescription = hasFilters
+    ? `CSV includes all ${meta?.total ?? 0} history entries matching the current filters, across pages.`
+    : `CSV includes all ${meta?.total ?? 0} history entries, across pages.`;
+
+  return (
+    <PageLayout
+      title="Schedule history"
+      subtitle="Processing and reopening events for advising students."
+      breadcrumbs={[{ label: 'Home', to: '/' }, { label: 'Schedule history' }]}
+      showSearch={false}
+    >
+      <Box
+        className="page-fill"
+        sx={{
+          display: 'grid',
+          gap: 2,
+          gridTemplateColumns: { xs: '1fr', lg: 'minmax(0, 1fr) 300px' },
+        }}
+      >
+        <Panel flush aria-label="Schedule history" sx={{ alignSelf: 'start' }}>
+          <FilterBar
+            sx={{ mx: 2.25, mt: 1.5, mb: 0 }}
+            values={filters}
+            onChange={updateFilters}
+            chipFilters={[{ name: 'search', label: 'Search', formatValue: (value) => value }]}
+            filters={[
+              { name: 'action', label: 'Action', options: ACTIONS },
+              { type: 'dateRange', label: 'Date', from: 'fromDate', to: 'toDate' },
+            ]}
+            searchPlaceholder="Search student ID, staff name or GUC email"
+            resultCount={meta?.total}
+            resultLabel="history entries"
+            fieldErrors={error?.fieldErrors}
+          />
+          <DenseTable
+            columns={tableColumns}
+            rows={data}
+            loading={loading}
+            error={error}
+            onRetry={reload}
+            total={meta?.total}
+            page={meta?.page ?? page}
+            serverPageSize={meta?.limit ?? PAGE_SIZE}
+            onPageChange={setPage}
+            emptyTitle={
+              hasFilters ? 'No history entries match these filters' : 'No history entries'
+            }
+            emptyDescription={
+              hasFilters
+                ? 'Clear the filters or adjust the search and date range to see more entries.'
+                : 'Processing and reopening actions will appear here when recorded.'
+            }
+            emptyAction={
+              hasFilters ? (
+                <Button variant="outlined" onClick={clearAllFilters}>
+                  Clear filters
+                </Button>
+              ) : undefined
+            }
+          />
+        </Panel>
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, minHeight: 0 }}>
+          <ThisWeekCard week={week} />
+          <MostActiveCard week={week} />
+          <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+            {filterDescription}
+          </Typography>
+          <Button
+            variant="outlined"
+            startIcon={<DownloadRounded />}
+            disabled={isExporting || !meta?.total}
+            onClick={exportDisplayedHistory}
+          >
+            {isExporting ? 'Exporting…' : 'Export matching rows as CSV'}
+          </Button>
+        </Box>
+      </Box>
+    </PageLayout>
+  );
+}
+
+// The page's black card: this week's processing, day by day (from the records the API returns)
+function ThisWeekCard({ week }) {
+  const rows = week.data ?? [];
+  const complete = !week.loading && week.data !== null && rows.length === (week.meta?.total ?? 0);
+  const processed = rows.filter((row) => row.action === 'processed');
+  const reopened = rows.filter((row) => row.action === 'reopened').length;
+  const byDay = WEEK_DAYS.map(
+    (_, index) =>
+      processed.filter((row) => (dayjs(row.occurredAt).tz(TIMEZONE).day() + 1) % 7 === index)
+        .length,
+  );
+  const most = Math.max(...byDay);
+  const busiest = most ? WEEK_DAYS[byDay.indexOf(most)] : null;
+  return (
+    <InkPanel>
+      {week.error ? (
+        <Typography sx={{ fontSize: 13 }}>We couldn't load this week's activity.</Typography>
+      ) : (
+        <>
+          <InkNumber
+            label="This week"
+            value={week.loading && !week.data ? '—' : processed.length}
+            suffix="schedules processed"
+          />
+          {rows.length > 0 && (
+            <>
+              <Box
+                role="img"
+                aria-label={WEEK_DAYS.map((day, i) => `${day} ${byDay[i]}`).join(', ')}
+                sx={{ display: 'flex', alignItems: 'flex-end', gap: 0.75, height: 44, mt: 1.5 }}
+              >
+                {byDay.map((count, index) => (
+                  <Box
+                    key={WEEK_DAYS[index]}
+                    title={`${WEEK_DAYS[index]}: ${count}`}
+                    sx={{
+                      flex: 1,
+                      height: `${Math.max(18, most ? (count / most) * 100 : 0)}%`,
+                      borderRadius: 99,
+                      bgcolor:
+                        count && count === most ? palette.ember[500] : 'rgba(255,255,255,.22)',
+                    }}
+                  />
+                ))}
+              </Box>
+              <Typography sx={{ fontSize: 13, color: 'rgba(255,255,255,.72)', mt: 0.75, mb: 1 }}>
+                Sat to Fri{busiest ? ` · busiest on ${busiest}` : ''}
+              </Typography>
+            </>
+          )}
+          <InkRow label="Reopened" value={week.data ? reopened : '—'} tone="gold" />
+          {!complete && (
+            <Typography sx={{ fontSize: 12, color: 'rgba(255,255,255,.6)', mt: 0.5 }}>
+              Counts cover the latest {rows.length} of {week.meta?.total} records this week.
+            </Typography>
+          )}
+        </>
+      )}
+    </InkPanel>
+  );
+}
+
+// Who acted most this week
+function MostActiveCard({ week }) {
+  const counts = new Map();
+  for (const row of week.data ?? []) {
+    counts.set(row.staffFullName, (counts.get(row.staffFullName) ?? 0) + 1);
+  }
+  const top = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4);
+  return (
+    <Panel>
+      <PanelTitle color="gold">Most active this week</PanelTitle>
+      {!top.length ? (
+        <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
+          {week.loading ? 'Loading…' : 'No processing or reopening yet this week.'}
+        </Typography>
+      ) : (
+        top.map(([name, count], index) => (
+          <Box
+            key={name}
+            sx={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              gap: 1.5,
+              py: 1,
+              borderTop: index ? rowRule : 0,
+              fontSize: 14,
+            }}
+          >
+            <span>{name}</span>
+            <b>
+              {count} {count === 1 ? 'action' : 'actions'}
+            </b>
+          </Box>
+        ))
+      )}
+    </Panel>
+  );
+}

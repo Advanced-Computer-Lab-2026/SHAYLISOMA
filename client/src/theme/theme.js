@@ -4,6 +4,7 @@ import {
   fontFamily,
   glass,
   gradient,
+  progressColor,
   monoFamily,
   palette,
   radius,
@@ -48,6 +49,8 @@ export const theme = createTheme({
       contrastText: '#FFFFFF',
     },
     accent: { ...palette.accent, main: palette.accent[500] },
+    // the violet highlight pages use on dark cards ('ember.500' in sx)
+    ember: { ...palette.ember, main: palette.ember[500] },
     next: { main: palette.next.main, contrastText: palette.next.text },
     success: { main: palette.success, contrastText: '#FFFFFF' },
     warning: { main: palette.warning },
@@ -117,10 +120,17 @@ export const theme = createTheme({
         html: { WebkitFontSmoothing: 'antialiased', MozOsxFontSmoothing: 'grayscale' },
         body: {
           backgroundColor: palette.background,
-          backgroundImage: gradient.page,
-          backgroundAttachment: 'fixed',
           color: palette.text.primary,
           fontFeatureSettings: '"ss01", "cv11"',
+        },
+        'body::before': {
+          content: '""',
+          position: 'fixed',
+          inset: 0,
+          zIndex: -1,
+          pointerEvents: 'none',
+          backgroundImage: 'var(--advisa-page-gradients, ' + gradient.page + ')',
+          transform: 'translateZ(0)',
         },
         a: { color: palette.accent.link },
         '::selection': { backgroundColor: palette.accent[100] },
@@ -409,7 +419,7 @@ export const theme = createTheme({
       },
     },
     MuiSkeleton: {
-      defaultProps: { animation: 'wave' },
+      defaultProps: { animation: 'pulse' },
       styleOverrides: { root: { borderRadius: 6, backgroundColor: 'rgba(0,0,0,.06)' } },
     },
     MuiAppBar: { defaultProps: { elevation: 0, color: 'transparent' } },
@@ -421,7 +431,7 @@ export const theme = createTheme({
     MuiLinearProgress: {
       styleOverrides: {
         root: { borderRadius: 4, height: 8, backgroundColor: 'rgba(0,0,0,.06)' },
-        bar: { borderRadius: 4, background: gradient.progress },
+        bar: { borderRadius: 4, background: progressColor },
       },
     },
     MuiDivider: { styleOverrides: { root: { borderColor: 'rgba(0,0,0,.05)' } } },

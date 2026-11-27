@@ -15,6 +15,7 @@ export const eligibleSwapGroupsSeeder = {
       major: 'CS',
       semester: 5,
       groupNumber: 1,
+      tutorialNumber: 1,
     }).populate({ path: 'slots', populate: { path: 'course' } });
     if (!source) throw new Error('Seed standard CS semester 5 groups before swap examples');
     const courseIds = [...new Set(source.slots.map((slot) => String(slot.course._id)))];

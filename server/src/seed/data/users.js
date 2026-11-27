@@ -15,6 +15,62 @@ import {
 } from '../../constants/enums.js';
 import { daysAgo, HISTORY } from './calendar.js';
 
+export const EXTRA_HOURS_GRADUATION_STUDENT_ID = '55-2013';
+export const FULL_MANDATORY_ALLOWANCE_STUDENT_ID = '55-2014';
+export const PROBATION_THRESHOLD_STUDENT_ID = '55-2015';
+export const BACHELOR_HUMANITIES_STUDENT_ID = '55-2016';
+
+// REQ-60: one mandatory humanities retake and two available humanities courses.
+export const bachelorHumanitiesStudent = (advisorId) => ({
+  fullName: 'Ibrahim Ramy',
+  email: 'ibrahim.ramy.demo@student.guc.edu.eg',
+  role: ROLES.STUDENT,
+  studentProfile: {
+    studentId: BACHELOR_HUMANITIES_STUDENT_ID,
+    studentType: STUDENT_TYPES.ADVISING,
+    major: MAJORS.CS,
+    currentSemester: 10,
+    academicStanding: ACADEMIC_STANDING.GOOD_STANDING,
+    advisingReason: ADVISING_REASONS.TRANSFER,
+    assignedAdvisor: advisorId,
+    workflowStatus: ADVISING_WORKFLOW_STATUSES.NOT_STARTED,
+  },
+});
+
+// REQ-59: exactly 3.70 GPA in semester 5 gives a rounded allowance of 23 hours.
+export const probationThresholdStudent = (advisorId) => ({
+  fullName: 'Yassin Nassar',
+  email: 'yassin.nassar.demo@student.guc.edu.eg',
+  role: ROLES.STUDENT,
+  studentProfile: {
+    studentId: PROBATION_THRESHOLD_STUDENT_ID,
+    studentType: STUDENT_TYPES.ADVISING,
+    major: MAJORS.CS,
+    currentSemester: 5,
+    academicStanding: ACADEMIC_STANDING.PROBATION,
+    advisingReason: ADVISING_REASONS.PROBATION,
+    assignedAdvisor: advisorId,
+    workflowStatus: ADVISING_WORKFLOW_STATUSES.NOT_STARTED,
+  },
+});
+
+export const fullMandatoryAllowanceStudent = (advisorId) => ({
+  // REQ-63: an empty draft whose mandatory courses use the entire semester 6 allowance.
+  fullName: 'Lavie Mohamed',
+  email: 'lavie.mohamed.demo@student.guc.edu.eg',
+  role: ROLES.STUDENT,
+  studentProfile: {
+    studentId: FULL_MANDATORY_ALLOWANCE_STUDENT_ID,
+    studentType: STUDENT_TYPES.ADVISING,
+    major: MAJORS.CS,
+    currentSemester: 6,
+    academicStanding: ACADEMIC_STANDING.GOOD_STANDING,
+    advisingReason: ADVISING_REASONS.MORE_THAN_TWO_FAILED,
+    assignedAdvisor: advisorId,
+    workflowStatus: ADVISING_WORKFLOW_STATUSES.NOT_STARTED,
+  },
+});
+
 const staff = [
   { fullName: 'Nadia El-Sayed', email: 'admin.demo@guc.edu.eg', role: ROLES.ADMIN },
   { fullName: 'Karim Mansour', email: 'coordinator.demo@guc.edu.eg', role: ROLES.COORDINATOR },
@@ -366,6 +422,24 @@ const demoStudents = (advisors) => [
       currentSemester: 6,
       academicStanding: ACADEMIC_STANDING.GOOD_STANDING,
       advisingReason: ADVISING_REASONS.MORE_THAN_TWO_FAILED,
+      assignedAdvisor: advisors[0]._id,
+      workflowStatus: ADVISING_WORKFLOW_STATUSES.NOT_STARTED,
+    },
+  },
+  fullMandatoryAllowanceStudent(advisors[0]._id),
+  probationThresholdStudent(advisors[0]._id),
+  bachelorHumanitiesStudent(advisors[0]._id),
+  {
+    fullName: 'Youssef Adel',
+    email: 'extra-hours.graduation.demo@student.guc.edu.eg',
+    role: ROLES.STUDENT,
+    studentProfile: {
+      studentId: EXTRA_HOURS_GRADUATION_STUDENT_ID,
+      studentType: STUDENT_TYPES.ADVISING,
+      major: MAJORS.CS,
+      currentSemester: 10,
+      academicStanding: ACADEMIC_STANDING.GOOD_STANDING,
+      advisingReason: ADVISING_REASONS.TRANSFER,
       assignedAdvisor: advisors[0]._id,
       workflowStatus: ADVISING_WORKFLOW_STATUSES.NOT_STARTED,
     },
