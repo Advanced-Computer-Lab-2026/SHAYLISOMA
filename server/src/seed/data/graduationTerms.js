@@ -4,8 +4,8 @@
 //
 // - Spring and Summer of the current academic year, after Winter and within one year of its start
 //   (the graduation rules require that). Neither is current: every other feature keeps using Winter.
-// - Spring offerings are the Winter offerings copied with the REQ-24 duplication service, then
-//   published for courses offered in Spring. No course is offered in Summer, so it has none.
+// - Spring offerings are the Winter offerings and groups copied in bulk, then published for
+//   courses offered in Spring. No course is offered in Summer, so it has none.
 // - DMET 911 and DMET 913 stay unpublished in Spring as in Winter, so a student who failed one of
 //   them cannot repeat it before graduating: the exit-exam case (REQ-108).
 // - Two final-year students, each with exactly one failed course. Their exit-exam requests are
@@ -17,8 +17,14 @@ import dayjs from 'dayjs';
 import timezone from 'dayjs/plugin/timezone.js';
 import utc from 'dayjs/plugin/utc.js';
 import { TIMEZONE } from '../../constants/rules.js';
-import { AcademicTerm, Course, CourseOffering, CourseResult, User } from '../../models/index.js';
-import { duplicateCourseOfferings } from '../../services/courseOfferingDuplication.service.js';
+import {
+  AcademicTerm,
+  Course,
+  CourseOffering,
+  CourseResult,
+  Slot,
+  User,
+} from '../../models/index.js';
 import { curriculumCodes } from '../../services/graduationAcademic.service.js';
 import { createExitRequest, decideExitRequest } from '../../services/graduationPlan.service.js';
 import { demoTerm } from './calendar.js';
@@ -124,21 +130,51 @@ export const graduationTermsSeeder = {
     if (summer.endDate >= anniversary)
       throw new Error('Spring and Summer must finish within one year of the Winter start');
 
-    // 2. Spring offerings: copy Winter's (unpublished), then publish what Spring may offer
-    const copy = await duplicateCourseOfferings({
-      sourceTermId: String(winter._id),
-      targetTermId: String(spring._id),
-    });
+    // 2. Spring offerings: Winter's offerings and groups copied with two bulk inserts (the same
+    //    copy the REQ-24 duplication makes, without its single transaction: copying ~900 groups in
+    //    one transaction can pass Atlas's 60-second limit on a slow connection, and a local
+    //    MongoDB has no transactions at all). Published only for courses offered in Spring.
     const springCourses = await Course.find({
       offeringSeasons: 'SPRING',
       code: { $nin: NOT_REPEATABLE },
     })
       .select('_id')
       .lean();
-    const published = await CourseOffering.updateMany(
-      { term: spring._id, course: { $in: springCourses.map((course) => course._id) } },
-      { $set: { isPublished: true } },
+    const springIds = new Set(springCourses.map((course) => String(course._id)));
+    const winterOfferings = await CourseOffering.find({ term: winter._id }).lean();
+    const copies = await CourseOffering.insertMany(
+      winterOfferings.map((offering) => ({
+        course: offering.course,
+        term: spring._id,
+        instructors: offering.instructors,
+        eligibleGroups: offering.eligibleGroups.map(({ major, semester }) => ({ major, semester })),
+        isPublished: offering.isPublished && springIds.has(String(offering.course)),
+      })),
     );
+    const copyOf = new Map(
+      winterOfferings.map((offering, index) => [String(offering._id), copies[index]._id]),
+    );
+    const winterSlots = await Slot.find({
+      offering: { $in: winterOfferings.map((o) => o._id) },
+    }).lean();
+    await Slot.insertMany(
+      winterSlots.map((slot) => ({
+        offering: copyOf.get(String(slot.offering)),
+        course: slot.course,
+        term: spring._id,
+        type: slot.type,
+        groupNumber: slot.groupNumber,
+        meetings: slot.meetings.map(({ day, startTime, endTime, room }) => ({
+          day,
+          startTime,
+          endTime,
+          room,
+        })),
+        capacity: slot.capacity,
+        assignedCount: 0,
+      })),
+    );
+    const published = copies.filter((offering) => offering.isPublished).length;
 
     // 3. Exit-exam students and requests, through the real services
     const courses = await Course.find().lean();
@@ -177,25 +213,31 @@ export const graduationTermsSeeder = {
         coordinator,
       );
 
-    const first = await request(
-      laila,
-      'DMET 911 is not offered in Winter or Spring and has no Summer offering, so it cannot be repeated before graduation.',
-    );
-    await decide(
-      first,
-      'REJECTED',
-      'Please confirm with the DMET department that no Summer section is planned, then resubmit.',
-    );
-    const second = await request(
-      laila,
-      'Confirmed with the DMET department: no section of DMET 911 runs before Laila graduates.',
-    );
-    await decide(second, 'APPROVED', 'Approved: DMET 911 will be covered by an exit exam.');
-    await request(
-      ziad,
-      'DMET 913 is not offered in the next Winter, Spring or Summer term, so it cannot be repeated before graduation.',
-    );
-
-    return `Spring and Summer ${winter.academicYear}, ${published.modifiedCount} Spring offerings published (${copy.summary.copied} copied), 2 exit-exam students, 3 exit-exam requests`;
+    const summary = `Spring and Summer ${winter.academicYear}, ${published} Spring offerings published (${copies.length} copied, ${winterSlots.length} groups), 2 exit-exam students`;
+    // The real services use transactions. Where that fails (e.g. a local MongoDB without them),
+    // only the exit-exam examples are skipped: the rest of the seed stays usable
+    try {
+      const first = await request(
+        laila,
+        'DMET 911 is not offered in Winter or Spring and has no Summer offering, so it cannot be repeated before graduation.',
+      );
+      await decide(
+        first,
+        'REJECTED',
+        'Please confirm with the DMET department that no Summer section is planned, then resubmit.',
+      );
+      const second = await request(
+        laila,
+        'Confirmed with the DMET department: no section of DMET 911 runs before Laila graduates.',
+      );
+      await decide(second, 'APPROVED', 'Approved: DMET 911 will be covered by an exit exam.');
+      await request(
+        ziad,
+        'DMET 913 is not offered in the next Winter, Spring or Summer term, so it cannot be repeated before graduation.',
+      );
+    } catch (error) {
+      return `${summary}; exit-exam requests skipped (${error.message})`;
+    }
+    return `${summary}, 3 exit-exam requests`;
   },
 };
