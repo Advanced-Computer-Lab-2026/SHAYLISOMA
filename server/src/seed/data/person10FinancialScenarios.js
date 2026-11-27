@@ -7,12 +7,14 @@ import { CourseResult } from '../../models/CourseResult.js';
 import { DeferredCharge } from '../../models/DeferredCharge.js';
 import { ExtraHoursRequest } from '../../models/ExtraHoursRequest.js';
 import { Payment } from '../../models/Payment.js';
+import { Slot } from '../../models/Slot.js';
 import { StudentSchedule } from '../../models/StudentSchedule.js';
 import { UniversityInstallment } from '../../models/UniversityInstallment.js';
 import { User } from '../../models/User.js';
 import { WalletTransaction } from '../../models/WalletTransaction.js';
 import { env } from '../../config/env.js';
 import { calculateExtraHours } from '../../services/extraHours.service.js';
+import { validateScheduleSlots } from '../../services/scheduleValidation.js';
 import { moveAdvisingWorkflow } from '../../services/workflow.service.js';
 import { daysAgo } from './calendar.js';
 
@@ -341,6 +343,63 @@ function makeBatch({ term, advisor, coordinator, courses, passwordHash }) {
   return { batch, workflows };
 }
 
+// Payment-choice schedules are student-visible, so they need complete published groups.
+async function reservePaymentChoiceGroups(schedules, courses, term, session) {
+  if (!schedules.length) return;
+  const [mandatory, unrelated] = ['CPS 402', 'RPW 401'].map((code) => courses.get(code));
+  const groups = await Slot.find({
+    term: term._id,
+    course: { $in: [mandatory._id, unrelated._id] },
+    type: 'LECTURE',
+    $expr: { $gte: [{ $subtract: ['$capacity', '$assignedCount'] }, schedules.length] },
+  })
+    .sort({ assignedCount: 1, groupNumber: 1 })
+    .populate('course')
+    .populate('offering')
+    .session(session)
+    .lean();
+  const available = (course) =>
+    groups.filter(
+      (group) =>
+        String(group.course?._id) === String(course._id) &&
+        group.offering?.isPublished &&
+        group.offering.eligibleGroups.some(({ major }) => major === 'CS'),
+    );
+  const otherGroups = available(unrelated);
+  for (const first of available(mandatory)) {
+    const second = otherGroups.find((candidate) => {
+      try {
+        validateScheduleSlots([first, candidate], { term: term._id, complete: true });
+        return true;
+      } catch (error) {
+        if (error.status !== 409) throw error;
+        return false;
+      }
+    });
+    if (!second) continue;
+    for (const group of [first, second]) {
+      const reserved = await Slot.updateOne(
+        {
+          _id: group._id,
+          $expr: { $gte: [{ $subtract: ['$capacity', '$assignedCount'] }, schedules.length] },
+        },
+        { $inc: { assignedCount: schedules.length } },
+        { session, timestamps: false },
+      );
+      if (!reserved.modifiedCount)
+        throw new Error('Person 10 payment-choice group has insufficient seats');
+    }
+    for (const schedule of schedules) {
+      schedule.items = [
+        { course: mandatory._id, slots: [first._id] },
+        { course: unrelated._id, slots: [second._id] },
+      ];
+    }
+    return;
+  }
+  throw new Error('Person 10 needs clash-free CPS 402 and RPW 401 groups with available seats');
+}
+
 export const person10FinancialScenariosSeeder = {
   name: 'Person 10 extra-hours financial fixtures',
   async run(context) {
@@ -420,6 +479,15 @@ export const person10FinancialScenariosSeeder = {
         }
         return `${accounts.length} existing students; no records changed`;
       }
+      const paymentChoice = new Set(
+        workflows.filter(({ to }) => to === 'AWAITING_PAYMENT_CHOICE').map(({ id }) => String(id)),
+      );
+      await reservePaymentChoiceGroups(
+        batch.get(StudentSchedule).filter(({ student }) => paymentChoice.has(String(student))),
+        courses,
+        term,
+        session,
+      );
       for (const [Model, rows] of batch) {
         const references = rows.flatMap((row) => (row.reference ? [row.reference] : []));
         const match = [{ _id: { $in: rows.map((row) => row._id) } }];
