@@ -22,7 +22,7 @@ import { useToast } from '../../../hooks/useToast';
 import { graduationApi } from '../api';
 import { termName } from '../planLabels';
 
-const inkRule = '1px solid rgba(255,255,255,.1)';
+const inkRule = '1px solid var(--advisa-ink-card-rule, rgba(255,255,255,.1))';
 const isProject = (course) => /bachelor/i.test(course?.name ?? '');
 
 /** One course in a term column: the name, the code in mono beside it. */
@@ -93,8 +93,10 @@ export function TermColumn({ title, chip, sub, dark = false, children, footer })
         gap: 0.75,
         p: 1.5,
         borderRadius: '18px',
-        bgcolor: dark ? palette.ink[900] : 'rgba(255,255,255,.7)',
-        color: dark ? '#FFFFFF' : 'text.primary',
+        bgcolor: dark
+          ? 'var(--advisa-ink-card-bg, ' + palette.ink[900] + ')'
+          : 'rgba(255,255,255,.7)',
+        color: dark ? 'var(--advisa-ink-card-fg, #FFFFFF)' : 'text.primary',
         border: dark ? 'none' : '1px solid rgba(17,17,17,.06)',
       }}
     >
@@ -107,7 +109,10 @@ export function TermColumn({ title, chip, sub, dark = false, children, footer })
         </Box>
         {sub && (
           <Typography
-            sx={{ fontSize: 12.5, color: dark ? 'rgba(255,255,255,.7)' : 'text.secondary' }}
+            sx={{
+              fontSize: 12.5,
+              color: dark ? 'var(--advisa-ink-card-muted, rgba(255,255,255,.7))' : 'text.secondary',
+            }}
           >
             {sub}
           </Typography>
@@ -207,7 +212,7 @@ function InkLine({ label, children }) {
         borderTop: inkRule,
       }}
     >
-      <Box component="span" sx={{ color: 'rgba(255,255,255,.72)' }}>
+      <Box component="span" sx={{ color: 'var(--advisa-ink-card-muted, rgba(255,255,255,.72))' }}>
         {label}
       </Box>
       <Box component="b" sx={{ fontWeight: 600, textAlign: 'right', minWidth: 0 }}>
@@ -382,7 +387,9 @@ export default function PlanReview({ plan, isCoordinator, reload, onDecided, act
             </InkLine>
           </Box>
           {plan.status === 'ACCEPTED' && (
-            <Typography sx={{ fontSize: 13, color: '#30D158', mt: 1 }}>
+            <Typography
+              sx={{ fontSize: 13, color: 'var(--advisa-ink-card-success, #30D158)', mt: 1 }}
+            >
               The Coordinator confirmed that the student can complete the remaining graduation
               requirements within one year.
             </Typography>
