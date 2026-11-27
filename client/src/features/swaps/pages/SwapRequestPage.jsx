@@ -20,6 +20,7 @@ import { registrationApi } from '../../registration/api';
 import { welcomeApi } from '../../welcome/api';
 import { swapApi } from '../api';
 import GroupComparison from '../components/GroupComparison';
+import RequestSwapComparison from '../components/RequestSwapComparison';
 import { cohortLabel, groupTitle, sessionSummary, sharedGroupNumbers } from '../swapGroups';
 
 const OPEN_REQUEST_WARNING =
@@ -78,9 +79,9 @@ function Facts({ current, term, deadline, swapOpen }) {
         mb: 2,
         pb: 2,
         borderBottom: rowRule,
-        display: 'flex',
-        flexWrap: 'wrap',
-        columnGap: { xs: 2.5, sm: 4 },
+        display: 'grid',
+        gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: 'repeat(3, minmax(0, 1fr))' },
+        columnGap: 2.5,
         rowGap: 1.5,
       }}
     >
@@ -91,10 +92,14 @@ function Facts({ current, term, deadline, swapOpen }) {
         <Box component="dd" sx={{ m: 0, mt: 0.25 }}>
           {current ? (
             <>
-              <Typography component="span" sx={{ fontSize: 15, fontWeight: 600 }}>
+              <Typography component="span" sx={{ display: 'block', fontSize: 22, fontWeight: 700 }}>
                 {groupTitle(current)}
               </Typography>
-              <Typography component="span" variant="body2" sx={{ color: 'text.secondary', ml: 1 }}>
+              <Typography
+                component="span"
+                variant="body2"
+                sx={{ display: 'block', color: 'text.secondary' }}
+              >
                 {[cohortLabel(current), sessionSummary(current)].filter(Boolean).join(' · ')}
               </Typography>
             </>
@@ -109,7 +114,7 @@ function Facts({ current, term, deadline, swapOpen }) {
         <Box component="dt" sx={overline}>
           Term
         </Box>
-        <Box component="dd" sx={{ m: 0, mt: 0.25, fontSize: 15, fontWeight: 600 }}>
+        <Box component="dd" sx={{ m: 0, mt: 0.5, fontSize: 17, fontWeight: 600 }}>
           {termLabel(term)}
         </Box>
       </Box>
@@ -119,9 +124,16 @@ function Facts({ current, term, deadline, swapOpen }) {
         </Box>
         <Box
           component="dd"
-          sx={{ m: 0, mt: 0.25, display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}
+          sx={{
+            m: 0,
+            mt: 0.5,
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'flex-start',
+            gap: 0.5,
+          }}
         >
-          <Typography component="span" variant="mono" sx={{ fontSize: 14, fontWeight: 600 }}>
+          <Typography component="span" variant="mono" sx={{ fontSize: 16, fontWeight: 600 }}>
             {deadline ? formatDateTime(deadline) : '—'}
           </Typography>
           {deadline && (
@@ -256,12 +268,11 @@ export default function SwapRequestPage() {
 
   const history = showAllHistory ? requests : requests.slice(0, HISTORY_PREVIEW);
 
-  return (
+  const page = (
     <PageLayout
       title="Schedule swaps"
       subtitle="Trade your whole tutorial schedule with a student who takes exactly your courses. The other student stays anonymous."
       breadcrumbs={[{ label: 'Home', to: '/' }, { label: 'Schedule swaps' }]}
-      maxWidth={1040}
     >
       {mineFetch.loading && !mine ? (
         <LoadingState variant="details" rows={5} />
@@ -287,7 +298,14 @@ export default function SwapRequestPage() {
                   </Typography>
                   <StatusChip status={SWAP_STATUSES.OPEN} size="small" />
                 </Box>
-                <Typography sx={{ fontSize: 20, fontWeight: 600, letterSpacing: '-0.02em' }}>
+                <Typography
+                  sx={{
+                    fontSize: { xs: 22, sm: 24 },
+                    fontWeight: 700,
+                    letterSpacing: '-0.02em',
+                    overflowWrap: 'anywhere',
+                  }}
+                >
                   {groupTitle(openRequest.requesterSchedule)} →{' '}
                   {desiredText(openRequest.desiredGroups)}
                 </Typography>
@@ -314,7 +332,10 @@ export default function SwapRequestPage() {
                       courses accepts, your whole schedules swap straight away and you are notified.
                       If nobody accepts before the swap deadline, the request expires.
                     </Typography>
-                    <Typography variant="body2" sx={{ color: 'text.secondary', mt: 0.75 }}>
+                    <Typography
+                      variant="body2"
+                      sx={{ color: 'text.primary', fontWeight: 600, mt: 0.75 }}
+                    >
                       Only one request can be open at a time. To ask for other groups, withdraw this
                       one first.
                     </Typography>
@@ -323,6 +344,7 @@ export default function SwapRequestPage() {
                   <Button
                     variant="outlined"
                     color="error"
+                    sx={{ color: 'error.main', borderColor: 'divider' }}
                     disabled={saving}
                     onClick={() => setWithdrawing(openRequest._id)}
                   >
@@ -335,15 +357,17 @@ export default function SwapRequestPage() {
                     See what would change
                   </Box>
                   {openRequest.desiredGroups.map((group) => (
-                    <Box key={`${group.groupNumber}-${group.semester}`} sx={{ pb: 1 }}>
+                    <Box key={`${openRequest._id}-${group.template}`} sx={{ pb: 1 }}>
                       {openRequest.desiredGroups.length > 1 && (
                         <Typography sx={{ fontSize: 13, fontWeight: 600, mb: 0.5 }}>
                           If you move to {groupTitle(group)}
                         </Typography>
                       )}
-                      <GroupComparison
+                      <RequestSwapComparison
                         current={current ?? openRequest.requesterSchedule}
                         desired={group}
+                        desiredTitle={groupTitle(group)}
+                        chosen
                       />
                     </Box>
                   ))}
@@ -351,11 +375,7 @@ export default function SwapRequestPage() {
               </Box>
             ) : (
               <Box aria-labelledby="request-swap-title" component="section">
-                <Typography
-                  id="request-swap-title"
-                  component="h2"
-                  sx={{ fontSize: 16, fontWeight: 600 }}
-                >
+                <Typography id="request-swap-title" component="h2" variant="h5">
                   Request a schedule swap
                 </Typography>
                 <Typography variant="body2" sx={{ color: 'text.secondary', mt: 0.25, mb: 1.5 }}>
@@ -379,10 +399,12 @@ export default function SwapRequestPage() {
                 ) : (
                   <>
                     <Typography
-                      sx={{ fontSize: 13, fontWeight: 600, mb: 0.75 }}
+                      component="h3"
+                      variant="h6"
+                      sx={{ mb: 0.75 }}
                       id="swap-groups-label"
                     >
-                      Groups you can move to
+                      Eligible groups
                     </Typography>
                     <Box
                       role="group"
@@ -390,7 +412,11 @@ export default function SwapRequestPage() {
                       sx={{
                         display: 'grid',
                         gap: 1,
-                        gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))',
+                        gridTemplateColumns: 'repeat(auto-fit, minmax(min(175px, 100%), 1fr))',
+                        p: 0.75,
+                        border: '1px solid',
+                        borderColor: 'divider',
+                        borderRadius: 2,
                       }}
                     >
                       {groups.map((group) => {
@@ -405,15 +431,24 @@ export default function SwapRequestPage() {
                             sx={{
                               display: 'flex',
                               alignItems: 'flex-start',
-                              gap: 1.25,
+                              justifyContent: 'flex-start',
+                              gap: 1,
                               textAlign: 'left',
-                              p: 1.5,
-                              borderRadius: '14px',
-                              border: '1.5px solid',
-                              borderColor: picked ? 'accent.500' : 'rgba(17,17,17,.1)',
-                              bgcolor: picked ? 'rgba(10,132,255,.07)' : 'rgba(255,255,255,.55)',
+                              p: 1,
+                              minWidth: 0,
+                              borderRadius: 1.5,
+                              position: 'relative',
+                              bgcolor: picked ? 'ember.100' : 'transparent',
+                              '&:not(:last-of-type)::after': {
+                                content: '""',
+                                position: 'absolute',
+                                insetBlock: 8,
+                                insetInlineEnd: -4,
+                                borderInlineEnd: rowRule,
+                                display: { xs: 'none', sm: 'block' },
+                              },
                               '&:hover': {
-                                borderColor: picked ? 'accent.500' : 'rgba(17,17,17,.25)',
+                                bgcolor: picked ? 'ember.100' : 'action.hover',
                               },
                               '&.Mui-focusVisible': {
                                 boxShadow: '0 0 0 4px rgba(10,132,255,.15)',
@@ -432,14 +467,14 @@ export default function SwapRequestPage() {
                                 display: 'grid',
                                 placeItems: 'center',
                                 border: '1.5px solid',
-                                borderColor: picked ? 'accent.500' : 'rgba(17,17,17,.3)',
-                                bgcolor: picked ? 'accent.500' : 'transparent',
+                                borderColor: picked ? 'ember.700' : 'grey.500',
+                                bgcolor: picked ? 'ember.700' : 'transparent',
                                 color: 'common.white',
                               }}
                             >
                               {picked && <CheckRounded sx={{ fontSize: 14 }} />}
                             </Box>
-                            <Box sx={{ minWidth: 0 }}>
+                            <Box sx={{ minWidth: 0, overflowWrap: 'anywhere' }}>
                               <Typography sx={{ fontSize: 14, fontWeight: 600 }}>
                                 {groupTitle(group, { withTutorial: shared.has(group.groupNumber) })}
                               </Typography>
@@ -453,19 +488,14 @@ export default function SwapRequestPage() {
                     </Box>
 
                     {current && compared && (
-                      <Box sx={{ mt: 2 }}>
-                        <Typography sx={{ fontSize: 13, fontWeight: 600, mb: 0.25 }}>
-                          {groupTitle(current)} →{' '}
-                          {groupTitle(compared, { withTutorial: shared.has(compared.groupNumber) })}
-                          {!selectedIds.includes(compared._id) && (
-                            <Box component="span" sx={{ fontWeight: 400, color: 'text.secondary' }}>
-                              {' '}
-                              · preview, not chosen
-                            </Box>
-                          )}
-                        </Typography>
-                        <GroupComparison current={current} desired={compared} />
-                      </Box>
+                      <RequestSwapComparison
+                        current={current}
+                        desired={compared}
+                        desiredTitle={groupTitle(compared, {
+                          withTutorial: shared.has(compared.groupNumber),
+                        })}
+                        chosen={selectedIds.includes(compared._id)}
+                      />
                     )}
                   </>
                 )}
@@ -485,17 +515,25 @@ export default function SwapRequestPage() {
                 >
                   <Typography
                     variant="body2"
-                    sx={{ color: 'text.secondary', flex: '1 1 260px' }}
+                    sx={{ color: 'text.secondary', flex: '1 1 260px', minWidth: 0 }}
                     aria-live="polite"
                   >
-                    {blocked ??
-                      `${selectedIds.length} group${selectedIds.length === 1 ? '' : 's'} chosen. Your schedule changes only when a matching student accepts.`}
+                    {blocked ?? (
+                      <>
+                        <Box component="strong" sx={{ color: 'ember.700' }}>
+                          {selectedIds.length} group{selectedIds.length === 1 ? '' : 's'} selected
+                        </Box>
+                        <br />
+                        Your schedule changes only when a matching student accepts.
+                      </>
+                    )}
                   </Typography>
                   <Button
                     variant="contained"
                     disabled={Boolean(blocked) || saving}
                     loading={saving}
                     onClick={submit}
+                    sx={{ bgcolor: 'ember.700', '&:hover': { bgcolor: 'ember.700' } }}
                   >
                     Post swap request
                   </Button>
@@ -507,7 +545,13 @@ export default function SwapRequestPage() {
           {/* 2 · swaps you can take now (REQ-36, REQ-37). Requesters stay anonymous */}
           <Panel sx={{ p: { xs: 2, sm: '20px 24px' } }} aria-labelledby="available-swaps-title">
             <SectionHeading
-              end={offers.length ? `${offers.length} available` : undefined}
+              end={
+                offers.length ? (
+                  <Box component="span" sx={{ color: 'success.main', fontWeight: 600 }}>
+                    {offers.length} available
+                  </Box>
+                ) : undefined
+              }
               description="Students in other groups who want your group. Taking one trades your whole tutorial schedule with theirs straight away."
             >
               <Box component="span" id="available-swaps-title">
@@ -535,7 +579,9 @@ export default function SwapRequestPage() {
                         sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1.5 }}
                       >
                         <Box sx={{ flex: '1 1 260px', minWidth: 0 }}>
-                          <Typography sx={{ fontSize: 14, fontWeight: 600 }}>
+                          <Typography
+                            sx={{ fontSize: 16, fontWeight: 600, overflowWrap: 'anywhere' }}
+                          >
                             A student in {groupTitle(their)} wants your group
                           </Typography>
                           <Typography variant="body2" sx={{ color: 'text.secondary' }}>
@@ -548,22 +594,32 @@ export default function SwapRequestPage() {
                               .join(' · ')}
                           </Typography>
                         </Box>
-                        <Button
-                          size="small"
-                          aria-expanded={open}
-                          onClick={() => setComparingOffer(open ? null : request._id)}
+                        <Box
+                          sx={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            flexWrap: 'wrap',
+                            gap: 1,
+                            ml: 'auto',
+                          }}
                         >
-                          {open ? 'Hide changes' : 'Compare'}
-                        </Button>
-                        <Button
-                          size="small"
-                          variant="outlined"
-                          disabled={Boolean(completing)}
-                          loading={completing === request._id}
-                          onClick={() => setSwapWith(request)}
-                        >
-                          Swap into {groupTitle(their)}
-                        </Button>
+                          <Button
+                            size="small"
+                            aria-expanded={open}
+                            onClick={() => setComparingOffer(open ? null : request._id)}
+                          >
+                            {open ? 'Hide changes' : 'Compare'}
+                          </Button>
+                          <Button
+                            size="small"
+                            variant="contained"
+                            disabled={Boolean(completing)}
+                            loading={completing === request._id}
+                            onClick={() => setSwapWith(request)}
+                          >
+                            Swap into {groupTitle(their)}
+                          </Button>
+                        </Box>
                       </Box>
                       {open && current && (
                         <Box sx={{ mt: 1.25 }}>
@@ -610,7 +666,9 @@ export default function SwapRequestPage() {
                       }}
                     >
                       <Box sx={{ flex: '1 1 260px', minWidth: 0 }}>
-                        <Typography sx={{ fontSize: 14, fontWeight: 600 }}>
+                        <Typography
+                          sx={{ fontSize: 16, fontWeight: 600, overflowWrap: 'anywhere' }}
+                        >
                           {groupTitle(request.requesterSchedule)} →{' '}
                           {desiredText(request.desiredGroups)}
                         </Typography>
@@ -619,7 +677,7 @@ export default function SwapRequestPage() {
                           {STATUS_NOTE[request.status] ?? labelFor(request.status)}
                         </Typography>
                       </Box>
-                      <StatusChip status={request.status} size="small" />
+                      <StatusChip status={request.status} size="small" sx={{ ml: 'auto' }} />
                     </Box>
                   ))}
                 </Box>
@@ -659,5 +717,17 @@ export default function SwapRequestPage() {
         onClose={() => setWithdrawing(null)}
       />
     </PageLayout>
+  );
+
+  return (
+    <Box
+      sx={{
+        'main:has(&)': { maxWidth: 'none', px: { md: 0 } },
+        // Keep the comparison's visually hidden change labels inside their rows.
+        '& ul[aria-label^="Changes from"] > li': { position: 'relative', overflow: 'clip' },
+      }}
+    >
+      {page}
+    </Box>
   );
 }
