@@ -54,6 +54,8 @@ npm run dev                 # API on http://localhost:5000, app on http://localh
 
 Open http://localhost:5173. In development the login page lists the demo accounts; the password is your `SEED_PASSWORD`.
 
+After pulling updates, start the app with `npm run dev` as usual. On an already seeded development database, startup installs missing Person 5 and 10 fixtures and syncs their demo passwords to your `SEED_PASSWORD`. Existing drafts and fixture progress are preserved. The first startup may take longer while it loads the fixtures.
+
 **`querySrv ECONNREFUSED` / `queryTxt ETIMEOUT` when connecting?** Your network blocks the DNS lookups that `mongodb+srv://` strings need. In Atlas go to **Connect → Drivers**, turn on **Legacy URI String**, and use that `mongodb://…` string in `MONGO_URI` (replace `<db_password>` and add your database name after the last `/`). The server prints these steps too.
 
 | Role | Email |

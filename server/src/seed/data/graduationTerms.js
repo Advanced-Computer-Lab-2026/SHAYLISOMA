@@ -187,6 +187,23 @@ async function seedPlanFixtures(shared, terms, coordinator) {
   }
 }
 
+// REQ-103-115: add the menu fixtures to a database that already has its planning terms.
+export async function addGraduationPlanFixtures({ terms, advisor, coordinator, password }) {
+  const winter = terms.find(({ season }) => season === 'WINTER');
+  const startYear = Number(winter.academicYear.slice(0, 4));
+  const shared = {
+    courses: await Course.find().lean(),
+    advisor,
+    passwordHash: await bcrypt.hash(password, 10),
+    previousYear: [startYear - 1, startYear].join('/'),
+  };
+  await seedPlanFixtures(
+    shared,
+    terms.map(({ _id }) => String(_id)),
+    coordinator,
+  );
+}
+
 export const graduationTermsSeeder = {
   name: 'Graduation terms and exit exams',
 
