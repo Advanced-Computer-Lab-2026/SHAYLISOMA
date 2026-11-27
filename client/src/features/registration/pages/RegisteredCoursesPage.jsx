@@ -30,7 +30,6 @@ import { daysWithoutMeetings, weeklyMeetings } from '../../schedules/scheduleCal
 import { registrationApi } from '../api';
 import ClassChip from '../components/ClassChip';
 import { bySessionType } from '../components/sessionOrder';
-import WeekBand from '../components/WeekBand';
 
 const sameId = (a, b) => String(a) === String(b);
 
@@ -49,9 +48,8 @@ function DetailsButton({ course, size = 'small' }) {
 }
 
 // REQ-32
-// One screen (docs/approved-designs/RegisteredCourses): the term's courses on the left, the credit
-// hours (black) and the picked course's classes on the right, and the week under them with that
-// course ringed. The picked course is kept in the URL as ?course=.
+// The term's courses sit beside the credit hours and the picked course's classes.
+// The picked course is kept in the URL as ?course=.
 export default function RegisteredCoursesPage() {
   const phone = useMediaQuery((theme) => theme.breakpoints.down('sm'));
   const { data, loading, error, reload } = useFetch(() => registrationApi.mine());
@@ -93,6 +91,9 @@ export default function RegisteredCoursesPage() {
           <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
             {schedule?.processedAt && <StatusChip status="PROCESSED" label="Processed schedule" />}
             {data.term?.name && <Chip>{data.term.name}</Chip>}
+            <Button component={RouterLink} to="/my-schedule" variant="outlined" size="small">
+              My schedule
+            </Button>
           </Stack>
         )
       }
@@ -144,13 +145,14 @@ export default function RegisteredCoursesPage() {
           <Box
             sx={{
               display: 'grid',
-              gap: 2,
-              gridTemplateColumns: { xs: '1fr', lg: 'minmax(0, 1fr) 380px' },
+              gap: 2.5,
+              gridTemplateColumns: { xs: '1fr', lg: 'minmax(0, 1fr) minmax(390px, 34%)' },
               alignItems: 'stretch',
+              minHeight: { lg: 520 },
             }}
           >
-            {/* The term's courses: click one to see its classes and where they sit */}
-            <Panel sx={{ display: 'flex', flexDirection: 'column', pb: 1.5 }}>
+            {/* The term's courses: click one to see its assigned classes. */}
+            <Panel sx={{ display: 'flex', flexDirection: 'column', pb: 2.5 }}>
               <Box
                 sx={{
                   display: 'flex',
@@ -166,7 +168,7 @@ export default function RegisteredCoursesPage() {
                   Click a course to see its classes
                 </Typography>
               </Box>
-              <Box sx={{ maxHeight: 7 * 52 + 40, overflowY: 'auto', mx: -1.25 }}>
+              <Box sx={{ flex: 1, minHeight: 0, maxHeight: { lg: 620 }, overflowY: 'auto', mx: -1.25 }}>
                 <Box
                   component="table"
                   aria-label="Registered courses"
@@ -208,7 +210,7 @@ export default function RegisteredCoursesPage() {
                           onKeyDown={(event) => event.key === 'Enter' && pick(course)}
                           sx={{
                             cursor: 'pointer',
-                            '& td': { borderTop: rowRule, px: 1.25, py: 1.25, height: 52 },
+                            '& td': { borderTop: rowRule, px: 1.5, py: 1.5, height: 60 },
                             ...(on
                               ? { '& td': { bgcolor: 'rgba(10,132,255,.05)' } }
                               : { '&:hover td': { bgcolor: 'rgba(255,255,255,.55)' } }),
@@ -275,7 +277,7 @@ export default function RegisteredCoursesPage() {
             </Panel>
 
             <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
-              <InkPanel>
+              <InkPanel sx={{ p: 3 }}>
                 <InkNumber
                   label="Registered credit hours"
                   value={data.totalCreditHours ?? 0}
@@ -297,7 +299,7 @@ export default function RegisteredCoursesPage() {
 
               {/* REQ-33: the picked course's classes; the full details are one click away */}
               {selected && (
-                <Panel sx={{ flex: 1 }}>
+                <Panel sx={{ flex: 1, p: 3 }}>
                   <Box
                     sx={{
                       display: 'flex',
@@ -331,7 +333,7 @@ export default function RegisteredCoursesPage() {
                           justifyContent: 'space-between',
                           alignItems: 'center',
                           gap: 1.5,
-                          py: 1,
+                          py: 1.5,
                           borderTop: rowRule,
                         }}
                       >
@@ -378,40 +380,6 @@ export default function RegisteredCoursesPage() {
             </Box>
           </Box>
 
-          {/* The week, with the picked course ringed: takes the leftover height */}
-          {schedule && (
-            <Panel
-              className="page-fill"
-              sx={{ mt: 2, display: 'flex', flexDirection: 'column', p: '14px 20px 16px' }}
-            >
-              <Box
-                sx={{ display: 'flex', alignItems: 'center', gap: 1.25, mb: 1, flexWrap: 'wrap' }}
-              >
-                <Typography component="h2" sx={{ fontSize: 16, fontWeight: 600 }}>
-                  Where they sit in your week
-                </Typography>
-                {selected && (
-                  <Typography sx={{ fontSize: 12.5, color: 'text.secondary' }}>
-                    {selected.name || selected.code} is highlighted · click any course above
-                  </Typography>
-                )}
-                <Button
-                  component={RouterLink}
-                  to="/my-schedule"
-                  variant="outlined"
-                  size="small"
-                  sx={{ ml: 'auto' }}
-                >
-                  Open my weekly schedule
-                </Button>
-              </Box>
-              <WeekBand
-                items={schedule.items}
-                highlightCourse={selected?._id}
-                label="Your registered courses this week"
-              />
-            </Panel>
-          )}
         </>
       )}
     </PageLayout>

@@ -216,6 +216,11 @@ test('REQ-97/98 read-only combined financial history and role contracts', async 
       else if (stage.$count) rows = rows.length ? [{ [stage.$count]: rows.length }] : [];
       else if (stage.$lookup)
         rows = rows.map((row) => {
+          if (stage.$lookup.as === 'reversalDetails') {
+            // These legacy fixtures predate reversal requests. Live MongoDB coverage exercises the join.
+            assert.equal(stage.$lookup.from, 'extrahoursrequests');
+            return { ...row, reversalDetails: [] };
+          }
           assert.equal(stage.$lookup.from, User.collection.name);
           const vars = Object.fromEntries(
             Object.entries(stage.$lookup.let).map(([key, value]) => [key, expression(value, row)]),

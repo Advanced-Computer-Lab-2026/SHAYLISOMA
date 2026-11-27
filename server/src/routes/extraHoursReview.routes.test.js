@@ -408,6 +408,13 @@ test('REQ-86–88 isolated HTTP integration and additive-model contract', async 
         throw new Error(`Forbidden update: ${Model.modelName}`);
       });
   }
+  t.mock.method(ExtraHoursRequest.db, 'transaction', async (work) => work({}));
+  const originalFindOne = User.findOne.bind(User);
+  t.mock.method(User, 'findOne', (filter) =>
+    filter.role === 'STUDENT' && filter._id && Object.keys(filter).length === 2
+      ? { session: async () => null }
+      : originalFindOne(filter),
+  );
   t.mock.method(ExtraHoursRequest, 'findOneAndUpdate', async (filter, update, options) => {
     state.updates.push({
       filter: structuredClone(filter),

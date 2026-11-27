@@ -248,7 +248,7 @@ export default function UsersPage() {
                 values={filters}
                 onChange={update}
                 filters={statusFilter}
-                actionFilterNames={['role']}
+                clearValues={{ role: '' }}
                 searchPlaceholder="Search name, email or student ID"
               />
             </BarSlot>

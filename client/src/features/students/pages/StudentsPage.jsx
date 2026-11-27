@@ -7,14 +7,7 @@ import ErrorState from '../../../components/common/ErrorState';
 import FilterBar from '../../../components/common/FilterBar';
 import DenseTable from '../../../components/layout/DenseTable';
 import PageLayout from '../../../components/layout/PageLayout';
-import {
-  BarSlot,
-  Chip,
-  NameCode,
-  Panel,
-  PanelBar,
-  PillTabs,
-} from '../../../components/layout/surfaces';
+import { Chip, NameCode, Panel, PanelBar, PillTabs } from '../../../components/layout/surfaces';
 import StatusChip from '../../../components/common/StatusChip';
 import {
   ACADEMIC_STANDING,
@@ -375,17 +368,6 @@ export default function StudentsPage() {
       subtitle="View student scheduling workflow status and details."
       breadcrumbs={[{ label: 'Home', to: '/' }, { label: 'Students' }]}
       showSearch={false}
-      actions={
-        !isCoordinator && (
-          <BarSlot sx={{ width: { xs: '100%', sm: 340 } }}>
-            <FilterBar
-              values={filters}
-              onChange={changeFilters}
-              searchPlaceholder="Search by student ID, name or GUC email"
-            />
-          </BarSlot>
-        )
-      }
     >
       {advisorList.error && (
         <Panel sx={{ mb: 2 }}>
@@ -416,6 +398,14 @@ export default function StudentsPage() {
             }),
           }}
         >
+          <FilterBar
+            sx={{ mx: 2.25, mt: 1.5, mb: 0 }}
+            values={filters}
+            onChange={changeFilters}
+            searchPlaceholder="Search by student ID, name or GUC email"
+            filters={filtersWithAdvisors}
+            clearValues={{ studentType: '' }}
+          />
           <PanelBar>
             <PillTabs
               label="Student type"
@@ -426,16 +416,6 @@ export default function StudentsPage() {
                 count: tab.value === filters.studentType ? total : undefined,
               }))}
             />
-            <BarSlot sx={isCoordinator ? { width: '100%' } : undefined}>
-              <FilterBar
-                showSearch={isCoordinator}
-                searchPlaceholder="Search by student ID, name or GUC email"
-                values={filters}
-                onChange={changeFilters}
-                filters={filtersWithAdvisors}
-                actionFilterNames={['studentType']}
-              />
-            </BarSlot>
           </PanelBar>
           <DenseTable
             columns={tableColumns}

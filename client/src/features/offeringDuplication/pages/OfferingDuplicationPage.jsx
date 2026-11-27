@@ -1,10 +1,10 @@
-import { useMemo, useState } from 'react';
-import ArrowForwardRounded from '@mui/icons-material/ArrowForwardRounded';
-import Alert from '@mui/material/Alert';
+﻿import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import MenuItem from '@mui/material/MenuItem';
 import Select from '@mui/material/Select';
+import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import EmptyState from '../../../components/common/EmptyState';
 import ErrorState from '../../../components/common/ErrorState';
@@ -12,304 +12,366 @@ import FilterBar from '../../../components/common/FilterBar';
 import LoadingState from '../../../components/common/LoadingState';
 import DenseTable from '../../../components/layout/DenseTable';
 import PageLayout from '../../../components/layout/PageLayout';
-import {
-  BarSlot,
-  InkPanel,
-  InkRow,
-  Panel,
-  PanelBar,
-  PillTabs,
-} from '../../../components/layout/surfaces';
+import { InkPanel, NameCode, Panel, PanelBar, PillTabs } from '../../../components/layout/surfaces';
 import { rowRule } from '../../../components/layout/surfaceTokens';
 import { MAJORS } from '../../../constants/enums';
-import { optionsFor } from '../../../constants/labels';
+import { labelFor, optionsFor } from '../../../constants/labels';
 import { useFetch } from '../../../hooks/useFetch';
 import { useToast } from '../../../hooks/useToast';
-import { displayFamily, monoFamily, palette, tones } from '../../../theme/tokens';
-import { coursesApi } from '../../courses/api';
+import { displayFamily, tones } from '../../../theme/tokens';
 import { SessionPill } from '../../courses/components/SessionPills';
 import { offeringsApi } from '../../offerings/api';
-import { SESSION_TYPES, useOfferingSlots } from '../../offerings/components/offeringReadiness';
+import { SESSION_TYPES } from '../../offerings/components/offeringReadiness';
 import { offeringDuplicationApi } from '../api';
 
-const termName = (term) =>
-  `${term.season[0]}${term.season.slice(1).toLowerCase()} ${term.academicYear}`;
-const meetingText = (meeting) =>
-  `${meeting.day} ${meeting.startTime}–${meeting.endTime}${
-    meeting.room ? ` · ${meeting.room}` : ''
-  }`;
+const termName = (term) => `${labelFor(term.season)} ${term.academicYear}`;
 const time = (value) => new Date(value).getTime();
 const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
+const meetsBefore = (source, target) => time(source.endDate) < time(target.startDate);
 
-// The usual pair: into the current term, from the latest earlier term of the same season
+const statuses = {
+  ready: { label: 'Ready to Copy', tone: 'green' },
+  clashing: { label: 'Clashing Courses', tone: 'orange' },
+  existing: { label: 'Already Existing', tone: 'gray' },
+};
+const rowStatus = (row) => (row.skipped ? 'existing' : row.conflicts.length ? 'clashing' : 'ready');
+const majorFilters = [
+  { name: 'major', label: 'Major', options: optionsFor(MAJORS), minWidth: 110 },
+];
+
 function defaultTerms(terms) {
   const target = terms.find((term) => term.isCurrent) ?? terms[0];
   const earlier = terms
-    .filter((term) => target && time(term.endDate) < time(target.startDate))
+    .filter((term) => target && meetsBefore(term, target))
     .sort((a, b) => time(b.startDate) - time(a.startDate));
   const source = earlier.find((term) => term.season === target?.season) ?? earlier[0];
   return { source: source?._id ?? '', target: target?._id ?? '' };
 }
 
-function Tag({ tone, children }) {
-  const t = tones[tone];
+function TermSelect({ label, value, terms, onChange, disabled, disabledReason, count, dark }) {
+  return (
+    <>
+      <Typography sx={{ fontSize: 13, color: dark ? 'grey.300' : 'text.secondary' }}>
+        {label}
+      </Typography>
+      <Select
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        disabled={disabled}
+        displayEmpty
+        variant="standard"
+        disableUnderline
+        SelectDisplayProps={{ 'aria-label': label }}
+        renderValue={(id) => {
+          const term = terms.find((item) => item._id === id);
+          return term ? termName(term) : 'Choose a term';
+        }}
+        sx={{
+          mt: 0.5,
+          maxWidth: '100%',
+          fontFamily: displayFamily,
+          fontWeight: 600,
+          fontSize: { xs: 19, sm: 26 },
+          letterSpacing: '-0.03em',
+          color: 'inherit',
+          '& .MuiSelect-select': { py: 0 },
+          '& .MuiSelect-icon': { color: 'inherit' },
+          ...(dark && { '& .MuiSelect-select:focus': { bgcolor: 'transparent' } }),
+        }}
+      >
+        {terms.map((term) => (
+          <MenuItem key={term._id} value={term._id} disabled={Boolean(disabledReason(term))}>
+            {termName(term)}
+            {term.isCurrent ? ' · current' : ''}
+            {disabledReason(term) ? ` — ${disabledReason(term)}` : ''}
+          </MenuItem>
+        ))}
+      </Select>
+      {value && (
+        <Typography sx={{ fontSize: 13, color: dark ? 'grey.300' : 'text.secondary' }}>
+          {count}
+        </Typography>
+      )}
+    </>
+  );
+}
+
+function Totals({ items, label }) {
   return (
     <Box
-      component="span"
+      component="dl"
+      aria-label={label}
       sx={{
-        px: 1.25,
-        py: 0.25,
-        borderRadius: 999,
-        fontSize: 12,
-        fontWeight: 600,
-        bgcolor: t.bg,
-        color: t.fg,
-        whiteSpace: 'nowrap',
+        m: 0,
+        p: 2,
+        display: 'grid',
+        gridTemplateColumns: {
+          xs: 'repeat(2, minmax(0, 1fr))',
+          sm: `repeat(${items.length}, minmax(0, 1fr))`,
+        },
+        rowGap: 1.5,
+        borderBottom: rowRule,
       }}
     >
-      {children}
+      {items.map(({ label: name, count, tone }, index) => (
+        <Box
+          key={name}
+          sx={{
+            px: 1.5,
+            borderLeft: { xs: index % 2 ? rowRule : 'none', sm: index ? rowRule : 'none' },
+          }}
+        >
+          <Typography component="dt" sx={{ fontSize: 13, color: 'text.secondary' }}>
+            {name}
+          </Typography>
+          <Typography
+            component="dd"
+            sx={{ m: 0, fontSize: 23, fontWeight: 600, color: tones[tone]?.fg ?? 'text.primary' }}
+          >
+            {count}
+          </Typography>
+        </Box>
+      ))}
     </Box>
   );
 }
 
-// A term picker shown as the card's big title
-function TermSelect({ label, value, terms, onChange, dark, disabledReason }) {
+function groupConflicts(conflicts) {
+  const groups = new Map();
+  for (const conflict of conflicts) {
+    const { type, offeringId, slot, meeting, instructor, clashesWith } = conflict;
+    const key = JSON.stringify([
+      offeringId,
+      slot,
+      meeting.day,
+      meeting.startTime,
+      meeting.endTime,
+      meeting.room,
+      clashesWith.offeringId,
+      clashesWith.slot,
+      clashesWith.meeting.startTime,
+      clashesWith.meeting.endTime,
+      clashesWith.meeting.room,
+    ]);
+    if (!groups.has(key)) groups.set(key, { ...conflict, key, reasons: new Set() });
+    groups
+      .get(key)
+      .reasons.add(type === 'ROOM' ? `Room ${meeting.room}` : `Instructor ${instructor}`);
+  }
+  return [...groups.values()];
+}
+
+function ConflictDetails({ conflicts }) {
   return (
-    <Select
-      value={value}
-      onChange={(event) => onChange(event.target.value)}
-      displayEmpty
-      variant="standard"
-      disableUnderline
-      inputProps={{ 'aria-label': label }}
-      renderValue={(id) => {
-        const term = terms.find((t) => t._id === id);
-        return term ? termName(term) : 'Choose a term';
-      }}
-      sx={{
-        mt: 0.5,
-        fontFamily: displayFamily,
-        fontWeight: 600,
-        fontSize: 26,
-        letterSpacing: '-0.03em',
-        color: 'inherit',
-        '& .MuiSelect-select': { py: 0, pr: '36px !important' },
-        '& .MuiSelect-icon': { color: 'inherit' },
-        ...(dark && { '& .MuiSelect-select:focus': { bgcolor: 'transparent' } }),
-      }}
-    >
-      {terms.map((term) => (
-        <MenuItem
-          key={term._id}
-          value={term._id}
-          disabled={Boolean(disabledReason?.(term))}
-        >
-          {termName(term)}
-          {term.isCurrent ? ' · current' : ''}
-          {disabledReason?.(term) ? ` — ${disabledReason(term)}` : ''}
-        </MenuItem>
-      ))}
-    </Select>
+    <Box component="ul" sx={{ pl: 2.5, m: 0, display: 'grid', gap: 0.75 }}>
+      {conflicts.map(({ key, course, slot, meeting, clashesWith, reasons }) => {
+        const start =
+          meeting.startTime > clashesWith.meeting.startTime
+            ? meeting.startTime
+            : clashesWith.meeting.startTime;
+        const end =
+          meeting.endTime < clashesWith.meeting.endTime
+            ? meeting.endTime
+            : clashesWith.meeting.endTime;
+        return (
+          <Typography component="li" variant="body2" key={key}>
+            <Box component="strong" sx={{ color: tones.orange.fg }}>
+              {[...reasons].join(' + ')}
+            </Box>
+            {' · '}
+            {course} {slot} overlaps with {clashesWith.course} {clashesWith.slot}
+            {' · '}
+            {labelFor(meeting.day)} {start}–{end}
+          </Typography>
+        );
+      })}
+    </Box>
   );
 }
 
+function GroupCounts({ groups }) {
+  return (
+    <Stack direction="row" spacing={0.5}>
+      {SESSION_TYPES.map(([type, label]) => {
+        const count = groups.filter((group) => group === type).length;
+        return (
+          <SessionPill key={type} type={type} title={`${count} ${label.toLowerCase()} groups`}>
+            {count}
+          </SessionPill>
+        );
+      })}
+    </Stack>
+  );
+}
+
+const columns = [
+  {
+    field: 'course',
+    headerName: 'Course',
+    wrap: true,
+    minWidth: 180,
+    render: ({ course }) => <NameCode name={course.name} code={course.code} />,
+  },
+  {
+    field: 'groups',
+    headerName: 'Groups',
+    render: ({ groups }) => <GroupCounts groups={groups} />,
+  },
+  {
+    field: 'instructors',
+    headerName: 'Instructors',
+    wrap: true,
+    render: ({ instructors }) => instructors?.join(', ') || '—',
+  },
+  {
+    field: 'status',
+    headerName: 'Duplication status',
+    render: (row) => {
+      const status = rowStatus(row);
+      const tone = tones[statuses[status].tone];
+      return (
+        <Box
+          component="span"
+          sx={{
+            px: 1.25,
+            py: 0.25,
+            borderRadius: 999,
+            fontSize: 12,
+            fontWeight: 600,
+            bgcolor: tone.bg,
+            color: tone.fg,
+            whiteSpace: 'nowrap',
+          }}
+        >
+          {status === 'existing'
+            ? 'Already existing — skipped'
+            : status === 'clashing'
+              ? 'Clashing course'
+              : 'Ready to copy'}
+        </Box>
+      );
+    },
+  },
+];
+
+// Keep the shared pill controls while adding arrow navigation for this tab list.
+function handleTabKeys(event) {
+  const tabs = [...event.currentTarget.querySelectorAll('[role="tab"]')];
+  const index = tabs.indexOf(event.target);
+  const offsets = { ArrowLeft: -1, ArrowRight: 1 };
+  if (index < 0 || !Object.hasOwn(offsets, event.key)) return;
+  event.preventDefault();
+  const next = tabs[(index + offsets[event.key] + tabs.length) % tabs.length];
+  next.focus();
+  next.click();
+}
+
 // REQ-24
-// From-term and into-term cards on top; the source term's offerings with what happens to each;
-// the black card says what the copy will create and runs it.
 export default function OfferingDuplicationPage() {
   const [chosen, setChosen] = useState({ source: null, target: null });
   const [result, setResult] = useState(null);
   const [isDuplicating, setIsDuplicating] = useState(false);
   const [filters, setFilters] = useState({ search: '', major: '' });
-  const [view, setView] = useState('preview');
-  const [skippedOnly, setSkippedOnly] = useState(false);
-  const [selectionNotice, setSelectionNotice] = useState('');
+  const [view, setView] = useState('all');
   const [version, setVersion] = useState(0);
+  const resultConflicts = groupConflicts(result?.conflicts ?? []);
   const {
     data: terms,
     loading,
     error,
     reload,
   } = useFetch(() => offeringDuplicationApi.terms(), []);
-  const { data: courses } = useFetch(() => coursesApi.listAll(), []);
   const toast = useToast();
 
-  const termList = useMemo(() => terms ?? [], [terms]);
-  const defaults = useMemo(() => defaultTerms(termList), [termList]);
+  const termList = terms ?? [];
+  const defaults = defaultTerms(termList);
   const sourceTermId = chosen.source ?? defaults.source;
   const targetTermId = chosen.target ?? defaults.target;
   const sourceTerm = termList.find((term) => term._id === sourceTermId);
   const targetTerm = termList.find((term) => term._id === targetTermId);
-  const orderProblem =
-    sourceTerm && targetTerm
-      ? sourceTermId === targetTermId
-        ? 'Choose a different target term from the source term.'
-        : time(sourceTerm.endDate) >= time(targetTerm.startDate)
-          ? 'The source term must be earlier than the target term.'
-          : ''
-      : '';
-
+  const hasValidPair = Boolean(sourceTerm && targetTerm && meetsBefore(sourceTerm, targetTerm));
   const {
-    data: sourceOfferings,
-    loading: sourceLoading,
-    error: sourceError,
-    reload: reloadSource,
-  } = useFetch(
-    () => (sourceTermId ? offeringsApi.listAll({ term: sourceTermId }) : { data: [] }),
-    [sourceTermId, version],
+    data,
+    loading: previewLoading,
+    error: previewError,
+    reload: reloadPreview,
+  } = useFetch(async () => {
+    if (hasValidPair) {
+      const response = await offeringDuplicationApi.preview({ sourceTermId, targetTermId });
+      return { data: { ...response.data, version } };
+    }
+    const term = sourceTerm?._id ?? targetTerm?._id;
+    const response = term ? await offeringsApi.list({ term, limit: 1 }) : null;
+    const count = response?.meta?.total ?? 0;
+    return {
+      data: {
+        sourceTermId,
+        targetTermId,
+        sourceCount: sourceTerm ? count : 0,
+        targetCount: targetTerm ? count : 0,
+        version,
+      },
+    };
+  }, [sourceTermId, targetTermId, hasValidPair, version]);
+  const current =
+    data?.sourceTermId === sourceTermId &&
+    data?.targetTermId === targetTermId &&
+    data?.version === version &&
+    !previewLoading &&
+    !previewError
+      ? data
+      : null;
+  const rows = current?.rows ?? [];
+  const counts = { ready: 0, clashing: 0, existing: 0 };
+  for (const row of rows) counts[rowStatus(row)]++;
+  const copyCount = counts.ready + counts.clashing;
+  const statusItems = Object.entries(statuses).map(([value, status]) => ({
+    value,
+    ...status,
+    count: counts[value],
+  }));
+  const tabs = [
+    { value: 'all', label: 'All', count: rows.length },
+    ...statusItems.filter(({ value }) => value !== 'clashing'),
+  ];
+  const search = filters.search.trim().toLowerCase();
+  const visible = rows.filter(
+    (row) =>
+      (view === 'all' || rowStatus(row) === view) &&
+      (!search || `${row.course.code} ${row.course.name}`.toLowerCase().includes(search)) &&
+      (!filters.major || row.eligibleGroups.some(({ major }) => major === filters.major)),
   );
-  const {
-    data: targetOfferings,
-    loading: targetLoading,
-    error: targetError,
-    reload: reloadTarget,
-  } = useFetch(
-    () => (targetTermId ? offeringsApi.listAll({ term: targetTermId }) : { data: [] }),
-    [targetTermId, version],
-  );
-  const sourceIds = useMemo(() => (sourceOfferings ?? []).map((o) => o._id), [sourceOfferings]);
-  const { slotsById } = useOfferingSlots(sourceIds, version);
+  const visibleClashes = view === 'all' ? visible.filter((row) => row.conflicts.length > 0) : [];
+  const isLoadingCounts = previewLoading || (!current && !previewError);
+  const describeCount = (count) =>
+    previewError
+      ? 'Offering count unavailable'
+      : isLoadingCounts
+        ? 'Loading offerings…'
+        : plural(count, 'offering');
 
-  const rows = useMemo(() => {
-    const coursesById = Object.fromEntries((courses ?? []).map((c) => [c._id, c]));
-    const inTarget = new Set((targetOfferings ?? []).map((o) => o.course));
-    return (sourceOfferings ?? []).map((offering) => ({
-      ...offering,
-      courseInfo: coursesById[offering.course],
-      slots: slotsById[offering._id],
-      skipped: inTarget.has(offering.course),
-    }));
-  }, [sourceOfferings, targetOfferings, courses, slotsById]);
-  const visible = rows.filter((row) => {
-    const text = `${row.courseInfo?.code ?? ''} ${row.courseInfo?.name ?? ''}`.toLowerCase();
-    return (
-      (!filters.search || text.includes(filters.search.toLowerCase())) &&
-      (!filters.major || row.eligibleGroups?.some((g) => g.major === filters.major)) &&
-      (!skippedOnly || row.skipped)
-    );
-  });
-  const toCopy = rows.filter((row) => !row.skipped);
-  const skipped = rows.length - toCopy.length;
-  const hasValidPair = Boolean(sourceTerm && targetTerm && !orderProblem);
-  const canShowCopySummary =
-    hasValidPair && !sourceLoading && !targetLoading && !sourceError && !targetError;
-  const sourceOptionDisabledReason = (term) =>
-    targetTerm && time(term.endDate) >= time(targetTerm.startDate)
-      ? 'Must be before the target term'
-      : '';
-  const targetOptionDisabledReason = (term) =>
-    sourceTerm && time(sourceTerm.endDate) >= time(term.startDate)
-      ? 'Must be after the source term'
-      : '';
-  const groupCounts = SESSION_TYPES.map(([type, label]) => [
-    label.toLowerCase(),
-    toCopy.reduce((sum, row) => sum + (row.slots ?? []).filter((s) => s.type === type).length, 0),
-  ]).filter(([, count]) => count > 0);
+  function pick(field, id) {
+    setChosen((previous) => ({ ...previous, [field]: id }));
+    setView('all');
+    setResult(null);
+  }
 
   async function submit() {
-    if (!canShowCopySummary || !toCopy.length || isDuplicating) return;
+    if (!hasValidPair || !copyCount || isDuplicating) return;
     setIsDuplicating(true);
-    setResult(null);
     try {
       const response = await offeringDuplicationApi.duplicate({ sourceTermId, targetTermId });
       setResult(response.data);
       toast.success(response.message);
-      if (response.data?.conflicts?.length) setView('conflicts');
-      setVersion((v) => v + 1);
+      setView('all');
+      setVersion((previous) => previous + 1);
     } catch (requestError) {
       toast.error(requestError);
+      reloadPreview();
     } finally {
       setIsDuplicating(false);
     }
   }
-
-  const pick = (field) => (id) => {
-    const nextSource = field === 'source' ? termList.find((term) => term._id === id) : sourceTerm;
-    const currentTarget = field === 'source' ? targetTerm : termList.find((term) => term._id === id);
-    const clearTarget =
-      field === 'source' &&
-      nextSource &&
-      currentTarget &&
-      time(nextSource.endDate) >= time(currentTarget.startDate);
-    setChosen((previous) => ({
-      ...previous,
-      [field]: id,
-      ...(clearTarget ? { target: '' } : {}),
-    }));
-    setSelectionNotice(
-      clearTarget
-        ? 'The target was cleared because it must start after the source term ends.'
-        : '',
-    );
-    setResult(null);
-    setView('preview');
-    setSkippedOnly(false);
-  };
-
-  const columns = [
-    {
-      field: 'course',
-      headerName: 'Course',
-      wrap: true,
-      // The name bold with its code beside it in mono, as on the board
-      render: (row) => (
-        <Box component="span">
-          <Box component="b" sx={{ fontWeight: 600 }}>
-            {row.courseInfo?.name ?? '—'}
-          </Box>{' '}
-          <Box
-            component="span"
-            sx={{
-              fontFamily: monoFamily,
-              fontSize: 12,
-              color: 'text.secondary',
-              whiteSpace: 'nowrap',
-            }}
-          >
-            {row.courseInfo?.code}
-          </Box>
-        </Box>
-      ),
-    },
-    {
-      field: 'groups',
-      headerName: 'Groups copied',
-      render: (row) =>
-        row.slots ? (
-          <Box sx={{ display: 'flex', gap: 0.5 }}>
-            {SESSION_TYPES.map(([type, label]) => {
-              const count = row.slots.filter((slot) => slot.type === type).length;
-              return count ? (
-                <SessionPill key={type} type={type} title={`${label} groups`}>
-                  {count}
-                </SessionPill>
-              ) : null;
-            })}
-            {!row.slots.length && '—'}
-          </Box>
-        ) : (
-          '…'
-        ),
-    },
-    {
-      field: 'instructors',
-      headerName: 'Instructor',
-      wrap: true,
-      render: (row) => row.instructors?.join(', ') || '—',
-    },
-    {
-      field: 'skipped',
-      headerName: 'In the target term',
-      render: (row) =>
-        row.skipped ? (
-          <Tag tone="gray">Already offered · skipped</Tag>
-        ) : (
-          <Tag tone="green">Will be created</Tag>
-        ),
-    },
-  ];
-
-  const conflicts = result?.conflicts ?? [];
 
   return (
     <PageLayout
@@ -327,340 +389,190 @@ export default function OfferingDuplicationPage() {
           description="Create academic terms before duplicating course offerings."
         />
       ) : (
-        <>
+        <Stack spacing={2}>
           <Box
             sx={{
               display: 'grid',
               gap: 2,
-              mb: 2,
-              alignItems: 'center',
-              gridTemplateColumns: { xs: '1fr', md: 'minmax(0, 1fr) auto minmax(0, 1fr)' },
+              gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: 'repeat(2, minmax(0, 1fr))' },
             }}
           >
-            <Panel aria-label="Copy from">
-              <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>Copy from</Typography>
+            <Panel>
               <TermSelect
                 label="Source term"
                 value={sourceTermId}
                 terms={termList}
-                onChange={pick('source')}
-                disabledReason={sourceOptionDisabledReason}
+                onChange={(id) => pick('source', id)}
+                disabled={isDuplicating}
+                disabledReason={(term) =>
+                  targetTerm && !meetsBefore(term, targetTerm) && 'Must be before the target term'
+                }
+                count={describeCount(current?.rows?.length ?? current?.sourceCount)}
               />
-              <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
-                {sourceLoading
-                  ? 'Loading offerings…'
-                  : sourceError
-                    ? 'Offerings could not be loaded'
-                    : plural(rows.length, 'offering')}
-                {sourceTerm && targetTerm && sourceTerm.season === targetTerm.season
-                  ? ' · same season'
-                  : ''}
-              </Typography>
             </Panel>
-            <ArrowForwardRounded
-              aria-hidden
-              sx={{ fontSize: 30, justifySelf: 'center', display: { xs: 'none', md: 'block' } }}
-            />
-            <InkPanel aria-label="Into">
-              <Typography sx={{ fontSize: 13, color: 'rgba(255,255,255,.72)' }}>Into</Typography>
+            <InkPanel>
               <TermSelect
                 dark
                 label="Target term"
                 value={targetTermId}
                 terms={termList}
-                onChange={pick('target')}
-                disabledReason={targetOptionDisabledReason}
+                onChange={(id) => pick('target', id)}
+                disabled={isDuplicating}
+                disabledReason={(term) =>
+                  sourceTerm && !meetsBefore(sourceTerm, term) && 'Must be after the source term'
+                }
+                count={describeCount(current?.targetCount)}
               />
-              <Typography sx={{ fontSize: 13, color: 'rgba(255,255,255,.72)' }}>
-                {targetLoading
-                  ? 'Loading target offerings…'
-                  : targetError
-                    ? 'Target offerings could not be loaded'
-                    : `${plural((targetOfferings ?? []).length, 'offering')} already there`}
-              </Typography>
             </InkPanel>
           </Box>
-          <Box sx={{ mb: 2 }}>
-            <Typography role="status" aria-live="polite" sx={{ fontSize: 13, color: 'text.primary' }}>
-              {selectionNotice ||
-                (hasValidPair
-                  ? 'Choose a source term that ends before the target term starts.'
-                  : 'Choose an earlier source term and a later target term to preview offerings.')}
-            </Typography>
-            {(sourceError || targetError) && (
-              <Alert
-                severity="error"
-                sx={{ mt: 1 }}
-                action={
-                  <Box sx={{ display: 'flex', gap: 1 }}>
-                    {sourceError && (
-                      <Button color="inherit" size="small" onClick={reloadSource}>
-                        Retry source
-                      </Button>
-                    )}
-                    {targetError && (
-                      <Button color="inherit" size="small" onClick={reloadTarget}>
-                        Retry target
-                      </Button>
-                    )}
-                  </Box>
-                }
-              >
-                {sourceError && targetError
-                  ? 'Source and target offerings could not be loaded.'
-                  : sourceError
-                    ? 'Source offerings could not be loaded.'
-                    : 'Target offerings could not be loaded.'}
-              </Alert>
-            )}
-          </Box>
-          <Box
-            sx={{
-              display: 'grid',
-              gap: 2,
-              alignItems: 'start',
-              gridTemplateColumns: { xs: '1fr', lg: 'minmax(0, 1fr) 340px' },
-            }}
-          >
-            <Panel flush aria-label="Offerings to copy">
+
+          {result && (
+            <Panel flush>
               <PanelBar
                 end={
-                  view === 'preview' && (
-                    <BarSlot>
-                      <>
-                        {result?.summary?.skipped > 0 && (
-                          <Button
-                            size="small"
-                            variant={skippedOnly ? 'contained' : 'outlined'}
-                            aria-pressed={skippedOnly}
-                            onClick={() => setSkippedOnly((current) => !current)}
-                          >
-                            {skippedOnly
-                              ? 'Show all offerings'
-                              : `Review skipped (${result.summary.skipped})`}
-                          </Button>
-                        )}
-                        <FilterBar
-                          values={filters}
-                          onChange={setFilters}
-                          searchPlaceholder="Search courses"
-                          filters={[
-                            {
-                              name: 'major',
-                              label: 'Major',
-                              options: optionsFor(MAJORS),
-                              minWidth: 110,
-                            },
-                          ]}
-                        />
-                      </>
-                    </BarSlot>
-                  )
+                  <Button component={Link} to={`/course-offerings?term=${targetTermId}`}>
+                    Review copied offerings
+                  </Button>
                 }
               >
-                {conflicts.length ? (
-                  <PillTabs
-                    label="View"
-                    value={view}
-                    onChange={setView}
-                    items={[
-                      { value: 'preview', label: 'Choose what to copy' },
-                      {
-                        value: 'conflicts',
-                        label: 'Conflicts to review',
-                        count: conflicts.length,
-                        tone: 'gold',
-                      },
-                    ]}
-                  />
-                ) : (
-                  <Typography component="h2" sx={{ fontSize: 16, fontWeight: 600 }}>
-                    Choose what to copy
+                <Typography component="h2" variant="h6">
+                  Duplication result
+                </Typography>
+              </PanelBar>
+              <Totals
+                label="Duplication result"
+                items={[
+                  { label: 'Offerings created', count: result.summary.copied },
+                  {
+                    label: 'Created with warnings',
+                    count: result.copiedWithConflicts,
+                    tone: 'orange',
+                  },
+                  {
+                    label: 'Existing offerings skipped',
+                    count: result.summary.skipped,
+                    tone: 'gray',
+                  },
+                ]}
+              />
+              <Box sx={{ p: 2 }}>
+                <Typography role="status" variant="body2">
+                  {result.summary.copied
+                    ? 'Copied offerings are unpublished drafts.'
+                    : 'No new offerings were created.'}
+                </Typography>
+                {resultConflicts.length > 0 && (
+                  <Box component="details" sx={{ mt: 1 }}>
+                    <Typography
+                      component="summary"
+                      variant="body2"
+                      sx={{ cursor: 'pointer', fontWeight: 600 }}
+                    >
+                      Review {plural(resultConflicts.length, 'conflict warning')}
+                    </Typography>
+                    <ConflictDetails conflicts={resultConflicts} />
+                  </Box>
+                )}
+              </Box>
+            </Panel>
+          )}
+
+          {previewError ? (
+            <ErrorState error={previewError} onRetry={reloadPreview} />
+          ) : !hasValidPair ? (
+            <EmptyState title="Choose an earlier source term and a later target term" />
+          ) : isLoadingCounts ? (
+            <LoadingState variant="details" rows={3} />
+          ) : (
+            <Panel flush>
+              <PanelBar
+                end={
+                  <Button
+                    variant="contained"
+                    loading={isDuplicating}
+                    disabled={!copyCount}
+                    onClick={submit}
+                  >
+                    {copyCount ? `Copy ${plural(copyCount, 'offering')}` : 'Copy 0 offerings'}
+                  </Button>
+                }
+              >
+                <Box>
+                  <Typography component="h2" variant="h6">
+                    Review offerings to copy
+                  </Typography>
+                  <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+                    New offerings are copied as unpublished drafts, including those with clash
+                    warnings.
+                  </Typography>
+                </Box>
+              </PanelBar>
+              <Totals
+                label="Duplication preview"
+                items={[{ label: 'Total Source Offerings', count: rows.length }, ...statusItems]}
+              />
+              <Box onKeyDown={handleTabKeys} sx={{ px: 2, pt: 1.5 }}>
+                <PillTabs label="Duplication status" value={view} onChange={setView} items={tabs} />
+              </Box>
+              <Box role="tabpanel" aria-label={tabs.find((tab) => tab.value === view)?.label}>
+                <FilterBar
+                  values={filters}
+                  onChange={setFilters}
+                  searchPlaceholder="Search courses"
+                  filters={majorFilters}
+                  sx={{ px: 2, py: 1.5 }}
+                />
+                {visible.length > 0 && (
+                  <Typography variant="body2" sx={{ px: 2, pb: 1, color: 'text.secondary' }}>
+                    Group counts in order: Lecture, Tutorial, Lab
                   </Typography>
                 )}
-              </PanelBar>
-              {view === 'conflicts' && conflicts.length ? (
-                <Box
-                  className="page-fill"
-                  sx={{ overflowY: 'auto', p: 2, display: 'grid', gap: 1, alignContent: 'start' }}
-                >
-                  {conflicts.map((conflict, index) => (
-                    <Alert key={`${conflict.type}-${index}`} severity="warning">
-                      <strong>{conflict.type.toLowerCase()} conflict:</strong> {conflict.course}{' '}
-                      {conflict.slot} ({meetingText(conflict.meeting)}) clashes with{' '}
-                      {conflict.clashesWith.course} {conflict.clashesWith.slot} (
-                      {meetingText(conflict.clashesWith.meeting)})
-                      {conflict.instructor ? ` · Instructor: ${conflict.instructor}` : ''}
-                    </Alert>
-                  ))}
-                </Box>
-              ) : sourceError || targetError ? (
-                <Alert severity="info">
-                  Offerings cannot be compared until both term lists load successfully.
-                </Alert>
-              ) : (
+                {visibleClashes.length > 0 && (
+                  <Box component="details" sx={{ px: 2, pb: 1.5 }}>
+                    <Typography
+                      component="summary"
+                      variant="body2"
+                      sx={{ cursor: 'pointer', fontWeight: 600 }}
+                    >
+                      Review clash details ({visibleClashes.length})
+                    </Typography>
+                    <Box component="ul" sx={{ listStyle: 'none', p: 0, m: 0, mt: 1 }}>
+                      {visibleClashes.map((row) => (
+                        <Box component="li" key={row._id} sx={{ borderTop: rowRule, p: 2 }}>
+                          <Box
+                            sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1 }}
+                          >
+                            <NameCode name={row.course.name} code={row.course.code} />
+                            <GroupCounts groups={row.groups} />
+                          </Box>
+                          {row.instructors.length > 0 && (
+                            <Typography variant="body2" sx={{ color: 'text.secondary', mt: 0.5 }}>
+                              Instructors: {row.instructors.join(', ')}
+                            </Typography>
+                          )}
+                          <Box sx={{ mt: 0.75 }}>
+                            <ConflictDetails conflicts={groupConflicts(row.conflicts)} />
+                          </Box>
+                        </Box>
+                      ))}
+                    </Box>
+                  </Box>
+                )}
                 <DenseTable
-                  key={`${sourceTermId}|${filters.search}|${filters.major}|${skippedOnly}`}
+                  key={`${sourceTermId}|${targetTermId}|${search}|${filters.major}|${view}`}
                   columns={columns}
                   rows={visible}
-                  loading={sourceLoading || targetLoading}
                   emptyTitle={
-                    skippedOnly
-                      ? 'No skipped offerings match these filters'
-                      : filters.search || filters.major
-                        ? 'No offerings match your filters'
-                        : 'No offerings in this term'
-                  }
-                  emptyDescription={
-                    skippedOnly || filters.search || filters.major
-                      ? 'Try a different search, or clear the filters.'
-                      : 'Choose a source term that has course offerings.'
+                    view === 'all' && !rows.length
+                      ? 'No offerings in this source term'
+                      : 'No offerings match this view'
                   }
                 />
-              )}
+              </Box>
             </Panel>
-            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
-              <InkPanel aria-label="Copy summary">
-                {result ? (
-                  <>
-                    <Typography sx={{ fontSize: 13, color: 'rgba(255,255,255,.72)' }}>
-                      {termName(result.sourceTerm)} → {termName(result.targetTerm)}
-                    </Typography>
-                    <BigText>{plural(result.summary.copied, 'offering')} copied</BigText>
-                    <InkRow label="Skipped (already offered)" value={result.summary.skipped} />
-                    <InkRow
-                      label="Conflicts to review"
-                      value={result.summary.conflicts}
-                      tone={result.summary.conflicts ? 'gold' : 'green'}
-                    />
-                    <InkRow label="Status of the copies" value="Unpublished drafts" />
-                    {result.copied.length > 0 && (
-                      <Typography sx={{ fontSize: 13, color: 'rgba(255,255,255,.72)', mt: 1 }}>
-                        {result.copied
-                          .map((item) => `${item.course} (${plural(item.slots, 'group')})`)
-                          .join(', ')}
-                      </Typography>
-                    )}
-                    <Button
-                      fullWidth
-                      variant="outlined"
-                      onClick={() => setResult(null)}
-                      sx={{ mt: 1.5, color: '#FFFFFF' }}
-                    >
-                      Done
-                    </Button>
-                  </>
-                ) : canShowCopySummary ? (
-                  <>
-                    <Typography sx={{ fontSize: 13, color: 'rgba(255,255,255,.72)' }}>
-                      This will create
-                    </Typography>
-                    <BigText>{plural(toCopy.length, 'offering')}</BigText>
-                    <Typography sx={{ fontSize: 13, color: 'rgba(255,255,255,.72)', mb: 1 }}>
-                      {groupCounts.length
-                        ? `with ${groupCounts.map(([label, count]) => `${count} ${label}`).join(', ')} groups`
-                        : toCopy.length
-                          ? 'Counting their groups…'
-                          : 'Nothing new to copy'}
-                    </Typography>
-                    <InkRow label="Days, times, rooms, capacity" value="Copied" />
-                    <InkRow label="Assigned students" value="Not copied" />
-                    <InkRow label="Status" value="Unpublished" tone="gold" />
-                    <Button
-                      fullWidth
-                      variant={canShowCopySummary ? 'contained' : 'outlined'}
-                      color="secondary"
-                      loading={isDuplicating}
-                      disabled={
-                        !canShowCopySummary || !toCopy.length
-                      }
-                      onClick={submit}
-                      sx={{
-                        mt: 1.5,
-                        bgcolor: palette.ember[500],
-                        color: palette.ink[900],
-                        '&:hover': { bgcolor: palette.ember[300] },
-                        '&.Mui-disabled': {
-                          bgcolor: 'rgba(255,255,255,.16)',
-                          color: 'rgba(255,255,255,.55)',
-                        },
-                      }}
-                    >
-                      {`Copy ${plural(toCopy.length, 'offering')}`}
-                    </Button>
-                    {orderProblem && (
-                      <Typography
-                        role="alert"
-                        sx={{
-                          fontSize: 12.5,
-                          color: palette.ember[500],
-                          mt: 0.75,
-                          textAlign: 'center',
-                        }}
-                      >
-                        {orderProblem}
-                      </Typography>
-                    )}
-                  </>
-                ) : (
-                  <>
-                    <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
-                      Copy preview unavailable
-                    </Typography>
-                    <Typography sx={{ fontSize: 14, mt: 0.75 }}>
-                      {sourceError || targetError
-                        ? 'Retry the offering lists before reviewing what will be copied.'
-                        : 'Choose a valid source and target term, then wait for both offering lists to load.'}
-                    </Typography>
-                    <Button fullWidth variant="outlined" disabled sx={{ mt: 1.5 }}>
-                      Copy offerings
-                    </Button>
-                  </>
-                )}
-              </InkPanel>
-              <Panel aria-label="Left out">
-                <Typography component="h2" sx={{ fontSize: 16, fontWeight: 600, mb: 0.75 }}>
-                  Left out
-                </Typography>
-                <Box
-                  sx={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    py: 1,
-                    borderTop: rowRule,
-                    fontSize: 14,
-                  }}
-                >
-                  <span>Already offered in the target</span>
-                  <b>{skipped}</b>
-                </Box>
-                <Typography
-                  sx={{ fontSize: 13, color: 'text.secondary', pt: 1, borderTop: rowRule }}
-                >
-                  The whole term is copied; nothing in the target term is overwritten. Check rooms
-                  and publish each copy from Course offerings.
-                </Typography>
-              </Panel>
-            </Box>
-          </Box>
-        </>
+          )}
+        </Stack>
       )}
     </PageLayout>
-  );
-}
-
-function BigText({ children }) {
-  return (
-    <Box
-      sx={{
-        fontFamily: displayFamily,
-        fontWeight: 600,
-        fontSize: 34,
-        letterSpacing: '-0.04em',
-        lineHeight: 1.15,
-      }}
-    >
-      {children}
-    </Box>
   );
 }

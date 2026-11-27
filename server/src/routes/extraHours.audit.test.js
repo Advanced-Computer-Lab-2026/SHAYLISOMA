@@ -341,7 +341,14 @@ test('REQ-83–85 comprehensive isolated HTTP audit', async (t) => {
         throw new Error(`Unexpected creation of ${Model.modelName}`);
       });
   }
-  t.mock.method(ExtraHoursRequest, 'create', async (input) => {
+  t.mock.method(ExtraHoursRequest.db, 'transaction', async (work) => work({}));
+  const originalFindOne = User.findOne.bind(User);
+  t.mock.method(User, 'findOne', (filter) =>
+    filter.role === 'STUDENT' && filter._id && Object.keys(filter).length === 2
+      ? { session: async () => null }
+      : originalFindOne(filter),
+  );
+  t.mock.method(ExtraHoursRequest, 'create', async ([input]) => {
     if (state.writeFailure) throw new AppError(409, 'Audit simulated write conflict');
     const document = new ExtraHoursRequest({
       ...input,
@@ -351,7 +358,7 @@ test('REQ-83–85 comprehensive isolated HTTP audit', async (t) => {
     });
     await document.validate();
     state.requests.push(JSON.parse(JSON.stringify(document)));
-    return document;
+    return [document];
   });
   const server = createApp().listen(0, '127.0.0.1');
   await once(server, 'listening');

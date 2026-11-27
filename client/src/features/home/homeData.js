@@ -35,7 +35,7 @@ export const STAGES = [
 export const STEP_HINTS = {
   ADVISING: [
     'Your advisor builds it',
-    'Accept it or request a change',
+    'Review it or request a change',
     'The coordinator checks it',
     'Only for extra credit hours',
     'Your schedule is final',
@@ -119,7 +119,7 @@ export const STUDENT_HERO = {
   ],
   READY_FOR_STUDENT_REVIEW: [
     'Your schedule is ready for review',
-    'Your advisor shared a proposed schedule. Accept it or request a change.',
+    'Your advisor shared a proposed schedule. Review it and request a change if needed.',
   ],
   CHANGE_REQUEST_PENDING: [
     'Your change request is with your advisor',

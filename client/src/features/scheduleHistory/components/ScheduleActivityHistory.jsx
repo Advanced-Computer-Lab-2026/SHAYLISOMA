@@ -2,9 +2,7 @@ import { useState } from 'react';
 import DownloadRounded from '@mui/icons-material/DownloadRounded';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
-import Chip from '@mui/material/Chip';
 import Stack from '@mui/material/Stack';
-import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import ErrorState from '../../../components/common/ErrorState';
 import FilterBar from '../../../components/common/FilterBar';
@@ -14,7 +12,6 @@ import StatusChip from '../../../components/common/StatusChip';
 import DenseTable from '../../../components/layout/DenseTable';
 import PageLayout from '../../../components/layout/PageLayout';
 import {
-  BarSlot,
   InkNumber,
   InkPanel,
   InkRow,
@@ -28,7 +25,6 @@ import { rowRule } from '../../../components/layout/surfaceTokens';
 import { labelFor } from '../../../constants/labels';
 import { useFetch } from '../../../hooks/useFetch';
 import { useToast } from '../../../hooks/useToast';
-import { pillFieldSx } from '../../../theme/fieldProps';
 import { monoFamily, palette } from '../../../theme/tokens';
 import { formatDateTime, formatShortDateTime } from '../../../utils/format';
 import { scheduleHistoryApi } from '../api';
@@ -257,54 +253,11 @@ export default function ScheduleActivityHistory({ studentId }) {
     );
   }
 
-  const dateField = (name, label) => (
-    <TextField
-      size="small"
-      type="date"
-      label={label}
-      value={filters[name]}
-      onChange={(event) => {
-        const nextFilters = { ...filters, [name]: event.target.value };
-        if (
-          nextFilters.fromDate &&
-          nextFilters.toDate &&
-          nextFilters.toDate < nextFilters.fromDate
-        ) {
-          toast.warning(
-            name === 'toDate'
-              ? 'End date cannot be before the start date. Choose an end date on or after the selected start date.'
-              : 'Start date cannot be after the end date. Choose a start date on or before the selected end date.',
-          );
-          return;
-        }
-        updateFilters(nextFilters);
-      }}
-      slotProps={{ inputLabel: { shrink: true }, htmlInput: { 'aria-label': `${label} date` } }}
-      sx={{ ...pillFieldSx, width: 160 }}
-    />
-  );
-  const activeFilters = [
-    filters.search && {
-      key: 'search',
-      label: `Search: ${filters.search}`,
-      onDelete: () => updateFilters({ ...filters, search: '' }),
-    },
-    (filters.fromDate || filters.toDate) && {
-      key: 'dateRange',
-      label: `Date: ${filters.fromDate || 'Any'} – ${filters.toDate || 'Any'}`,
-      onDelete: () => updateFilters({ ...filters, fromDate: '', toDate: '' }),
-    },
-    filters.action && {
-      key: 'action',
-      label: `Action: ${ACTIONS.find((action) => action.value === filters.action)?.label ?? filters.action}`,
-      onDelete: () => updateFilters({ ...filters, action: '' }),
-    },
-  ].filter(Boolean);
+  const hasFilters = Object.values(filters).some(Boolean);
   const clearAllFilters = () => updateFilters({ search: '', action: '', fromDate: '', toDate: '' });
-  const filterDescription =
-    activeFilters.length > 0
-      ? `CSV includes all ${meta?.total ?? 0} history entries matching the current filters, across pages.`
-      : `CSV includes all ${meta?.total ?? 0} history entries, across pages.`;
+  const filterDescription = hasFilters
+    ? `CSV includes all ${meta?.total ?? 0} history entries matching the current filters, across pages.`
+    : `CSV includes all ${meta?.total ?? 0} history entries, across pages.`;
 
   return (
     <PageLayout
@@ -312,42 +265,7 @@ export default function ScheduleActivityHistory({ studentId }) {
       subtitle="Processing and reopening events for advising students."
       breadcrumbs={[{ label: 'Home', to: '/' }, { label: 'Schedule history' }]}
       showSearch={false}
-      actions={
-        <BarSlot>
-          <FilterBar
-            values={filters}
-            onChange={updateFilters}
-            actionFilterNames={['action', 'fromDate', 'toDate']}
-            searchPlaceholder="Search student ID, staff name or GUC email"
-            resultCount={meta?.total}
-            resultLabel="history entries"
-            actions={
-              <>
-                {dateField('fromDate', 'From')}
-                {dateField('toDate', 'To')}
-              </>
-            }
-          />
-        </BarSlot>
-      }
     >
-      {activeFilters.length > 0 && (
-        <Stack
-          direction="row"
-          spacing={1}
-          useFlexGap
-          sx={{ alignItems: 'center', flexWrap: 'wrap', mb: 1.5 }}
-          role="group"
-          aria-label="Active history filters"
-        >
-          {activeFilters.map((filter) => (
-            <Chip key={filter.key} label={filter.label} onDelete={filter.onDelete} size="small" />
-          ))}
-          <Button size="small" onClick={clearAllFilters}>
-            Clear all
-          </Button>
-        </Stack>
-      )}
       <Box
         className="page-fill"
         sx={{
@@ -357,6 +275,21 @@ export default function ScheduleActivityHistory({ studentId }) {
         }}
       >
         <Panel flush aria-label="Schedule history" sx={{ alignSelf: 'start' }}>
+          <FilterBar
+            sx={{ mx: 2.25, mt: 1.5, mb: 0 }}
+            values={filters}
+            onChange={updateFilters}
+            clearValues={{ action: '' }}
+            chipFilters={[
+              { name: 'search', label: 'Search', formatValue: (value) => value },
+              { name: 'action', label: 'Action', options: ACTIONS },
+            ]}
+            filters={[{ type: 'dateRange', label: 'Date', from: 'fromDate', to: 'toDate' }]}
+            searchPlaceholder="Search student ID, staff name or GUC email"
+            resultCount={meta?.total}
+            resultLabel="history entries"
+            fieldErrors={error?.fieldErrors}
+          />
           <PanelBar>
             <PillTabs
               label="Action"
@@ -379,15 +312,15 @@ export default function ScheduleActivityHistory({ studentId }) {
             serverPageSize={meta?.limit ?? PAGE_SIZE}
             onPageChange={setPage}
             emptyTitle={
-              activeFilters.length ? 'No history entries match these filters' : 'No history entries'
+              hasFilters ? 'No history entries match these filters' : 'No history entries'
             }
             emptyDescription={
-              activeFilters.length
+              hasFilters
                 ? 'Clear the filters or adjust the search and date range to see more entries.'
                 : 'Processing and reopening actions will appear here when recorded.'
             }
             emptyAction={
-              activeFilters.length ? (
+              hasFilters ? (
                 <Button variant="outlined" onClick={clearAllFilters}>
                   Clear filters
                 </Button>

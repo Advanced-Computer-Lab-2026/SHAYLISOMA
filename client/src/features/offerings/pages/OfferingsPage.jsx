@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import AddRounded from '@mui/icons-material/AddRounded';
 import EventNoteRounded from '@mui/icons-material/EventNoteRounded';
 import { alpha } from '@mui/material/styles';
@@ -14,7 +14,7 @@ import Pagination from '@mui/material/Pagination';
 import EmptyState from '../../../components/common/EmptyState';
 import ErrorState from '../../../components/common/ErrorState';
 import LoadingState from '../../../components/common/LoadingState';
-import { BarSlot, NameCode, Panel, PillTabs, Progress } from '../../../components/layout/surfaces';
+import { NameCode, Panel, PillTabs, Progress } from '../../../components/layout/surfaces';
 import { rowRule } from '../../../components/layout/surfaceTokens';
 import FilterBar from '../../../components/common/FilterBar';
 import StatusChip from '../../../components/common/StatusChip';
@@ -49,6 +49,7 @@ const TYPE_PLURAL = { LECTURE: 'lectures', TUTORIAL: 'tutorials', LAB: 'labs' };
 // REQ-27
 export default function OfferingsPage() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const toast = useToast();
   const [filters, setFilters] = useState({
     search: '',
@@ -75,7 +76,8 @@ export default function OfferingsPage() {
   } = useFetch(() => coursesApi.listAll(), []);
   const currentTerm = (terms ?? []).find((term) => term.isCurrent);
   // The current term until another (or "All terms") is chosen
-  const termId = filters.term ?? currentTerm?._id ?? '';
+  const requestedTerm = (terms ?? []).find((term) => term._id === searchParams.get('term'));
+  const termId = filters.term ?? requestedTerm?._id ?? currentTerm?._id ?? '';
   const termsReady = Boolean(terms);
 
   const { data, loading, error, reload } = useFetch(
@@ -352,14 +354,18 @@ export default function OfferingsPage() {
     >
       <Panel flush aria-label="Course offerings">
         <Box sx={{ px: { xs: 1.5, sm: 2.5 }, pt: 1.5, pb: 1, display: 'grid', gap: 1 }}>
+          <FilterBar
+            values={filters}
+            onChange={setFilters}
+            sx={{ mb: 0 }}
+            clearValues={{ status: '' }}
+            searchPlaceholder="Search by course code or name"
+            filters={[
+              { name: 'major', label: 'Major', options: optionsFor(MAJORS) },
+              { name: 'semester', label: 'Semester', options: semesterOptions },
+            ]}
+          />
           <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1 }}>
-            <BarSlot sx={{ flex: '1 1 260px', minWidth: 0 }}>
-              <FilterBar
-                values={{ search: filters.search }}
-                onChange={(next) => setFilters({ ...filters, search: next.search })}
-                searchPlaceholder="Search by course code or name"
-              />
-            </BarSlot>
             <TextField
               select
               size="small"
@@ -377,25 +383,6 @@ export default function OfferingsPage() {
                 </MenuItem>
               ))}
             </TextField>
-            <BarSlot>
-              <FilterBar
-                values={filters}
-                onChange={(next) =>
-                  setFilters({
-                    ...filters,
-                    major: next.major,
-                    semester: next.semester,
-                    status: next.status,
-                  })
-                }
-                showSearch={false}
-                actionFilterNames={['status']}
-                filters={[
-                  { name: 'major', label: 'Major', options: optionsFor(MAJORS), minWidth: 110 },
-                  { name: 'semester', label: 'Semester', options: semesterOptions, minWidth: 120 },
-                ]}
-              />
-            </BarSlot>
           </Box>
           <Box
             sx={{

@@ -2,9 +2,10 @@ import Box from '@mui/material/Box';
 import Drawer from '@mui/material/Drawer';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { useTheme } from '@mui/material/styles';
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { PageTransition, ScrollProgress } from '../../motion';
 import { liquid, layout, radius } from '../../theme/tokens';
+import LoadingState from '../common/LoadingState';
 import { CommandPaletteProvider } from './CommandPalette';
 import GlassBackdrop from './GlassBackdrop';
 import Sidebar from './Sidebar';
@@ -69,7 +70,6 @@ export default function AppShell() {
           zIndex: 1,
           display: 'grid',
           gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: `${railWidth}px minmax(0, 1fr)` },
-          transition: 'grid-template-columns 260ms cubic-bezier(0.65, 0, 0.2, 1)',
           gap,
           p: { xs: 1.5, md: gap },
           minHeight: layout.screenHeight,
@@ -135,7 +135,9 @@ export default function AppShell() {
           }}
         >
           {!isDesktop && <TopBar onMenuClick={() => setMobileOpen(true)} />}
-          <PageTransition />
+          <Suspense fallback={<LoadingState rows={5} />}>
+            <PageTransition />
+          </Suspense>
         </Box>
       </Box>
     </CommandPaletteProvider>

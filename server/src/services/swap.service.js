@@ -1,3 +1,4 @@
+import { publishNotificationEvent } from './notificationPublisher.service.js';
 import { AcademicTerm } from '../models/AcademicTerm.js';
 import { StudentSchedule } from '../models/StudentSchedule.js';
 import { SwapRequest } from '../models/SwapRequest.js';
@@ -462,6 +463,18 @@ export async function completeSwapRequest(viewer, requestId, now = null) {
 
       await recomputeWorkflowStatus(viewer._id, session);
       await recomputeWorkflowStatus(request.requester, session);
+      // REQ-117: each participant receives their own completion alert.
+      for (const studentId of [viewer._id, request.requester]) {
+        await publishNotificationEvent(
+          {
+            type: 'SWAP_COMPLETED',
+            studentId: String(studentId),
+            resourceId: String(request._id),
+            transitionId: 'completed',
+          },
+          { session },
+        );
+      }
       return { _id: request._id, status: SWAP_STATUSES.COMPLETED };
     });
   } catch (error) {
@@ -525,17 +538,32 @@ export async function submitSwapRequest(viewer, { desiredGroupIds }, now = new D
   ensureBeforeSwapDeadline(term);
 
   try {
-    const [request] = await SwapRequest.create([
-      {
-        requester: viewer._id,
-        term: term._id,
-        status: SWAP_STATUSES.OPEN,
-        scheduleVersion: schedule.version,
-        requesterSchedule: snapshotFromSchedule(schedule),
-        desiredGroups: selected.map(snapshotFromTemplate),
-      },
-    ]);
-    return request;
+    return await SwapRequest.db.transaction(async (session) => {
+      const [request] = await SwapRequest.create(
+        [
+          {
+            requester: viewer._id,
+            term: term._id,
+            status: SWAP_STATUSES.OPEN,
+            scheduleVersion: schedule.version,
+            requesterSchedule: snapshotFromSchedule(schedule),
+            desiredGroups: selected.map(snapshotFromTemplate),
+          },
+        ],
+        { session },
+      );
+      // REQ-117: acknowledge the request without disclosing it to classmates.
+      await publishNotificationEvent(
+        {
+          type: 'SWAP_OPENED',
+          studentId: String(viewer._id),
+          resourceId: String(request._id),
+          transitionId: 'opened',
+        },
+        { session },
+      );
+      return request;
+    });
   } catch (error) {
     if (error.code === 11000) {
       throw new AppError(409, 'You already have an open schedule swap request');

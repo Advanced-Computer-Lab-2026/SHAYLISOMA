@@ -1,6 +1,5 @@
 import Box from '@mui/material/Box';
 import ButtonBase from '@mui/material/ButtonBase';
-import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import Button from '@mui/material/Button';
 import useMediaQuery from '@mui/material/useMediaQuery';
@@ -102,55 +101,6 @@ export default function StaffSlotChangeRequestsPage() {
       breadcrumbs={[{ label: 'Home', to: '/' }, { label: 'Slot-change requests' }]}
       showSearch={false}
     >
-      <Box sx={{ mb: 2 }}>
-        <FilterBar
-          // FilterBar clears status to an empty value. Keep the reset distinct from the
-          // Pending default used when a URL has no explicit status.
-          values={{ ...filters, status: statusTab === 'ALL' ? '' : statusTab }}
-          onChange={(values) => changeFilters({ ...values, status: values.status || 'ALL' })}
-          searchPlaceholder="Search by student ID, name or course code"
-          filters={[
-            {
-              name: 'course',
-              label: 'Course',
-              minWidth: 120,
-              options: (choices.data?.courses ?? []).map((course) => ({
-                value: course._id,
-                label: `${course.code} · ${course.name}`,
-              })),
-            },
-            {
-              name: 'advisor',
-              label: 'Advisor',
-              minWidth: 120,
-              options: (choices.data?.advisors ?? []).map((advisor) => ({
-                value: advisor._id,
-                label: advisor.fullName,
-              })),
-            },
-          ]}
-          actionFilterNames={['status', 'submittedOn']}
-          actions={
-            <TextField
-              type="date"
-              size="small"
-              label="Submitted on (Cairo)"
-              value={filters.submittedOn}
-              onChange={(event) => changeFilters({ ...filters, submittedOn: event.target.value })}
-              slotProps={{ inputLabel: { shrink: true } }}
-            />
-          }
-        />
-      </Box>
-      {choices.error && (
-        <Panel sx={{ mb: 2 }}>
-          <ErrorState
-            title="We couldn't load the filters"
-            error={choices.error}
-            onRetry={choices.reload}
-          />
-        </Panel>
-      )}
       <Box
         sx={{
           display: 'grid',
@@ -160,6 +110,43 @@ export default function StaffSlotChangeRequestsPage() {
         }}
       >
         <Panel flush aria-label="Slot-change requests" sx={{ minWidth: 0 }}>
+          <Box sx={{ px: 2.25, py: 1.5, borderBottom: rowRule }}>
+            <FilterBar
+              sx={{ mb: 0 }}
+              values={{ ...filters, status: statusTab }}
+              onChange={changeFilters}
+              clearValues={{ status: 'ALL' }}
+              searchPlaceholder="Search by student ID, name or course code"
+              filters={[
+                {
+                  name: 'course',
+                  label: 'Course',
+                  options: (choices.data?.courses ?? []).map((course) => ({
+                    value: course._id,
+                    label: `${course.code} · ${course.name}`,
+                    short: course.code,
+                  })),
+                },
+                {
+                  name: 'advisor',
+                  label: 'Advisor',
+                  options: (choices.data?.advisors ?? []).map((advisor) => ({
+                    value: advisor._id,
+                    label: advisor.fullName,
+                  })),
+                },
+                { name: 'submittedOn', label: 'Submitted on (Cairo)', type: 'date' },
+              ]}
+            />
+            {choices.error && (
+              <ErrorState
+                title="We couldn't load the filters"
+                error={choices.error}
+                onRetry={choices.reload}
+                sx={{ mt: 1 }}
+              />
+            )}
+          </Box>
           <PanelBar>
             <RequestStatusTabs
               value={statusTab}

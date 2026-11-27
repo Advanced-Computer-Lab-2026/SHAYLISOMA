@@ -6,7 +6,6 @@ import { Link as RouterLink, useLocation, useNavigate, useSearchParams } from 'r
 import PageLayout from '../../../components/layout/PageLayout';
 import DenseTable from '../../../components/layout/DenseTable';
 import {
-  BarSlot,
   InkNumber,
   InkPanel,
   NameCode,
@@ -174,15 +173,6 @@ export default function AdvisorStudentsPage() {
       title="Advising students"
       breadcrumbs={[{ label: 'Home', to: '/' }, { label: 'Advising students' }]}
       showSearch={false}
-      actions={
-        <BarSlot sx={{ width: { xs: '100%', md: 400 } }}>
-          <FilterBar
-            values={filters}
-            onChange={(next) => updateQuery(next, 1)}
-            searchPlaceholder="Search by student ID, name or GUC email"
-          />
-        </BarSlot>
-      }
     >
       {advisors.error && (
         <Panel sx={{ mb: 2 }}>
@@ -201,21 +191,14 @@ export default function AdvisorStudentsPage() {
         }}
       >
         <Panel flush aria-label="Advising students">
-          <PanelBar
-            end={
-              <BarSlot>
-                <FilterBar
-                  showSearch={false}
-                  // its "Clear" belongs to these four filters; the search has its own
-                  values={{ ...filters, search: '' }}
-                  onChange={(next) =>
-                    updateQuery({ ...next, search: filters.search, scope: filters.scope }, 1)
-                  }
-                  filters={filterDefinitions}
-                />
-              </BarSlot>
-            }
-          >
+          <FilterBar
+            sx={{ mx: 2.25, mt: 1.5, mb: 0 }}
+            values={filters}
+            onChange={updateQuery}
+            searchPlaceholder="Search by student ID, name or GUC email"
+            filters={filterDefinitions}
+          />
+          <PanelBar>
             <PillTabs
               label="Whose students"
               value={tabValue}

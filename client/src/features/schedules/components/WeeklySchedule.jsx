@@ -7,6 +7,7 @@ import useMediaQuery from '@mui/material/useMediaQuery';
 import { labelFor } from '../../../constants/labels';
 import { FadeIn } from '../../../motion';
 import { monoFamily, sessionTone } from '../../../theme/tokens';
+import ScheduleLegend from './ScheduleLegend';
 import {
   weeklyMeetings,
   currentCairoDay,
@@ -24,7 +25,6 @@ const DEFAULT_LANE_HEIGHT = 72;
 const LANE_GAP = 6;
 const DAY_OFF_HEIGHT = 56;
 const CELL_INSET = 4; // half the 8px gap between slot cells
-const SESSION_TYPES = ['LECTURE', 'TUTORIAL', 'LAB'];
 
 // The five GUC teaching slots (docs/approved-designs/Schedule.dc.html)
 const SLOTS = [
@@ -115,8 +115,11 @@ function MeetingBlock({ meeting, wrapNames }) {
   const tone = sessionTone(meeting.type);
   return (
     <Tooltip title={<MeetingTip meeting={meeting} />} describeChild placement="top">
+      {/* focusable, so keyboard users get the same full details as the hover tooltip */}
       <Box
+        tabIndex={0}
         sx={{
+          '&:focus-visible': { outline: '2px solid', outlineColor: 'accent.500', outlineOffset: 2 },
           height: '100%',
           borderRadius: '14px',
           px: 1.5,
@@ -161,7 +164,9 @@ function MeetingBlock({ meeting, wrapNames }) {
             overflowWrap: 'anywhere',
           }}
         >
-          {SHORT_TYPE[meeting.type] ? `${SHORT_TYPE[meeting.type]} · ` : ''}
+          {SHORT_TYPE[meeting.type]
+            ? `${SHORT_TYPE[meeting.type]}${meeting.groupNumber ? ` ${meeting.groupNumber}` : ''} · `
+            : ''}
           {meeting.course?.name ? `${meeting.course.code} · ` : ''}
           {meeting.room || 'Room pending'}
         </Box>
@@ -202,7 +207,7 @@ function DayLabel({ day, today, off, sx }) {
 
 // Phones get a day-by-day list: five slot columns would be too narrow to read.
 // One compact row per meeting: name and code on the left, time and room on the right.
-function DayList({ meetings, today }) {
+function DayList({ meetings, today, showDayOffLabel }) {
   return (
     <Box
       role="region"
@@ -231,9 +236,16 @@ function DayList({ meetings, today }) {
                     }}
                   >
                     <Box sx={{ minWidth: 0 }}>
+                      {/* the whole name wraps on a phone: there is no hover to reveal it */}
                       <Box
                         component="span"
-                        sx={{ ...line, fontSize: '0.875rem', fontWeight: 600, lineHeight: 1.3 }}
+                        sx={{
+                          display: 'block',
+                          fontSize: '0.875rem',
+                          fontWeight: 600,
+                          lineHeight: 1.3,
+                          overflowWrap: 'anywhere',
+                        }}
                       >
                         {courseName(meeting)}
                       </Box>
@@ -274,7 +286,11 @@ function DayList({ meetings, today }) {
             }}
           >
             <DayLabel day={day} today={dayIndex === today} off />
-            <Typography sx={{ fontSize: '0.8125rem', color: 'text.secondary' }}>Day off</Typography>
+            {showDayOffLabel && (
+              <Typography sx={{ fontSize: '0.8125rem', color: 'text.secondary' }}>
+                Day off
+              </Typography>
+            )}
           </Stack>
         ),
       )}
@@ -292,6 +308,8 @@ export default function WeeklySchedule({
   items,
   framed = true,
   summary = true,
+  header,
+  showDayOffLabel = true,
   laneHeight: LANE_HEIGHT = DEFAULT_LANE_HEIGHT,
   wrapNames = false, // a document (the printable schedule) shows whole course names
   minWidth = 760, // a narrow column passes less so all five periods stay in view
@@ -306,6 +324,7 @@ export default function WeeklySchedule({
       component={framed ? Card : 'div'}
       sx={framed ? { px: { xs: 2, md: 2.75 }, py: { xs: 2, md: 2.25 } } : undefined}
     >
+      {header}
       {summary && (
         <Stack
           direction="row"
@@ -324,23 +343,11 @@ export default function WeeklySchedule({
               {[...daysOff.map(labelFor), 'Friday'].join(', ')}
             </Box>
           </Typography>
-          {/* Session colours: the same in every timetable */}
-          <Stack direction="row" spacing={1.75} aria-hidden>
-            {SESSION_TYPES.map((type) => (
-              <Stack key={type} direction="row" spacing={0.75} sx={{ alignItems: 'center' }}>
-                <Box
-                  sx={{ width: 12, height: 12, borderRadius: '4px', bgcolor: sessionTone(type).bg }}
-                />
-                <Typography sx={{ fontSize: '0.8125rem', color: 'text.secondary' }}>
-                  {labelFor(type)}
-                </Typography>
-              </Stack>
-            ))}
-          </Stack>
+          <ScheduleLegend />
         </Stack>
       )}
       {phone ? (
-        <DayList meetings={meetings} today={today} />
+        <DayList meetings={meetings} today={today} showDayOffLabel={showDayOffLabel} />
       ) : (
         <Box sx={{ overflowX: 'auto' }}>
           <Box
@@ -382,6 +389,7 @@ export default function WeeklySchedule({
                 off ? (
                   <Box
                     key={day}
+                    aria-label={showDayOffLabel ? undefined : `${labelFor(day)} is a day off`}
                     sx={{
                       height: DAY_OFF_HEIGHT,
                       mx: `${CELL_INSET}px`,
@@ -393,7 +401,7 @@ export default function WeeklySchedule({
                       color: 'grey.500',
                     }}
                   >
-                    Day off
+                    {showDayOffLabel && 'Day off'}
                   </Box>
                 ) : (
                   <Box key={day} sx={{ position: 'relative', height }}>

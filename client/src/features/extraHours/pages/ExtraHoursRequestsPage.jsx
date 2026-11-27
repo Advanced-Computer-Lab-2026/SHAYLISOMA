@@ -1,4 +1,4 @@
-﻿import { useState } from 'react';
+import { useState } from 'react';
 import { Link as RouterLink, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import ChevronRightRounded from '@mui/icons-material/ChevronRightRounded';
 import VisibilityOutlined from '@mui/icons-material/VisibilityOutlined';
@@ -82,7 +82,7 @@ const columns = [
   },
   {
     field: 'decision',
-    headerName: 'Decision',
+    headerName: 'Decision / status',
     render: (row) => (
       <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75 }}>
         <Box
@@ -93,10 +93,10 @@ const columns = [
             height: 7,
             flexShrink: 0,
             borderRadius: '50%',
-            bgcolor: toneFor(row.decision).solid,
+            bgcolor: toneFor(row.decision === 'WITHDRAWN' ? 'CANCELLED' : row.decision).solid,
           }}
         />
-        {labelFor(row.decision)}
+        {labelFor(row.decision === 'WITHDRAWN' ? 'CANCELLED' : row.decision)}
       </Box>
     ),
   },
@@ -229,7 +229,11 @@ export default function ExtraHoursRequestsPage() {
                 name: 'decision',
                 label: 'Coordinator decision',
                 minWidth: 155,
-                options: optionsFor(REQUEST_STATUSES),
+                options: optionsFor(REQUEST_STATUSES).map((option) =>
+                  option.value === 'WITHDRAWN'
+                    ? { ...option, label: labelFor('CANCELLED') }
+                    : option,
+                ),
               },
               {
                 name: 'settlementOption',

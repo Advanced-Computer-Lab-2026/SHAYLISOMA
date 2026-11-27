@@ -357,8 +357,17 @@ test('REQ-91/92 isolated settlement, activation and API contracts', async (t) =>
       return clone(current);
     },
   };
-  const service = createPaymentService({ stripe, transaction });
-  const deferral = createDeferredChargeService({ transaction, clock: () => new Date(deferralNow) });
+  const notifications = [];
+  async function publish(event, { session }) {
+    assert.ok(session);
+    notifications.push(event);
+  }
+  const service = createPaymentService({ stripe, transaction, publish });
+  const deferral = createDeferredChargeService({
+    transaction,
+    publish,
+    clock: () => new Date(deferralNow),
+  });
   function setupDeferral() {
     state.requests[0].settlementOption = 'NEXT_INSTALLMENT';
     state.installments.push({
@@ -395,6 +404,7 @@ test('REQ-91/92 isolated settlement, activation and API contracts', async (t) =>
   async function run(name, work) {
     await t.test(name, async () => {
       state = fixtures();
+      notifications.length = 0;
       conflict = false;
       installmentConflict = false;
       duplicateCharge = false;
@@ -423,6 +433,10 @@ test('REQ-91/92 isolated settlement, activation and API contracts', async (t) =>
       await assert.rejects(pay(), (e) => e.status === 409);
       assert.equal(state.wallet.length, 1);
       assert.equal((await service.reconcile(viewer(), p._id)).status, 'PAID');
+      assert.deepEqual(
+        notifications.map((item) => [item.type, item.resourceId]),
+        [['PAYMENT_COMPLETED', String(p._id)]],
+      );
     },
   );
   await run(
@@ -433,6 +447,10 @@ test('REQ-91/92 isolated settlement, activation and API contracts', async (t) =>
       assert.equal(p.status, 'FAILED');
       assert.equal(state.wallet.length, 0);
       assert.equal(state.users[0].studentProfile.walletBalance, 2399);
+      assert.deepEqual(
+        notifications.map((item) => item.type),
+        ['PAYMENT_FAILED'],
+      );
       assert.equal(state.requests[0].settlementStatus, 'AWAITING_PAYMENT_CHOICE');
       assert.equal(await activeExtraHours(id(1), id(20)), 0);
     },
@@ -939,6 +957,10 @@ test('REQ-91/92 isolated settlement, activation and API contracts', async (t) =>
       const charge = await confirmDeferral();
       assert.equal(charge.status, 'OUTSTANDING');
       assert.equal(charge.installment, id(80));
+      assert.deepEqual(
+        notifications.map((item) => [item.type, item.resourceId]),
+        [['DEFERRED_CHARGE_CREATED', String(charge._id)]],
+      );
       assert.equal(charge.installmentReference, 'TEST-ONLY-INSTALLMENT-A');
       assert.equal(charge.amount, 2400);
       assert.equal(charge.activatedHours, 3);

@@ -49,6 +49,7 @@ const EXTRA_HOURS_TEST_ACCOUNTS = import.meta.env.DEV
       ['Youssef Khaled', 'youssef.khaled', 'Guc96-H7m2V9q4'],
       ['Karim Adel', 'karim.adel', 'Guc96-H7m2V9q4'],
       ['Nourhan Fathy', 'nourhan.fathy', 'Guc96-H7m2V9q4'],
+      ['Req 83 Probation Demo', 'req83.probation'],
     ].map(([name, address, password]) => ({ name, email: student(address), password }))
   : [];
 

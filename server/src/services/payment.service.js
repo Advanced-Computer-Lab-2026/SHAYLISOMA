@@ -1,3 +1,4 @@
+import { publishNotificationEvent } from './notificationPublisher.service.js';
 import { activateSettlement } from './settlementActivation.service.js';
 import { randomUUID } from 'node:crypto';
 import { Payment } from '../models/Payment.js';
@@ -22,7 +23,20 @@ export function createPaymentService({
   stripe = createStripeTestClient(),
   context = paymentContext,
   transaction = (work) => Payment.db.transaction(work),
+  publish = publishNotificationEvent,
 } = {}) {
+  // REQ-117
+  function notify(payment, type, session) {
+    return publish(
+      {
+        type,
+        studentId: String(payment.student),
+        resourceId: String(payment._id),
+        transitionId: payment.status,
+      },
+      { session },
+    );
+  }
   async function owned(viewer, id) {
     assertStudent(viewer);
     const payment = await Payment.findOne({ _id: id, student: viewer._id });
@@ -65,6 +79,7 @@ export function createPaymentService({
       { session, returnDocument: 'after' },
     );
     if (!result) throw new AppError(409, 'This payment changed');
+    await notify(result, 'PAYMENT_COMPLETED', session);
     return result;
   }
   async function ensureCheckout(payment) {
@@ -157,7 +172,7 @@ export function createPaymentService({
             { session, returnDocument: 'after' },
           );
           if (!student) {
-            return Payment.findOneAndUpdate(
+            const failed = await Payment.findOneAndUpdate(
               { _id: created._id },
               {
                 $set: {
@@ -169,6 +184,9 @@ export function createPaymentService({
               },
               { session, returnDocument: 'after' },
             );
+            if (!failed) throw new AppError(409, 'This payment changed');
+            await notify(failed, 'PAYMENT_FAILED', session);
+            return failed;
           }
           await WalletTransaction.create(
             [
@@ -256,6 +274,7 @@ export function createPaymentService({
           session,
         );
       }
+      if (closed && status === 'FAILED') await notify(closed, 'PAYMENT_FAILED', session);
       return closed ?? Payment.findById(payment._id).session(session);
     });
   }
@@ -305,7 +324,11 @@ export function createPaymentService({
       // Durable success is committed BEFORE activation. A failure retains the reservation.
       return transaction((dbSession) => activate(captured ?? payment, dbSession));
     }
-    if (session.status === 'expired') return closeUnpaid(payment, failed ? 'FAILED' : 'CANCELLED');
+    if (session.status === 'expired') {
+      const gatewayFailed =
+        failed || (!cancel && payment.events?.some((e) => e.type === 'GATEWAY_FAILED'));
+      return closeUnpaid(payment, gatewayFailed ? 'FAILED' : 'CANCELLED');
+    }
     return payment;
   }
   async function reconcile(viewer, id, cancel = false) {

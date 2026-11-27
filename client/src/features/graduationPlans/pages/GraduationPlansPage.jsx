@@ -9,12 +9,12 @@ import DialogTitle from '@mui/material/DialogTitle';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
-import MenuItem from '@mui/material/MenuItem';
 import Pagination from '@mui/material/Pagination';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import PageLayout from '../../../components/layout/PageLayout';
 import { Facts, NameCode, Panel } from '../../../components/layout/surfaces';
+import FilterBar from '../../../components/common/FilterBar';
 import StatusChip from '../../../components/common/StatusChip';
 import EmptyState from '../../../components/common/EmptyState';
 import ErrorState from '../../../components/common/ErrorState';
@@ -76,6 +76,16 @@ function SubmittedPlans() {
     setParams(next, { replace: name !== 'page' });
   }
 
+  function updateFilters(values) {
+    const next = new URLSearchParams(params);
+    next.delete('page');
+    for (const [name, value] of Object.entries(values)) {
+      if (value) next.set(name, value);
+      else next.delete(name);
+    }
+    setParams(next, { replace: true });
+  }
+
   if (!plans.loading && !plans.error && plans.meta?.page === page) {
     const lastPage = Math.max(1, Math.ceil(plans.meta.total / plans.meta.limit));
     if (page > lastPage) {
@@ -125,57 +135,44 @@ function SubmittedPlans() {
         )}
       </Panel>
       <Panel aria-label="Graduation plan list">
-        <Box
-          sx={{
-            display: 'grid',
-            gap: 1.5,
-            gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: '2fr 1fr 1.5fr' },
-          }}
-        >
-          <TextField
-            label="Search plans"
-            placeholder="Student ID, Advisor name or GUC email"
-            size="small"
-            value={search}
-            onChange={(event) => change('search', event.target.value)}
-            slotProps={{ htmlInput: { maxLength: 200 } }}
-          />
-          <TextField
-            select
-            label="Status"
-            size="small"
-            value={status}
-            slotProps={{ inputLabel: { shrink: true }, select: { displayEmpty: true } }}
-            onChange={(event) => change('status', event.target.value)}
-          >
-            <MenuItem value="">All statuses</MenuItem>
-            <MenuItem value="SUBMITTED">Submitted</MenuItem>
-            <MenuItem value="ACCEPTED">Accepted</MenuItem>
-          </TextField>
-          <TextField
-            select
-            label="Advisor"
-            size="small"
-            value={advisor}
-            disabled={advisors.loading || !!advisors.error}
-            slotProps={{ inputLabel: { shrink: true }, select: { displayEmpty: true } }}
-            onChange={(event) => change('advisor', event.target.value)}
-          >
-            <MenuItem value="">All Advisors</MenuItem>
-            {advisor && !advisorOptions.some((item) => item._id === advisor) && (
-              <MenuItem value={advisor}>Selected Advisor</MenuItem>
-            )}
-            {advisorOptions.map((item) => (
-              <MenuItem
-                key={item._id}
-                value={item._id}
-                sx={{ whiteSpace: 'normal', overflowWrap: 'anywhere' }}
-              >
-                {item.fullName} · {item.email}
-              </MenuItem>
-            ))}
-          </TextField>
-        </Box>
+        <FilterBar
+          values={{ search, status, advisor, submittedFrom, submittedTo }}
+          onChange={updateFilters}
+          searchDelay={0}
+          searchLabel="Search plans"
+          searchMaxLength={200}
+          searchPlaceholder="Student ID, Advisor name or GUC email"
+          fieldErrors={plans.error?.fieldErrors}
+          filters={[
+            {
+              name: 'status',
+              label: 'Status',
+              emptyLabel: 'All statuses',
+              options: [
+                { value: 'SUBMITTED', label: 'Submitted' },
+                { value: 'ACCEPTED', label: 'Accepted' },
+              ],
+            },
+            {
+              name: 'advisor',
+              label: 'Advisor',
+              disabled: advisors.loading || Boolean(advisors.error),
+              options: advisorOptions.map((item) => ({
+                value: item._id,
+                label: `${item.fullName} · ${item.email}`,
+                short: item.fullName,
+              })),
+            },
+            {
+              type: 'dateRange',
+              label: 'Submitted (Cairo)',
+              from: 'submittedFrom',
+              to: 'submittedTo',
+              fromLabel: 'Submitted from (Cairo)',
+              toLabel: 'Submitted to (Cairo)',
+            },
+          ]}
+        />
         {advisors.error && (
           <Alert
             severity="error"
@@ -185,50 +182,6 @@ function SubmittedPlans() {
             {advisors.error.message}
           </Alert>
         )}
-        <Box
-          sx={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            gap: 1,
-            mt: 1,
-            alignItems: 'start',
-          }}
-        >
-          <Box
-            component="details"
-            open={submittedFrom || submittedTo ? true : undefined}
-            sx={{ minWidth: 0, flex: 1 }}
-          >
-            <Typography component="summary" variant="body2" sx={{ cursor: 'pointer', py: 1 }}>
-              More filters
-            </Typography>
-            <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', pb: 1 }}>
-              {[
-                ['submittedFrom', 'Submitted from (Cairo)', submittedFrom],
-                ['submittedTo', 'Submitted to (Cairo)', submittedTo],
-              ].map(([field, label, value]) => (
-                <TextField
-                  key={field}
-                  label={label}
-                  type="date"
-                  size="small"
-                  value={value}
-                  slotProps={{ inputLabel: { shrink: true } }}
-                  onChange={(event) => change(field, event.target.value)}
-                  error={!!plans.error?.fieldErrors?.[field]}
-                  helperText={plans.error?.fieldErrors?.[field]}
-                />
-              ))}
-            </Box>
-          </Box>
-          <Button
-            size="small"
-            disabled={!filtered}
-            onClick={() => setParams({}, { replace: true })}
-          >
-            Clear filters
-          </Button>
-        </Box>
         {plans.error ? (
           <ErrorState error={plans.error} onRetry={plans.reload} />
         ) : plans.loading || search !== debouncedSearch ? (

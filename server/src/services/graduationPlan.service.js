@@ -1,3 +1,4 @@
+import { publishNotificationEvent } from './notificationPublisher.service.js';
 import mongoose from 'mongoose';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc.js';
@@ -474,6 +475,17 @@ export async function decidePlan(id, input, viewer) {
       ],
       { session },
     );
+    // REQ-117
+    await publishNotificationEvent(
+      {
+        type:
+          input.decision === 'APPROVED' ? 'GRADUATION_PLAN_ACCEPTED' : 'GRADUATION_PLAN_REJECTED',
+        studentId: String(plan.student),
+        resourceId: String(plan._id),
+        transitionId: String(input.version),
+      },
+      { session },
+    );
     // Rejection must not return the now-private draft to its Coordinator caller.
     return {
       _id: updated._id,
@@ -588,7 +600,7 @@ export async function decideExitRequest(id, input, viewer) {
           type: 'EXIT_EXAM_DECISION',
           title: 'Exit-exam decision',
           message: `${input.decision}: ${input.responseNote}`,
-          link: '/notifications',
+          link: `/my-exit-exams/${request._id}`,
         },
       ],
       { session, ordered: true },
