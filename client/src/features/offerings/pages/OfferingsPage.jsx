@@ -1,20 +1,19 @@
 import { useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import AddRounded from '@mui/icons-material/AddRounded';
+import ContentCopyRounded from '@mui/icons-material/ContentCopyRounded';
 import EventNoteRounded from '@mui/icons-material/EventNoteRounded';
 import { alpha } from '@mui/material/styles';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Link from '@mui/material/Link';
-import MenuItem from '@mui/material/MenuItem';
-import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import PageLayout from '../../../components/layout/PageLayout';
 import Pagination from '@mui/material/Pagination';
 import EmptyState from '../../../components/common/EmptyState';
 import ErrorState from '../../../components/common/ErrorState';
 import LoadingState from '../../../components/common/LoadingState';
-import { NameCode, Panel, PillTabs, Progress } from '../../../components/layout/surfaces';
+import { NameCode, Panel, Progress } from '../../../components/layout/surfaces';
 import { rowRule } from '../../../components/layout/surfaceTokens';
 import FilterBar from '../../../components/common/FilterBar';
 import StatusChip from '../../../components/common/StatusChip';
@@ -22,12 +21,12 @@ import { MAJORS } from '../../../constants/enums';
 import { optionsFor } from '../../../constants/labels';
 import { useFetch } from '../../../hooks/useFetch';
 import { useToast } from '../../../hooks/useToast';
-import { pillFieldSx } from '../../../theme/fieldProps';
 import { monoFamily, tones } from '../../../theme/tokens';
 import { offeringsApi } from '../api';
 import { academicTermsApi } from '../../academicTerms/api';
 import { coursesApi } from '../../courses/api';
 import OfferingForm from '../components/OfferingForm';
+import OfferingDuplicationPage from '../../offeringDuplication/pages/OfferingDuplicationPage';
 import {
   SESSION_TYPES,
   missingTypes,
@@ -49,7 +48,7 @@ const TYPE_PLURAL = { LECTURE: 'lectures', TUTORIAL: 'tutorials', LAB: 'labs' };
 // REQ-27
 export default function OfferingsPage() {
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const toast = useToast();
   const [filters, setFilters] = useState({
     search: '',
@@ -59,9 +58,19 @@ export default function OfferingsPage() {
     semester: '',
   });
   const [isCreating, setIsCreating] = useState(false);
+  const [isDuplicating, setIsDuplicating] = useState(() => searchParams.get('duplicate') === '1');
   const [saving, setSaving] = useState(false);
   const [publishing, setPublishing] = useState('');
   const [version, setVersion] = useState(0);
+
+  function closeDuplication() {
+    setIsDuplicating(false);
+    if (searchParams.has('duplicate')) {
+      const next = new URLSearchParams(searchParams);
+      next.delete('duplicate');
+      setSearchParams(next, { replace: true });
+    }
+  }
 
   // useFetch unwraps the API response: it returns { data: result.data, meta: result.meta }
   const {
@@ -77,7 +86,8 @@ export default function OfferingsPage() {
   const currentTerm = (terms ?? []).find((term) => term.isCurrent);
   // The current term until another (or "All terms") is chosen
   const requestedTerm = (terms ?? []).find((term) => term._id === searchParams.get('term'));
-  const termId = filters.term ?? requestedTerm?._id ?? currentTerm?._id ?? '';
+  const defaultTermId = requestedTerm?._id ?? currentTerm?._id ?? '';
+  const termId = filters.term ?? defaultTermId;
   const termsReady = Boolean(terms);
 
   const { data, loading, error, reload } = useFetch(
@@ -342,16 +352,26 @@ export default function OfferingsPage() {
       breadcrumbs={[{ label: 'Home', to: '/' }, { label: 'Course offerings' }]}
       showSearch={false}
       actions={
-        <Button
-          variant="contained"
-          startIcon={<AddRounded />}
-          onClick={() => setIsCreating(true)}
-          disabled={!courses || !terms}
-        >
-          Create offering
-        </Button>
+        <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+          <Button
+            variant="outlined"
+            startIcon={<ContentCopyRounded />}
+            onClick={() => setIsDuplicating(true)}
+          >
+            Duplicate offerings
+          </Button>
+          <Button
+            variant="contained"
+            startIcon={<AddRounded />}
+            onClick={() => setIsCreating(true)}
+            disabled={!courses || !terms}
+          >
+            Create offering
+          </Button>
+        </Box>
       }
     >
+      <OfferingDuplicationPage embedded open={isDuplicating} onClose={closeDuplication} />
       <Panel flush aria-label="Course offerings">
         <Box sx={{ px: { xs: 1.5, sm: 2.5 }, pt: 1.5, pb: 1, display: 'grid', gap: 1 }}>
           <FilterBar
@@ -361,46 +381,37 @@ export default function OfferingsPage() {
             clearValues={{ status: '' }}
             searchPlaceholder="Search by course code or name"
             filters={[
+              {
+                name: 'term',
+                label: 'Academic term',
+                emptyValue: defaultTermId,
+                options: [
+                  { value: '', label: 'All terms' },
+                  ...(terms ?? []).map((term) => ({ value: term._id, label: term.name })),
+                ],
+              },
+              {
+                name: 'status',
+                label: 'Publication status',
+                options: tabs.map(({ value, label, count }) => ({
+                  value,
+                  label: `${label} (${count})`,
+                })),
+              },
               { name: 'major', label: 'Major', options: optionsFor(MAJORS) },
               { name: 'semester', label: 'Semester', options: semesterOptions },
             ]}
           />
-          <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1 }}>
-            <TextField
-              select
-              size="small"
-              value={termId}
-              onChange={(event) => setFilters({ ...filters, term: event.target.value })}
-              sx={{ ...pillFieldSx, minWidth: 160, maxWidth: '100%' }}
-              slotProps={{
-                select: { displayEmpty: true, inputProps: { 'aria-label': 'Academic term' } },
-              }}
-            >
-              <MenuItem value="">All terms</MenuItem>
-              {(terms ?? []).map((term) => (
-                <MenuItem key={term._id} value={term._id}>
-                  {term.name}
-                </MenuItem>
-              ))}
-            </TextField>
-          </Box>
           <Box
             sx={{
               display: 'flex',
               flexWrap: 'wrap',
-              justifyContent: 'space-between',
+              justifyContent: 'flex-end',
               alignItems: 'center',
               gap: 1,
               minWidth: 0,
             }}
           >
-            <PillTabs
-              label="Publication"
-              value={filters.status}
-              onChange={(status) => setFilters({ ...filters, status })}
-              items={tabs}
-              sx={{ maxWidth: '100%', flexWrap: 'wrap' }}
-            />
             {ready.length > 0 && (
               <Button
                 size="small"
@@ -436,7 +447,7 @@ export default function OfferingsPage() {
             columns={columns}
             rows={visible}
             filtered={Boolean(
-              filters.search || filters.status || filters.major || filters.semester,
+              filters.search || filters.term || filters.status || filters.major || filters.semester,
             )}
           />
         )}

@@ -15,7 +15,6 @@ import CalendarViewWeekRounded from '@mui/icons-material/CalendarViewWeekRounded
 import SchoolRounded from '@mui/icons-material/SchoolRounded';
 import { ROLES, STUDENT_TYPES } from './enums';
 import HistoryEduRounded from '@mui/icons-material/HistoryEduRounded';
-import ContentCopyRounded from '@mui/icons-material/ContentCopyRounded';
 import PendingActionsRounded from '@mui/icons-material/PendingActionsRounded';
 import AssignmentLateRounded from '@mui/icons-material/AssignmentLateRounded';
 
@@ -37,11 +36,6 @@ export const NAVIGATION = {
     { label: 'Academic terms', path: '/academic-terms', icon: EventRounded }, // Person 5 — REQ-16
     { label: 'Course catalogue', path: '/courses', icon: MenuBookRounded }, // Person 5 — REQ-19
     { label: 'Course offerings', path: '/course-offerings', icon: ViewModuleRounded }, // Person 6
-    {
-      label: 'Duplicate offerings',
-      path: '/course-offering-duplication',
-      icon: ContentCopyRounded,
-    }, // REQ-24
     { label: 'Student schedules', path: '/student-schedules', icon: CalendarViewWeekRounded }, // REQ-31
     { label: 'Schedule history', path: '/schedule-history', icon: HistoryEduRounded }, // REQ-123–126
   ],
@@ -253,7 +247,6 @@ const RAIL_ORDER = {
     '/academic-terms',
     '/courses',
     '/course-offerings',
-    '/course-offering-duplication',
     '/student-schedules',
     '/schedule-history',
     '/extra-hours-financial-records',
@@ -303,10 +296,7 @@ const RAIL_GROUPS = {
   ],
   [ROLES.ADMIN]: [
     ['People', ['/users', '/students']],
-    [
-      'Catalogue',
-      ['/academic-terms', '/courses', '/course-offerings', '/course-offering-duplication'],
-    ],
+    ['Catalogue', ['/academic-terms', '/courses', '/course-offerings']],
     ['Schedules', ['/student-schedules', '/schedule-history']],
   ],
 };

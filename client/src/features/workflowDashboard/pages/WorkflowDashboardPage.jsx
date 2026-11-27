@@ -10,8 +10,6 @@ import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
-import ToggleButton from '@mui/material/ToggleButton';
-import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 import Typography from '@mui/material/Typography';
 import EmptyState from '../../../components/common/EmptyState';
 import ErrorState from '../../../components/common/ErrorState';
@@ -75,8 +73,13 @@ function groupStudents(students, groupBy) {
       const workGroup = grouped.get(entry.groupKey) ?? {
         label: entry.groupLabel,
         advisors: new Map(),
+        directStudents: [],
       };
       grouped.set(entry.groupKey, workGroup);
+      if (student.studentType === STUDENT_TYPES.NORMAL) {
+        workGroup.directStudents.push(student);
+        continue;
+      }
       const advisorKey = student.assignedAdvisor?._id ?? 'unassigned';
       const advisorGroup = workGroup.advisors.get(advisorKey) ?? {
         advisor: student.assignedAdvisor,
@@ -173,8 +176,8 @@ function StudentWorkTableRow({ student }) {
 
 // REQ-122
 export default function WorkflowDashboardPage() {
-  const [filters, setFilters] = useState({ search: '', studentType: '' });
-  const [groupBy, setGroupBy] = useState('requestType');
+  const [filters, setFilters] = useState({ search: '', studentType: '', groupBy: '' });
+  const groupBy = filters.groupBy || 'requestType';
   const [page, setPage] = useState(1);
   const search = useDebounce(filters.search);
   const { data, meta, loading, error, reload } = useFetch(
@@ -214,30 +217,18 @@ export default function WorkflowDashboardPage() {
             label: 'Student type',
             options: studentTypeOptions,
           },
+          {
+            name: 'groupBy',
+            label: 'Group by',
+            options: [
+              { value: '', label: 'Request type' },
+              { value: 'workflowStep', label: 'Workflow step' },
+            ],
+          },
         ]}
         resultCount={meta?.total}
         resultLabel="students"
       />
-
-      <Stack
-        direction={{ xs: 'column', sm: 'row' }}
-        spacing={1}
-        sx={{ alignItems: { sm: 'center' }, mb: 1.5, mt: -0.5 }}
-      >
-        <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-          Group by
-        </Typography>
-        <ToggleButtonGroup
-          exclusive
-          size="small"
-          value={groupBy}
-          onChange={(_event, next) => next && setGroupBy(next)}
-          aria-label="Group pending work by"
-        >
-          <ToggleButton value="workflowStep">Workflow step</ToggleButton>
-          <ToggleButton value="requestType">Request type</ToggleButton>
-        </ToggleButtonGroup>
-      </Stack>
 
       {loading && !data ? (
         <LoadingState variant="table" columns={4} />
@@ -261,11 +252,12 @@ export default function WorkflowDashboardPage() {
           )}
           <Stack spacing={2}>
             {[...groups.entries()].map(([workType, workGroup]) => {
-              const requestStudents = new Set(
-                [...workGroup.advisors.values()].flatMap(({ students }) =>
+              const requestStudents = new Set([
+                ...workGroup.directStudents.map((student) => student._id),
+                ...[...workGroup.advisors.values()].flatMap(({ students }) =>
                   students.map((student) => student._id),
                 ),
-              );
+              ]);
               const groupLabel =
                 groupBy === 'requestType'
                   ? `Request type: ${workGroup.label}`
@@ -307,7 +299,7 @@ export default function WorkflowDashboardPage() {
                     </Typography>
                   </Box>
                   <Table
-                    aria-label={`${groupLabel}, grouped by Advisor`}
+                    aria-label={`${groupLabel}, grouped by Advisor when assigned`}
                     sx={{ width: '100%', tableLayout: 'fixed' }}
                   >
                     <TableHead>
@@ -333,32 +325,40 @@ export default function WorkflowDashboardPage() {
                       </TableRow>
                     </TableHead>
                     <TableBody>
-                      {[...workGroup.advisors.entries()].flatMap(
-                        ([advisorKey, { advisor, students }]) => [
-                          <TableRow key={`advisor-${workType}-${advisorKey}`}>
-                            <TableCell colSpan={5} sx={{ borderBottom: 0, px: 1.5, py: 0.75 }}>
-                              <Box
-                                sx={{
-                                  borderRadius: '12px',
-                                  bgcolor: palette.ember[50],
-                                  color: palette.ember[700],
-                                  px: 1.5,
-                                  py: 0.75,
-                                  fontWeight: 600,
-                                }}
-                              >
-                                Advisor: {advisor?.fullName ?? 'Unassigned'}
-                              </Box>
-                            </TableCell>
-                          </TableRow>,
-                          ...students.map((student, index) => (
-                            <StudentWorkTableRow
-                              key={`${student._id}-${workType}-${advisorKey}-${index}`}
-                              student={student}
-                            />
-                          )),
-                        ],
-                      )}
+                      {[
+                        ...[...workGroup.advisors.entries()].flatMap(
+                          ([advisorKey, { advisor, students }]) => [
+                            <TableRow key={`advisor-${workType}-${advisorKey}`}>
+                              <TableCell colSpan={5} sx={{ borderBottom: 0, px: 1.5, py: 0.75 }}>
+                                <Box
+                                  sx={{
+                                    borderRadius: '12px',
+                                    bgcolor: palette.ember[50],
+                                    color: palette.ember[700],
+                                    px: 1.5,
+                                    py: 0.75,
+                                    fontWeight: 600,
+                                  }}
+                                >
+                                  Advisor: {advisor?.fullName ?? 'Unassigned'}
+                                </Box>
+                              </TableCell>
+                            </TableRow>,
+                            ...students.map((student, index) => (
+                              <StudentWorkTableRow
+                                key={`${student._id}-${workType}-${advisorKey}-${index}`}
+                                student={student}
+                              />
+                            )),
+                          ],
+                        ),
+                        ...workGroup.directStudents.map((student, index) => (
+                          <StudentWorkTableRow
+                            key={`${student._id}-${workType}-direct-${index}`}
+                            student={student}
+                          />
+                        )),
+                      ]}
                     </TableBody>
                   </Table>
                 </Panel>
