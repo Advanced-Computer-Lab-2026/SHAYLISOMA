@@ -36,51 +36,20 @@ const GRADUATION_TEST_ACCOUNTS = import.meta.env.DEV
 // REQ-83–88, REQ-95–96: disposable demo logins for the Person 6 fixtures.
 const EXTRA_HOURS_TEST_ACCOUNTS = import.meta.env.DEV
   ? [
-      [
-        'Mariam Ahmed [Pending Mixed-Course Request]',
-        'mariam.ahmed',
-        '55-2091 · REQ-84, REQ-85, REQ-86, REQ-87',
-      ],
-      ['Salma Hassan [Request Pending Rejection]', 'salma.hassan', '55-2092 · REQ-87'],
-      [
-        'Menna Mohamed [Graduation Confirmation After Acceptance]',
-        'menna.mohamed',
-        '55-2093 · REQ-83',
-      ],
-      ['Nour Khaled [Unconfirmed After Plan Rejection]', 'nour.khaled', '55-2094 · REQ-83'],
-      ['Omar Mahmoud [Confirmed Graduation Status]', 'omar.mahmoud', '55-2095 · REQ-83'],
-      [
-        'Hager Ibrahim [Failed, Cancelled and Refunded History]',
-        'hager.ibrahim',
-        '55-2096 · REQ-85, REQ-86, REQ-95',
-      ],
-      ['Yara Adel [Withdrawal and Advisor Ownership]', 'yara.adel', '55-2097 · REQ-96'],
-      [
-        'Nada Ibrahim [Failed-Course Pricing and Withdrawn History]',
-        'nada.ibrahim',
-        '55-2098 · REQ-83, REQ-95, REQ-96',
-      ],
+      ['Mariam Ahmed', 'mariam.ahmed'],
+      ['Salma Hassan', 'salma.hassan'],
+      ['Menna Mohamed', 'menna.mohamed'],
+      ['Nour Khaled', 'nour.khaled'],
+      ['Omar Mahmoud', 'omar.mahmoud'],
+      ['Hager Ibrahim', 'hager.ibrahim'],
+      ['Yara Adel', 'yara.adel'],
+      ['Nada Ibrahim', 'nada.ibrahim'],
       // These four fixtures have a dedicated password used only in development.
-      [
-        'Amira Nabil [Approved, Awaiting Payment Choice]',
-        'amira.nabil',
-        '55-2101 · REQ-88, REQ-95, REQ-96',
-        'Guc96-H7m2V9q4',
-      ],
-      [
-        'Youssef Khaled [Rejected Request Withdrawal Block]',
-        'youssef.khaled',
-        '55-2102 · REQ-88, REQ-96',
-        'Guc96-H7m2V9q4',
-      ],
-      ['Karim Adel [Paid Request History]', 'karim.adel', '55-2103 · REQ-95', 'Guc96-H7m2V9q4'],
-      [
-        'Nourhan Fathy [Deferred Request History]',
-        'nourhan.fathy',
-        '55-2104 · REQ-95, REQ-96',
-        'Guc96-H7m2V9q4',
-      ],
-    ].map(([name, address, note, password]) => ({ name, email: student(address), note, password }))
+      ['Amira Nabil', 'amira.nabil', 'Guc96-H7m2V9q4'],
+      ['Youssef Khaled', 'youssef.khaled', 'Guc96-H7m2V9q4'],
+      ['Karim Adel', 'karim.adel', 'Guc96-H7m2V9q4'],
+      ['Nourhan Fathy', 'nourhan.fathy', 'Guc96-H7m2V9q4'],
+    ].map(([name, address, password]) => ({ name, email: student(address), password }))
   : [];
 
 // REQ-90–94, REQ-97–102, REQ-127: permanent demo fixtures from person10FinancialScenarios.js.
