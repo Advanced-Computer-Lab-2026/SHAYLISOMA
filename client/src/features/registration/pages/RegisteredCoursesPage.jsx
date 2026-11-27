@@ -27,7 +27,7 @@ import { bySessionType, SESSION_ORDER } from '../components/sessionOrder';
 const sameId = (a, b) => String(a) === String(b);
 const COURSE_COLUMNS = [
   { label: 'Course', align: 'left' },
-  { label: 'Classes', align: 'center' },
+  ...SESSION_ORDER.map((type) => ({ label: `${labelFor(type)}s`, align: 'center' })),
   { label: 'Credit hours', align: 'right' },
 ];
 
@@ -52,7 +52,7 @@ function CreditSummary({ total, schedule, meetings }) {
   ].filter(Boolean);
 
   return (
-    <Panel aria-label="Registered credit hours" sx={{ background: palette.ember[50], p: 2.5 }}>
+    <Panel aria-label="Registered credit hours" sx={{ p: 2.5 }}>
       <Typography component="h2" variant="body2" sx={{ fontWeight: 600 }}>
         Registered credit hours
       </Typography>
@@ -142,7 +142,7 @@ export default function RegisteredCoursesPage() {
       }
     >
       {loading ? (
-        <LoadingState variant="table" columns={3} />
+        <LoadingState variant="table" columns={phone ? 3 : COURSE_COLUMNS.length} />
       ) : isScheduleNotReady(error) ? (
         <ScheduleNotReady />
       ) : error ? (
@@ -208,7 +208,7 @@ export default function RegisteredCoursesPage() {
                   Click a course to see its classes
                 </Typography>
               </Box>
-              <Box sx={{ flex: 1, minHeight: 0, mx: -1.25 }}>
+              <Box sx={{ flex: 1, minHeight: 0, mx: -1.25, overflowX: 'auto' }}>
                 <Box
                   component="table"
                   aria-label="Registered courses"
@@ -267,34 +267,24 @@ export default function RegisteredCoursesPage() {
                           <td>
                             <NameCode name={course.name || 'Name unavailable'} code={course.code} />
                           </td>
-                          <Box component="td" sx={{ textAlign: 'center', verticalAlign: 'middle' }}>
-                            {slots.length ? (
-                              <Box
-                                sx={{
-                                  display: 'grid',
-                                  gridTemplateColumns: `repeat(${SESSION_ORDER.length}, 1fr)`,
-                                  alignItems: 'center',
-                                  gap: 0.5,
-                                }}
-                              >
-                                {SESSION_ORDER.map((type) => (
-                                  <Stack key={type} spacing={0.5} sx={{ alignItems: 'center' }}>
-                                    {slots
-                                      .filter((slot) => slot.type === type)
-                                      .map((slot) => (
+                          {SESSION_ORDER.map((type) => {
+                            const groups = slots.filter((slot) => slot.type === type);
+                            return (
+                              <Box component="td" key={type} sx={{ textAlign: 'center' }}>
+                                <Stack spacing={0.5} sx={{ alignItems: 'center' }}>
+                                  {groups.length
+                                    ? groups.map((slot) => (
                                         <ClassChip
                                           key={slot._id}
-                                          type={slot.type}
+                                          type={type}
                                           group={slot.groupNumber}
                                         />
-                                      ))}
-                                  </Stack>
-                                ))}
+                                      ))
+                                    : '—'}
+                                </Stack>
                               </Box>
-                            ) : (
-                              '—'
-                            )}
-                          </Box>
+                            );
+                          })}
                           <Box
                             component="td"
                             sx={{
@@ -344,7 +334,7 @@ export default function RegisteredCoursesPage() {
 
               {/* REQ-33: the picked course's classes; the full details are one click away */}
               {selected && (
-                <Panel sx={{ p: 2.5, background: palette.accent[50] }}>
+                <Panel sx={{ p: 2.5 }}>
                   <Box
                     sx={{
                       display: 'flex',

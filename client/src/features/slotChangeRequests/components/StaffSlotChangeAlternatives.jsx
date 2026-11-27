@@ -6,7 +6,8 @@ import Typography from '@mui/material/Typography';
 import { useState } from 'react';
 import { Pager } from '../../../components/layout/DenseTable';
 import { rowRule } from '../../../components/layout/surfaceTokens';
-import { monoFamily } from '../../../theme/tokens';
+import { monoFamily, radius, tones } from '../../../theme/tokens';
+import { sortAlternatives } from '../alternativesOrder';
 import { meetingLine, slotName } from '../slotLabels';
 
 const columns = [
@@ -18,9 +19,9 @@ const columns = [
 ];
 const rowLayout = {
   display: 'grid',
-  gridTemplateColumns: '44px minmax(0, .85fr) minmax(0, 1.55fr) minmax(0, .85fr) minmax(0, 1.6fr)',
+  gridTemplateColumns: '32px minmax(0, .75fr) minmax(0, 1.55fr) minmax(0, .95fr) minmax(0, 1.6fr)',
   gap: 1,
-  alignItems: 'start',
+  alignItems: 'center',
 };
 
 // REQ-47: page through the full server comparison without discarding the parent's selection.
@@ -34,7 +35,7 @@ export default function StaffSlotChangeAlternatives({
 }) {
   const [requestedPage, setPage] = useState(1);
   const { data, loading, error, reload } = comparison;
-  const alternatives = data?.alternatives ?? [];
+  const alternatives = sortAlternatives(data?.alternatives);
   const compatible = alternatives.filter((slot) => slot.isFeasible).length;
   const pages = Math.max(1, Math.ceil(alternatives.length / pageSize));
   const page = Math.min(requestedPage, pages);
@@ -100,6 +101,9 @@ export default function StaffSlotChangeAlternatives({
                 ...rowLayout,
                 py: 1,
                 px: 1,
+                bgcolor: 'action.hover',
+                borderStartStartRadius: `${radius.control}px`,
+                borderStartEndRadius: `${radius.control}px`,
                 color: 'text.secondary',
                 fontSize: 12,
                 '@container (max-width: 520px)': {
@@ -114,7 +118,7 @@ export default function StaffSlotChangeAlternatives({
             >
               {columns.map((column, index) => (
                 <Box key={column} role="columnheader" aria-label={column}>
-                  {index === 0 ? 'Select' : column}
+                  {index === 0 ? null : column}
                 </Box>
               ))}
             </Box>
@@ -131,13 +135,14 @@ export default function StaffSlotChangeAlternatives({
                     borderTop: rowRule,
                     px: 1,
                     py: 1,
+                    bgcolor: timetableValid ? 'transparent' : 'grey.100',
                     ...(picked && {
-                      bgcolor: 'ember.50',
-                      boxShadow: (theme) => `inset 0 0 0 1px ${theme.palette.ember[500]}`,
+                      bgcolor: 'accent.50',
+                      boxShadow: (theme) => `inset 0 0 0 1px ${theme.palette.accent[500]}`,
                     }),
                     '@container (max-width: 520px)': {
                       gridTemplateColumns: '36px minmax(0, 1fr) minmax(0, 1fr)',
-                      '& > :nth-of-type(2)': { gridColumn: 'span 2', alignSelf: 'center' },
+                      '& > :nth-of-type(2)': { gridColumn: 'span 2' },
                       '& > :nth-of-type(3)': { gridColumn: 2 },
                       '& > :nth-of-type(5)': { gridColumn: '2 / -1' },
                     },
@@ -159,6 +164,7 @@ export default function StaffSlotChangeAlternatives({
                     )}
                   </Box>
                   <Typography
+                    component="div"
                     role="cell"
                     variant="body2"
                     sx={{ fontWeight: 600, overflowWrap: 'anywhere' }}
@@ -176,20 +182,27 @@ export default function StaffSlotChangeAlternatives({
                       <Typography variant="body2">No meeting information</Typography>
                     )}
                   </Box>
+                  <Box role="cell">
+                    <Typography
+                      component="span"
+                      variant="body2"
+                      sx={{
+                        display: 'inline-block',
+                        px: 0.75,
+                        borderRadius: `${radius.pill}px`,
+                        fontFamily: monoFamily,
+                        fontWeight: 600,
+                        bgcolor: slot.remainingCapacity ? tones.success.bg : tones.error.bg,
+                        color: slot.remainingCapacity ? 'success.main' : 'error.main',
+                      }}
+                    >
+                      {slot.remainingCapacity
+                        ? `${slot.remainingCapacity} / ${slot.capacity} left`
+                        : `Full · 0 / ${slot.capacity} left`}
+                    </Typography>
+                  </Box>
                   <Typography
-                    role="cell"
-                    variant="body2"
-                    sx={{
-                      fontFamily: monoFamily,
-                      fontWeight: 600,
-                      color: slot.remainingCapacity ? 'success.main' : 'error.main',
-                    }}
-                  >
-                    {slot.remainingCapacity
-                      ? `${slot.remainingCapacity} / ${slot.capacity} left`
-                      : `Full · 0 / ${slot.capacity} left`}
-                  </Typography>
-                  <Typography
+                    component="div"
                     role="cell"
                     variant="body2"
                     sx={{

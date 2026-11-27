@@ -14,7 +14,7 @@ import { useFetch } from '../../../hooks/useFetch';
 import { monoFamily } from '../../../theme/tokens';
 import { coursesApi } from '../api';
 import CourseImportDialog from '../components/CourseImportDialog';
-import SessionPills from '../components/SessionPills';
+import { SessionPill } from '../components/SessionPills';
 import { SelectedCourse, ThisTerm } from '../components/CourseGlance';
 
 const mono = { fontFamily: monoFamily, fontSize: 13 };
@@ -36,11 +36,21 @@ const columns = [
     sortable: true,
     render: (course) => <b>{course.creditHours}</b>,
   },
-  {
-    field: 'sessions',
-    headerName: 'Sessions a week',
-    render: (course) => <SessionPills course={course} />,
-  },
+  ...[
+    ['LECTURE', 'lectureHours'],
+    ['TUTORIAL', 'tutorialHours'],
+    ['LAB', 'labHours'],
+  ].map(([type, field]) => ({
+    field,
+    headerName: labelFor(type) + 's',
+    align: 'center',
+    render: (course) =>
+      Number(course[field]) > 0 ? (
+        <SessionPill type={type} title={labelFor(type) + ': ' + course[field] + ' h a week'} />
+      ) : (
+        '—'
+      ),
+  })),
   {
     field: 'majors',
     headerName: 'Majors',

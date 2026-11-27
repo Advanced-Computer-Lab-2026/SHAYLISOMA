@@ -26,19 +26,8 @@ const PAGE_SIZE = 10;
 // The overview shows only the newest unread notification; the list holds every one
 const WAITING_SIZE = 1;
 
-// Both cards are solid (no glass gradient): a near-white list and a light lavender overview
-const SURFACE = {
-  list: { background: '#F8F9FC', backdropFilter: 'none', WebkitBackdropFilter: 'none' },
-  overview: {
-    background: '#F1EEFA',
-    backdropFilter: 'none',
-    WebkitBackdropFilter: 'none',
-    border: '1px solid rgba(73,104,216,.14)',
-    boxShadow: '0 6px 18px rgba(30,40,80,.05)',
-  },
-};
 const INK = '#202431';
-const ACCENT_TEXT = '#3F5BC9'; // #4968D8 deepened to keep 4.5:1 for small text on #F1EEFA
+const ACCENT_TEXT = '#3F5BC9'; // deepened to keep 4.5:1 for small text on white glass
 
 // REQ-5, REQ-117, REQ-119, REQ-120, REQ-121
 // One screen: the list (every notification, one row each, actions always visible) on the left;
@@ -174,7 +163,6 @@ export default function NotificationsPage() {
           flush
           aria-label="Notifications"
           sx={{
-            ...SURFACE.list,
             minHeight: 0,
             opacity: loading && data ? 0.6 : 1,
             transition: 'opacity 150ms',
@@ -274,7 +262,7 @@ export default function NotificationsPage() {
         {/* A compact overview: how many are unread, the newest one, and the way to all of them */}
         <Panel
           aria-labelledby="unread-overview-title"
-          sx={{ ...SURFACE.overview, alignSelf: 'start', p: '18px 20px', color: INK }}
+          sx={{ alignSelf: 'start', p: '18px 20px', color: INK }}
         >
           <Typography
             id="unread-overview-title"

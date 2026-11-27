@@ -1,22 +1,18 @@
+import Autocomplete from '@mui/material/Autocomplete';
 import { useRef, useState } from 'react';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
-import FormControlLabel from '@mui/material/FormControlLabel';
-import Radio from '@mui/material/Radio';
-import RadioGroup from '@mui/material/RadioGroup';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
-import { Panel } from '../../../components/layout/surfaces';
 import { useToast } from '../../../hooks/useToast';
 import { useShake } from '../../../motion';
 import { labelFor } from '../../../constants/labels';
-import { displayFamily, monoFamily, palette, radius } from '../../../theme/tokens';
+import { monoFamily, radius } from '../../../theme/tokens';
 import { formatDateTime } from '../../../utils/format';
 import { slotChangeRequestsApi } from '../api';
 import { requestFormErrors } from '../requestForm';
 
 const muted = 'text.secondary';
-const step = { fontSize: 12.5, color: muted, mt: 1.75, mb: 0.75 };
 const errorText = { fontSize: 12.5, color: 'error.main', mt: 0.5 };
 
 const meetingLine = (slot) =>
@@ -28,8 +24,6 @@ const meetingLine = (slot) =>
     .join(', ');
 
 // REQ-40
-// The student names the class to move; the advisor picks the replacement, so there is no
-// "move it to" choice here. `onSlotChange` lets the page ring the picked class in the week.
 export default function SlotChangeRequestForm({
   options,
   isChecking,
@@ -91,7 +85,8 @@ export default function SlotChangeRequestForm({
   }
 
   return (
-    <Panel
+    <Box
+      sx={{ display: 'grid', gap: 2 }}
       component="form"
       ref={scope}
       onSubmit={submit}
@@ -99,16 +94,6 @@ export default function SlotChangeRequestForm({
       aria-label="Submit a slot-change request"
       aria-busy={isChecking || saving}
     >
-      <Typography sx={{ fontSize: 12.5, color: muted }}>New request</Typography>
-      <Typography
-        component="h2"
-        sx={{ fontFamily: displayFamily, fontWeight: 600, fontSize: 22, letterSpacing: '-0.03em' }}
-      >
-        Move a class
-      </Typography>
-      <Typography sx={{ fontSize: 13, color: muted, mt: 0.5 }}>
-        Choose the class you want to move and tell your advisor what would work better.
-      </Typography>
       {options.term?.advisingDeadline && (
         <Typography sx={{ fontSize: 13, mt: 0.75 }}>
           Advising deadline:{' '}
@@ -134,94 +119,47 @@ export default function SlotChangeRequestForm({
         </Box>
       ) : (
         <>
-          <Typography id="slot-change-class" sx={step}>
-            Assigned class
-          </Typography>
-          <RadioGroup
-            value={pickedSlot}
-            onChange={(_event, id) => pick(id)}
-            aria-labelledby="slot-change-class"
-            aria-required="true"
-            aria-invalid={Boolean(errors.originalSlot)}
-            aria-describedby="slot-change-class-help"
-            sx={{
-              maxHeight: 320,
-              overflowY: 'auto',
-              gap: 0.75,
-            }}
-          >
-            {slots.map((slot) => {
-              const on = slot._id === pickedSlot;
-              return (
-                <FormControlLabel
-                  key={slot._id}
-                  value={slot._id}
-                  disabled={isDisabled}
-                  control={
-                    <Radio
-                      size="small"
-                      sx={{
-                        color: muted,
-                        '&.Mui-checked': { color: 'accent.700' },
-                        '&.Mui-focusVisible': { outline: `2px solid ${palette.accent[500]}` },
-                      }}
-                    />
-                  }
-                  sx={{
-                    flexShrink: 0,
-                    m: 0,
-                    borderRadius: `${radius.tile}px`,
-                    pr: 1.5,
-                    py: 1,
-                    bgcolor: on ? 'accent.50' : 'action.hover',
-                    border: '1px solid',
-                    borderColor: on ? 'accent.500' : 'transparent',
-                    '& .MuiFormControlLabel-label': { flex: 1, minWidth: 0 },
-                    '&:hover': { bgcolor: on ? 'accent.50' : 'action.selected' },
-                  }}
-                  label={
-                    <Box component="span" sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                      <Box component="span" sx={{ flex: 1, minWidth: 0 }}>
-                        <Box
-                          component="span"
-                          sx={{
-                            display: 'block',
-                            fontSize: 14,
-                            fontWeight: 600,
-                            overflowWrap: 'anywhere',
-                          }}
-                        >
-                          {slot.course?.name || slot.course?.code}
-                        </Box>
-                        <Box
-                          component="span"
-                          sx={{
-                            display: 'block',
-                            fontFamily: monoFamily,
-                            fontSize: 12,
-                            opacity: 0.75,
-                            overflowWrap: 'anywhere',
-                          }}
-                        >
-                          {slot.course?.code} · {meetingLine(slot)}
-                        </Box>
-                      </Box>
-                      <Box component="span" sx={{ flexShrink: 0, color: 'text.secondary' }}>
-                        {labelFor(slot.type)} {slot.groupNumber}
-                      </Box>
-                    </Box>
-                  }
-                />
-              );
-            })}
-          </RadioGroup>
-          <Typography
-            id="slot-change-class-help"
-            role={errors.originalSlot ? 'alert' : undefined}
-            sx={errors.originalSlot ? errorText : { ...errorText, color: muted }}
-          >
-            {errors.originalSlot ?? 'Choose your current lecture, tutorial or lab group.'}
-          </Typography>
+          <Autocomplete
+            options={slots}
+            value={selectedSlot ?? null}
+            disabled={isDisabled}
+            onChange={(_event, slot) => pick(slot?._id ?? '')}
+            getOptionKey={(slot) => slot._id}
+            isOptionEqualToValue={(slot, value) => slot._id === value._id}
+            getOptionLabel={(slot) =>
+              [
+                slot.course?.code,
+                slot.course?.name,
+                `${labelFor(slot.type)} ${slot.groupNumber}`,
+                meetingLine(slot),
+              ]
+                .filter(Boolean)
+                .join(' · ')
+            }
+            renderOption={({ key, ...props }, slot) => (
+              <li key={key} {...props}>
+                <Box sx={{ minWidth: 0, py: 0.5 }}>
+                  <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                    {slot.course?.name || slot.course?.code} · {labelFor(slot.type)}{' '}
+                    {slot.groupNumber}
+                  </Typography>
+                  <Typography variant="caption" sx={{ color: muted, fontFamily: monoFamily }}>
+                    {slot.course?.code} · {meetingLine(slot)}
+                  </Typography>
+                </Box>
+              </li>
+            )}
+            renderInput={(params) => (
+              <TextField
+                {...params}
+                label="Assigned class"
+                placeholder="Search by course, group or day"
+                required
+                error={Boolean(errors.originalSlot)}
+                helperText={errors.originalSlot}
+              />
+            )}
+          />
           {hasPendingRequest && (
             <Typography role="status" sx={{ ...errorText, color: 'warning.main' }}>
               You already have a pending slot-change request for this class. Please wait for your
@@ -229,11 +167,9 @@ export default function SlotChangeRequestForm({
             </Typography>
           )}
 
-          <Typography component="label" htmlFor="slot-change-note" sx={step}>
-            Preference note (optional)
-          </Typography>
           <TextField
             id="slot-change-note"
+            label="Preference note (optional)"
             fullWidth
             multiline
             minRows={2}
@@ -245,20 +181,12 @@ export default function SlotChangeRequestForm({
             }}
             disabled={saving || hasPendingRequest}
             error={Boolean(errors.preferenceNote)}
-            slotProps={{
-              htmlInput: { maxLength: 2000, 'aria-describedby': 'slot-change-note-help' },
-            }}
+            helperText={errors.preferenceNote ?? 'Up to 2,000 characters.'}
+            slotProps={{ htmlInput: { maxLength: 2000 } }}
             sx={{
               '& .MuiInputBase-root': { alignItems: 'flex-start' },
             }}
           />
-          <Typography
-            id="slot-change-note-help"
-            role={errors.preferenceNote ? 'alert' : undefined}
-            sx={errors.preferenceNote ? errorText : { ...errorText, color: muted }}
-          >
-            {errors.preferenceNote ?? 'Up to 2,000 characters.'}
-          </Typography>
         </>
       )}
       {optionsError && (
@@ -272,13 +200,12 @@ export default function SlotChangeRequestForm({
       <Button
         type="submit"
         variant="contained"
-        fullWidth
         loading={saving}
         disabled={!options.canSubmit || isDisabled || hasPendingRequest}
-        sx={{ mt: 1.5, flexShrink: 0 }}
+        sx={{ justifySelf: { xs: 'stretch', sm: 'end' } }}
       >
-        Send request to my advisor
+        Send request
       </Button>
-    </Panel>
+    </Box>
   );
 }

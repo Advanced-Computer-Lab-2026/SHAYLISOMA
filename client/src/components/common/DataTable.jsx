@@ -216,7 +216,7 @@ export default function DataTable({
             px: 2.5,
             py: 1.75,
             borderTop: '1px solid rgba(17,17,17,.06)',
-            background: 'var(--advisa-decoration-fill, rgba(255,255,255,.25))',
+            background: 'rgba(255,255,255,.25)',
           }}
         >
           <Typography

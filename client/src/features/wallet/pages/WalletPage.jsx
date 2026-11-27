@@ -20,7 +20,7 @@ import { WALLET_TX_TYPES } from '../../../constants/enums';
 import { humanize, labelFor } from '../../../constants/labels';
 import { useFetch } from '../../../hooks/useFetch';
 import { AnimatedNumber, FadeIn } from '../../../motion';
-import { displayFamily, liquid, monoFamily, palette, tones } from '../../../theme/tokens';
+import { displayFamily, liquid, monoFamily, tones } from '../../../theme/tokens';
 import { formatDate, formatDateTime, formatMoney } from '../../../utils/format';
 import { extraHoursReviewApi } from '../../extraHoursReview/api';
 import { walletApi } from '../api';
@@ -235,7 +235,7 @@ export default function WalletPage() {
           </Panel>
         ) : (
           <FadeIn variant="drop">
-            <Panel sx={{ height: '100%', background: palette.ember[50] }}>
+            <Panel sx={{ height: '100%' }}>
               <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
                 Available balance
               </Typography>
@@ -264,14 +264,11 @@ export default function WalletPage() {
 
         {/* The one main action: a payment waiting for a choice */}
         {waiting ? (
-          <Box
-            component="section"
+          <Panel
             aria-label="Payment waiting for you"
             sx={{
               borderRadius: '24px',
               p: '20px 24px',
-              color: '#FFFFFF',
-              background: palette.accent[700],
               display: 'flex',
               flexWrap: 'wrap',
               alignItems: 'center',
@@ -279,7 +276,7 @@ export default function WalletPage() {
             }}
           >
             <Box sx={{ flex: '1 1 240px', minWidth: 0 }}>
-              <Typography sx={{ fontSize: 13, color: palette.ember[300] }}>
+              <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
                 Payment waiting for you
               </Typography>
               <Typography
@@ -303,15 +300,10 @@ export default function WalletPage() {
               component={RouterLink}
               to={`/approved-extra-hours/${waiting._id}`}
               variant="contained"
-              sx={{
-                bgcolor: '#FFFFFF',
-                color: 'grey.900',
-                '&:hover': { bgcolor: '#FFFFFF' },
-              }}
             >
               Choose how to pay
             </Button>
-          </Box>
+          </Panel>
         ) : (
           <Panel sx={{ display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
             <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>

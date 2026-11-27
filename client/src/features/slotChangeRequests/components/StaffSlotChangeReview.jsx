@@ -1,3 +1,4 @@
+import CalendarTodayRounded from '@mui/icons-material/CalendarTodayRounded';
 import ArrowForwardRounded from '@mui/icons-material/ArrowForwardRounded';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
@@ -8,16 +9,17 @@ import { Link as RouterLink } from 'react-router-dom';
 import ConfirmDialog from '../../../components/common/ConfirmDialog';
 import ErrorState from '../../../components/common/ErrorState';
 import LoadingState from '../../../components/common/LoadingState';
-import StatusChip from '../../../components/common/StatusChip';
 import { Panel } from '../../../components/layout/surfaces';
 import { rowRule } from '../../../components/layout/surfaceTokens';
 import { REQUEST_STATUSES } from '../../../constants/enums';
 import { labelFor } from '../../../constants/labels';
 import { useFetch } from '../../../hooks/useFetch';
 import { useToast } from '../../../hooks/useToast';
-import { formatDateTime, initials } from '../../../utils/format';
+import { initials } from '../../../utils/format';
 import { slotChangeRequestsApi } from '../api';
 import { meetingLine, slotName } from '../slotLabels';
+import SlotChangePreferenceNote from './SlotChangePreferenceNote';
+import SlotChangeReviewHeader from './SlotChangeReviewHeader';
 import SlotChangeSlotBox from './SlotChangeSlotBox';
 import StaffSlotChangeAlternatives from './StaffSlotChangeAlternatives';
 
@@ -100,20 +102,6 @@ export default function StaffSlotChangeReview({ requestId, onChanged, detailsPat
     }
   }
 
-  const preference = (
-    <Box component="section" sx={{ borderTop: rowRule, pt: 1.5 }}>
-      <Typography component="h3" variant="h6">
-        Student preference note
-      </Typography>
-      <Typography
-        variant="body2"
-        sx={{ mt: 0.5, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}
-      >
-        {data.preferenceNote || 'No preference note provided.'}
-      </Typography>
-    </Box>
-  );
-
   const decisionControls = pending ? (
     <>
       <Typography component="h3" variant="h6">
@@ -182,7 +170,7 @@ export default function StaffSlotChangeReview({ requestId, onChanged, detailsPat
               setDecision('approve');
             }}
           >
-            {selected ? `Approve and move to ${slotName(selected)}` : 'Approve'}
+            Approve
           </Button>
         </Box>
       </Box>
@@ -216,92 +204,26 @@ export default function StaffSlotChangeReview({ requestId, onChanged, detailsPat
   return (
     <Box sx={{ minWidth: 0, containerType: 'inline-size' }}>
       <Panel flush aria-labelledby={headingId} sx={{ overflow: 'visible' }}>
-        <Box
-          sx={{
-            display: 'flex',
-            alignItems: 'center',
-            flexWrap: 'wrap',
-            gap: 1.5,
-            p: { xs: 2, md: 2.5 },
-            borderBottom: rowRule,
-          }}
+        <SlotChangeReviewHeader
+          headingId={headingId}
+          title={student?.fullName ?? 'Student unavailable'}
+          badge={initials(student?.fullName)}
+          course={course}
+          request={data}
+          detailsPath={detailsPath}
         >
-          <Box
-            aria-hidden
-            sx={{
-              width: 40,
-              height: 40,
-              flexShrink: 0,
-              borderRadius: '50%',
-              display: 'grid',
-              placeItems: 'center',
-              bgcolor: 'ember.100',
-              color: 'ember.700',
-              fontWeight: 600,
-            }}
-          >
-            {initials(student?.fullName)}
-          </Box>
-          <Box sx={{ flex: '1 1 220px', minWidth: 0 }}>
-            <Typography
-              id={headingId}
-              component="h2"
-              variant="h5"
-              sx={{ overflowWrap: 'anywhere' }}
+          {student?._id && (
+            <Button
+              size="small"
+              variant="outlined"
+              startIcon={<CalendarTodayRounded />}
+              component={RouterLink}
+              to={`/advising-schedules/${student._id}`}
             >
-              {student?.fullName ?? 'Student unavailable'}
-            </Typography>
-            <Typography variant="body2" sx={{ color: 'text.secondary', overflowWrap: 'anywhere' }}>
-              {[
-                student?.studentProfile?.studentId,
-                course && [course.name, course.code].filter(Boolean).join(' · '),
-                [labelFor(data.term?.season), data.term?.academicYear].filter(Boolean).join(' '),
-              ]
-                .filter(Boolean)
-                .join(' · ')}
-            </Typography>
-          </Box>
-          <Box
-            sx={{
-              display: 'flex',
-              alignItems: { xs: 'start', sm: 'end' },
-              flexDirection: 'column',
-              gap: 0.5,
-            }}
-          >
-            <StatusChip status={data.status} />
-            <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-              Submitted {formatDateTime(data.createdAt)} (Cairo)
-            </Typography>
-          </Box>
-          {(detailsPath || student?._id) && (
-            <Box
-              sx={{
-                display: 'flex',
-                flexWrap: 'wrap',
-                gap: 1,
-                flexBasis: '100%',
-                '@container (min-width: 680px)': { flexBasis: 'auto' },
-              }}
-            >
-              {detailsPath && (
-                <Button size="small" component={RouterLink} to={detailsPath}>
-                  Full details
-                </Button>
-              )}
-              {student?._id && (
-                <Button
-                  size="small"
-                  variant="outlined"
-                  component={RouterLink}
-                  to={`/advising-schedules/${student._id}`}
-                >
-                  Open schedule
-                </Button>
-              )}
-            </Box>
+              Open schedule
+            </Button>
           )}
-        </Box>
+        </SlotChangeReviewHeader>
 
         <Box
           sx={{
@@ -363,7 +285,7 @@ export default function StaffSlotChangeReview({ requestId, onChanged, detailsPat
                         ? 'Choose an available replacement group below.'
                         : 'No replacement was applied.'
                     }
-                    replacement={Boolean(shown)}
+                    replacement
                     seats={
                       typeof targetSeats?.remainingCapacity === 'number'
                         ? `${targetSeats.remainingCapacity} of ${targetSeats.capacity} seats left`
@@ -384,7 +306,6 @@ export default function StaffSlotChangeReview({ requestId, onChanged, detailsPat
                 </Typography>
               )}
             </Box>
-            {!inQueue && preference}
             <StaffSlotChangeAlternatives
               comparison={comparison}
               pageSize={inQueue ? 3 : 5}
@@ -393,7 +314,7 @@ export default function StaffSlotChangeReview({ requestId, onChanged, detailsPat
               selectedId={pending ? (selected?._id ?? '') : ''}
               onSelect={setReplacementSlot}
             />
-            {inQueue && preference}
+            <SlotChangePreferenceNote title="Student preference note" note={data.preferenceNote} />
           </Box>
           <Box
             component={inQueue ? 'footer' : 'aside'}
@@ -426,7 +347,7 @@ export default function StaffSlotChangeReview({ requestId, onChanged, detailsPat
             ? `Move the student to group ${selected?.groupNumber}. The schedule and both seat counts will change together.`
             : 'The request will be Rejected. The schedule and seat counts will remain unchanged.'
         }
-        confirmLabel={decision === 'approve' ? 'Approve request' : 'Reject request'}
+        confirmLabel={decision === 'approve' ? 'Approve' : 'Reject request'}
         destructive={decision === 'reject'}
         loading={saving}
         onConfirm={submit}

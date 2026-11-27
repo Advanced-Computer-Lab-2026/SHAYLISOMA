@@ -494,7 +494,7 @@ async function liveScheduleForRead(viewer) {
   const term = await AcademicTerm.findOne({ isCurrent: true });
   if (!term) return null;
   const schedule = await StudentSchedule.findOne({ student: viewer._id, term: term._id })
-    .populate('template', 'groupNumber major semester')
+    .populate('template', 'groupNumber tutorialNumber major semester')
     .populate('items.course', 'code name')
     .populate({
       path: 'items.slots',
@@ -587,6 +587,7 @@ export async function listMySwapRequests(viewer, now = new Date()) {
       ? {
           term: { season: current.term.season, academicYear: current.term.academicYear },
           scheduleVersion: current.schedule.version,
+          tutorialNumber: current.schedule.template.tutorialNumber ?? 1,
           ...snapshotForResponse(snapshotFromSchedule(current.schedule)),
         }
       : null,

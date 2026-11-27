@@ -153,7 +153,7 @@ function Facts({ current, term, deadline, swapOpen }) {
 // the form gives way to that request (one at a time); then the swaps you can take, then history.
 export default function SwapRequestPage() {
   const toast = useToast();
-  const [selectedIds, setSelectedIds] = useState([]);
+  const [selectedId, setSelectedId] = useState(null);
   const [compareId, setCompareId] = useState(null); // the option whose changes are shown
   const [saving, setSaving] = useState(false);
   const [withdrawing, setWithdrawing] = useState(null);
@@ -176,6 +176,7 @@ export default function SwapRequestPage() {
   const current = mine?.currentSchedule ?? null;
   const offers = offersFetch.data?.requests ?? [];
   const groups = groupsFetch.data?.groups ?? [];
+  const selectedGroup = groups.find((group) => group._id === selectedId);
   const shared = sharedGroupNumbers(groups);
   const term = current?.term ?? groupsFetch.data?.term ?? keyDates.data ?? null;
   const deadline = keyDates.data?.swapDeadline ?? openRequest?.term?.swapDeadline ?? null;
@@ -192,10 +193,11 @@ export default function SwapRequestPage() {
       toast.warning(OPEN_REQUEST_WARNING);
       return;
     }
+    if (!selectedGroup) return;
     setSaving(true);
     try {
-      await swapApi.submit(selectedIds);
-      setSelectedIds([]);
+      await swapApi.submit([selectedGroup._id]);
+      setSelectedId(null);
       toast.success('Swap request posted. It stays open until a matching student accepts it.');
       refresh();
     } catch (error) {
@@ -244,15 +246,10 @@ export default function SwapRequestPage() {
   }
 
   const toggle = (group) => {
-    const picked = selectedIds.includes(group._id);
-    setSelectedIds((ids) => (picked ? ids.filter((id) => id !== group._id) : [...ids, group._id]));
+    setSelectedId((id) => (id === group._id ? null : group._id));
     setCompareId(group._id);
   };
-  const compared =
-    groups.find((group) => group._id === compareId) ??
-    groups.find((group) => selectedIds.includes(group._id)) ??
-    groups[0] ??
-    null;
+  const compared = selectedGroup ?? groups.find((group) => group._id === compareId) ?? groups[0];
 
   // REQ-35: why posting waits, in words next to the button
   const blocked = !current
@@ -261,8 +258,8 @@ export default function SwapRequestPage() {
       ? `Swap requests closed on ${formatDateTime(deadline)}.`
       : !groups.length
         ? 'No other group has exactly your courses this term.'
-        : !selectedIds.length
-          ? 'Choose at least one group to post a request.'
+        : !selectedGroup
+          ? 'Choose a group to post a request.'
           : null;
 
   const history = showAllHistory ? requests : requests.slice(0, HISTORY_PREVIEW);
@@ -381,8 +378,7 @@ export default function SwapRequestPage() {
                   Request a schedule swap
                 </Typography>
                 <Typography variant="body2" sx={{ color: 'text.secondary', mt: 0.25, mb: 1.5 }}>
-                  Choose the groups you would move to. You can choose more than one; you move to
-                  whichever a matching student accepts first.
+                  Choose the group you would move to.
                 </Typography>
 
                 {groupsFetch.loading && !groupsFetch.data ? (
@@ -422,12 +418,11 @@ export default function SwapRequestPage() {
                       }}
                     >
                       {groups.map((group) => {
-                        const picked = selectedIds.includes(group._id);
+                        const picked = selectedGroup?._id === group._id;
                         return (
                           <ButtonBase
                             key={group._id}
-                            role="checkbox"
-                            aria-checked={picked}
+                            aria-pressed={picked}
                             disabled={!swapOpen || !current}
                             onClick={() => toggle(group)}
                             sx={{
@@ -496,7 +491,7 @@ export default function SwapRequestPage() {
                         desiredTitle={groupTitle(compared, {
                           withTutorial: shared.has(compared.groupNumber),
                         })}
-                        chosen={selectedIds.includes(compared._id)}
+                        chosen={selectedGroup?._id === compared._id}
                       />
                     )}
                   </>
@@ -523,7 +518,7 @@ export default function SwapRequestPage() {
                     {blocked ?? (
                       <>
                         <Box component="strong" sx={{ color: 'ember.700' }}>
-                          {selectedIds.length} group{selectedIds.length === 1 ? '' : 's'} selected
+                          1 group selected
                         </Box>
                         <br />
                         Your schedule changes only when a matching student accepts.

@@ -302,7 +302,7 @@ function GroupCounts({ groups }) {
 
 const groupColumns = SESSION_TYPES.map(([type, label]) => ({
   field: type.toLowerCase(),
-  headerName: label,
+  headerName: label + 's',
   width: 80,
   minWidth: 72,
   align: 'center',
@@ -498,7 +498,6 @@ export default function OfferingDuplicationPage({ embedded = false, open = true,
       >
         <Panel
           sx={{
-            background: 'linear-gradient(135deg, rgba(243,238,255,.92), rgba(255,255,255,.58))',
             borderColor: 'rgba(167,139,250,.42)',
           }}
         >
@@ -531,7 +530,6 @@ export default function OfferingDuplicationPage({ embedded = false, open = true,
         </Box>
         <Panel
           sx={{
-            background: 'linear-gradient(135deg, rgba(232,255,239,.92), rgba(255,255,255,.58))',
             borderColor: 'rgba(48,209,88,.32)',
           }}
         >

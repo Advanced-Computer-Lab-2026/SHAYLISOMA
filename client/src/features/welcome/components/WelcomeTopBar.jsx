@@ -1,7 +1,7 @@
 import Box from '@mui/material/Box';
 import { Link as RouterLink } from 'react-router-dom';
 import BrandMark from '../../../components/common/BrandMark';
-import { palette } from '../../../theme/tokens';
+import { glassBlur, glassFill, glassHairline, palette } from '../../../theme/tokens';
 
 const LINKS = [
   ['how', 'How it works'],
@@ -35,11 +35,11 @@ export default function WelcomeTopBar({ narrow, onJump, current }) {
           pl: '18px',
           pr: '10px',
           borderRadius: 999,
-          background: 'rgba(255,255,255,.55)',
-          backdropFilter: 'blur(14px) saturate(160%)',
-          WebkitBackdropFilter: 'blur(14px) saturate(160%)',
-          border: '1px solid rgba(255,255,255,.7)',
-          boxShadow: 'inset 0 1.5px 1px rgba(255,255,255,1), 0 10px 30px rgba(30,40,80,.08)',
+          background: glassFill,
+          backdropFilter: glassBlur,
+          WebkitBackdropFilter: glassBlur,
+          border: glassHairline,
+          boxShadow: 'none',
         }}
       >
         <Box sx={{ flex: narrow ? 1 : '0 0 auto' }}>
