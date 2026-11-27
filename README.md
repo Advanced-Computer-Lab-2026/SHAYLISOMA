@@ -219,6 +219,7 @@ To send real emails, use one team Gmail account:
 | `npm run format` | Prettier on the whole repo |
 | `npm run build` | Production build of the client |
 | `npm start` | Final build: builds the client and serves the whole app on http://localhost:5000 |
+| `node server/src/seed/studentFixtures.js` | Lena and Adam test students: dry-run report and rule checks (writes nothing without `--apply`). See [docs/testing/LENA-ADAM-TEST-STUDENTS.md](docs/testing/LENA-ADAM-TEST-STUDENTS.md) |
 
 ## Account activation (REQ-10)
 

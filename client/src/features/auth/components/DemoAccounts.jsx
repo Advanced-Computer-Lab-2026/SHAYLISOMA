@@ -73,7 +73,6 @@ const EXTRA_HOURS_TEST_ACCOUNTS = import.meta.env.DEV
         'amira.nabil',
         'REQ-88, 95–96',
         'Approved and awaiting payment choice',
-        'Guc96-H7m2V9q4',
       ],
       [
         '55-2102',
@@ -81,23 +80,14 @@ const EXTRA_HOURS_TEST_ACCOUNTS = import.meta.env.DEV
         'youssef.khaled',
         'REQ-95–96',
         'Rejected request cannot be withdrawn',
-        'Guc96-H7m2V9q4',
       ],
-      [
-        '55-2103',
-        'Karim Adel',
-        'karim.adel',
-        'REQ-88, 95–96',
-        'Paid request cannot be withdrawn',
-        'Guc96-H7m2V9q4',
-      ],
+      ['55-2103', 'Karim Adel', 'karim.adel', 'REQ-88, 95–96', 'Paid request cannot be withdrawn'],
       [
         '55-2104',
         'Nourhan Fathy',
         'nourhan.fathy',
         'REQ-88, 95–96',
         'Deferred request cannot be withdrawn',
-        'Guc96-H7m2V9q4',
       ],
       [
         '55-2105',
@@ -184,9 +174,17 @@ const ROLES = [
         note: 'On probation · schedule ready for her review',
         email: student('advising.student'),
       },
+      // Permanent test students (docs/testing/LENA-ADAM-TEST-STUDENTS.md). The owner's database
+      // keeps Lena's real address; LENA_LOGIN_EMAIL in server/.env (never committed) points the
+      // tile at it. Everyone else gets the synthetic fixture address.
+      {
+        name: 'Lena El Otefy',
+        note: 'Probation · semester 10 · graduation plan and exit exam',
+        email: import.meta.env.VITE_LENA_LOGIN_EMAIL || 'lena.fixture.98119@student.guc.edu.eg',
+      },
       {
         name: 'Adam Elebiary',
-        note: 'Not started: no schedule built yet',
+        note: 'Good standing · extra hours, wallet and installments',
         email: 'adam.elebiary@student.guc.edu.eg',
       },
       {

@@ -19,7 +19,6 @@ import { academicIssues, curriculumCodes } from '../../services/graduationAcadem
 import { assertPendingReview } from '../../services/graduationPlan.service.js';
 import { moveAdvisingWorkflow } from '../../services/workflow.service.js';
 
-const FIXTURE_PASSWORD = 'Guc96-H7m2V9q4';
 const PROBATION_STUDENT_ID = '55-2105';
 const PLAN_COURSES = ['CSEN 1001', 'CSEN 1002', 'CSEN 1003'];
 const STUDENTS = [
@@ -491,10 +490,9 @@ export const person6ExtraHoursSeeder = {
     );
     if (!reem.results.length || !farida.results.length || !amr.results.length)
       throw new Error('Person 6 base transcripts are empty');
-    const hashes = await Promise.all([
-      bcrypt.hash(context.password, 10),
-      bcrypt.hash(FIXTURE_PASSWORD, 10),
-    ]);
+    // Every demo login uses SEED_PASSWORD (README), including the former fixed-password accounts
+    const seedHash = await bcrypt.hash(context.password, 10);
+    const hashes = [seedHash, seedHash];
     const { batch, workflows } = buildBatch(
       context,
       courses,
