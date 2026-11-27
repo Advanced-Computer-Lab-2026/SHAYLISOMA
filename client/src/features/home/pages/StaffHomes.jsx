@@ -1109,7 +1109,7 @@ export function AdminHome({ user, term, home }) {
                 {!home.loading && !nextOfferingsCount && (
                   <PillLink
                     tone="ink"
-                    to="/course-offering-duplication"
+                    to="/course-offerings?duplicate=1"
                     sx={{ display: 'flex', justifyContent: 'center', mb: 1.25 }}
                   >
                     Copy this term's offerings

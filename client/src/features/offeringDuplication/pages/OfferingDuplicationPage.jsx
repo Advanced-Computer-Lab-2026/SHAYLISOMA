@@ -2,10 +2,15 @@
 import { Link } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
+import Dialog from '@mui/material/Dialog';
+import DialogContent from '@mui/material/DialogContent';
+import DialogTitle from '@mui/material/DialogTitle';
+import IconButton from '@mui/material/IconButton';
 import MenuItem from '@mui/material/MenuItem';
 import Select from '@mui/material/Select';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
+import CloseRounded from '@mui/icons-material/CloseRounded';
 import EmptyState from '../../../components/common/EmptyState';
 import ErrorState from '../../../components/common/ErrorState';
 import FilterBar from '../../../components/common/FilterBar';
@@ -267,7 +272,7 @@ function handleTabKeys(event) {
 }
 
 // REQ-24
-export default function OfferingDuplicationPage() {
+export default function OfferingDuplicationPage({ embedded = false, open = true, onClose }) {
   const [chosen, setChosen] = useState({ source: null, target: null });
   const [result, setResult] = useState(null);
   const [isDuplicating, setIsDuplicating] = useState(false);
@@ -373,13 +378,8 @@ export default function OfferingDuplicationPage() {
     }
   }
 
-  return (
-    <PageLayout
-      title="Copy offerings to another term"
-      subtitle="Copy a previous term’s offerings into a target term as unpublished drafts."
-      breadcrumbs={[{ label: 'Home', to: '/' }, { label: 'Duplicate offerings' }]}
-    >
-      {loading ? (
+  const content = (
+      loading ? (
         <LoadingState variant="details" rows={3} />
       ) : error ? (
         <ErrorState error={error} onRetry={reload} />
@@ -430,7 +430,11 @@ export default function OfferingDuplicationPage() {
             <Panel flush>
               <PanelBar
                 end={
-                  <Button component={Link} to={`/course-offerings?term=${targetTermId}`}>
+                  <Button
+                    component={Link}
+                    to={`/course-offerings?term=${targetTermId}`}
+                    onClick={onClose}
+                  >
                     Review copied offerings
                   </Button>
                 }
@@ -572,7 +576,29 @@ export default function OfferingDuplicationPage() {
             </Panel>
           )}
         </Stack>
-      )}
+      )
+  );
+
+  if (embedded)
+    return (
+      <Dialog open={open} onClose={isDuplicating ? undefined : onClose} fullWidth maxWidth="lg">
+        <DialogTitle sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          Duplicate offerings
+          <IconButton aria-label="Close duplicate offerings" onClick={onClose} disabled={isDuplicating}>
+            <CloseRounded />
+          </IconButton>
+        </DialogTitle>
+        <DialogContent dividers>{content}</DialogContent>
+      </Dialog>
+    );
+
+  return (
+    <PageLayout
+      title="Copy offerings to another term"
+      subtitle="Copy a previous term’s offerings into a target term as unpublished drafts."
+      breadcrumbs={[{ label: 'Home', to: '/' }, { label: 'Duplicate offerings' }]}
+    >
+      {content}
     </PageLayout>
   );
 }

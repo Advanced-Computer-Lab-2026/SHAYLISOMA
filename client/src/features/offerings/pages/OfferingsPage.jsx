@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import AddRounded from '@mui/icons-material/AddRounded';
+import ContentCopyRounded from '@mui/icons-material/ContentCopyRounded';
 import EventNoteRounded from '@mui/icons-material/EventNoteRounded';
 import { alpha } from '@mui/material/styles';
 import Box from '@mui/material/Box';
@@ -28,6 +29,7 @@ import { offeringsApi } from '../api';
 import { academicTermsApi } from '../../academicTerms/api';
 import { coursesApi } from '../../courses/api';
 import OfferingForm from '../components/OfferingForm';
+import OfferingDuplicationPage from '../../offeringDuplication/pages/OfferingDuplicationPage';
 import {
   SESSION_TYPES,
   missingTypes,
@@ -49,7 +51,7 @@ const TYPE_PLURAL = { LECTURE: 'lectures', TUTORIAL: 'tutorials', LAB: 'labs' };
 // REQ-27
 export default function OfferingsPage() {
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const toast = useToast();
   const [filters, setFilters] = useState({
     search: '',
@@ -59,9 +61,21 @@ export default function OfferingsPage() {
     semester: '',
   });
   const [isCreating, setIsCreating] = useState(false);
+  const [isDuplicating, setIsDuplicating] = useState(
+    () => searchParams.get('duplicate') === '1',
+  );
   const [saving, setSaving] = useState(false);
   const [publishing, setPublishing] = useState('');
   const [version, setVersion] = useState(0);
+
+  function closeDuplication() {
+    setIsDuplicating(false);
+    if (searchParams.has('duplicate')) {
+      const next = new URLSearchParams(searchParams);
+      next.delete('duplicate');
+      setSearchParams(next, { replace: true });
+    }
+  }
 
   // useFetch unwraps the API response: it returns { data: result.data, meta: result.meta }
   const {
@@ -342,16 +356,26 @@ export default function OfferingsPage() {
       breadcrumbs={[{ label: 'Home', to: '/' }, { label: 'Course offerings' }]}
       showSearch={false}
       actions={
-        <Button
-          variant="contained"
-          startIcon={<AddRounded />}
-          onClick={() => setIsCreating(true)}
-          disabled={!courses || !terms}
-        >
-          Create offering
-        </Button>
+        <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+          <Button
+            variant="outlined"
+            startIcon={<ContentCopyRounded />}
+            onClick={() => setIsDuplicating(true)}
+          >
+            Duplicate offerings
+          </Button>
+          <Button
+            variant="contained"
+            startIcon={<AddRounded />}
+            onClick={() => setIsCreating(true)}
+            disabled={!courses || !terms}
+          >
+            Create offering
+          </Button>
+        </Box>
       }
     >
+      <OfferingDuplicationPage embedded open={isDuplicating} onClose={closeDuplication} />
       <Panel flush aria-label="Course offerings">
         <Box sx={{ px: { xs: 1.5, sm: 2.5 }, pt: 1.5, pb: 1, display: 'grid', gap: 1 }}>
           <FilterBar

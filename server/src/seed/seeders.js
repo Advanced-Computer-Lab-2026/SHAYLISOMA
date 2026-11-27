@@ -32,5 +32,7 @@ export const seeders = [
   demoScenariosSeeder, // Sprint 2 records behind the demo logins (runs last: uses the services)
   person6ExtraHoursSeeder, // Additional Person 6 evaluation fixtures
   person10FinancialScenariosSeeder, // Additional Person 10 financial evaluation fixtures
-  graduationTermsSeeder, // REQ-103–115 — Spring/Summer terms + exit exams (last: only adds data)
+  ...(process.env.SKIP_GRADUATION_SEED === '1'
+    ? []
+    : [graduationTermsSeeder]), // REQ-103–115 — Spring/Summer terms + exit exams
 ];

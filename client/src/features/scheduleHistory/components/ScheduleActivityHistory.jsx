@@ -17,9 +17,7 @@ import {
   InkRow,
   NameCode,
   Panel,
-  PanelBar,
   PanelTitle,
-  PillTabs,
 } from '../../../components/layout/surfaces';
 import { rowRule } from '../../../components/layout/surfaceTokens';
 import { labelFor } from '../../../constants/labels';
@@ -279,28 +277,18 @@ export default function ScheduleActivityHistory({ studentId }) {
             sx={{ mx: 2.25, mt: 1.5, mb: 0 }}
             values={filters}
             onChange={updateFilters}
-            clearValues={{ action: '' }}
             chipFilters={[
               { name: 'search', label: 'Search', formatValue: (value) => value },
-              { name: 'action', label: 'Action', options: ACTIONS },
             ]}
-            filters={[{ type: 'dateRange', label: 'Date', from: 'fromDate', to: 'toDate' }]}
+            filters={[
+              { name: 'action', label: 'Action', options: ACTIONS },
+              { type: 'dateRange', label: 'Date', from: 'fromDate', to: 'toDate' },
+            ]}
             searchPlaceholder="Search student ID, staff name or GUC email"
             resultCount={meta?.total}
             resultLabel="history entries"
             fieldErrors={error?.fieldErrors}
           />
-          <PanelBar>
-            <PillTabs
-              label="Action"
-              value={filters.action}
-              onChange={(action) => updateFilters({ ...filters, action })}
-              items={[{ value: '', label: 'All' }, ...ACTIONS].map((tab) => ({
-                ...tab,
-                count: tab.value === filters.action ? meta?.total : undefined,
-              }))}
-            />
-          </PanelBar>
           <DenseTable
             columns={tableColumns}
             rows={data}
