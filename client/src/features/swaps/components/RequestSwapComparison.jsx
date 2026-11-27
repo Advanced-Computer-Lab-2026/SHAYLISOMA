@@ -143,7 +143,7 @@ export default function RequestSwapComparison({ current, desired, desiredTitle, 
   const rows = compareGroups(current, desired);
   const page = sameGroup ? Math.min(position.page, Math.max(rows.length, 1)) : 1;
   const course = rows[page - 1];
-  const currentTitle = groupTitle(current);
+  const currentTitle = groupTitle(current, { withTutorial: true });
 
   return (
     <Box sx={{ mt: 2, minWidth: 0 }}>
