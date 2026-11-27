@@ -1,4 +1,3 @@
-import AdvisorReversalRequests from '../components/AdvisorReversalRequests';
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import Box from '@mui/material/Box';
@@ -13,12 +12,13 @@ import { useFetch } from '../../../hooks/useFetch';
 import { toneFor } from '../../../theme/statusTones';
 import { monoFamily } from '../../../theme/tokens';
 import { formatHours, formatMoney, formatShortDateTime } from '../../../utils/format';
+import AdvisorReversalRequests from '../components/AdvisorReversalRequests';
 import HistoryRequestDialog from '../components/HistoryRequestDialog';
 import { extraHoursHistoryApi } from '../api';
 
 const mono = { fontFamily: monoFamily, fontSize: 13 };
 
-const columns = [
+const columnsFor = (isCoordinator) => [
   {
     field: 'student',
     headerName: 'Student and Advisor',
@@ -56,7 +56,8 @@ const columns = [
     minWidth: 155,
     wrap: true,
     render: (row) => {
-      const decision = row.decision === 'WITHDRAWN' ? 'PENDING' : row.decision;
+      // REQ-96: Coordinators see cancelled requests; the withdrawal remains in history.
+      const decision = isCoordinator && row.decision === 'WITHDRAWN' ? 'CANCELLED' : row.decision;
       return (
         <Box sx={{ display: 'grid', gap: 0.25 }}>
           <Box
@@ -181,7 +182,7 @@ export default function ExtraHoursHistoryPage() {
         </PanelBar>
         <DenseTable
           rows={data}
-          columns={[...columns, submitted]}
+          columns={[...columnsFor(user?.role === 'COORDINATOR'), submitted]}
           loading={loading}
           error={error}
           onRetry={reload}

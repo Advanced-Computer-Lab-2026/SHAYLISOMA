@@ -1,4 +1,4 @@
-﻿import { useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
@@ -187,7 +187,16 @@ function DecisionFacts({ request }) {
         items={[
           {
             label: 'Coordinator decision',
-            value: <StatusChip status={request.decision} size="small" />,
+            value:
+              request.decision === 'WITHDRAWN' ? (
+                'No decision'
+              ) : (
+                <StatusChip status={request.decision} size="small" />
+              ),
+          },
+          request.decision === 'WITHDRAWN' && {
+            label: 'Request status',
+            value: <StatusChip status="CANCELLED" size="small" />,
           },
           {
             label: 'Settlement option',

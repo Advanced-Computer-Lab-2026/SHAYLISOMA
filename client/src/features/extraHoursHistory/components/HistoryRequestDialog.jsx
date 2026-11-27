@@ -1,4 +1,4 @@
-﻿import { useCallback, useState } from 'react';
+import { useCallback, useState } from 'react';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Dialog from '@mui/material/Dialog';
@@ -182,11 +182,12 @@ export default function HistoryRequestDialog({ id, confirmWithdrawal, onClose, o
                   items={[
                     {
                       label: 'Coordinator decision',
-                      value: labelFor(data.decision === 'WITHDRAWN' ? 'PENDING' : data.decision),
+                      value:
+                        data.decision === 'WITHDRAWN' ? 'No decision' : labelFor(data.decision),
                     },
                     data.decision === 'WITHDRAWN' && {
                       label: 'Request status',
-                      value: labelFor(data.decision),
+                      value: labelFor(user?.role === 'COORDINATOR' ? 'CANCELLED' : 'WITHDRAWN'),
                     },
                     { label: 'Settlement status', value: labelFor(data.settlementStatus) },
                     {
