@@ -488,7 +488,13 @@ function SeatsCard({ group }) {
           />
         ))}
       </Box>
-      <Typography sx={{ mt: 1.25, fontSize: 12.5, color: 'rgba(255,255,255,.6)' }}>
+      <Typography
+        sx={{
+          mt: 1.25,
+          fontSize: 12.5,
+          color: 'var(--advisa-ink-card-muted, rgba(255,255,255,.6))',
+        }}
+      >
         {group.term?.name ?? ''}
       </Typography>
     </InkPanel>

@@ -13,13 +13,15 @@ import AppRoutes from './routes/AppRoutes';
 import { theme } from './theme/theme';
 import { palette } from './theme/tokens';
 
-function AdminAppearance() {
+function StaffAppearance() {
   const { user } = useAuth();
   const location = useLocation();
 
   // REQ-123: the Administrator and Coordinator share this history screen. The Administrator
   // appearance override would otherwise remove its liquid backdrop and dark weekly card.
-  if (user?.role !== ROLES.ADMIN || location.pathname === '/schedule-history') return null;
+  const useAdminAppearance =
+    user?.role === ROLES.ADMIN && location.pathname !== '/schedule-history';
+  if (!useAdminAppearance && user?.role !== ROLES.COORDINATOR) return null;
 
   return (
     <GlobalStyles
@@ -34,6 +36,9 @@ function AdminAppearance() {
           '--advisa-ink-card-muted': palette.text.secondary,
           '--advisa-ink-card-rule': palette.divider,
           '--advisa-ink-card-tint': palette.ink[100],
+          '--advisa-ink-card-error': palette.error,
+          '--advisa-ink-card-success': palette.success,
+          '--advisa-ink-card-accent': palette.ember[700],
         },
       }}
     />
@@ -49,7 +54,7 @@ export default function App() {
           <ToastProvider>
             <BrowserRouter>
               <AuthProvider>
-                <AdminAppearance />
+                <StaffAppearance />
                 <AppRoutes />
               </AuthProvider>
             </BrowserRouter>

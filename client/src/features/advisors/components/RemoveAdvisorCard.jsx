@@ -7,7 +7,7 @@ import { InkPanel } from '../../../components/layout/surfaces';
 import { displayFamily, monoFamily, palette } from '../../../theme/tokens';
 import { advisorsApi } from '../api';
 
-const muted = 'rgba(255,255,255,.72)';
+const muted = 'var(--advisa-ink-card-muted, rgba(255,255,255,.72))';
 const SHOWN_STUDENTS = 6;
 const studentCount = (count) => `${count} advising ${count === 1 ? 'student' : 'students'}`;
 
@@ -71,7 +71,7 @@ export default function RemoveAdvisorCard({ advisor, statusById, onCancel, onRem
           sx={{
             borderRadius: '14px',
             bgcolor: 'rgba(10,132,255,.3)',
-            color: '#FFB3BC',
+            color: 'var(--advisa-ink-card-error, #FFB3BC)',
             p: '10px 12px',
             fontSize: 13,
           }}
@@ -89,7 +89,7 @@ export default function RemoveAdvisorCard({ advisor, statusById, onCancel, onRem
             sx={{
               borderRadius: '14px',
               bgcolor: 'rgba(125,92,246,.16)',
-              color: palette.ember[300],
+              color: 'var(--advisa-ink-card-accent, ' + palette.ember[300] + ')',
               p: '10px 12px',
               fontSize: 13,
             }}
@@ -113,7 +113,7 @@ export default function RemoveAdvisorCard({ advisor, statusById, onCancel, onRem
                 gap: 1.5,
                 py: 0.75,
                 fontSize: 14,
-                borderTop: '1px solid rgba(255,255,255,.12)',
+                borderTop: '1px solid var(--advisa-ink-card-rule, rgba(255,255,255,.12))',
               }}
             >
               <Box component="span" sx={{ minWidth: 0 }}>
@@ -138,9 +138,9 @@ export default function RemoveAdvisorCard({ advisor, statusById, onCancel, onRem
           disabled={saving}
           sx={{
             flex: 1,
-            bgcolor: 'rgba(255,255,255,.16)',
-            color: '#FFFFFF',
-            '&:hover': { bgcolor: 'rgba(255,255,255,.24)' },
+            bgcolor: 'var(--advisa-ink-card-tint, rgba(255,255,255,.16))',
+            color: 'var(--advisa-ink-card-fg, #FFFFFF)',
+            '&:hover': { bgcolor: 'var(--advisa-ink-card-tint, rgba(255,255,255,.24))' },
           }}
         >
           {isMember ? 'Cancel' : 'Close'}

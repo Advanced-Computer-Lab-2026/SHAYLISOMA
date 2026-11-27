@@ -647,6 +647,7 @@ export function CoordinatorHome({ user, term, home }) {
       top={
         <TopRow side={380}>
           <RedHero
+            solid={palette.accent[600]}
             loading={requestsLoading}
             eyebrow="Waiting for your decision"
             title={
