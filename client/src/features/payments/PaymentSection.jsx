@@ -8,7 +8,7 @@ import { Facts } from '../../components/layout/surfaces';
  * so the step sits inside the black payment panel's white tile
  * (docs/approved-designs/ApprovedExtraHours).
  */
-export default function PaymentSection({ bare = false, title, items, children }) {
+export default function PaymentSection({ bare = false, title, items, children, factColumns = 1 }) {
   if (!bare)
     return (
       <DetailsCard title={title} items={items}>
@@ -20,7 +20,7 @@ export default function PaymentSection({ bare = false, title, items, children })
       <Typography component="h3" sx={{ fontSize: 15, fontWeight: 600, mb: 1 }}>
         {title}
       </Typography>
-      {items?.length > 0 && <Facts items={items} columns={1} sx={{ rowGap: 1, mb: 1 }} />}
+      {items?.length > 0 && <Facts items={items} columns={factColumns} sx={{ rowGap: 1, mb: 1 }} />}
       {children}
     </Box>
   );
