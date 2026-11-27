@@ -1,5 +1,9 @@
+import CheckRounded from '@mui/icons-material/CheckRounded';
+import ExpandMoreRounded from '@mui/icons-material/ExpandMoreRounded';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
+import Menu from '@mui/material/Menu';
+import MenuItem from '@mui/material/MenuItem';
 import Typography from '@mui/material/Typography';
 import { useState } from 'react';
 import { Link as RouterLink, useLocation, useParams } from 'react-router-dom';
@@ -8,12 +12,13 @@ import ErrorState from '../../../components/common/ErrorState';
 import LoadingState from '../../../components/common/LoadingState';
 import StatusChip from '../../../components/common/StatusChip';
 import PageLayout from '../../../components/layout/PageLayout';
-import { InkPanel, NameCode, Panel } from '../../../components/layout/surfaces';
-import { ADVISING_WORKFLOW_STATUSES as S } from '../../../constants/enums';
+import { rowRule } from '../../../components/layout/surfaceTokens';
+import { NameCode, Panel } from '../../../components/layout/surfaces';
+import { ADVISING_WORKFLOW_STATUSES as S, STUDENT_TYPES } from '../../../constants/enums';
 import { labelFor } from '../../../constants/labels';
 import { useAuth } from '../../../hooks/useAuth';
 import { useFetch } from '../../../hooks/useFetch';
-import { displayFamily, gradient, monoFamily, palette } from '../../../theme/tokens';
+import { monoFamily } from '../../../theme/tokens';
 import { formatDate, formatDateTime, initials } from '../../../utils/format';
 import { advisorStudentsApi } from '../api';
 import { getStudentSchedulingPreferences } from '../../preferences/api.js';
@@ -22,10 +27,7 @@ import { schedulesApi } from '../../schedules/api';
 import MandatoryRemovalRequestDialog from '../../mandatoryRemoval/components/MandatoryRemovalRequestDialog.jsx';
 import AdvisingFacts from '../../schedules/components/advising/AdvisingFacts';
 
-const rowRule = '1px solid rgba(17,17,17,.06)';
-const inkRule = '1px solid rgba(255,255,255,.1)';
-
-// Where a schedule is on its way from an empty draft to processed
+// Where a schedule is on its way from an empty draft to processed (statuses unchanged)
 const JOURNEY = [
   { label: 'Build', statuses: [S.NOT_STARTED, S.DRAFT, S.REOPENED] },
   { label: 'Student review', statuses: [S.READY_FOR_STUDENT_REVIEW, S.CHANGE_REQUEST_PENDING] },
@@ -36,6 +38,8 @@ const JOURNEY = [
   { label: 'Process', statuses: [S.READY_TO_PROCESS] },
   { label: 'Processed', statuses: [S.PROCESSED] },
 ];
+// The statuses where the next move is the Advisor's
+const ADVISOR_TURN = [S.NOT_STARTED, S.DRAFT, S.REOPENED, S.READY_TO_PROCESS];
 
 const scheduleAction = (status) =>
   status === S.NOT_STARTED
@@ -46,61 +50,50 @@ const scheduleAction = (status) =>
         ? { title: 'Process the schedule', button: 'Open schedule' }
         : { title: 'Open the schedule', button: 'Open schedule' };
 
-function CardHead({ title, end }) {
+const overline = { display: 'block', fontSize: 12, fontWeight: 500, color: 'text.secondary' };
+const noteSx = { fontSize: 14, color: 'text.secondary', py: 1 };
+
+function SectionHead({ title, end, id }) {
   return (
-    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 0.75 }}>
-      <Typography component="h2" sx={{ fontSize: 16, fontWeight: 600 }}>
+    <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1, mb: 1 }}>
+      <Typography id={id} component="h2" sx={{ fontSize: 16, fontWeight: 600 }}>
         {title}
       </Typography>
-      <Box sx={{ ml: 'auto', fontSize: 13, color: 'text.secondary', textAlign: 'right' }}>
-        {end}
-      </Box>
+      {end && (
+        <Box
+          sx={{
+            ml: 'auto',
+            display: 'flex',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: 1,
+            fontSize: 13,
+            color: 'text.secondary',
+          }}
+        >
+          {end}
+        </Box>
+      )}
     </Box>
   );
 }
 
-// A list sized by its rows; a long one scrolls inside its card
-const listSx = {
-  maxHeight: 280,
-  overflowY: 'auto',
-  display: 'flex',
-  flexDirection: 'column',
-};
-const listRowSx = {
-  flex: 'none',
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'space-between',
-  gap: 1.5,
-  py: 1,
-  borderTop: rowRule,
-};
-const noteSx = { fontSize: 14, color: 'text.secondary', py: 1 };
-
-function InkLine({ label, children, mono = false }) {
+// One fact of the overview: a small label above its value
+function Fact({ label, children, mono = false }) {
   return (
-    <Box
-      sx={{
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        gap: 2,
-        py: 1.25,
-        fontSize: 14,
-        borderTop: inkRule,
-      }}
-    >
-      <Box component="span" sx={{ color: 'rgba(255,255,255,.72)', flexShrink: 0 }}>
+    <Box sx={{ minWidth: 0 }}>
+      <Box component="dt" sx={overline}>
         {label}
       </Box>
       <Box
-        component="b"
+        component="dd"
         sx={{
+          m: 0,
+          mt: 0.25,
+          fontSize: mono ? 13 : 15,
           fontWeight: 600,
-          textAlign: 'right',
-          minWidth: 0,
-          overflowWrap: mono ? 'normal' : 'anywhere',
-          ...(mono ? { fontFamily: monoFamily, fontWeight: 500, fontSize: 12.5 } : null),
+          overflowWrap: 'anywhere',
+          ...(mono && { fontFamily: monoFamily, fontWeight: 500 }),
         }}
       >
         {children}
@@ -109,11 +102,93 @@ function InkLine({ label, children, mono = false }) {
   );
 }
 
-// REQ-53: the advising details of a student opened from the list. Read only.
-// Left: who the student is (black card) and the one action, building the schedule (red card).
-// Right: where the schedule is, the must-take courses, the preferences and the bachelor project.
+// REQ-58: the journey as labelled stages: done (check), current (ring, "Now"), upcoming (grey).
+// Horizontal on wider screens, a vertical list on phones; the words carry the state, not colour.
+function Journey({ stepIndex, processed }) {
+  return (
+    <Box
+      component="ol"
+      aria-label="Schedule progress"
+      sx={{
+        listStyle: 'none',
+        m: 0,
+        p: 0,
+        display: 'grid',
+        gap: { xs: 1, sm: 0.75 },
+        gridTemplateColumns: { xs: '1fr', sm: `repeat(${JOURNEY.length}, minmax(0, 1fr))` },
+      }}
+    >
+      {JOURNEY.map((step, index) => {
+        const done = processed || index < stepIndex;
+        const now = !processed && index === stepIndex;
+        return (
+          <Box
+            component="li"
+            key={step.label}
+            aria-current={now ? 'step' : undefined}
+            sx={{
+              display: 'flex',
+              flexDirection: { xs: 'row', sm: 'column' },
+              alignItems: { xs: 'center', sm: 'stretch' },
+              gap: { xs: 1, sm: 0.75 },
+              minWidth: 0,
+            }}
+          >
+            <Box
+              aria-hidden
+              sx={{
+                display: { xs: 'none', sm: 'block' },
+                height: 6,
+                borderRadius: 99,
+                bgcolor: done ? 'primary.main' : now ? 'accent.500' : 'rgba(17,17,17,.1)',
+              }}
+            />
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, minWidth: 0 }}>
+              <Box
+                aria-hidden
+                sx={{
+                  width: 18,
+                  height: 18,
+                  flexShrink: 0,
+                  borderRadius: '50%',
+                  display: 'grid',
+                  placeItems: 'center',
+                  ...(done
+                    ? { bgcolor: 'primary.main', color: 'common.white' }
+                    : now
+                      ? { boxShadow: 'inset 0 0 0 2px', color: 'accent.500' }
+                      : { boxShadow: 'inset 0 0 0 1.5px rgba(17,17,17,.25)' }),
+                }}
+              >
+                {done && <CheckRounded sx={{ fontSize: 13 }} />}
+              </Box>
+              <Typography
+                sx={{
+                  fontSize: 13,
+                  lineHeight: 1.3,
+                  fontWeight: now ? 600 : 500,
+                  color: now || done ? 'text.primary' : 'text.secondary',
+                }}
+              >
+                {step.label}
+                <Box component="span" sx={{ fontWeight: 400, color: 'text.secondary' }}>
+                  {done ? ' · done' : now ? ' · now' : ''}
+                </Box>
+              </Typography>
+            </Box>
+          </Box>
+        );
+      })}
+    </Box>
+  );
+}
+
+// REQ-53: the advising details of a student opened from the list. Read only, except the actions.
+// Top to bottom: who the student is → where the schedule is and the one next action → what the
+// schedule must hold and what the student asked for → the REQ-59 advising summary.
 export default function AdvisorStudentDetailsPage() {
   const [requestDialogOpen, setRequestDialogOpen] = useState(false);
+  const [menuAnchor, setMenuAnchor] = useState(null);
   const { id } = useParams();
   const { state } = useLocation();
   const { user } = useAuth();
@@ -143,6 +218,7 @@ export default function AdvisorStudentDetailsPage() {
   const profile = student?.studentProfile;
   const advisor = profile?.assignedAdvisor;
   const notFound = error?.status === 404 || error?.status === 400;
+  const isAdvising = profile?.studentType === STUDENT_TYPES.ADVISING;
 
   const allowance = summary.data?.creditHourAllowance;
   const gpa = summary.data?.student?.gpa;
@@ -152,24 +228,53 @@ export default function AdvisorStudentDetailsPage() {
   const stepIndex = JOURNEY.findIndex((step) => step.statuses.includes(status));
   const action = scheduleAction(status);
   const isMine = Boolean(advisor?._id) && String(advisor._id) === String(user?._id);
+  const advisorsTurn = ADVISOR_TURN.includes(status);
+  // REQ-64: a request needs a current mandatory course to name
+  const canRequestRemoval = isAdvising && Boolean(options.data) && mandatory.length > 0;
 
-  const heroFacts = [
+  const nextFacts = [
     options.data
       ? `${mandatory.length} must-take course${mandatory.length === 1 ? '' : 's'}`
-      : null,
-    allowance?.allowed !== null && allowance?.allowed !== undefined
-      ? `${allowance.allowed} hours allowed`
       : null,
     deadline ? `advising closes ${formatDateTime(deadline)}` : null,
   ].filter(Boolean);
 
+  // Secondary actions: one compact menu, so the header never fills with pills (REQ-64, REQ-83)
+  const menuItems = [
+    { label: 'Graduation plans', to: '/graduation-plans' },
+    ...(allowance?.canReceiveExtraHours
+      ? [
+          {
+            label: 'Request extra hours',
+            to: `/extra-hours-requests/new?studentId=${encodeURIComponent(profile?.studentId ?? '')}`,
+          },
+        ]
+      : []),
+    ...(isAdvising
+      ? [{ label: 'Request mandatory-course removal', onClick: () => setRequestDialogOpen(true) }]
+      : []),
+  ];
+
   return (
     <PageLayout
       title={student?.fullName ?? 'Student details'}
+      subtitle={
+        student
+          ? [
+              profile?.studentId,
+              profile?.major ? labelFor(profile.major) : null,
+              profile?.currentSemester ? `semester ${profile.currentSemester}` : null,
+              isAdvising ? 'Advising Student' : null,
+            ]
+              .filter(Boolean)
+              .join(' · ')
+          : undefined
+      }
       breadcrumbs={[
         { label: 'Home', to: '/' },
         { label: 'Advising students', to: listPath },
-        { label: student?.fullName ?? 'Student details' },
+        // the title already carries the name; the crumb says where you are
+        { label: 'Student details' },
       ]}
       showSearch={false}
       actions={
@@ -179,23 +284,47 @@ export default function AdvisorStudentDetailsPage() {
             <Button variant="outlined" component={RouterLink} to={`/student-transcript/${id}`}>
               View transcript
             </Button>
-            <Button variant="outlined" component={RouterLink} to="/graduation-plans">
-              Graduation plans
+            <Button
+              variant="outlined"
+              endIcon={<ExpandMoreRounded />}
+              aria-haspopup="menu"
+              aria-expanded={menuAnchor ? 'true' : undefined}
+              aria-controls={menuAnchor ? 'student-actions-menu' : undefined}
+              onClick={(event) => setMenuAnchor(event.currentTarget)}
+            >
+              More actions
             </Button>
-            {profile?.studentType === 'ADVISING' && (
-              <Button variant="outlined" onClick={() => setRequestDialogOpen(true)}>
-                Request mandatory-course removal
-              </Button>
-            )}
-            {allowance?.canReceiveExtraHours && (
-              <Button
-                variant="outlined"
-                component={RouterLink}
-                to={`/extra-hours-requests/new?studentId=${encodeURIComponent(profile?.studentId ?? '')}`}
-              >
-                Request extra hours
-              </Button>
-            )}
+            <Menu
+              id="student-actions-menu"
+              anchorEl={menuAnchor}
+              open={Boolean(menuAnchor)}
+              onClose={() => setMenuAnchor(null)}
+              anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+              transformOrigin={{ vertical: 'top', horizontal: 'right' }}
+            >
+              {menuItems.map((item) =>
+                item.to ? (
+                  <MenuItem
+                    key={item.label}
+                    component={RouterLink}
+                    to={item.to}
+                    onClick={() => setMenuAnchor(null)}
+                  >
+                    {item.label}
+                  </MenuItem>
+                ) : (
+                  <MenuItem
+                    key={item.label}
+                    onClick={() => {
+                      setMenuAnchor(null);
+                      item.onClick();
+                    }}
+                  >
+                    {item.label}
+                  </MenuItem>
+                ),
+              )}
+            </Menu>
           </>
         )
       }
@@ -222,405 +351,334 @@ export default function AdvisorStudentDetailsPage() {
       ) : error ? (
         <ErrorState error={error} onRetry={reload} />
       ) : (
-        <Box
-          sx={{
-            display: 'grid',
-            gap: 2,
-            alignItems: 'start',
-            gridTemplateColumns: { xs: '1fr', lg: '340px minmax(0, 1fr)' },
-          }}
-        >
-          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0, minHeight: 0 }}>
-            <InkPanel
-              aria-label="Student information"
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
+          {/* 1 · who the student is: a compact light overview, facts grouped by spacing */}
+          <Panel aria-label="Student overview" sx={{ p: { xs: 2, sm: '18px 22px' } }}>
+            <Box
               sx={{
                 display: 'flex',
-                flexDirection: 'column',
+                alignItems: 'center',
+                flexWrap: 'wrap',
+                gap: 1.5,
+                pb: 1.75,
+                mb: 1.75,
+                borderBottom: rowRule,
               }}
             >
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-                <Box
-                  aria-hidden
-                  sx={{
-                    width: 56,
-                    height: 56,
-                    flexShrink: 0,
-                    borderRadius: '50%',
-                    display: 'grid',
-                    placeItems: 'center',
-                    background: gradient.progress,
-                    fontFamily: displayFamily,
-                    fontWeight: 700,
-                    fontSize: 20,
-                  }}
-                >
-                  {initials(student?.fullName)}
-                </Box>
-                <Box sx={{ minWidth: 0 }}>
-                  <Typography
-                    sx={{
-                      fontFamily: displayFamily,
-                      fontWeight: 600,
-                      fontSize: 22,
-                      letterSpacing: '-0.03em',
-                      lineHeight: 1.2,
-                      overflowWrap: 'anywhere',
-                    }}
-                  >
-                    {student?.fullName}
-                  </Typography>
-                  <Typography
-                    sx={{ fontFamily: monoFamily, fontSize: 13, color: 'rgba(255,255,255,.72)' }}
-                  >
-                    {[
-                      profile?.studentId,
-                      profile?.major ? labelFor(profile.major) : null,
-                      profile?.currentSemester ? `semester ${profile.currentSemester}` : null,
-                    ]
-                      .filter(Boolean)
-                      .join(' · ')}
-                  </Typography>
-                </Box>
+              <Box
+                aria-hidden
+                sx={{
+                  width: 44,
+                  height: 44,
+                  flexShrink: 0,
+                  borderRadius: '50%',
+                  display: 'grid',
+                  placeItems: 'center',
+                  bgcolor: 'rgba(10,132,255,.1)',
+                  color: 'accent.700',
+                  fontWeight: 600,
+                  fontSize: 16,
+                }}
+              >
+                {initials(student?.fullName)}
               </Box>
-              <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75, mt: 1.75, mb: 1.25 }}>
+              {/* the page title is the name; the card leads with the ID instead of repeating it */}
+              <Box sx={{ minWidth: 0, flex: '1 1 200px' }}>
+                <Typography component="span" sx={overline}>
+                  Student ID
+                </Typography>
+                <Typography variant="mono" sx={{ fontSize: 15, fontWeight: 600 }}>
+                  {profile?.studentId ?? '—'}
+                </Typography>
+              </Box>
+              <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75 }}>
                 {profile?.academicStanding && (
                   <StatusChip status={profile.academicStanding} size="small" />
                 )}
-                {gpa !== null && gpa !== undefined && (
-                  <StatusChip status="DRAFT" label={`GPA ${gpa}`} size="small" />
-                )}
                 <StatusChip status={student?.isActive ? 'ACTIVE' : 'INACTIVE'} size="small" />
               </Box>
-              <Box sx={{ display: 'flex', flexDirection: 'column' }}>
-                <InkLine label="Why advising">{labelFor(profile?.advisingReason) || '—'}</InkLine>
-                <InkLine label="Allowed hours">
-                  {summary.loading
-                    ? '…'
-                    : !allowance
-                      ? '—'
-                      : allowance.allowed === null
-                        ? 'None before semester 3'
-                        : `${allowance.allowed} this term`}
-                </InkLine>
-                <InkLine label="Completed hours">
-                  {summary.loading ? '…' : (summary.data?.student?.completedHours ?? '—')}
-                </InkLine>
-                <InkLine label="Advisor">
-                  {advisor ? (isMine ? 'You' : advisor.fullName) : 'Unassigned'}
-                </InkLine>
-                {advisor?.email && !isMine && (
-                  <InkLine label="Advisor email" mono>
-                    {advisor.email}
-                  </InkLine>
-                )}
-                <InkLine label="GUC email" mono>
-                  {student?.email ? (
-                    <>
-                      {student.email.split('@')[0]}@<wbr />
-                      {student.email.split('@')[1]}
-                    </>
-                  ) : (
-                    '—'
-                  )}
-                </InkLine>
-              </Box>
-            </InkPanel>
-
-            {/* REQ-58: the one action on this page */}
+            </Box>
             <Box
-              component="section"
-              aria-label="Schedule"
+              component="dl"
               sx={{
-                borderRadius: '24px',
-                p: '20px 24px',
-                color: '#FFFFFF',
-                background: `linear-gradient(135deg, ${palette.accent[500]} 0%, #5B5BE6 60%, #5B2FB8 100%)`,
+                m: 0,
+                display: 'grid',
+                columnGap: 3,
+                rowGap: 1.75,
+                gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))',
               }}
             >
-              <Typography sx={{ fontSize: 13, opacity: 0.8 }}>
-                {[S.NOT_STARTED, S.DRAFT, S.REOPENED, S.READY_TO_PROCESS].includes(status)
-                  ? 'Next step is yours'
-                  : profile?.blockingStep
-                    ? `Waiting on: ${profile.blockingStep}`
-                    : 'Schedule'}
-              </Typography>
-              <Typography
-                sx={{
-                  fontFamily: displayFamily,
-                  fontWeight: 600,
-                  fontSize: 26,
-                  letterSpacing: '-0.03em',
-                  lineHeight: 1.2,
-                  my: 0.5,
-                }}
-              >
-                {action.title}
-              </Typography>
-              {heroFacts.length > 0 && (
-                <Typography sx={{ fontSize: 13, opacity: 0.85 }}>
-                  {heroFacts.join(', ')}.
-                </Typography>
+              <Fact label="GPA (GUC scale)">{gpa ?? (summary.loading ? '…' : '—')}</Fact>
+              <Fact label="Completed hours">
+                {summary.loading ? '…' : (summary.data?.student?.completedHours ?? '—')}
+              </Fact>
+              <Fact label="Allowed hours">
+                {summary.loading
+                  ? '…'
+                  : !allowance
+                    ? '—'
+                    : allowance.allowed === null
+                      ? 'None before semester 3'
+                      : `${allowance.allowed} this term`}
+              </Fact>
+              <Fact label="Advisor">
+                {advisor ? (isMine ? 'You' : advisor.fullName) : 'Unassigned'}
+              </Fact>
+              {advisor?.email && !isMine && (
+                <Fact label="Advisor email" mono>
+                  {advisor.email}
+                </Fact>
               )}
+              <Fact label="GUC email" mono>
+                {student?.email ?? '—'}
+              </Fact>
+            </Box>
+          </Panel>
+
+          {/* 2 · where the schedule is, and the ONE next action (REQ-58) */}
+          <Panel aria-labelledby="next-step-title" sx={{ p: { xs: 2, sm: '18px 22px' } }}>
+            <SectionHead
+              id="next-step-title"
+              title="Schedule"
+              end={
+                <>
+                  {profile?.workflowUpdatedAt && (
+                    <span>Updated {formatDateTime(profile.workflowUpdatedAt)}</span>
+                  )}
+                  {status && <StatusChip status={status} size="small" />}
+                </>
+              }
+            />
+            <Journey stepIndex={stepIndex} processed={status === S.PROCESSED} />
+            <Box
+              sx={{
+                mt: 2,
+                pt: 1.75,
+                borderTop: rowRule,
+                display: 'flex',
+                flexWrap: 'wrap',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 1.5,
+              }}
+            >
+              <Box sx={{ minWidth: 0, flex: '1 1 320px' }}>
+                <Typography component="span" sx={overline}>
+                  {advisorsTurn
+                    ? 'Next step is yours'
+                    : profile?.blockingStep
+                      ? `Waiting on: ${profile.blockingStep}`
+                      : 'Next step'}
+                </Typography>
+                <Typography sx={{ fontSize: 18, fontWeight: 600, mt: 0.25 }}>
+                  {action.title}
+                </Typography>
+                {nextFacts.length > 0 && (
+                  <Typography variant="body2" sx={{ color: 'text.secondary', mt: 0.25 }}>
+                    {nextFacts.join(' · ')}
+                  </Typography>
+                )}
+              </Box>
+              {/* the page's one primary action; the builder enforces editing permissions */}
               <Button
-                fullWidth
-                size="large"
-                variant="contained"
+                variant={advisorsTurn ? 'contained' : 'outlined'}
                 component={RouterLink}
                 to={`/advising-schedules/${id}`}
-                sx={{
-                  mt: 1.75,
-                  bgcolor: '#FFFFFF',
-                  color: 'grey.900',
-                  '&:hover': { bgcolor: '#FFFFFF' },
-                }}
               >
                 {action.button}
               </Button>
             </Box>
-          </Box>
+          </Panel>
 
-          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0, minHeight: 0 }}>
-            <Panel aria-label="Advising workflow">
-              <CardHead
-                title="Where the schedule is"
+          {/* 3 · what the schedule must hold, beside what the student asked for */}
+          <Box
+            sx={{
+              display: 'grid',
+              gap: 2,
+              alignItems: 'start',
+              gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' },
+            }}
+          >
+            <Panel aria-labelledby="must-take-title" sx={{ p: { xs: 2, sm: '18px 22px' } }}>
+              <SectionHead
+                id="must-take-title"
+                title="Must take this term"
                 end={
-                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25 }}>
-                    <span>Updated {formatDateTime(profile?.workflowUpdatedAt)}</span>
-                    <StatusChip status={status} size="small" />
-                  </Box>
+                  <>
+                    {mandatory.length > 0 && (
+                      <StatusChip
+                        status="PENDING"
+                        label={`${mandatory.length} course${mandatory.length === 1 ? '' : 's'}`}
+                        size="small"
+                      />
+                    )}
+                    {/* REQ-64: the request belongs beside the courses it is about */}
+                    {canRequestRemoval && (
+                      <Button size="small" onClick={() => setRequestDialogOpen(true)}>
+                        Request removal
+                      </Button>
+                    )}
+                  </>
                 }
               />
-              <Box
-                component="ol"
-                sx={{ display: 'flex', gap: 0.75, listStyle: 'none', m: 0, p: 0 }}
-              >
-                {JOURNEY.map((step, index) => {
-                  const now = index === stepIndex;
-                  const done = index < stepIndex || status === S.PROCESSED;
-                  return (
-                    <Box
-                      component="li"
-                      key={step.label}
-                      aria-current={now ? 'step' : undefined}
-                      sx={{
-                        flex: 1,
-                        minWidth: 0,
-                        textAlign: 'center',
-                        fontSize: 12.5,
-                        color: now || done ? 'text.primary' : 'text.secondary',
-                        fontWeight: now ? 600 : 400,
-                      }}
-                    >
-                      <Box
-                        sx={{
-                          height: 6,
-                          borderRadius: 99,
-                          mb: 0.75,
-                          background: done
-                            ? palette.ink[900]
-                            : now
-                              ? gradient.progress
-                              : 'rgba(17,17,17,.1)',
-                        }}
-                      />
-                      {step.label}
-                    </Box>
-                  );
-                })}
-              </Box>
-            </Panel>
-
-            <Box
-              sx={{
-                display: 'grid',
-                gap: 2,
-                // side by side, the two cards share a height (the taller one's), so they end level
-                alignItems: 'stretch',
-                gridTemplateColumns: { xs: '1fr', md: 'minmax(0, 1fr) minmax(0, 1fr)' },
-              }}
-            >
-              <Panel
-                aria-label="Mandatory courses"
-                // an empty list keeps the card to its content (no blank block)
-                sx={{
-                  display: 'flex',
-                  flexDirection: 'column',
-                  minHeight: 0,
-                }}
-              >
-                <CardHead
-                  title="Must take this term"
-                  end={
-                    mandatory.length > 0 && (
-                      <Box
-                        component="span"
-                        sx={{
-                          px: 1.25,
-                          py: 0.375,
-                          borderRadius: 999,
-                          fontSize: 12,
-                          fontWeight: 600,
-                          bgcolor: palette.ember[500],
-                          color: palette.ink[900],
-                        }}
-                      >
-                        {mandatory.length} course{mandatory.length === 1 ? '' : 's'}
-                      </Box>
-                    )
-                  }
-                />
-                {options.loading ? (
-                  <Typography sx={noteSx}>Loading courses…</Typography>
-                ) : options.error ? (
-                  <Box>
-                    <Typography role="alert" sx={noteSx}>
-                      {options.error.message ?? 'We couldn’t load the must-take courses.'}
-                    </Typography>
-                    <Button size="small" variant="outlined" onClick={options.reload}>
-                      Try again
-                    </Button>
-                  </Box>
-                ) : !mandatory.length ? (
-                  <Typography sx={noteSx}>
-                    No failed or unattended courses to include. Other courses can be added right
-                    away.
+              {options.loading && !options.data ? (
+                <LoadingState variant="details" rows={2} />
+              ) : options.error ? (
+                <Box>
+                  <Typography role="alert" sx={noteSx}>
+                    {options.error.message ?? 'We couldn’t load the must-take courses.'}
                   </Typography>
-                ) : (
-                  <>
-                    <Box sx={listSx}>
-                      {mandatory.map((entry) => (
-                        <Box key={entry.course?._id} sx={listRowSx}>
-                          <NameCode
-                            name={entry.course?.name}
-                            code={`${entry.course?.code} · ${entry.course?.creditHours ?? '—'} hrs${
-                              entry.offered ? '' : ' · no published group this term'
-                            }`}
-                          />
-                          <StatusChip
-                            status={entry.status}
-                            label={`${labelFor(entry.status)} · ${labelFor(entry.period)} ${entry.academicYear}`}
-                            size="small"
-                            sx={{ flexShrink: 0 }}
-                          />
-                        </Box>
-                      ))}
-                    </Box>
-                    <Typography
-                      sx={{ fontSize: 13, color: 'text.secondary', pt: 1, borderTop: rowRule }}
-                    >
-                      These go into the schedule first and use the allowed hours first.
-                    </Typography>
-                  </>
-                )}
-              </Panel>
-
-              <Panel
-                aria-label="Scheduling preferences"
-                sx={{
-                  display: 'flex',
-                  flexDirection: 'column',
-                  minHeight: 0,
-                }}
-              >
-                <CardHead
-                  title="What the student asked for"
-                  end={
-                    schedulingPreference?.updatedAt
-                      ? `Updated ${formatDate(schedulingPreference.updatedAt)}`
-                      : null
-                  }
-                />
-                {preferencesLoading ? (
-                  <Typography sx={noteSx}>Loading...</Typography>
-                ) : !schedulingPreference ? (
-                  <Typography sx={noteSx}>
-                    {preferencesError
-                      ? 'Unable to load preferences'
-                      : 'No preferences submitted. You can still build the schedule.'}
-                  </Typography>
-                ) : (
-                  <>
-                    {preferenceItems.length > 0 ? (
-                      <Box component="ol" sx={{ ...listSx, listStyle: 'none', m: 0, p: 0 }}>
-                        {preferenceItems.map((item) => (
-                          <Box
-                            component="li"
-                            key={`${item.kind}-${item.value}-${item.priority}`}
-                            sx={listRowSx}
-                          >
-                            <Box
-                              sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}
-                            >
-                              <Box
-                                aria-label={`Priority ${item.priority}`}
-                                sx={{
-                                  width: 24,
-                                  height: 24,
-                                  flexShrink: 0,
-                                  borderRadius: '50%',
-                                  display: 'grid',
-                                  placeItems: 'center',
-                                  bgcolor: palette.ink[900],
-                                  color: '#FFFFFF',
-                                  fontSize: 12,
-                                  fontWeight: 600,
-                                }}
-                              >
-                                {item.priority}
-                              </Box>
-                              <Box sx={{ fontWeight: 600, overflowWrap: 'anywhere' }}>
-                                {preferenceValueLabel(item)}
-                              </Box>
-                            </Box>
-                            <Box sx={{ fontSize: 13, color: 'text.secondary', flexShrink: 0 }}>
-                              {labelFor(item.kind)}
-                            </Box>
-                          </Box>
-                        ))}
-                      </Box>
-                    ) : (
-                      <Typography sx={noteSx}>No preferences listed.</Typography>
-                    )}
-                    {schedulingPreference.note && (
-                      <Typography
-                        sx={{
-                          fontSize: 13,
-                          color: 'text.secondary',
-                          pt: 1,
-                          borderTop: rowRule,
-                          maxHeight: 64,
-                          overflowY: 'auto',
-                        }}
-                      >
-                        Note: {schedulingPreference.note}
-                      </Typography>
-                    )}
-                  </>
-                )}
-              </Panel>
-            </Box>
-
-            {/* REQ-59 */}
-            <Panel aria-label="Advising summary">
-              {summary.loading && !summary.data ? (
-                <Typography sx={noteSx}>Loading the advising summary…</Typography>
-              ) : summary.error ? (
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}>
-                  <Typography role="alert" sx={{ ...noteSx, flex: 1 }}>
-                    We couldn’t load the advising summary. {summary.error.message}
-                  </Typography>
-                  <Button size="small" variant="outlined" onClick={summary.reload}>
+                  <Button size="small" variant="outlined" onClick={options.reload}>
                     Try again
                   </Button>
                 </Box>
+              ) : !mandatory.length ? (
+                <Typography sx={noteSx}>
+                  No failed or unattended courses to include. Other courses can be added right away.
+                </Typography>
               ) : (
                 <>
-                  <CardHead title="Advising summary" />
-                  <AdvisingFacts summary={summary.data} />
+                  <Box component="ul" sx={{ listStyle: 'none', m: 0, p: 0 }}>
+                    {mandatory.map((entry) => (
+                      <Box
+                        component="li"
+                        key={entry.course?._id}
+                        sx={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          flexWrap: 'wrap',
+                          justifyContent: 'space-between',
+                          gap: 1,
+                          py: 1,
+                          borderTop: rowRule,
+                        }}
+                      >
+                        <NameCode
+                          name={entry.course?.name}
+                          code={`${entry.course?.code} · ${entry.course?.creditHours ?? '—'} hrs${
+                            entry.offered ? '' : ' · no published group this term'
+                          }`}
+                        />
+                        <StatusChip
+                          status={entry.status}
+                          label={`${labelFor(entry.status)} · ${labelFor(entry.period)} ${entry.academicYear}`}
+                          size="small"
+                        />
+                      </Box>
+                    ))}
+                  </Box>
+                  <Typography
+                    variant="body2"
+                    sx={{ color: 'text.secondary', pt: 1, borderTop: rowRule }}
+                  >
+                    These go into the schedule first and use the allowed hours first.
+                  </Typography>
+                </>
+              )}
+            </Panel>
+
+            <Panel aria-labelledby="preferences-title" sx={{ p: { xs: 2, sm: '18px 22px' } }}>
+              <SectionHead
+                id="preferences-title"
+                title="What the student asked for"
+                end={
+                  schedulingPreference?.updatedAt
+                    ? `Updated ${formatDate(schedulingPreference.updatedAt)}`
+                    : null
+                }
+              />
+              {preferencesLoading ? (
+                <LoadingState variant="details" rows={2} />
+              ) : !schedulingPreference ? (
+                <Typography sx={noteSx} role={preferencesError ? 'alert' : undefined}>
+                  {preferencesError
+                    ? 'Unable to load preferences.'
+                    : 'No preferences submitted. You can still build the schedule.'}
+                </Typography>
+              ) : (
+                <>
+                  {preferenceItems.length > 0 ? (
+                    <Box component="ol" sx={{ listStyle: 'none', m: 0, p: 0 }}>
+                      {preferenceItems.map((item) => (
+                        <Box
+                          component="li"
+                          key={`${item.kind}-${item.value}-${item.priority}`}
+                          sx={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            flexWrap: 'wrap',
+                            gap: 1,
+                            py: 1,
+                            borderTop: rowRule,
+                          }}
+                        >
+                          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}>
+                            <Box
+                              aria-label={`Priority ${item.priority}`}
+                              sx={{
+                                width: 24,
+                                height: 24,
+                                flexShrink: 0,
+                                borderRadius: '50%',
+                                display: 'grid',
+                                placeItems: 'center',
+                                bgcolor: 'rgba(17,17,17,.06)',
+                                fontSize: 12,
+                                fontWeight: 600,
+                              }}
+                            >
+                              {item.priority}
+                            </Box>
+                            <Box sx={{ fontSize: 14, fontWeight: 600, overflowWrap: 'anywhere' }}>
+                              {preferenceValueLabel(item)}
+                            </Box>
+                          </Box>
+                          <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+                            {labelFor(item.kind)}
+                          </Typography>
+                        </Box>
+                      ))}
+                    </Box>
+                  ) : (
+                    <Typography sx={noteSx}>No preferences listed.</Typography>
+                  )}
+                  {schedulingPreference.note && (
+                    <Typography
+                      variant="body2"
+                      sx={{
+                        color: 'text.secondary',
+                        pt: 1,
+                        borderTop: rowRule,
+                        overflowWrap: 'anywhere',
+                      }}
+                    >
+                      Note: {schedulingPreference.note}
+                    </Typography>
+                  )}
                 </>
               )}
             </Panel>
           </Box>
+
+          {/* 4 · REQ-59: advising reason, allowance rules, status and bachelor-project eligibility */}
+          <Panel aria-labelledby="summary-title" sx={{ p: { xs: 2, sm: '18px 22px' } }}>
+            <SectionHead id="summary-title" title="Advising summary" />
+            {summary.loading && !summary.data ? (
+              <LoadingState variant="details" rows={2} />
+            ) : summary.error ? (
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}>
+                <Typography role="alert" sx={{ ...noteSx, flex: 1 }}>
+                  We couldn’t load the advising summary. {summary.error.message}
+                </Typography>
+                <Button size="small" variant="outlined" onClick={summary.reload}>
+                  Try again
+                </Button>
+              </Box>
+            ) : (
+              summary.data && <AdvisingFacts summary={summary.data} />
+            )}
+          </Panel>
         </Box>
       )}
     </PageLayout>

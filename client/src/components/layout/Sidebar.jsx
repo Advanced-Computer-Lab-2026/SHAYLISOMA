@@ -275,9 +275,11 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggle }) {
               fontSize: 14,
               fontWeight: 600,
               color: '#FFFFFF',
-              background: `linear-gradient(135deg, ${palette.accent[500]}, #004499)`,
-              transition: 'filter 150ms, transform 150ms',
-              '&:hover': { textDecoration: 'none', color: '#FFFFFF', filter: 'brightness(1.08)' },
+              // one solid royal blue (no gradient or background image); a darker solid on hover
+              backgroundColor: '#4169E1',
+              backgroundImage: 'none',
+              transition: 'background-color 150ms, transform 150ms',
+              '&:hover': { textDecoration: 'none', color: '#FFFFFF', backgroundColor: '#3457C4' },
               '&:active': { transform: 'scale(.98)' },
             }}
           >

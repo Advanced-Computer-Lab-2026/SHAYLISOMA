@@ -5,21 +5,16 @@ import Typography from '@mui/material/Typography';
 import { Link as RouterLink, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import PageLayout from '../../../components/layout/PageLayout';
 import DenseTable from '../../../components/layout/DenseTable';
-import {
-  InkNumber,
-  InkPanel,
-  NameCode,
-  Panel,
-  PanelBar,
-  PillTabs,
-} from '../../../components/layout/surfaces';
+import { NameCode, Panel, PanelBar, PillTabs } from '../../../components/layout/surfaces';
+import { rowRule } from '../../../components/layout/surfaceTokens';
+import { AnimatedNumber } from '../../../motion';
 import ErrorState from '../../../components/common/ErrorState';
 import FilterBar from '../../../components/common/FilterBar';
 import StatusChip from '../../../components/common/StatusChip';
 import { ADVISING_REASONS, ADVISING_WORKFLOW_STATUSES, MAJORS } from '../../../constants/enums';
 import { labelFor, optionsFor } from '../../../constants/labels';
 import { useFetch } from '../../../hooks/useFetch';
-import { displayFamily, palette } from '../../../theme/tokens';
+import { displayFamily, tones } from '../../../theme/tokens';
 import { formatDate, formatDateTime } from '../../../utils/format';
 import { welcomeApi } from '../../welcome/api';
 import { advisorStudentsApi } from '../api';
@@ -41,11 +36,11 @@ const scheduleActionLabel = (status) =>
 
 // The schedule statuses whose next step is the advisor's, in the order the work happens
 const MY_STEPS = [
-  { status: S.NOT_STARTED, label: 'Build a schedule', color: 'rgba(255,255,255,.3)' },
-  { status: S.DRAFT, label: 'Finish a draft', color: palette.ember[500] },
-  { status: S.REOPENED, label: 'Fix a reopened one', color: palette.accent[600] },
-  { status: S.CHANGE_REQUEST_PENDING, label: 'Answer a slot change', color: palette.accent[200] },
-  { status: S.READY_TO_PROCESS, label: 'Process', color: '#30D158' },
+  { status: S.NOT_STARTED, label: 'Build a schedule', color: 'rgba(118,118,128,.45)' },
+  { status: S.DRAFT, label: 'Finish a draft', color: tones.blue.solid },
+  { status: S.REOPENED, label: 'Fix a reopened one', color: tones.red.solid },
+  { status: S.CHANGE_REQUEST_PENDING, label: 'Answer a slot change', color: tones.orange.solid },
+  { status: S.READY_TO_PROCESS, label: 'Process', color: tones.green.solid },
 ];
 
 // Every student assigned to one advisor (the list API pages at 100), counted by schedule status
@@ -72,8 +67,8 @@ async function countByStatus(advisorId) {
 // REQ-51: search by student ID, name or GUC email. REQ-52: combinable filters.
 // REQ-53: click a row to open the student's details.
 // Search, filters and page live in the URL, so coming back from a student keeps the results.
-// The list on the left (Mine / All tabs are the advisor filter); on the right the black card
-// counts what waits on the logged-in advisor, each line a shortcut to those students.
+// The list on the left (Mine / All tabs are the advisor filter); on the right one light summary
+// counts what waits on the logged-in advisor (each line a shortcut) and the advising deadline.
 export default function AdvisorStudentsPage() {
   const navigate = useNavigate();
   const location = useLocation();
@@ -276,33 +271,26 @@ export default function AdvisorStudentsPage() {
                 ),
               },
               {
+                // the status first, then what it waits on and when it last moved
                 field: 'workflowStatus',
                 headerName: 'Schedule',
-                render: (s) => <StatusChip status={s.studentProfile.workflowStatus} size="small" />,
-              },
-              {
-                // What the schedule waits on (the next step reads at a glance)
-                field: 'blockingStep',
-                headerName: 'Waiting on',
                 wrap: true,
                 render: (s) => (
-                  <Box>
-                    {s.studentProfile.blockingStep ?? (
-                      <Box component="span" sx={{ color: 'text.secondary' }}>
-                        {s.studentProfile.workflowStatus === S.PROCESSED ? 'Nothing' : '—'}
-                      </Box>
-                    )}
+                  <Box sx={{ display: 'grid', gap: 0.5, justifyItems: 'start' }}>
+                    <StatusChip status={s.studentProfile.workflowStatus} size="small" />
                     <Typography
-                      variant="mono"
+                      sx={{ fontSize: 12.5, color: 'text.secondary', lineHeight: 1.35 }}
                       title={`Updated ${formatDateTime(s.studentProfile.workflowUpdatedAt)}`}
-                      sx={{
-                        display: 'block',
-                        color: 'text.secondary',
-                        fontSize: 12,
-                        whiteSpace: 'nowrap',
-                      }}
                     >
-                      {formatDate(s.studentProfile.workflowUpdatedAt)}
+                      {s.studentProfile.blockingStep
+                        ? `Waiting on ${s.studentProfile.blockingStep}`
+                        : s.studentProfile.workflowStatus === S.PROCESSED
+                          ? 'Nothing waiting'
+                          : 'No blocking step'}
+                      {' · '}
+                      <Box component="span" sx={{ fontFamily: 'inherit', whiteSpace: 'nowrap' }}>
+                        {formatDate(s.studentProfile.workflowUpdatedAt)}
+                      </Box>
                     </Typography>
                   </Box>
                 ),
@@ -337,41 +325,57 @@ export default function AdvisorStudentsPage() {
         {me && (
           <Box
             component="aside"
-            sx={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0, minHeight: 0 }}
+            sx={{
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 2,
+              minWidth: 0,
+              alignSelf: 'start',
+            }}
           >
-            <InkPanel
-              aria-label="Waiting on you"
-              sx={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}
-            >
+            <Panel aria-label="Waiting on you" sx={{ p: '18px 20px' }}>
               {mine.error ? (
                 <>
-                  <Typography sx={{ fontSize: 13, color: 'rgba(255,255,255,.72)' }}>
+                  <Typography variant="body2" sx={{ color: 'text.secondary' }}>
                     We couldn’t count your students.
                   </Typography>
-                  <Box>
-                    <Button
-                      size="small"
-                      variant="outlined"
-                      color="inherit"
-                      onClick={mine.reload}
-                      sx={{ mt: 1.5 }}
-                    >
-                      Try again
-                    </Button>
-                  </Box>
+                  <Button size="small" variant="outlined" onClick={mine.reload} sx={{ mt: 1.5 }}>
+                    Try again
+                  </Button>
                 </>
               ) : (
                 <>
-                  <InkNumber
-                    label="Waiting on you"
-                    value={mine.loading && !mine.data ? '—' : waiting}
-                    suffix={mine.data ? `of ${myTotal} student${myTotal === 1 ? '' : 's'}` : null}
-                  />
+                  <Typography component="h2" sx={{ fontSize: 13, color: 'text.secondary' }}>
+                    Waiting on you
+                  </Typography>
+                  <Box
+                    sx={{
+                      fontFamily: displayFamily,
+                      fontWeight: 600,
+                      fontSize: 34,
+                      letterSpacing: '-0.03em',
+                      lineHeight: 1.15,
+                    }}
+                  >
+                    {mine.loading && !mine.data ? '—' : <AnimatedNumber value={waiting} />}
+                    {mine.data && (
+                      <Box
+                        component="span"
+                        sx={{
+                          fontFamily: 'inherit',
+                          fontSize: 15,
+                          fontWeight: 500,
+                          letterSpacing: 0,
+                          color: 'text.secondary',
+                          ml: 0.75,
+                        }}
+                      >
+                        of {myTotal} student{myTotal === 1 ? '' : 's'}
+                      </Box>
+                    )}
+                  </Box>
                   {waiting > 0 && (
-                    <Box
-                      aria-hidden
-                      sx={{ display: 'flex', gap: '3px', height: 10, mt: 1.5, mb: 0.75 }}
-                    >
+                    <Box aria-hidden sx={{ display: 'flex', gap: '3px', height: 8, mt: 1.25 }}>
                       {MY_STEPS.filter((step) => counts[step.status]).map((step) => (
                         <Box
                           key={step.status}
@@ -380,78 +384,83 @@ export default function AdvisorStudentsPage() {
                       ))}
                     </Box>
                   )}
-                  <Box sx={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
+                  {/* each line is a shortcut: it shows those of my students in the list */}
+                  <Box component="ul" sx={{ listStyle: 'none', m: 0, mt: 1.25, p: 0 }}>
                     {MY_STEPS.map((step) => {
                       const count = counts[step.status] ?? 0;
                       const active = tabValue === 'mine' && filters.scheduleStatus === step.status;
                       return (
-                        <ButtonBase
-                          key={step.status}
-                          disabled={!count}
-                          aria-pressed={active}
-                          aria-label={`${step.label}: ${count}. Show these students`}
-                          onClick={() => showMine(active ? '' : step.status)}
-                          sx={{
-                            flex: '1 1 44px',
-                            justifyContent: 'space-between',
-                            gap: 2,
-                            font: 'inherit',
-                            fontSize: 14,
-                            textAlign: 'left',
-                            borderTop: '1px solid rgba(255,255,255,.1)',
-                            color: count ? '#FFFFFF' : 'rgba(255,255,255,.45)',
-                            transition: 'color 150ms',
-                            '&:hover span': { color: palette.ember[500] },
-                            '&.Mui-focusVisible': {
-                              outline: `2px solid ${palette.ember[500]}`,
-                              outlineOffset: -2,
-                            },
-                          }}
-                        >
-                          <Box
-                            component="span"
+                        <Box component="li" key={step.status}>
+                          <ButtonBase
+                            disabled={!count}
+                            aria-pressed={active}
+                            aria-label={`${step.label}: ${count}. Show these students`}
+                            onClick={() => showMine(active ? '' : step.status)}
                             sx={{
-                              display: 'flex',
-                              alignItems: 'center',
-                              gap: 1,
-                              color: active ? palette.ember[500] : 'inherit',
+                              width: '100%',
+                              justifyContent: 'space-between',
+                              gap: 1.5,
+                              px: 1,
+                              py: 1,
+                              mx: -1,
+                              borderRadius: '10px',
+                              font: 'inherit',
+                              fontSize: 14,
+                              textAlign: 'left',
+                              color: count ? 'text.primary' : 'text.disabled',
+                              bgcolor: active ? 'rgba(10,132,255,.08)' : 'transparent',
+                              boxShadow: active ? 'inset 0 0 0 1px rgba(10,132,255,.35)' : 'none',
+                              '&:hover': { bgcolor: active ? 'rgba(10,132,255,.1)' : 'grey.50' },
+                              '&.Mui-focusVisible': {
+                                outline: '2px solid',
+                                outlineColor: 'accent.500',
+                                outlineOffset: -2,
+                              },
                             }}
                           >
-                            {step.label}
-                          </Box>
-                          <Box component="b" sx={{ fontWeight: 600 }}>
-                            {count}
-                          </Box>
-                        </ButtonBase>
+                            <Box
+                              component="span"
+                              sx={{ display: 'flex', alignItems: 'center', gap: 1 }}
+                            >
+                              <Box
+                                component="span"
+                                aria-hidden
+                                sx={{
+                                  width: 8,
+                                  height: 8,
+                                  borderRadius: '50%',
+                                  flexShrink: 0,
+                                  bgcolor: step.color,
+                                }}
+                              />
+                              {step.label}
+                            </Box>
+                            <Box component="b" sx={{ fontWeight: 600 }}>
+                              {count}
+                            </Box>
+                          </ButtonBase>
+                        </Box>
                       );
                     })}
                   </Box>
                 </>
               )}
-            </InkPanel>
 
-            {deadline && (
-              <Panel aria-label="Closest deadline" sx={{ p: '18px 20px' }}>
-                <Typography component="h2" sx={{ fontSize: 16, fontWeight: 600 }}>
-                  Closest deadline
-                </Typography>
-                <Typography
-                  sx={{
-                    fontFamily: displayFamily,
-                    fontWeight: 600,
-                    fontSize: 26,
-                    letterSpacing: '-0.03em',
-                    mt: 1,
-                  }}
-                >
-                  {daysLeft === 0 ? 'Today' : `${daysLeft} day${daysLeft === 1 ? '' : 's'}`}
-                </Typography>
-                <Typography sx={{ fontSize: 12.5, color: 'text.secondary' }}>
-                  Advising closes {formatDateTime(deadline)}. After that, advising schedules can no
-                  longer be changed.
-                </Typography>
-              </Panel>
-            )}
+              {deadline && (
+                <Box sx={{ mt: 1.5, pt: 1.5, borderTop: rowRule }}>
+                  <Typography component="h2" sx={{ fontSize: 13, color: 'text.secondary' }}>
+                    Advising deadline
+                  </Typography>
+                  <Typography sx={{ fontSize: 20, fontWeight: 600, letterSpacing: '-0.02em' }}>
+                    {daysLeft === 0 ? 'Today' : `${daysLeft} day${daysLeft === 1 ? '' : 's'} left`}
+                  </Typography>
+                  <Typography variant="body2" sx={{ color: 'text.secondary', mt: 0.25 }}>
+                    Closes {formatDateTime(deadline)}. After that, advising schedules can no longer
+                    be changed.
+                  </Typography>
+                </Box>
+              )}
+            </Panel>
           </Box>
         )}
       </Box>
