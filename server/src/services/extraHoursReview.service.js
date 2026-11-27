@@ -8,7 +8,12 @@ import { CourseResult } from '../models/CourseResult.js';
 import { ROLES, STUDENT_TYPES, SCHEDULE_SOURCES } from '../constants/enums.js';
 import { AppError } from '../utils/AppError.js';
 import { paginate } from '../utils/query.js';
-import { calculateExtraHours, hasCurrentAcceptedGraduationPlan } from './extraHours.service.js';
+import {
+  assertNoOverlappingRequest,
+  calculateExtraHours,
+  EXTRA_HOURS_APPROVAL_WORKFLOWS,
+  hasCurrentAcceptedGraduationPlan,
+} from './extraHours.service.js';
 import { getEligibleCourses } from './advisingEligibility.service.js';
 import { mandatoryCourseResults } from './advisingSchedule.service.js';
 import { createExtraHoursBody } from '../validators/extraHours.validators.js';
@@ -96,6 +101,25 @@ async function confirmEligibilityAndCost(request, viewer) {
   }).populate('items.course', 'code name creditHours type');
   if (!schedule || schedule.processedAt)
     throw new AppError(409, 'An unprocessed advising schedule is required before approval');
+  // REQ-90–92: approving a request the student could never pay would leave it waiting forever.
+  // Payment needs a draft schedule and the exact draft version the request was made against.
+  if (!EXTRA_HOURS_APPROVAL_WORKFLOWS.includes(student.studentProfile.workflowStatus))
+    throw new AppError(
+      409,
+      'The schedule is no longer a draft, so these hours could not be paid. Reject this request; the Advisor can request again while the schedule is a draft',
+    );
+  if (schedule.version !== request.scheduleVersion)
+    throw new AppError(
+      409,
+      'The draft changed after this request was made, so it could not be paid. Reject it and ask the Advisor for an updated request',
+    );
+  await assertNoOverlappingRequest({
+    studentId: student._id,
+    termId: term._id,
+    courseIds: request.courses.map((line) => line.course),
+    exceptRequestId: request._id,
+    approvedOnly: true,
+  });
 
   const parsed = createExtraHoursBody.safeParse({
     studentId: student.studentProfile.studentId,

@@ -52,6 +52,7 @@ test('REQ-83–85 real HTTP routes, stored request reload, search, authorization
     studentProfile: {
       studentId: '64-12345',
       studentType: 'ADVISING',
+      workflowStatus: 'DRAFT', // a saved draft (creating one sets Draft); REQ-90–92
       major: 'CS',
       currentSemester: 8,
       academicStanding: 'GOOD_STANDING',
@@ -184,6 +185,9 @@ test('REQ-83–85 real HTTP routes, stored request reload, search, authorization
       term,
     };
   t.mock.method(ExtraHoursRequest, 'find', (filter) => {
+    // REQ-83/87 overlap check (assertNoOverlappingRequest): these fixtures have no other live
+    // request for the same courses, and the check must not replace the recorded list filter
+    if (filter['courses.course']) return query(() => []);
     requestFilter = filter;
     const chain = query(() =>
       matching(filter)

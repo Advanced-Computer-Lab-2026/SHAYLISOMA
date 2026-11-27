@@ -88,7 +88,14 @@ test('REQ-95/96 isolated API, persistence and concurrency checks', async (t) => 
     return query;
   }
   t.mock.method(User, 'findById', async (value) => users.find((user) => user._id === value));
-  t.mock.method(ExtraHoursRequest, 'find', (filter) => cursor(filter));
+  t.mock.method(ExtraHoursRequest, 'find', (filter) => {
+    // REQ-83/87 overlap check (assertNoOverlappingRequest): no other live request in this fixture
+    if (filter['courses.course']) {
+      const none = { session: () => none, select: () => none, lean: async () => [] };
+      return none;
+    }
+    return cursor(filter);
+  });
   t.mock.method(ExtraHoursRequest, 'findOne', (filter) => cursor(filter, true));
   t.mock.method(ExtraHoursRequest, 'findById', (value) => cursor({ _id: value }, true));
   t.mock.method(
@@ -279,6 +286,7 @@ test('REQ-95/96 isolated API, persistence and concurrency checks', async (t) => 
           currentSemester: 7,
           gpa: 2,
           academicStanding: 'GOOD_STANDING',
+          workflowStatus: 'DRAFT', // a saved draft (creating one sets Draft); REQ-90–92
         },
       };
       st.mock.method(User, 'findOne', (filter) =>

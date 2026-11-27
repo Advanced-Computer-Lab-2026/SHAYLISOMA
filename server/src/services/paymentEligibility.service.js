@@ -176,8 +176,17 @@ export async function settlementContext(viewerId, requestId, session = null, opt
     extraHours: active + request.requestedHours,
   });
   // Slot selection is staff work; every other existing academic validation remains blocking.
-  const blocking = issues.filter((issue) => issue.code !== 'MISSING_SLOT');
-  if (blocking.length) throw new AppError(409, blocking[0].message);
+  // REQ-60: "courses with the bachelor project need extra hours" can't block paying for those
+  // very hours (with two requests neither could be paid); it still blocks sending/processing.
+  const blocking = issues.filter(
+    (issue) => !['MISSING_SLOT', 'BACHELOR_EXTRA_HOURS'].includes(issue.code),
+  );
+  // The student can't fix the draft, so say who can, and keep the reason for their Advisor
+  if (blocking.length)
+    throw new AppError(
+      409,
+      `Your Advisor needs to finish your schedule before you can pay (${blocking[0].message}). Contact your Advisor`,
+    );
   return {
     request,
     student,
