@@ -32,7 +32,7 @@ async function submitted(env, changes = {}) {
   });
 }
 
-async function academicFixture(t) {
+async function academicFixture(t, { createSubmittedPlan = true } = {}) {
   const env = await startTestEnvironment(t);
   const { Course, CourseResult, CourseOffering } = models;
   const courses = await Course.insertMany(
@@ -77,6 +77,8 @@ async function academicFixture(t) {
     items: [{ course: String(remaining._id), term: String(env.term._id) }],
     exitExamRequest: null,
   };
+  if (!createSubmittedPlan) return { ...env, remaining, offering, content };
+
   const draft = expectStatus(
     await env.request(base, env.advisor, 'POST', { student: String(env.advising._id), ...content }),
     201,
@@ -429,7 +431,7 @@ test(
   'REQ-113: acceptance revalidates an approved exit exception without altering it or academic history',
   databaseOptions,
   async (t) => {
-    const env = await academicFixture(t);
+    const env = await academicFixture(t, { createSubmittedPlan: false });
     const { request, advisor, coordinator, advising, term, remaining, offering } = env;
     const terms = [String(term._id)];
     for (const [season, startDate, endDate] of [
