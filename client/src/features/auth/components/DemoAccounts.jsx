@@ -53,6 +53,33 @@ const EXTRA_HOURS_TEST_ACCOUNTS = import.meta.env.DEV
     ].map(([name, address, password]) => ({ name, email: student(address), password }))
   : [];
 
+// REQ-90–94, REQ-97–102, REQ-127: permanent demo fixtures from person10FinancialScenarios.js.
+const FINANCIAL_TEST_ACCOUNTS = import.meta.env.DEV
+  ? [
+      [94001, 'Ahmed Tarek [Payment Choice]', 'REQ-90'],
+      [94002, 'Mariam Hassan [Exact Wallet Balance]', 'REQ-91'],
+      [94003, 'Nour Mohamed [Insufficient Wallet Balance]', 'REQ-91'],
+      [94004, 'Omar Samir [Stripe Test Payment]', 'REQ-91'],
+      [94005, 'Jana Adel [Eligible Installment]', 'REQ-92'],
+      [94006, 'Habiba Fathy [Missing Installment]', 'REQ-92'],
+      [94007, 'Seif Nabil [Cancel and Retry]', 'REQ-93'],
+      [94008, 'Malak Sherif [Decline and Retry]', 'REQ-93'],
+      [94009, 'Nour Abdelaziz [Wallet Receipt]', 'REQ-94'],
+      [94010, 'Yasmin Mostafa [Deferred Confirmation]', 'REQ-94'],
+      [94011, 'Farida Hossam [Financial History and Export]', 'REQ-94, 97–101, 127'],
+      [94012, 'Layla Mahmoud [Empty History]', 'REQ-97'],
+      [94013, 'Karim Anwar [Ready for Refund]', 'REQ-102'],
+      [94014, 'Hana Nasser [Ready for Cancellation]', 'REQ-102'],
+      [94015, 'Amina Fouad [Already Refunded]', 'REQ-97, 102'],
+      [94016, 'Youssef Galal [Manual Review Required]', 'REQ-102'],
+      [94017, 'Dina Khaled [Failed Payment, No Receipt]', 'REQ-94'],
+    ].map(([id, name, requirement]) => ({
+      name,
+      note: `99-${id} · ${requirement}`,
+      email: `p10.fixture.${id}@student.guc.edu.eg`,
+    }))
+  : [];
+
 const ROLES = [
   {
     label: 'Normal Student',
@@ -89,6 +116,7 @@ const ROLES = [
     label: 'Advising Student',
     graduationTests: GRADUATION_TEST_ACCOUNTS,
     extraHoursTests: EXTRA_HOURS_TEST_ACCOUNTS,
+    financialTests: FINANCIAL_TEST_ACCOUNTS,
     accounts: [
       {
         name: 'Farida Samir',
@@ -157,7 +185,10 @@ const ROLES = [
 
 // SEED_PASSWORD from server/.env, injected by vite.config.js on the dev server only
 const accountCount = (role) =>
-  role.accounts.length + (role.graduationTests?.length ?? 0) + (role.extraHoursTests?.length ?? 0);
+  role.accounts.length +
+  (role.graduationTests?.length ?? 0) +
+  (role.extraHoursTests?.length ?? 0) +
+  (role.financialTests?.length ?? 0);
 
 const DEMO_PASSWORD = import.meta.env.VITE_DEMO_PASSWORD ?? '';
 // Vite exposes this value to the dev browser. Configure only a disposable fixture password.
@@ -256,6 +287,9 @@ export default function DemoAccounts({ onPick }) {
             : []),
           ...(menu?.role.extraHoursTests?.length
             ? [{ heading: 'Person 6 - Extra Hours Tests' }, ...menu.role.extraHoursTests]
+            : []),
+          ...(menu?.role.financialTests?.length
+            ? [{ heading: 'Person 10 - Extra-Hours Financial Tests' }, ...menu.role.financialTests]
             : []),
         ].map((account) =>
           account.heading ? (

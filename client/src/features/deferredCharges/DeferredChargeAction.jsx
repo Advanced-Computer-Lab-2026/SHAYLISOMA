@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import Alert from '@mui/material/Alert';
 import Button from '@mui/material/Button';
+import CircularProgress from '@mui/material/CircularProgress';
 import Stack from '@mui/material/Stack';
+import Typography from '@mui/material/Typography';
 import PaymentSection from '../payments/PaymentSection';
 import ConfirmDialog from '../../components/common/ConfirmDialog';
 import ErrorState from '../../components/common/ErrorState';
@@ -12,7 +14,12 @@ import { formatDateTime, formatMoney } from '../../utils/format';
 import { deferredChargesApi } from './api';
 
 // REQ-92: authoritative installment preview; never accepts a student-entered billing reference.
-export default function DeferredChargeAction({ request, onConfirmed, bare = false }) {
+export default function DeferredChargeAction({
+  request,
+  onConfirmed,
+  bare = false,
+  manageLayout = false,
+}) {
   const { data, loading, error, reload } = useFetch(
     () => deferredChargesApi.preview(request._id),
     [request._id],
@@ -38,12 +45,44 @@ export default function DeferredChargeAction({ request, onConfirmed, bare = fals
       setSaving(false);
     }
   }
-  if (loading) return <LoadingState variant="details" />;
+  if (loading) {
+    return manageLayout ? (
+      <Alert
+        severity="info"
+        icon={<CircularProgress color="inherit" size={18} aria-hidden />}
+        role="status"
+        sx={{ alignItems: 'center' }}
+      >
+        Checking for an eligible installment…
+      </Alert>
+    ) : (
+      <LoadingState variant="details" />
+    );
+  }
+  if (manageLayout && error) {
+    return (
+      <Alert
+        severity="error"
+        action={
+          <Button color="inherit" size="small" onClick={reload}>
+            Try again
+          </Button>
+        }
+        sx={{ alignItems: 'center' }}
+      >
+        <Typography variant="body2" sx={{ fontWeight: 600 }}>
+          We couldn't load this
+        </Typography>
+        {error.message ?? 'Please try again in a moment.'}
+      </Alert>
+    );
+  }
   if (error) return <ErrorState error={error} onRetry={reload} />;
   if (!data) return null;
   return (
     <PaymentSection
       bare={bare}
+      factColumns={manageLayout ? 3 : 1}
       title="Confirm next-installment deferral"
       items={[
         { label: 'University installment reference', value: data.installment.reference },
