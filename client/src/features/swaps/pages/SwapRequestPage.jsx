@@ -1,83 +1,179 @@
-import { useState } from 'react';
+import CheckRounded from '@mui/icons-material/CheckRounded';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import ButtonBase from '@mui/material/ButtonBase';
 import Typography from '@mui/material/Typography';
-import { SWAP_STATUSES } from '../../../constants/enums';
-import PageLayout from '../../../components/layout/PageLayout';
-import { InkPanel, Panel } from '../../../components/layout/surfaces';
-import EmptyState from '../../../components/common/EmptyState';
+import { useState } from 'react';
+import ConfirmDialog from '../../../components/common/ConfirmDialog';
 import ErrorState from '../../../components/common/ErrorState';
 import LoadingState from '../../../components/common/LoadingState';
 import StatusChip from '../../../components/common/StatusChip';
-import ConfirmDialog from '../../../components/common/ConfirmDialog';
-import MiniWeek from '../../schedules/components/MiniWeek';
+import PageLayout from '../../../components/layout/PageLayout';
+import { rowRule } from '../../../components/layout/surfaceTokens';
+import { Panel } from '../../../components/layout/surfaces';
+import { SWAP_STATUSES } from '../../../constants/enums';
 import { labelFor } from '../../../constants/labels';
 import { useFetch } from '../../../hooks/useFetch';
 import { useToast } from '../../../hooks/useToast';
-import { displayFamily, palette } from '../../../theme/tokens';
-import { tutorialLabel } from '../../../utils/scheduleGroup';
+import { formatDateTime } from '../../../utils/format';
 import { registrationApi } from '../../registration/api';
+import { welcomeApi } from '../../welcome/api';
 import { swapApi } from '../api';
+import GroupComparison from '../components/GroupComparison';
+import { cohortLabel, groupTitle, sessionSummary, sharedGroupNumbers } from '../swapGroups';
 
-// A swap trades whole tutorial schedules, so every group is named by its group and tutorial
-const groupName = (group) =>
-  group ? `${tutorialLabel(group)} · ${group.major} ${group.semester}` : '—';
-const rowRule = '1px solid rgba(17,17,17,.06)';
 const OPEN_REQUEST_WARNING =
-  'You already have an open schedule swap request. Withdraw it in My requests before posting another.';
+  'You already have an open schedule swap request. Withdraw it before posting another.';
+const termLabel = (term) => (term ? `${labelFor(term.season)} ${term.academicYear}` : '—');
+const desiredText = (groups) =>
+  (groups ?? []).map((group) => groupTitle(group)).join(groups?.length > 2 ? ', ' : ' or ');
 
-function SectionTitle({ children, end }) {
+// What each finished status means for the student, in words (REQ-38)
+const STATUS_NOTE = {
+  [SWAP_STATUSES.OPEN]: 'Active. Shown above.',
+  [SWAP_STATUSES.COMPLETED]: 'Swapped. Your new group is on My schedule.',
+  [SWAP_STATUSES.WITHDRAWN]: 'You withdrew this request.',
+  [SWAP_STATUSES.EXPIRED]: 'Closed at the swap deadline without a match.',
+};
+const HISTORY_PREVIEW = 3;
+
+const overline = { display: 'block', fontSize: 12, fontWeight: 500, color: 'text.secondary' };
+const disclosure = {
+  cursor: 'pointer',
+  fontSize: 13,
+  fontWeight: 600,
+  py: 1,
+  '&:focus-visible': { outline: '2px solid', outlineColor: 'accent.500', borderRadius: 1 },
+};
+
+function SectionHeading({ children, end, description }) {
   return (
-    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 0.5 }}>
-      <Typography component="h2" sx={{ fontSize: 16, fontWeight: 600 }}>
-        {children}
-      </Typography>
-      <Typography sx={{ ml: 'auto', fontSize: 12.5, color: 'text.secondary' }}>{end}</Typography>
+    <Box sx={{ mb: 1.5 }}>
+      <Box sx={{ display: 'flex', alignItems: 'baseline', flexWrap: 'wrap', gap: 1 }}>
+        <Typography component="h2" sx={{ fontSize: 16, fontWeight: 600 }}>
+          {children}
+        </Typography>
+        {end && (
+          <Typography variant="body2" sx={{ ml: 'auto', color: 'text.secondary' }}>
+            {end}
+          </Typography>
+        )}
+      </Box>
+      {description && (
+        <Typography variant="body2" sx={{ color: 'text.secondary', mt: 0.25 }}>
+          {description}
+        </Typography>
+      )}
+    </Box>
+  );
+}
+
+// The facts the whole page depends on, grouped by spacing and hairlines, not cards
+function Facts({ current, term, deadline, swapOpen }) {
+  return (
+    <Box
+      component="dl"
+      sx={{
+        m: 0,
+        mb: 2,
+        pb: 2,
+        borderBottom: rowRule,
+        display: 'flex',
+        flexWrap: 'wrap',
+        columnGap: { xs: 2.5, sm: 4 },
+        rowGap: 1.5,
+      }}
+    >
+      <Box sx={{ minWidth: 0 }}>
+        <Box component="dt" sx={overline}>
+          My current group
+        </Box>
+        <Box component="dd" sx={{ m: 0, mt: 0.25 }}>
+          {current ? (
+            <>
+              <Typography component="span" sx={{ fontSize: 15, fontWeight: 600 }}>
+                {groupTitle(current)}
+              </Typography>
+              <Typography component="span" variant="body2" sx={{ color: 'text.secondary', ml: 1 }}>
+                {[cohortLabel(current), sessionSummary(current)].filter(Boolean).join(' · ')}
+              </Typography>
+            </>
+          ) : (
+            <Typography component="span" variant="body2" sx={{ color: 'text.secondary' }}>
+              Not processed yet
+            </Typography>
+          )}
+        </Box>
+      </Box>
+      <Box sx={{ minWidth: 0 }}>
+        <Box component="dt" sx={overline}>
+          Term
+        </Box>
+        <Box component="dd" sx={{ m: 0, mt: 0.25, fontSize: 15, fontWeight: 600 }}>
+          {termLabel(term)}
+        </Box>
+      </Box>
+      <Box sx={{ minWidth: 0 }}>
+        <Box component="dt" sx={overline}>
+          Swap deadline
+        </Box>
+        <Box
+          component="dd"
+          sx={{ m: 0, mt: 0.25, display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}
+        >
+          <Typography component="span" variant="mono" sx={{ fontSize: 14, fontWeight: 600 }}>
+            {deadline ? formatDateTime(deadline) : '—'}
+          </Typography>
+          {deadline && (
+            <StatusChip
+              status={swapOpen ? 'OPEN' : 'EXPIRED'}
+              label={swapOpen ? 'Open' : 'Closed'}
+              size="small"
+            />
+          )}
+        </Box>
+      </Box>
     </Box>
   );
 }
 
 // REQ-35, REQ-36, REQ-37, REQ-38, REQ-39
-// One screen: on the left what you can do (post a request, take someone's, withdraw yours), on
-// the right your week and the week you would move to.
+// One journey: find a group → compare it with your week → choose → confirm. With an Open request
+// the form gives way to that request (one at a time); then the swaps you can take, then history.
 export default function SwapRequestPage() {
   const toast = useToast();
   const [selectedIds, setSelectedIds] = useState([]);
+  const [compareId, setCompareId] = useState(null); // the option whose changes are shown
   const [saving, setSaving] = useState(false);
   const [withdrawing, setWithdrawing] = useState(null);
-  const [confirmOpen, setConfirmOpen] = useState(false);
   const [completing, setCompleting] = useState(null);
   // REQ-37: a swap is immediate and cannot be undone, so it is confirmed first
-  const [swapWith, setSwapWith] = useState(null); // the open request about to be completed
+  const [swapWith, setSwapWith] = useState(null);
   const [completionError, setCompletionError] = useState('');
-  const [previewKey, setPreviewKey] = useState(null); // the group whose week is shown
-  const {
-    data: mine,
-    loading: mineLoading,
-    error: mineError,
-    reload: reloadMine,
-  } = useFetch(() => swapApi.mine());
-  const {
-    data: eligibleRequests,
-    loading: eligibleRequestsLoading,
-    error: eligibleRequestsError,
-    reload: reloadEligibleRequests,
-  } = useFetch(() => swapApi.eligible());
-  const {
-    data: eligible,
-    loading: eligibleLoading,
-    error: eligibleError,
-    reload: reloadEligible,
-  } = useFetch(() => registrationApi.eligibleGroups());
+  const [comparingOffer, setComparingOffer] = useState(null);
+  const [showAllHistory, setShowAllHistory] = useState(false);
 
+  const mineFetch = useFetch(() => swapApi.mine());
+  const offersFetch = useFetch(() => swapApi.eligible());
+  const groupsFetch = useFetch(() => registrationApi.eligibleGroups());
+  // The current term's swap deadline, from the same key dates Home shows
+  const keyDates = useFetch(() => welcomeApi.keyDates().catch(() => ({ data: null })));
+
+  const mine = mineFetch.data;
   const requests = mine?.requests ?? [];
-  const openRequest = requests.some((request) => request.status === SWAP_STATUSES.OPEN);
+  const openRequest = requests.find((request) => request.status === SWAP_STATUSES.OPEN) ?? null;
+  const current = mine?.currentSchedule ?? null;
+  const offers = offersFetch.data?.requests ?? [];
+  const groups = groupsFetch.data?.groups ?? [];
+  const shared = sharedGroupNumbers(groups);
+  const term = current?.term ?? groupsFetch.data?.term ?? keyDates.data ?? null;
+  const deadline = keyDates.data?.swapDeadline ?? openRequest?.term?.swapDeadline ?? null;
+  const swapOpen = deadline ? new Date() < new Date(deadline) : true; // the server decides anyway
 
   const refresh = () => {
-    reloadMine();
-    reloadEligible();
-    reloadEligibleRequests();
+    mineFetch.reload();
+    groupsFetch.reload();
+    offersFetch.reload();
   };
 
   async function submit() {
@@ -89,12 +185,12 @@ export default function SwapRequestPage() {
     try {
       await swapApi.submit(selectedIds);
       setSelectedIds([]);
-      toast.success('Schedule swap request submitted');
+      toast.success('Swap request posted. It stays open until a matching student accepts it.');
       refresh();
     } catch (error) {
       if (/already have an open schedule swap request/i.test(error?.message ?? '')) {
         toast.warning(OPEN_REQUEST_WARNING);
-        reloadMine();
+        mineFetch.reload();
       } else {
         toast.error(error);
       }
@@ -107,8 +203,7 @@ export default function SwapRequestPage() {
     setSaving(true);
     try {
       await swapApi.withdraw(withdrawing);
-      toast.success('Schedule swap request withdrawn');
-      setConfirmOpen(false);
+      toast.success('Swap request withdrawn. You can post a new one.');
       setWithdrawing(null);
       refresh();
     } catch (error) {
@@ -123,15 +218,13 @@ export default function SwapRequestPage() {
     setCompletionError('');
     try {
       await swapApi.complete(requestId);
-      toast.success('Schedule swap completed');
+      toast.success('Schedules swapped. Your new group is on My schedule.');
       refresh();
     } catch (error) {
       const reason = error?.message ?? 'Unable to complete this schedule swap.';
-      setCompletionError(
-        `${reason} Your requests are refreshing. Choose an available open request and try again.`,
-      );
-      reloadMine();
-      reloadEligibleRequests();
+      setCompletionError(`${reason} The list is refreshing; choose another swap and try again.`);
+      mineFetch.reload();
+      offersFetch.reload();
       toast.error(error);
     } finally {
       setCompleting(null);
@@ -139,307 +232,415 @@ export default function SwapRequestPage() {
     }
   }
 
-  const current = mine?.currentSchedule;
-  const offers = eligibleRequests?.requests ?? [];
-  const groups = eligible?.groups ?? [];
+  const toggle = (group) => {
+    const picked = selectedIds.includes(group._id);
+    setSelectedIds((ids) => (picked ? ids.filter((id) => id !== group._id) : [...ids, group._id]));
+    setCompareId(group._id);
+  };
+  const compared =
+    groups.find((group) => group._id === compareId) ??
+    groups.find((group) => selectedIds.includes(group._id)) ??
+    groups[0] ??
+    null;
 
-  // The week on the right: the offer or group last pointed at, else the first one available
-  const previews = [
-    ...offers.map((request) => ({
-      key: `offer-${request._id}`,
-      group: request.requesterSchedule,
-      note: 'You would move here',
-    })),
-    ...groups.map((group) => ({
-      key: `group-${group._id}`,
-      group,
-      note: 'A group you can ask for',
-    })),
-  ];
-  const preview = previews.find((entry) => entry.key === previewKey) ?? previews[0] ?? null;
+  // REQ-35: why posting waits, in words next to the button
+  const blocked = !current
+    ? 'Your schedule must be processed before you can ask for a swap.'
+    : !swapOpen
+      ? `Swap requests closed on ${formatDateTime(deadline)}.`
+      : !groups.length
+        ? 'No other group has exactly your courses this term.'
+        : !selectedIds.length
+          ? 'Choose at least one group to post a request.'
+          : null;
+
+  const history = showAllHistory ? requests : requests.slice(0, HISTORY_PREVIEW);
 
   return (
     <PageLayout
       title="Schedule swaps"
       subtitle="Trade your whole tutorial schedule with a student who takes exactly your courses. The other student stays anonymous."
       breadcrumbs={[{ label: 'Home', to: '/' }, { label: 'Schedule swaps' }]}
+      maxWidth={1040}
     >
-      {mineLoading ? (
+      {mineFetch.loading && !mine ? (
         <LoadingState variant="details" rows={5} />
-      ) : mineError ? (
-        <ErrorState error={mineError} onRetry={refresh} />
+      ) : mineFetch.error ? (
+        <ErrorState error={mineFetch.error} onRetry={refresh} />
       ) : (
-        <Box
-          className="page-fill"
-          sx={{
-            display: 'grid',
-            gap: 2,
-            gridTemplateColumns: { xs: '1fr', lg: 'minmax(0, 1fr) 360px' },
-            gridTemplateRows: { lg: 'minmax(0, 1fr)' },
-          }}
-        >
-          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0, minHeight: 0 }}>
-            {/* REQ-35: post a request for one or more groups */}
-            <Box
-              component="section"
-              sx={{
-                borderRadius: '24px',
-                p: '20px 24px',
-                color: '#FFFFFF',
-                background: `linear-gradient(135deg, ${palette.accent[500]} 0%, #5B5BE6 60%, #5B2FB8 100%)`,
-              }}
-            >
-              <Typography sx={{ fontSize: 12.5, opacity: 0.8 }}>Post a swap request</Typography>
-              <Typography
-                sx={{
-                  fontFamily: displayFamily,
-                  fontWeight: 600,
-                  fontSize: 22,
-                  letterSpacing: '-0.03em',
-                }}
-              >
-                Which groups would you move to?
-              </Typography>
-              {eligibleLoading ? (
-                <Typography sx={{ mt: 1, fontSize: 13, opacity: 0.8 }}>Loading groups…</Typography>
-              ) : eligibleError ? (
-                <Typography sx={{ mt: 1, fontSize: 13 }}>{eligibleError.message}</Typography>
-              ) : !eligible?.hasSchedule ? (
-                <Typography sx={{ mt: 1, fontSize: 13, opacity: 0.8 }}>
-                  Groups appear here once your processed schedule is available.
-                </Typography>
-              ) : !groups.length ? (
-                <Typography sx={{ mt: 1, fontSize: 13, opacity: 0.8 }}>
-                  No other published group matches your registered courses.
-                </Typography>
-              ) : (
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+          {/* 1 · request a swap, or the one Open request (REQ-35, REQ-38, REQ-39) */}
+          <Panel sx={{ p: { xs: 2, sm: '20px 24px' } }}>
+            <Facts current={current} term={term} deadline={deadline} swapOpen={swapOpen} />
+
+            {openRequest ? (
+              <Box aria-labelledby="active-request-title" component="section">
                 <Box
-                  sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1, mt: 1.5 }}
+                  sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1, mb: 0.5 }}
                 >
-                  {groups.map((group) => {
-                    const picked = selectedIds.includes(group._id);
-                    return (
-                      <ButtonBase
-                        key={group._id}
-                        aria-pressed={picked}
-                        onMouseEnter={() => setPreviewKey(`group-${group._id}`)}
-                        onFocus={() => setPreviewKey(`group-${group._id}`)}
-                        onClick={() =>
-                          setSelectedIds((ids) =>
-                            picked ? ids.filter((id) => id !== group._id) : [...ids, group._id],
-                          )
-                        }
-                        sx={{
-                          borderRadius: 999,
-                          px: 1.75,
-                          py: 0.9,
-                          fontSize: 13,
-                          fontWeight: 600,
-                          bgcolor: picked ? '#FFFFFF' : 'rgba(255,255,255,.16)',
-                          color: picked ? 'grey.900' : '#FFFFFF',
-                          '&:focus-visible': { outline: '2px solid #FFFFFF', outlineOffset: 2 },
-                        }}
-                      >
-                        {picked ? '✓ ' : ''}
-                        {tutorialLabel(group)}
-                      </ButtonBase>
-                    );
-                  })}
+                  <Typography
+                    id="active-request-title"
+                    component="h2"
+                    sx={{ fontSize: 16, fontWeight: 600 }}
+                  >
+                    My active request
+                  </Typography>
+                  <StatusChip status={SWAP_STATUSES.OPEN} size="small" />
+                </Box>
+                <Typography sx={{ fontSize: 20, fontWeight: 600, letterSpacing: '-0.02em' }}>
+                  {groupTitle(openRequest.requesterSchedule)} →{' '}
+                  {desiredText(openRequest.desiredGroups)}
+                </Typography>
+                <Typography variant="body2" sx={{ color: 'text.secondary', mt: 0.25 }}>
+                  {termLabel(openRequest.term)} · posted {formatDateTime(openRequest.createdAt)}
+                </Typography>
+
+                <Box
+                  sx={{
+                    mt: 1.5,
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    alignItems: 'flex-end',
+                    justifyContent: 'space-between',
+                    gap: 1.5,
+                  }}
+                >
+                  <Box sx={{ flex: '1 1 360px', minWidth: 0 }}>
+                    <Typography sx={{ fontSize: 13.5, fontWeight: 600 }}>
+                      What happens next
+                    </Typography>
+                    <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+                      When a student in {desiredText(openRequest.desiredGroups)} with exactly your
+                      courses accepts, your whole schedules swap straight away and you are notified.
+                      If nobody accepts before the swap deadline, the request expires.
+                    </Typography>
+                    <Typography variant="body2" sx={{ color: 'text.secondary', mt: 0.75 }}>
+                      Only one request can be open at a time. To ask for other groups, withdraw this
+                      one first.
+                    </Typography>
+                  </Box>
+                  {/* REQ-39: the one action on an Open request */}
+                  <Button
+                    variant="outlined"
+                    color="error"
+                    disabled={saving}
+                    onClick={() => setWithdrawing(openRequest._id)}
+                  >
+                    Withdraw request
+                  </Button>
+                </Box>
+
+                <Box component="details" sx={{ mt: 1.5, borderTop: rowRule }}>
+                  <Box component="summary" sx={disclosure}>
+                    See what would change
+                  </Box>
+                  {openRequest.desiredGroups.map((group) => (
+                    <Box key={`${group.groupNumber}-${group.semester}`} sx={{ pb: 1 }}>
+                      {openRequest.desiredGroups.length > 1 && (
+                        <Typography sx={{ fontSize: 13, fontWeight: 600, mb: 0.5 }}>
+                          If you move to {groupTitle(group)}
+                        </Typography>
+                      )}
+                      <GroupComparison
+                        current={current ?? openRequest.requesterSchedule}
+                        desired={group}
+                      />
+                    </Box>
+                  ))}
+                </Box>
+              </Box>
+            ) : (
+              <Box aria-labelledby="request-swap-title" component="section">
+                <Typography
+                  id="request-swap-title"
+                  component="h2"
+                  sx={{ fontSize: 16, fontWeight: 600 }}
+                >
+                  Request a schedule swap
+                </Typography>
+                <Typography variant="body2" sx={{ color: 'text.secondary', mt: 0.25, mb: 1.5 }}>
+                  Choose the groups you would move to. You can choose more than one; you move to
+                  whichever a matching student accepts first.
+                </Typography>
+
+                {groupsFetch.loading && !groupsFetch.data ? (
+                  <LoadingState variant="details" rows={2} />
+                ) : groupsFetch.error ? (
+                  <ErrorState error={groupsFetch.error} onRetry={groupsFetch.reload} />
+                ) : !groupsFetch.data?.hasSchedule ? (
+                  <Typography variant="body2" sx={{ color: 'text.secondary', py: 1 }}>
+                    Groups appear here once the Coordinator assigns and processes your schedule.
+                  </Typography>
+                ) : !groups.length ? (
+                  <Typography variant="body2" sx={{ color: 'text.secondary', py: 1 }}>
+                    No other published group takes exactly your courses this term, so there is
+                    nothing to swap into yet.
+                  </Typography>
+                ) : (
+                  <>
+                    <Typography
+                      sx={{ fontSize: 13, fontWeight: 600, mb: 0.75 }}
+                      id="swap-groups-label"
+                    >
+                      Groups you can move to
+                    </Typography>
+                    <Box
+                      role="group"
+                      aria-labelledby="swap-groups-label"
+                      sx={{
+                        display: 'grid',
+                        gap: 1,
+                        gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))',
+                      }}
+                    >
+                      {groups.map((group) => {
+                        const picked = selectedIds.includes(group._id);
+                        return (
+                          <ButtonBase
+                            key={group._id}
+                            role="checkbox"
+                            aria-checked={picked}
+                            disabled={!swapOpen || !current}
+                            onClick={() => toggle(group)}
+                            sx={{
+                              display: 'flex',
+                              alignItems: 'flex-start',
+                              gap: 1.25,
+                              textAlign: 'left',
+                              p: 1.5,
+                              borderRadius: '14px',
+                              border: '1.5px solid',
+                              borderColor: picked ? 'accent.500' : 'rgba(17,17,17,.1)',
+                              bgcolor: picked ? 'rgba(10,132,255,.07)' : 'rgba(255,255,255,.55)',
+                              '&:hover': {
+                                borderColor: picked ? 'accent.500' : 'rgba(17,17,17,.25)',
+                              },
+                              '&.Mui-focusVisible': {
+                                boxShadow: '0 0 0 4px rgba(10,132,255,.15)',
+                              },
+                              '&.Mui-disabled': { opacity: 0.55 },
+                            }}
+                          >
+                            <Box
+                              aria-hidden
+                              sx={{
+                                mt: '2px',
+                                width: 18,
+                                height: 18,
+                                flexShrink: 0,
+                                borderRadius: '6px',
+                                display: 'grid',
+                                placeItems: 'center',
+                                border: '1.5px solid',
+                                borderColor: picked ? 'accent.500' : 'rgba(17,17,17,.3)',
+                                bgcolor: picked ? 'accent.500' : 'transparent',
+                                color: 'common.white',
+                              }}
+                            >
+                              {picked && <CheckRounded sx={{ fontSize: 14 }} />}
+                            </Box>
+                            <Box sx={{ minWidth: 0 }}>
+                              <Typography sx={{ fontSize: 14, fontWeight: 600 }}>
+                                {groupTitle(group, { withTutorial: shared.has(group.groupNumber) })}
+                              </Typography>
+                              <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+                                {sessionSummary(group)}
+                              </Typography>
+                            </Box>
+                          </ButtonBase>
+                        );
+                      })}
+                    </Box>
+
+                    {current && compared && (
+                      <Box sx={{ mt: 2 }}>
+                        <Typography sx={{ fontSize: 13, fontWeight: 600, mb: 0.25 }}>
+                          {groupTitle(current)} →{' '}
+                          {groupTitle(compared, { withTutorial: shared.has(compared.groupNumber) })}
+                          {!selectedIds.includes(compared._id) && (
+                            <Box component="span" sx={{ fontWeight: 400, color: 'text.secondary' }}>
+                              {' '}
+                              · preview, not chosen
+                            </Box>
+                          )}
+                        </Typography>
+                        <GroupComparison current={current} desired={compared} />
+                      </Box>
+                    )}
+                  </>
+                )}
+
+                {/* the one primary action of this section, with its reason when it waits */}
+                <Box
+                  sx={{
+                    mt: 2,
+                    pt: 1.5,
+                    borderTop: rowRule,
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 1.5,
+                  }}
+                >
+                  <Typography
+                    variant="body2"
+                    sx={{ color: 'text.secondary', flex: '1 1 260px' }}
+                    aria-live="polite"
+                  >
+                    {blocked ??
+                      `${selectedIds.length} group${selectedIds.length === 1 ? '' : 's'} chosen. Your schedule changes only when a matching student accepts.`}
+                  </Typography>
                   <Button
                     variant="contained"
-                    disabled={!selectedIds.length || saving || !current}
-                    loading={saving && !confirmOpen}
+                    disabled={Boolean(blocked) || saving}
+                    loading={saving}
                     onClick={submit}
-                    sx={{
-                      ml: 'auto',
-                      bgcolor: '#FFFFFF',
-                      color: 'grey.900',
-                      '&:hover': { bgcolor: '#FFFFFF' },
-                      '&.Mui-disabled': {
-                        bgcolor: 'rgba(255,255,255,.2)',
-                        color: 'rgba(255,255,255,.6)',
-                      },
-                    }}
                   >
                     Post swap request
                   </Button>
                 </Box>
-              )}
-              {openRequest && (
-                <Typography sx={{ mt: 1, fontSize: 12.5, opacity: 0.85 }}>
-                  Withdraw your open request under My requests before posting another.
-                </Typography>
-              )}
-            </Box>
+              </Box>
+            )}
+          </Panel>
 
-            {/* REQ-36/37: requests from students who want your group */}
-            <Panel sx={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
-              <SectionTitle end={offers.length ? `${offers.length} match your courses` : undefined}>
-                Students you can swap with
-              </SectionTitle>
-              {eligibleRequestsLoading ? (
-                <LoadingState variant="details" rows={3} />
-              ) : eligibleRequestsError ? (
-                <ErrorState error={eligibleRequestsError} onRetry={reloadEligibleRequests} />
-              ) : !offers.length ? (
-                <EmptyState
-                  title="Nobody is asking for your group yet"
-                  description="Post a request above. The swap happens as soon as a matching student takes it."
-                />
-              ) : (
-                <Box
-                  sx={{
-                    flex: 1,
-                    minHeight: 0,
-                    overflowY: 'auto',
-                    display: 'flex',
-                    flexDirection: 'column',
-                  }}
-                >
-                  {offers.map((request) => (
+          {/* 2 · swaps you can take now (REQ-36, REQ-37). Requesters stay anonymous */}
+          <Panel sx={{ p: { xs: 2, sm: '20px 24px' } }} aria-labelledby="available-swaps-title">
+            <SectionHeading
+              end={offers.length ? `${offers.length} available` : undefined}
+              description="Students in other groups who want your group. Taking one trades your whole tutorial schedule with theirs straight away."
+            >
+              <Box component="span" id="available-swaps-title">
+                Available swaps
+              </Box>
+            </SectionHeading>
+            {offersFetch.loading && !offersFetch.data ? (
+              <LoadingState variant="details" rows={2} />
+            ) : offersFetch.error ? (
+              <ErrorState error={offersFetch.error} onRetry={offersFetch.reload} />
+            ) : !offers.length ? (
+              <Typography variant="body2" sx={{ color: 'text.secondary', py: 0.5 }}>
+                {!swapOpen
+                  ? 'Swaps are closed for this term.'
+                  : 'Nobody is asking for your group right now. New requests appear here as soon as they are posted.'}
+              </Typography>
+            ) : (
+              <Box component="ul" sx={{ listStyle: 'none', m: 0, p: 0 }}>
+                {offers.map((request) => {
+                  const their = request.requesterSchedule;
+                  const open = comparingOffer === request._id;
+                  return (
+                    <Box component="li" key={request._id} sx={{ py: 1.25, borderTop: rowRule }}>
+                      <Box
+                        sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1.5 }}
+                      >
+                        <Box sx={{ flex: '1 1 260px', minWidth: 0 }}>
+                          <Typography sx={{ fontSize: 14, fontWeight: 600 }}>
+                            A student in {groupTitle(their)} wants your group
+                          </Typography>
+                          <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+                            {[
+                              cohortLabel(their),
+                              sessionSummary(their),
+                              termLabel(offersFetch.data?.term),
+                            ]
+                              .filter(Boolean)
+                              .join(' · ')}
+                          </Typography>
+                        </Box>
+                        <Button
+                          size="small"
+                          aria-expanded={open}
+                          onClick={() => setComparingOffer(open ? null : request._id)}
+                        >
+                          {open ? 'Hide changes' : 'Compare'}
+                        </Button>
+                        <Button
+                          size="small"
+                          variant="outlined"
+                          disabled={Boolean(completing)}
+                          loading={completing === request._id}
+                          onClick={() => setSwapWith(request)}
+                        >
+                          Swap into {groupTitle(their)}
+                        </Button>
+                      </Box>
+                      {open && current && (
+                        <Box sx={{ mt: 1.25 }}>
+                          <GroupComparison current={current} desired={their} />
+                        </Box>
+                      )}
+                    </Box>
+                  );
+                })}
+              </Box>
+            )}
+            {completionError && completing === null && (
+              <Typography role="alert" variant="body2" sx={{ color: 'error.main', mt: 1 }}>
+                {completionError}
+              </Typography>
+            )}
+          </Panel>
+
+          {/* 3 · every request and how it ended (REQ-38) */}
+          <Panel sx={{ p: { xs: 2, sm: '20px 24px' } }} aria-labelledby="my-requests-title">
+            <SectionHeading end={requests.length ? `${requests.length} in total` : undefined}>
+              <Box component="span" id="my-requests-title">
+                My requests
+              </Box>
+            </SectionHeading>
+            {!requests.length ? (
+              <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+                No swap requests yet. Requests you post appear here with their status.
+              </Typography>
+            ) : (
+              <>
+                <Box component="ul" sx={{ listStyle: 'none', m: 0, p: 0 }}>
+                  {history.map((request) => (
                     <Box
+                      component="li"
                       key={request._id}
-                      onMouseEnter={() => setPreviewKey(`offer-${request._id}`)}
-                      onFocus={() => setPreviewKey(`offer-${request._id}`)}
-                      tabIndex={0}
-                      role="group"
-                      aria-label={`Preview ${groupName(request.requesterSchedule)} schedule`}
                       sx={{
-                        flex: '1 0 auto',
-                        maxHeight: 84,
                         display: 'flex',
                         alignItems: 'center',
-                        gap: 2,
-                        py: 1.25,
+                        flexWrap: 'wrap',
+                        gap: 1.5,
+                        py: 1,
                         borderTop: rowRule,
-                        '&:focus-visible': {
-                          outline: '2px solid',
-                          outlineColor: 'primary.main',
-                          outlineOffset: -2,
-                        },
                       }}
                     >
-                      <Box sx={{ flex: 1, minWidth: 0 }}>
-                        <Typography sx={{ fontWeight: 600 }}>
-                          {groupName(request.requesterSchedule)}
+                      <Box sx={{ flex: '1 1 260px', minWidth: 0 }}>
+                        <Typography sx={{ fontSize: 14, fontWeight: 600 }}>
+                          {groupTitle(request.requesterSchedule)} →{' '}
+                          {desiredText(request.desiredGroups)}
                         </Typography>
-                        <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
-                          Wants group{request.desiredGroups.length === 1 ? '' : 's'}{' '}
-                          {request.desiredGroups.map((group) => group.groupNumber).join(', ')} ·{' '}
-                          {labelFor(eligibleRequests.term?.season)}{' '}
-                          {eligibleRequests.term?.academicYear}
+                        <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+                          {termLabel(request.term)} · posted {formatDateTime(request.createdAt)} ·{' '}
+                          {STATUS_NOTE[request.status] ?? labelFor(request.status)}
                         </Typography>
                       </Box>
-                      <Button
-                        size="small"
-                        variant="contained"
-                        color="secondary"
-                        disabled={Boolean(completing)}
-                        loading={completing === request._id}
-                        onClick={() => setSwapWith(request)}
-                      >
-                        Swap schedules
-                      </Button>
+                      <StatusChip status={request.status} size="small" />
                     </Box>
                   ))}
                 </Box>
-              )}
-              {completionError && completing === null && (
-                <Typography role="alert" sx={{ fontSize: 13, color: 'error.main', mt: 1 }}>
-                  {completionError}
-                </Typography>
-              )}
-            </Panel>
-
-            {/* REQ-38/39: your own requests */}
-            <Panel sx={{ maxHeight: 190, overflowY: 'auto' }}>
-              <SectionTitle
-                end={`${requests.filter((request) => request.status === SWAP_STATUSES.OPEN).length} open`}
-              >
-                My requests
-              </SectionTitle>
-              {!requests.length ? (
-                <Typography sx={{ fontSize: 13, color: 'text.secondary', py: 0.5 }}>
-                  No swap requests yet.
-                </Typography>
-              ) : (
-                requests.map((request) => (
-                  <Box
-                    key={request._id}
-                    sx={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 1.5,
-                      py: 1,
-                      borderTop: rowRule,
-                    }}
+                {requests.length > HISTORY_PREVIEW && (
+                  <Button
+                    size="small"
+                    sx={{ mt: 0.5 }}
+                    onClick={() => setShowAllHistory((shown) => !shown)}
                   >
-                    <Box sx={{ flex: 1, minWidth: 0 }}>
-                      <Typography sx={{ fontWeight: 600 }}>
-                        Group {request.requesterSchedule.groupNumber} → group
-                        {request.desiredGroups.length === 1 ? '' : 's'}{' '}
-                        {request.desiredGroups.map((group) => group.groupNumber).join(', ')}
-                      </Typography>
-                      <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
-                        {labelFor(request.term?.season)} {request.term?.academicYear}
-                      </Typography>
-                    </Box>
-                    <StatusChip status={request.status} size="small" />
-                    {request.status === SWAP_STATUSES.OPEN && (
-                      <Button
-                        size="small"
-                        variant="outlined"
-                        color="error"
-                        disabled={saving}
-                        onClick={() => {
-                          setWithdrawing(request._id);
-                          setConfirmOpen(true);
-                        }}
-                      >
-                        Withdraw
-                      </Button>
-                    )}
-                  </Box>
-                ))
-              )}
-            </Panel>
-          </Box>
-
-          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0, minHeight: 0 }}>
-            <InkPanel sx={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
-              <Typography sx={{ fontSize: 12.5, color: 'rgba(255,255,255,.7)' }}>
-                Your schedule now
-              </Typography>
-              <Typography
-                sx={{ fontFamily: displayFamily, fontWeight: 600, fontSize: 20, mb: 1.5 }}
-              >
-                {current ? groupName(current) : 'Not processed yet'}
-              </Typography>
-              {current ? (
-                <MiniWeek dark items={current.items} />
-              ) : (
-                <Typography sx={{ fontSize: 13, color: 'rgba(255,255,255,.7)' }}>
-                  Your schedule appears here after the Coordinator assigns and processes it.
-                </Typography>
-              )}
-            </InkPanel>
-            <Panel sx={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
-              <Typography sx={{ fontSize: 12.5, color: 'text.secondary' }}>
-                {preview?.note ?? 'The week you would move to'}
-              </Typography>
-              <Typography
-                sx={{ fontFamily: displayFamily, fontWeight: 600, fontSize: 20, mb: 1.5 }}
-              >
-                {preview ? groupName(preview.group) : 'Point at a group to see its week'}
-              </Typography>
-              <MiniWeek items={preview?.group?.items ?? []} />
-            </Panel>
-          </Box>
+                    {showAllHistory ? 'Show fewer' : `Show all ${requests.length} requests`}
+                  </Button>
+                )}
+              </>
+            )}
+          </Panel>
         </Box>
       )}
+
       <ConfirmDialog
         open={Boolean(swapWith)}
-        title={`Swap into ${swapWith ? tutorialLabel(swapWith.requesterSchedule) : 'this group'}?`}
+        title={`Swap into ${swapWith ? groupTitle(swapWith.requesterSchedule) : 'this group'}?`}
         message="Your whole tutorial schedule is traded with the other student's straight away. This cannot be undone."
         confirmLabel="Swap schedules"
         cancelLabel="Back"
@@ -448,17 +649,14 @@ export default function SwapRequestPage() {
         onClose={() => setSwapWith(null)}
       />
       <ConfirmDialog
-        open={confirmOpen}
+        open={Boolean(withdrawing)}
         title="Withdraw this swap request?"
-        message="Only an open request can be withdrawn. This action cannot be undone."
+        message="It stops being offered to other students straight away and cannot be reopened. You can post a new request afterwards."
         confirmLabel="Withdraw request"
         destructive
         loading={saving}
         onConfirm={withdraw}
-        onClose={() => {
-          setConfirmOpen(false);
-          setWithdrawing(null);
-        }}
+        onClose={() => setWithdrawing(null)}
       />
     </PageLayout>
   );
