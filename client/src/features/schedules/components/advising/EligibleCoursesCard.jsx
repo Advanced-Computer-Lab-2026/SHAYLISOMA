@@ -1,3 +1,4 @@
+import { bachelorCourseLimitReason } from './bachelorLimits';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Dialog from '@mui/material/Dialog';
@@ -54,6 +55,7 @@ export default function EligibleCoursesCard({
   studentName,
   remainingHours,
   draftCourseIds,
+  bachelorCounts,
   onAdd,
   blockedReason,
   onClose,
@@ -117,7 +119,9 @@ export default function EligibleCoursesCard({
         },
       }}
     >
-      <DialogTitle id={titleId}>Add eligible courses</DialogTitle>
+      <DialogTitle id={titleId}>
+        {blockedReason ? 'View eligible courses' : 'Add eligible courses'}
+      </DialogTitle>
       <Box sx={{ px: { xs: 2, sm: 3 }, pb: 1.25, borderBottom: rowRule }}>
         <Typography variant="body2" sx={{ color: 'text.secondary', mb: 1.25 }} aria-live="polite">
           {[
@@ -181,6 +185,11 @@ export default function EligibleCoursesCard({
                 {rows.map((course) => {
                   const inDraft = draftCourseIds.has(String(course._id));
                   const unavailable = Boolean(course.reason);
+                  const exceedsRemainingHours =
+                    typeof remainingHours === 'number' && course.creditHours > remainingHours;
+                  const addLimitReason =
+                    bachelorCourseLimitReason(bachelorCounts, course) ??
+                    (exceedsRemainingHours ? 'Exceeds hours left' : null);
                   const status = inDraft ? 'In draft' : unavailable ? 'Unavailable' : 'Eligible';
                   return (
                     <Box
@@ -226,7 +235,12 @@ export default function EligibleCoursesCard({
                           label={status}
                           size="small"
                         />
-                        {!inDraft && !unavailable && onAdd && (
+                        {!inDraft && !unavailable && onAdd && addLimitReason && (
+                          <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+                            {addLimitReason}
+                          </Typography>
+                        )}
+                        {!inDraft && !unavailable && onAdd && !addLimitReason && (
                           <Button
                             variant="outlined"
                             size="small"

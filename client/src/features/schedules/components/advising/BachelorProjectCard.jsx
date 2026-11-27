@@ -9,7 +9,7 @@ import { labelFor } from '../../../../constants/labels';
 import { BACHELOR_LIMITS } from './bachelorLimits.js';
 
 const COMPANION_RULE =
-  'With the project the student may take up to four courses: at most two core and two humanities. Humanities are German courses, Seminar, Introduction to Management and Project Management. These courses count as extra hours and follow the extra-hours approval and payment flow.';
+  'With the project the student may take up to four courses: two shared spots for core courses and electives, plus two spots for humanities. Humanities are German courses, Seminar, Introduction to Management and Project Management. These courses count as extra hours and follow the extra-hours approval and payment flow.';
 
 const SEASONS = [
   { value: '', label: 'Off' },
@@ -60,7 +60,7 @@ export default function BachelorProjectCard({
     humanities: counts.humanities - BACHELOR_LIMITS.humanities,
   };
   const tooMany = [
-    extra.core > 0 && `${extra.core} core course${extra.core === 1 ? '' : 's'}`,
+    extra.core > 0 && `${extra.core} core or elective course${extra.core === 1 ? '' : 's'}`,
     extra.humanities > 0 &&
       `${extra.humanities} humanities course${extra.humanities === 1 ? '' : 's'}`,
     extra.core <= 0 &&
@@ -70,7 +70,7 @@ export default function BachelorProjectCard({
   ].filter(Boolean);
   const limitReason =
     !season && tooMany.length
-      ? `To add the project, remove ${tooMany.join(' and ')} first. With it the draft may hold ${BACHELOR_LIMITS.total} courses: ${BACHELOR_LIMITS.core} core and ${BACHELOR_LIMITS.humanities} humanities.`
+      ? `To add the project, remove ${tooMany.join(' and ')} first. With it the draft may hold ${BACHELOR_LIMITS.total} courses: ${BACHELOR_LIMITS.core} core or elective courses and ${BACHELOR_LIMITS.humanities} humanities.`
       : null;
   const reason = blockedReason ?? limitReason;
   // A not-eligible student can still have the project removed if it was saved earlier
@@ -152,7 +152,11 @@ export default function BachelorProjectCard({
           )}
           <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75, mt: season ? 1.25 : 0.5 }}>
             <LimitChip label="Courses" value={counts.total} limit={BACHELOR_LIMITS.total} />
-            <LimitChip label="Core" value={counts.core} limit={BACHELOR_LIMITS.core} />
+            <LimitChip
+              label="Core and electives"
+              value={counts.core}
+              limit={BACHELOR_LIMITS.core}
+            />
             <LimitChip
               label="Humanities"
               value={counts.humanities}

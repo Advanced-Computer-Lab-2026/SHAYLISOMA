@@ -159,9 +159,7 @@ async function mandatoryCourseIds(studentId) {
     .lean();
   const candidates = await excludeApprovedMandatoryRemovalCandidates(
     studentId,
-    mandatoryCandidates(
-      results.map((result) => ({ ...result, course: { _id: result.course } })),
-    ),
+    mandatoryCandidates(results.map((result) => ({ ...result, course: { _id: result.course } }))),
   );
   return new Set(candidates.map((result) => String(result.course._id)));
 }
@@ -398,7 +396,7 @@ export function validateBachelorCompanions(courses) {
   if (coreCourses.length > core) {
     throw new AppError(
       409,
-      `With the bachelor project at most ${core} core courses are allowed (${codes(coreCourses)})`,
+      `With the bachelor project at most ${core} core or elective courses combined are allowed (${codes(coreCourses)})`,
     );
   }
   if (humanitiesCourses.length > humanities) {

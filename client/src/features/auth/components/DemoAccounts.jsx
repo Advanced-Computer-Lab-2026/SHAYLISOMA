@@ -128,6 +128,21 @@ const ROLES = [
         note: 'Not started: no schedule built yet',
         email: 'adam.elebiary@student.guc.edu.eg',
       },
+      {
+        name: 'Lavie Mohamed',
+        note: 'REQ-63: mandatory courses use all 30 allowed hours',
+        email: student('lavie.mohamed'),
+      },
+      {
+        name: 'Yassin Nassar',
+        note: 'REQ-59: GPA 3.70, semester 5, 23 allowed hours',
+        email: student('yassin.nassar'),
+      },
+      {
+        name: 'Ibrahim Ramy',
+        note: 'REQ-60: bachelor project humanities limit',
+        email: student('ibrahim.ramy'),
+      },
       { name: 'Hadeer Sameh', note: 'Advisor is still drafting', email: student('hadeer.sameh') },
       {
         name: 'Reem Sami',

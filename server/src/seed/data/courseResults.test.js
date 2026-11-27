@@ -14,11 +14,17 @@ import {
   createExtraHoursRequest,
   getExtraHoursOptions,
 } from '../../services/extraHours.service.js';
+import { getEligibleCourses } from '../../services/advisingEligibility.service.js';
+import { mandatoryCandidates } from '../../services/transcript.service.js';
 import { academicIssues } from '../../services/graduationAcademic.service.js';
 import { courseResultsSeeder, EXTRA_HOURS_GRADUATION_REMAINING_COURSE } from './courseResults.js';
 import { COURSES } from './courses.js';
 import { planWinterOfferings } from './offerings.js';
-import { EXTRA_HOURS_GRADUATION_STUDENT_ID, usersSeeder } from './users.js';
+import {
+  EXTRA_HOURS_GRADUATION_STUDENT_ID,
+  FULL_MANDATORY_ALLOWANCE_STUDENT_ID,
+  usersSeeder,
+} from './users.js';
 
 function query(value, populated = value) {
   const chain = Promise.resolve(value);
@@ -158,6 +164,36 @@ test('REQ-59 and REQ-83 seed fixtures keep the same transcripts and eligibility 
       published.map((offering) => ({ ...offering, course: courseByCode.get(offering.course) })),
     );
   });
+  // REQ-63: the fixture must fill the allowance and still offer a course to try adding.
+  const lavie = users.find(
+    (user) => user.studentProfile?.studentId === FULL_MANDATORY_ALLOWANCE_STUDENT_ID,
+  );
+  const mandatory = mandatoryCandidates(
+    results
+      .filter((row) => row.student === lavie._id)
+      .map((row) => ({ ...row, course: courseByCode.get(row.course) })),
+  );
+  assert.equal(lavie.studentProfile.workflowStatus, 'NOT_STARTED');
+  assert.equal(lavie.studentProfile.academicStanding, ACADEMIC_STANDING.GOOD_STANDING);
+  assert.equal(creditHourAllowance(lavie.studentProfile.currentSemester, false), 30);
+  assert.equal(
+    mandatory.reduce((sum, { course }) => sum + course.creditHours, 0),
+    30,
+  );
+  for (const { course } of mandatory) {
+    assert.ok(
+      offerings.some(
+        ({ courseCode, isPublished, eligibleGroups }) =>
+          courseCode === course.code &&
+          isPublished &&
+          eligibleGroups.some(({ major }) => major === lavie.studentProfile.major),
+      ),
+      course.code,
+    );
+  }
+  const { eligible } = await getEligibleCourses(lavie._id, advisor);
+  assert.ok(eligible.some(({ code }) => code === 'CSEN 602'));
+
   await assert.rejects(
     createExtraHoursRequest(advisor, { studentId: farida.studentProfile.studentId }),
     { status: 409, message: 'Probation students cannot receive extra credit hours' },

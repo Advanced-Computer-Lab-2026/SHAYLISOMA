@@ -13,6 +13,7 @@ import StatusChip from '../../../components/common/StatusChip';
 import { InkPanel, InkRow } from '../../../components/layout/surfaces';
 import { ROLES, STUDENT_TYPES } from '../../../constants/enums';
 import { labelFor } from '../../../constants/labels';
+import { advisingScheduleLabel } from '../advisingScheduleLabel';
 import { useAuth } from '../../../hooks/useAuth';
 import { useFetch } from '../../../hooks/useFetch';
 import { FadeIn } from '../../../motion';
@@ -294,7 +295,7 @@ function DrawerBody({ studentId, position, onClose, onUpdated }) {
                   },
                 }}
               >
-                Build schedule
+                {advisingScheduleLabel(profile?.workflowStatus)}
               </Button>
             )}
             {advising && (

@@ -63,6 +63,9 @@ Open http://localhost:5173. In development the login page lists the demo account
 | Advisor | `advisor1.demo@guc.edu.eg` … `advisor5.demo@guc.edu.eg` |
 | Normal Student | `normal.student.demo@student.guc.edu.eg` |
 | Advising Student | `advising.student.demo@student.guc.edu.eg` |
+| Advising Student (REQ-63) | `lavie.mohamed.demo@student.guc.edu.eg` |
+| Advising Student (REQ-59) | `yassin.nassar.demo@student.guc.edu.eg` |
+| Advising Student (REQ-60) | `ibrahim.ramy.demo@student.guc.edu.eg` |
 | Deactivated (can't log in) | `inactive.student.demo@student.guc.edu.eg` |
 
 ### Final build (evaluation)
