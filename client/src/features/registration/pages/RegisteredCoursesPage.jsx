@@ -119,7 +119,7 @@ export default function RegisteredCoursesPage() {
       ? 'You do not have a schedule for the current term yet. Contact your Coordinator or Advisor.'
       : 'Your current schedule has no registered courses.';
 
-  return (
+  const page = (
     <PageLayout
       title="Registered courses"
       subtitle="Courses in your current student-visible schedule."
@@ -182,7 +182,7 @@ export default function RegisteredCoursesPage() {
             sx={{
               display: 'grid',
               gap: 2.5,
-              gridTemplateColumns: { xs: '1fr', lg: 'minmax(0, 1fr) minmax(390px, 34%)' },
+              gridTemplateColumns: { xs: 'minmax(0, 1fr)', lg: 'minmax(0, 69fr) minmax(0, 31fr)' },
               alignItems: 'start',
             }}
           >
@@ -408,4 +408,7 @@ export default function RegisteredCoursesPage() {
       )}
     </PageLayout>
   );
+
+  // Use the shell's full content column only while this page is mounted.
+  return <Box sx={{ 'main:has(&)': { maxWidth: 'none', px: { md: 0 } } }}>{page}</Box>;
 }
