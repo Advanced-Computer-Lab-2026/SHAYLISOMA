@@ -87,6 +87,7 @@ function fixture() {
     studentProfile: {
       studentId: '55-9993',
       studentType: 'ADVISING',
+      workflowStatus: 'DRAFT', // a saved draft (creating one sets Draft); REQ-90–92
       major: 'DMET',
       currentSemester: 8,
       academicStanding: 'GOOD_STANDING',

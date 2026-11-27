@@ -204,10 +204,76 @@ export function calculateExtraHours(
 }
 
 // REQ-83: new request only; no mutations to the saved schedule or existing student records.
+// REQ-90–92: approved hours can only be paid or deferred while the schedule is a draft (the
+// student's workflow is one of PAYMENT_WORKFLOWS in paymentEligibility.service.js), so a request
+// made or approved later could never be settled and would wait forever.
+export const EXTRA_HOURS_REQUEST_WORKFLOWS = Object.freeze(['DRAFT', 'REOPENED']);
+export const EXTRA_HOURS_APPROVAL_WORKFLOWS = Object.freeze([
+  'DRAFT',
+  'REOPENED',
+  'AWAITING_PAYMENT_CHOICE',
+]);
+
+// A request still on its way or already settled: its courses can't be requested again
+const LIVE_REQUEST = [
+  { decision: 'PENDING' },
+  {
+    decision: 'APPROVED',
+    settlementStatus: { $in: ['AWAITING_PAYMENT_CHOICE', 'PAID', 'DEFERRED_TO_NEXT_INSTALLMENT'] },
+  },
+];
+
+/**
+ * REQ-83/87: refuse a course that another live request of the same student and term already
+ * covers. Payment refuses it too (paymentEligibility.service.js), but only at the very end, after
+ * approval, which left an approved request the student could never pay. `approvedOnly` limits the
+ * check to approved requests (the Coordinator decides one pending request at a time).
+ */
+export async function assertNoOverlappingRequest(
+  { studentId, termId, courseIds, exceptRequestId = null, approvedOnly = false },
+  session = null,
+) {
+  const others = await ExtraHoursRequest.find({
+    student: studentId,
+    term: termId,
+    ...(exceptRequestId && { _id: { $ne: exceptRequestId } }),
+    $or: approvedOnly ? LIVE_REQUEST.slice(1) : LIVE_REQUEST,
+    'courses.course': { $in: courseIds },
+  })
+    .session(session)
+    .select('courses decision')
+    .lean();
+  if (!others.length) return;
+  const wanted = new Set(courseIds.map(String));
+  const codes = [
+    ...new Set(
+      others.flatMap((other) =>
+        other.courses.filter((line) => wanted.has(String(line.course))).map((line) => line.code),
+      ),
+    ),
+  ];
+  throw new AppError(
+    409,
+    `${codes.join(', ')} ${codes.length === 1 ? 'is' : 'are'} already in another extra-hours request for this term. Withdraw or settle that request first`,
+  );
+}
+
 export async function createExtraHoursRequest(viewer, input) {
   const context = await loadContext(viewer, input.studentId);
   const isGraduatingWithinOneYear = await hasCurrentAcceptedGraduationPlan(context.student._id);
+  // REQ-83's own rules first (probation, limits, eligible courses): they explain the most
   const calculation = calculateExtraHours(context, { ...input, isGraduatingWithinOneYear });
+  // REQ-90–92: only a request made on a draft can later be paid or deferred
+  if (!EXTRA_HOURS_REQUEST_WORKFLOWS.includes(context.student.studentProfile.workflowStatus))
+    throw new AppError(
+      409,
+      'Extra hours can only be requested while the advising schedule is still a draft, before it is sent to the student',
+    );
+  await assertNoOverlappingRequest({
+    studentId: context.student._id,
+    termId: context.term._id,
+    courseIds: input.courses.map((line) => line.course),
+  });
   return ExtraHoursRequest.db.transaction(async (session) => {
     const [request] = await ExtraHoursRequest.create(
       [
