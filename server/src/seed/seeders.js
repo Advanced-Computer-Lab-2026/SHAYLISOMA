@@ -14,6 +14,7 @@ import { courseResultsSeeder } from './data/courseResults.js';
 import { schedulingPreferencesSeeder } from './data/schedulingPreferences.js';
 import { demoScenariosSeeder } from './data/demoScenarios.js';
 import { person6ExtraHoursSeeder } from './data/person6ExtraHours.js';
+import { person10FinancialScenariosSeeder } from './data/person10FinancialScenarios.js';
 
 export const seeders = [
   usersSeeder, // Person 1 — staff accounts + demo students
@@ -29,4 +30,5 @@ export const seeders = [
   advisorEmailsSeeder, // Person 4 — REQ-13
   demoScenariosSeeder, // Sprint 2 records behind the demo logins (runs last: uses the services)
   person6ExtraHoursSeeder, // Additional Person 6 evaluation fixtures
+  person10FinancialScenariosSeeder, // Additional Person 10 financial evaluation fixtures
 ];
