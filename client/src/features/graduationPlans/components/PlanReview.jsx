@@ -16,7 +16,7 @@ import StatusChip from '../../../components/common/StatusChip';
 import HistoryRail from '../../../components/common/HistoryRail';
 import { InkNumber, InkPanel, Panel } from '../../../components/layout/surfaces';
 import { labelFor } from '../../../constants/labels';
-import { displayFamily, gradient, monoFamily, palette } from '../../../theme/tokens';
+import { displayFamily, progressColor, monoFamily, palette } from '../../../theme/tokens';
 import { formatDate, formatDateTime, initials } from '../../../utils/format';
 import { useToast } from '../../../hooks/useToast';
 import { graduationApi } from '../api';
@@ -315,7 +315,7 @@ export default function PlanReview({ plan, isCoordinator, reload, onDecided, act
               borderRadius: '50%',
               display: 'grid',
               placeItems: 'center',
-              background: gradient.progress,
+              background: progressColor,
               color: '#FFFFFF',
               fontFamily: displayFamily,
               fontWeight: 700,

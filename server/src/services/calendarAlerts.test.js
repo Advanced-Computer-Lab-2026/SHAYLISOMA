@@ -2,11 +2,13 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { encryptTokens, decryptTokens } from './calendarCrypto.js';
 import { scheduleCalendarEvents, reconcileCalendarEvents } from './calendarEvents.js';
-import { reminderMilestone } from './advisingAlerts.service.js';
+import { reminderMilestone, queueAdvisingAlerts, resolveAlert } from './advisingAlerts.service.js';
 import {
   calendarCallbackQuery,
   emptyCalendarBody,
 } from '../validators/calendarConnection.validators.js';
+import { AcademicTerm } from '../models/AcademicTerm.js';
+import { StudentSchedule } from '../models/StudentSchedule.js';
 import { User } from '../models/User.js';
 import { NotificationDelivery } from '../models/NotificationDelivery.js';
 import { notificationEvents } from './notificationEvents.js';
@@ -180,4 +182,104 @@ test('REQ-117/119/120 all hooks resolve recipients server-side and suppress wron
     }),
     { status: 400 },
   );
+});
+
+// REQ-121
+test('REQ-121 deadline reminders require an unprocessed current-term advising schedule', async (t) => {
+  const term = {
+    _id: '000000000000000000000010',
+    advisingDeadline: new Date('2026-12-03T21:59:00Z'),
+  };
+  const advisorId = ids[1];
+  const omarId = '000000000000000000000011';
+  const youssefId = '000000000000000000000012';
+  const now = new Date('2026-11-30T08:00:00Z');
+  let openSchedules = [{ student: omarId }, { student: youssefId }];
+  const scheduleQueries = [];
+  const userQueries = [];
+  const deliveries = [];
+
+  t.mock.method(AcademicTerm, 'findOne', async () => term);
+  t.mock.method(StudentSchedule, 'find', (query) => {
+    scheduleQueries.push(query);
+    return { select: async () => openSchedules };
+  });
+  t.mock.method(User, 'find', (query) => {
+    userQueries.push(query);
+    return {
+      select: async () => {
+        if (query['studentProfile.consecutiveProbationSemesters'] === 2) return [];
+        if (query._id?.$in) {
+          return [
+            {
+              _id: omarId,
+              fullName: 'Omar Hassan',
+              studentProfile: { studentId: '99-9201', assignedAdvisor: advisorId },
+            },
+            {
+              _id: youssefId,
+              fullName: 'Youssef Ahmed',
+              studentProfile: { studentId: '99-9203', assignedAdvisor: advisorId },
+            },
+          ];
+        }
+        return [{ _id: advisorId }, { _id: ids[2] }];
+      },
+    };
+  });
+  t.mock.method(NotificationDelivery, 'updateOne', async (_filter, update) => {
+    deliveries.push(update.$setOnInsert);
+  });
+
+  await queueAdvisingAlerts(now);
+  assert.deepEqual(scheduleQueries[0], {
+    term: term._id,
+    source: 'ADVISING',
+    processedAt: null,
+  });
+  const queuedStudentQuery = userQueries.find((query) => query._id?.$in);
+  assert.deepEqual(queuedStudentQuery._id.$in, [omarId, youssefId]);
+  assert.equal(queuedStudentQuery['studentProfile.workflowStatus'].$ne, 'PROCESSED');
+  assert.equal(deliveries.filter((d) => d.eventType === 'ADVISING_DEADLINE').length, 2);
+
+  userQueries.length = 0;
+  const delivery = deliveries.find((d) => d.eventType === 'ADVISING_DEADLINE');
+  const resolved = await resolveAlert(
+    delivery,
+    {
+      _id: advisorId,
+      role: 'ADVISOR',
+      advisorProfile: { isInAdvisingSystem: true },
+    },
+    now,
+  );
+  assert.equal(userQueries.length, 1);
+  assert.deepEqual(userQueries[0]._id.$in, [omarId, youssefId]);
+  assert.equal(userQueries[0]['studentProfile.assignedAdvisor'], advisorId);
+  assert.match(resolved.message, /^2 assigned advising schedule\(s\) remain open\./);
+  assert.match(resolved.message, /Omar Hassan \(99-9201\)/);
+  assert.match(resolved.message, /Youssef Ahmed \(99-9203\)/);
+
+  openSchedules = [];
+  deliveries.length = 0;
+  userQueries.length = 0;
+  await queueAdvisingAlerts(now);
+  assert.equal(deliveries.filter((d) => d.eventType === 'ADVISING_DEADLINE').length, 0);
+  assert.equal(
+    userQueries.some((query) => Boolean(query._id?.$in)),
+    false,
+  );
+
+  userQueries.length = 0;
+  const cancelled = await resolveAlert(
+    delivery,
+    {
+      _id: advisorId,
+      role: 'ADVISOR',
+      advisorProfile: { isInAdvisingSystem: true },
+    },
+    now,
+  );
+  assert.equal(cancelled, null);
+  assert.equal(userQueries.length, 0);
 });

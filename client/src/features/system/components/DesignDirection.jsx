@@ -9,7 +9,7 @@ import Typography from '@mui/material/Typography';
 import { alpha } from '@mui/material/styles';
 import { useSearchParams } from 'react-router';
 import { Stagger, StaggerItem } from '../../../motion';
-import { displayFamily, palette, liveGradient, sessionTone, liquid } from '../../../theme/tokens';
+import { displayFamily, palette, progressColor, sessionTone, liquid } from '../../../theme/tokens';
 
 const steps = [
   'Set your preferences',
@@ -58,7 +58,7 @@ export default function DesignDirection() {
           gridTemplateAreas: { xs: '"steps" "schedule"', md: '"schedule steps"' },
           gap: 2,
           // A quiet colour field remains visible through the frosted surfaces.
-          background: `linear-gradient(120deg, ${alpha(palette.accent[200], 0.22)}, ${alpha(palette.paper, 0.12)} 45%, ${alpha(palette.ember[500], 0.18)})`,
+          background: alpha(palette.accent[200], 0.22),
           borderRadius: 6,
         }}
       >
@@ -282,7 +282,7 @@ export default function DesignDirection() {
         }}
       >
         <Box
-          sx={{ width: 48, height: 6, borderRadius: 99, background: liveGradient, flexShrink: 0 }}
+          sx={{ width: 48, height: 6, borderRadius: 99, background: progressColor, flexShrink: 0 }}
         />
         <Typography variant="body2" sx={{ color: 'text.secondary' }}>
           A compact overview, a clear next step, and room to breathe. Frosted panels keep the colour

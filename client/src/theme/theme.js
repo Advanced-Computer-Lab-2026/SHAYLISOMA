@@ -4,6 +4,7 @@ import {
   fontFamily,
   glass,
   gradient,
+  progressColor,
   monoFamily,
   palette,
   radius,
@@ -418,7 +419,7 @@ export const theme = createTheme({
       },
     },
     MuiSkeleton: {
-      defaultProps: { animation: 'wave' },
+      defaultProps: { animation: 'pulse' },
       styleOverrides: { root: { borderRadius: 6, backgroundColor: 'rgba(0,0,0,.06)' } },
     },
     MuiAppBar: { defaultProps: { elevation: 0, color: 'transparent' } },
@@ -430,7 +431,7 @@ export const theme = createTheme({
     MuiLinearProgress: {
       styleOverrides: {
         root: { borderRadius: 4, height: 8, backgroundColor: 'rgba(0,0,0,.06)' },
-        bar: { borderRadius: 4, background: gradient.progress },
+        bar: { borderRadius: 4, background: progressColor },
       },
     },
     MuiDivider: { styleOverrides: { root: { borderColor: 'rgba(0,0,0,.05)' } } },

@@ -1,13 +1,13 @@
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import { AnimatedNumber, MotionCard } from '../../motion';
-import { displayFamily, gradient, liquid, palette, tones } from '../../theme/tokens';
+import { displayFamily, progressColor, liquid, palette, tones } from '../../theme/tokens';
 
 // [bead fill, glow behind the glass]
 const ICON_TONES = {
   ink: ['#1D1D1F', 'rgba(17,17,17,.18)'],
   neutral: ['#6E6E76', 'rgba(118,118,128,.22)'],
-  live: ['linear-gradient(135deg, #0A84FF, #FF7A00 60%, #A78BFA)', 'rgba(255,120,0,.30)'],
+  live: [progressColor, 'rgba(255,120,0,.30)'],
   ...Object.fromEntries(
     Object.entries(tones).map(([name, tone]) => [name, [tone.solid, tone.glow]]),
   ),
@@ -54,7 +54,8 @@ export default function StatCard({
           left: 'calc(var(--glow-x, 85%) - 110px)',
           top: 'calc(var(--glow-y, 0%) - 110px)',
           borderRadius: '50%',
-          background: `radial-gradient(circle, ${glow}, transparent 70%)`,
+          background: glow,
+          filter: 'blur(48px)',
           transition:
             'left 500ms cubic-bezier(0.2, 0.8, 0.2, 1), top 500ms cubic-bezier(0.2, 0.8, 0.2, 1)',
           pointerEvents: 'none',
@@ -118,7 +119,7 @@ export default function StatCard({
               height: '100%',
               width: `${Math.min(1, Math.max(0, progress)) * 100}%`,
               borderRadius: 999,
-              background: gradient.progress,
+              background: progressColor,
               transformOrigin: 'left',
               animation: 'statGrow 1100ms cubic-bezier(0.3, 1.3, 0.5, 1) both',
               '@keyframes statGrow': {

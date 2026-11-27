@@ -3,7 +3,7 @@ import Typography from '@mui/material/Typography';
 import { motion, useReducedMotion } from 'motion/react';
 import { useEffect, useRef, useState } from 'react';
 import { ease, wordIn } from '../../../motion';
-import { glass, gradient, subjectFor } from '../../../theme/tokens';
+import { glass, progressColor, subjectFor } from '../../../theme/tokens';
 
 const DAYS = ['Sat', 'Sun', 'Mon', 'Tue', 'Wed', 'Thu'];
 const STEPS = ['Draft', 'Student review', 'Approval', 'Processed'];
@@ -109,7 +109,7 @@ export default function LoginShowcase({ typed = 0, solved = false }) {
               sx={{
                 height: 3,
                 borderRadius: 2,
-                background: index <= currentStep ? gradient.progress : 'rgba(0,0,0,.08)',
+                background: index <= currentStep ? progressColor : 'rgba(0,0,0,.08)',
                 transition: 'background .6s ease',
               }}
             />
@@ -159,8 +159,6 @@ export default function LoginShowcase({ typed = 0, solved = false }) {
             position: 'relative',
             height: 280,
             borderRadius: '12px',
-            background:
-              'repeating-linear-gradient(90deg, rgba(0,0,0,.035) 0 1px, transparent 1px calc(100% / 6))',
           }}
         >
           {blocks.map((block, index) => {

@@ -9,7 +9,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { roleLabelOf } from '../../constants/labels';
 import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../hooks/useToast';
-import { gradient, liquid } from '../../theme/tokens';
+import { liquid, progressColor } from '../../theme/tokens';
 import { initials } from '../../utils/format';
 import { navBead, navHoverTile } from './shellGlass';
 
@@ -46,7 +46,7 @@ export function UserAvatar({ name, size = 30, ring = false }) {
             position: 'absolute',
             inset: -4,
             borderRadius: '50%',
-            background: gradient.ring,
+            background: progressColor,
             animation: 'advisa-ring 8s linear infinite',
             '@keyframes advisa-ring': { to: { transform: 'rotate(360deg)' } },
             '@media (prefers-reduced-motion: reduce)': { animation: 'none' },

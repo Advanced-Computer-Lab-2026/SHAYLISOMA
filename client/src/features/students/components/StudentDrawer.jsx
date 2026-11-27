@@ -17,7 +17,7 @@ import { advisingScheduleLabel } from '../advisingScheduleLabel';
 import { useAuth } from '../../../hooks/useAuth';
 import { useFetch } from '../../../hooks/useFetch';
 import { FadeIn } from '../../../motion';
-import { displayFamily, gradient, monoFamily, palette } from '../../../theme/tokens';
+import { displayFamily, progressColor, monoFamily, palette } from '../../../theme/tokens';
 import { formatDateTime, initials } from '../../../utils/format';
 import AccountStatusAction from '../../users/components/AccountStatusAction';
 import AssignAdvisorAction from '../../advisors/components/AssignAdvisorAction';
@@ -127,7 +127,7 @@ function DrawerBody({ studentId, position, onClose, onUpdated }) {
             height: 52,
             flexShrink: 0,
             borderRadius: '50%',
-            background: gradient.progress,
+            background: `var(--advisa-progress-fill, ${progressColor})`,
             color: 'common.white',
             display: 'grid',
             placeItems: 'center',

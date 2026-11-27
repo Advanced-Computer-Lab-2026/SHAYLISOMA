@@ -1,12 +1,13 @@
 // The approved page language (docs/approved-designs/*.dc.html) as small building blocks:
 // flat glass panels (radius 24), one black focal card, solid icon tiles, ink pill tabs,
-// red → gold progress, and the dense "name bold, code in mono under it" cell.
+// blue progress, and the dense "name bold, code in mono under it" cell.
 // Flat 2D: tint and hairline only, no shadows, gloss or tilt.
 import Box from '@mui/material/Box';
 import ButtonBase from '@mui/material/ButtonBase';
+import CircularProgress from '@mui/material/CircularProgress';
 import Typography from '@mui/material/Typography';
 import { AnimatedNumber } from '../../motion';
-import { displayFamily, gradient, monoFamily, palette, tones } from '../../theme/tokens';
+import { displayFamily, progressColor, monoFamily, palette, tones } from '../../theme/tokens';
 import { TILE, rowRule } from './surfaceTokens';
 
 const hairline = '1px solid rgba(17,17,17,.07)';
@@ -133,7 +134,7 @@ export function Progress({ value = 0, dark = false, sx }) {
           width: `${pct}%`,
           height: '100%',
           borderRadius: 99,
-          background: gradient.progress,
+          background: progressColor,
           transition: 'width 700ms cubic-bezier(0.2, 0.8, 0.2, 1)',
         }}
       />
@@ -262,7 +263,7 @@ export function InkNumber({ value, suffix, format, label }) {
   );
 }
 
-/** The conic GPA ring (gold share of a full circle) with the number in its hole. */
+/** The GPA progress ring with the number in its hole. */
 export function Ring({ value, fraction = 0, size = 84, children }) {
   const pct = Math.max(0, Math.min(1, fraction)) * 100;
   return (
@@ -272,15 +273,24 @@ export function Ring({ value, fraction = 0, size = 84, children }) {
         height: size,
         flexShrink: 0,
         borderRadius: '50%',
-        background: `conic-gradient(${palette.ember[500]} 0 ${pct}%, rgba(255,255,255,.12) ${pct}% 100%)`,
+        position: 'relative',
+        border: '10px solid rgba(255,255,255,.12)',
         display: 'grid',
         placeItems: 'center',
       }}
     >
+      <CircularProgress
+        aria-hidden="true"
+        variant="determinate"
+        value={pct}
+        size={size}
+        thickness={(10 * 44) / size}
+        sx={{ position: 'absolute', inset: -10, color: palette.ember[500] }}
+      />
       <Box
         sx={{
-          width: size - 20,
-          height: size - 20,
+          width: '100%',
+          height: '100%',
           borderRadius: '50%',
           bgcolor: palette.ink[900],
           display: 'grid',

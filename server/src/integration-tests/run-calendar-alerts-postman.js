@@ -72,6 +72,7 @@ try {
   const env = await startTestEnvironment({ after: (callback) => cleanup.push(callback) });
   const { normal, secondNormal, advising, advisor, secondAdvisor, coordinator, admin } = env;
   await env.assign();
+  await env.createAdvisingSchedule();
   await User.updateOne(
     { _id: advising._id },
     {

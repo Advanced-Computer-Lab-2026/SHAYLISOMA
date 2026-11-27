@@ -248,6 +248,7 @@ test(
       'downtime queues only the latest reminder milestone and deadline cancels pending work',
       async () => {
         await clearDeliveries();
+        await environment.createAdvisingSchedule();
         await User.updateOne(
           { _id: advising._id },
           { $set: { 'studentProfile.academicStanding': 'GOOD_STANDING' } },

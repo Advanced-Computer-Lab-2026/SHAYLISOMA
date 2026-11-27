@@ -2,10 +2,9 @@ import Box from '@mui/material/Box';
 import ButtonBase from '@mui/material/ButtonBase';
 import Typography from '@mui/material/Typography';
 import { useMemo, useState } from 'react';
-import { InkPanel, Panel, Progress } from '../../../components/layout/surfaces';
+import { Metric, Panel } from '../../../components/layout/surfaces';
 import { labelFor } from '../../../constants/labels';
-import { AnimatedNumber } from '../../../motion';
-import { displayFamily, monoFamily, palette, sessionTone } from '../../../theme/tokens';
+import { monoFamily, palette, sessionTone, tones } from '../../../theme/tokens';
 
 // REQ-54 / REQ-55 / REQ-61: the student's curriculum as a degree map
 // (docs/approved-designs/DegreeMap.dc.html). One column per recommended semester; every course is
@@ -15,7 +14,7 @@ import { displayFamily, monoFamily, palette, sessionTone } from '../../../theme/
 // and in progress) and the failed/unattended candidates, all over the whole history.
 
 const STATE_LOOK = {
-  passed: { bgcolor: palette.ink[900], color: '#FFFFFF' },
+  passed: { bgcolor: tones.success.bg, color: tones.success.fg },
   failed: { bgcolor: palette.accent[600], color: '#FFFFFF' },
   current: { bgcolor: palette.ember[500], color: sessionTone('LAB').fg },
   remaining: { bgcolor: 'rgba(17,17,17,.06)', color: palette.ink[600], fontWeight: 500 },
@@ -289,37 +288,13 @@ export default function DegreeMap({ data }) {
           gridTemplateColumns: { xs: '1fr', md: '300px minmax(0, 1fr)' },
         }}
       >
-        <InkPanel>
-          <Typography sx={{ fontSize: 13, color: 'rgba(255,255,255,.72)' }}>Passed</Typography>
-          <Box
-            sx={{
-              fontFamily: displayFamily,
-              fontWeight: 600,
-              fontSize: 34,
-              lineHeight: 1.15,
-              letterSpacing: '-0.04em',
-            }}
-          >
-            <AnimatedNumber value={passedHours} />
-            <Box
-              component="span"
-              sx={{
-                fontSize: 15,
-                fontWeight: 500,
-                letterSpacing: 0,
-                color: 'rgba(255,255,255,.6)',
-                ml: 0.75,
-              }}
-            >
-              of {totalHours} hours
-            </Box>
-          </Box>
-          <Progress
-            dark
-            value={totalHours ? passedHours / totalHours : 0}
-            sx={{ mt: 1, height: 6 }}
-          />
-        </InkPanel>
+        <Metric
+          label="Passed"
+          value={passedHours}
+          suffix={`of ${totalHours} hours`}
+          progress={totalHours ? passedHours / totalHours : 0}
+          tile="green"
+        />
         <Panel
           aria-live="polite"
           sx={{

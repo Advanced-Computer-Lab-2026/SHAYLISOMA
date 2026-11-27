@@ -117,7 +117,7 @@ function NextDateCard({ term, delay }) {
 
 /* ─────────────── Students (Normal + Advising) ─────────────── */
 
-/** The next step for a student's status, as buttons on the week card's status line */
+/** The next step for a student's status, as buttons in the week card header */
 function studentActions(type, status, swapOpen) {
   const link = (label, to, tone = 'blue') => (
     <PillLink key={label} to={to} tone={tone}>
@@ -337,7 +337,23 @@ function StudentHome({ user, term, header, home }) {
 
   const week = (
     <HomeCard delay={0.12} sx={{ flex: 1, gap: 1.25 }}>
-      <CardTitle title="This week" right={<SessionLegend />} />
+      <CardTitle
+        title="This week"
+        sx={{ flexWrap: 'wrap', alignItems: 'flex-start' }}
+        right={
+          <Box
+            sx={{
+              ml: 'auto',
+              display: 'flex',
+              flexWrap: 'wrap',
+              justifyContent: 'flex-end',
+              gap: 1,
+            }}
+          >
+            {studentActions(type, status, swapOpen)}
+          </Box>
+        }
+      />
       {/* What the three cards above the week used to say, on one quiet line */}
       <Box
         sx={{
@@ -365,9 +381,7 @@ function StudentHome({ user, term, header, home }) {
             </Box>
           </Box>
         ))}
-        <Box sx={{ ml: 'auto', display: 'flex', gap: 1 }}>
-          {studentActions(type, status, swapOpen)}
-        </Box>
+        <SessionLegend sx={{ ml: 'auto' }} />
       </Box>
       {home.loading ? (
         <Skeleton variant="rounded" sx={{ flex: 1, minHeight: 300 }} />

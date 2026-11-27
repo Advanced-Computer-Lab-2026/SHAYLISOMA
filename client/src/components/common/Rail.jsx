@@ -2,19 +2,12 @@ import CheckRounded from '@mui/icons-material/CheckRounded';
 import FlagRounded from '@mui/icons-material/FlagRounded';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import { keyframes } from '@emotion/react';
 import { motion, useReducedMotion } from 'motion/react';
 import { duration, ease } from '../../motion';
 import { liquid, tones } from '../../theme/tokens';
 
 const BEAD = 26; // node diameter
 const TUBE = 10; // track thickness
-
-// The liquid in the tube flows slowly toward the current step
-const flow = keyframes`
-  from { background-position: 0 0, 0 0; }
-  to { background-position: 0 0, 200px 0; }
-`;
 
 /**
  * The rail: progress through ordered steps (AGENTS.md §7, "Grid & Rail").
@@ -28,7 +21,7 @@ const flow = keyframes`
  *   ]} />
  *
  * state: 'done' | 'current' | 'upcoming' | 'deadline'
- * A flat track filled red → gold up to the current step; every step is a flat circle.
+ * A flat track filled blue up to the current step; every step is a flat circle.
  */
 export default function Rail({ steps, sx }) {
   const reduceMotion = useReducedMotion();
@@ -71,10 +64,7 @@ export default function Rail({ steps, sx }) {
             width: `${progress * 100}%`,
             borderRadius: 999,
             transformOrigin: 'left center',
-            backgroundImage:
-              'repeating-linear-gradient(90deg, #1D1D1F 0px, #0A84FF 70px, #7D5CF6 130px, #0A84FF 170px, #1D1D1F 200px)',
-            animation: `${flow} 6s linear infinite`,
-            '@media (prefers-reduced-motion: reduce)': { animation: 'none' },
+            background: 'accent.600',
           }}
         />
       </Box>
@@ -195,7 +185,7 @@ function Node({ state, delay }) {
             position: 'absolute',
             inset: 0,
             borderRadius: '50%',
-            background: 'linear-gradient(135deg, #0A84FF, #FF7A00 60%, #A78BFA)',
+            background: 'accent.600',
           }}
         />
         <Box

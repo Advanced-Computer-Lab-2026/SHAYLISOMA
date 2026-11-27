@@ -1,7 +1,7 @@
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import { AnimatedNumber } from '../../../../motion';
-import { displayFamily, gradient, palette, tones } from '../../../../theme/tokens';
+import { displayFamily, progressColor, palette, tones } from '../../../../theme/tokens';
 
 const row = {
   display: 'flex',
@@ -73,7 +73,7 @@ export default function DraftSummaryCard({
               height: '100%',
               width: `${fill}%`,
               borderRadius: 999,
-              background: overAllowance ? tones.red.solid : gradient.progress,
+              background: overAllowance ? tones.red.solid : progressColor,
               transition: 'width 300ms ease',
             }}
           />

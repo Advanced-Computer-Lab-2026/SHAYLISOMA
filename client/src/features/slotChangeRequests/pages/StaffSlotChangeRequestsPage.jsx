@@ -1,30 +1,43 @@
 import Box from '@mui/material/Box';
-import ButtonBase from '@mui/material/ButtonBase';
-import Typography from '@mui/material/Typography';
 import Button from '@mui/material/Button';
 import useMediaQuery from '@mui/material/useMediaQuery';
-import ChevronRightRounded from '@mui/icons-material/ChevronRightRounded';
-import { Link as RouterLink, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import PageLayout from '../../../components/layout/PageLayout';
-import { Pager } from '../../../components/layout/DenseTable';
-import { Panel } from '../../../components/layout/surfaces';
-import { rowRule } from '../../../components/layout/surfaceTokens';
-import EmptyState from '../../../components/common/EmptyState';
-import StatusChip from '../../../components/common/StatusChip';
 import FilterBar from '../../../components/common/FilterBar';
-import LoadingState from '../../../components/common/LoadingState';
 import ErrorState from '../../../components/common/ErrorState';
 import { REQUEST_STATUSES } from '../../../constants/enums';
 import { labelFor } from '../../../constants/labels';
 import { useFetch } from '../../../hooks/useFetch';
-import { palette } from '../../../theme/tokens';
 import { formatShortDateTime, initials } from '../../../utils/format';
 import { slotChangeRequestsApi } from '../api';
+import SlotChangeRequestQueue, {
+  SlotChangeQueueLayout,
+} from '../components/SlotChangeRequestQueue';
 import StaffSlotChangeReview from '../components/StaffSlotChangeReview';
 import { slotName } from '../slotLabels';
 
 const filterNames = ['search', 'status', 'advisor', 'course', 'submittedOn'];
 const PAGE_SIZE = 20;
+
+function summarize(row) {
+  const slot = row.originalSlot;
+  const subtitle = [
+    row.student?.studentProfile?.studentId,
+    slot?.course?.name ?? slot?.course?.code,
+    !slot && 'Slot information is unavailable.',
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
+  return {
+    badge: initials(row.student?.fullName),
+    title: row.student?.fullName ?? 'Student unavailable',
+    subtitle,
+    caption: [slot && slotName(slot), formatShortDateTime(row.createdAt)]
+      .filter(Boolean)
+      .join(' · '),
+  };
+}
 
 // REQ-43, REQ-44, REQ-45, REQ-46, REQ-47, REQ-48: keep the applied query, page and
 // selected request in the URL so returning from full details restores the review context.
@@ -143,166 +156,34 @@ export default function StaffSlotChangeRequestsPage() {
           />
         )}
       </Box>
-      <Box
-        sx={{
-          display: 'grid',
-          gap: 2,
-          gridTemplateColumns: { xs: '1fr', lg: 'minmax(0, 3fr) minmax(0, 7fr)' },
-          alignItems: 'start',
-        }}
-      >
-        <Panel flush aria-label="Slot-change requests" sx={{ minWidth: 0 }}>
-          <Typography component="h2" variant="h6" sx={{ px: 2, py: 1.5, borderBottom: rowRule }}>
-            Requests
-          </Typography>
-          {error ? (
-            <ErrorState error={error} onRetry={reload} sx={{ m: 2 }} />
-          ) : loading ? (
-            <Box sx={{ p: 2 }}>
-              <LoadingState variant="details" rows={5} />
-            </Box>
-          ) : !rows.length ? (
-            <EmptyState
-              title={
-                page > pages
-                  ? 'This page has no results'
-                  : filtered
-                    ? 'No matching slot-change requests'
-                    : `No ${statusFilter === 'ALL' ? '' : `${labelFor(statusFilter).toLowerCase()} `}slot-change requests`
-              }
-              action={
-                page > pages ? (
-                  <Button onClick={() => setPage(pages)}>Go to last page</Button>
-                ) : filtered ? (
-                  <Button onClick={() => changeFilters({ status: 'ALL' })}>
-                    Clear search and filters
-                  </Button>
-                ) : statusFilter !== 'ALL' ? (
-                  <Button onClick={() => changeFilters({ status: 'ALL' })}>
-                    Show all requests
-                  </Button>
-                ) : null
-              }
-              sx={{ py: 4 }}
-            />
-          ) : (
-            <Box
-              role="list"
-              sx={{
-                flex: 1,
-                minHeight: 0,
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 0.5,
-                p: 1,
-              }}
-            >
-              {rows.map((row) => {
-                const active = !compact && row._id === selectedId;
-                const slot = row.originalSlot;
-                return (
-                  <Box
-                    key={row._id}
-                    role="listitem"
-                    sx={{ '& + &': { borderTop: rowRule, pt: 0.5 } }}
-                  >
-                    <ButtonBase
-                      {...(compact
-                        ? { component: RouterLink, to: detailsPath(row._id) }
-                        : { onClick: () => select(row._id), 'aria-pressed': active })}
-                      sx={{
-                        width: '100%',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        gap: 0.5,
-                        textAlign: 'left',
-                        font: 'inherit',
-                        px: 1.5,
-                        py: 1.25,
-                        borderRadius: '12px',
-                        border: '1px solid transparent',
-                        borderColor: active ? 'ember.500' : 'transparent',
-                        bgcolor: active ? 'ember.50' : 'transparent',
-                        '&:hover': { bgcolor: active ? 'ember.50' : 'action.hover' },
-                        '&.Mui-focusVisible': {
-                          outline: `2px solid ${palette.accent[600]}`,
-                          outlineOffset: 2,
-                        },
-                      }}
-                    >
-                      <Box
-                        aria-hidden
-                        sx={{
-                          width: 34,
-                          height: 34,
-                          flexShrink: 0,
-                          borderRadius: '50%',
-                          display: 'grid',
-                          placeItems: 'center',
-                          fontSize: 12,
-                          fontWeight: 600,
-                          bgcolor: 'ember.100',
-                          color: 'ember.700',
-                        }}
-                      >
-                        {initials(row.student?.fullName)}
-                      </Box>
-                      <Box sx={{ flex: 1, minWidth: 0, ml: 0.5 }}>
-                        <Typography
-                          sx={{ fontWeight: 600, fontSize: 15, overflowWrap: 'anywhere' }}
-                        >
-                          {row.student?.fullName ?? 'Student unavailable'}
-                        </Typography>
-                        <Typography
-                          variant="body2"
-                          sx={{ color: 'text.secondary', overflowWrap: 'anywhere' }}
-                        >
-                          {[
-                            row.student?.studentProfile?.studentId,
-                            slot?.course?.name ?? slot?.course?.code,
-                          ]
-                            .filter(Boolean)
-                            .join(' · ')}
-                          {!slot && 'Slot information is unavailable.'}
-                        </Typography>
-                        <Typography variant="body2" sx={{ color: 'text.secondary', mt: 0.25 }}>
-                          {slot ? `${slotName(slot)} · ` : ''}
-                          {formatShortDateTime(row.createdAt)}
-                        </Typography>
-                      </Box>
-                      <StatusChip status={row.status} size="small" sx={{ flexShrink: 0 }} />
-                      <ChevronRightRounded sx={{ flexShrink: 0, color: 'text.secondary' }} />
-                    </ButtonBase>
-                  </Box>
-                );
-              })}
-            </Box>
-          )}
-
-          {!error && !loading && rows.length > 0 && (
-            <Box
-              sx={{
-                mt: 'auto',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: 1.5,
-                flexWrap: 'wrap',
-                px: 2,
-                py: 1,
-                borderTop: rowRule,
-                fontSize: 14,
-                color: 'text.secondary',
-              }}
-            >
-              <span>
-                {total.toLocaleString('en-US')} request{total === 1 ? '' : 's'}
-              </span>
-              {pages > 1 && <Pager page={page} pages={pages} onChange={setPage} />}
-            </Box>
-          )}
-        </Panel>
+      <SlotChangeQueueLayout>
+        <SlotChangeRequestQueue
+          rows={rows}
+          total={total}
+          page={page}
+          pages={pages}
+          loading={loading}
+          error={error}
+          reload={reload}
+          emptyTitle={
+            filtered
+              ? 'No matching slot-change requests'
+              : `No ${statusFilter === 'ALL' ? '' : `${labelFor(statusFilter).toLowerCase()} `}slot-change requests`
+          }
+          emptyAction={
+            filtered || statusFilter !== 'ALL' ? (
+              <Button onClick={() => changeFilters({ status: 'ALL' })}>
+                {filtered ? 'Clear search and filters' : 'Show all requests'}
+              </Button>
+            ) : null
+          }
+          compact={compact}
+          selectedId={selectedId}
+          onSelect={select}
+          onPageChange={setPage}
+          detailsPath={detailsPath}
+          summarize={summarize}
+        />
 
         {!compact && !loading && !error && selectedId && (
           <StaffSlotChangeReview
@@ -312,7 +193,7 @@ export default function StaffSlotChangeRequestsPage() {
             detailsPath={detailsPath(selectedId)}
           />
         )}
-      </Box>
+      </SlotChangeQueueLayout>
     </PageLayout>
   );
 }

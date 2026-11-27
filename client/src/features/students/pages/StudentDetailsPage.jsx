@@ -12,7 +12,7 @@ import { rowRule } from '../../../components/layout/surfaceTokens';
 import { SCHEDULE_SOURCES, STUDENT_TYPES } from '../../../constants/enums';
 import { labelFor } from '../../../constants/labels';
 import { useFetch } from '../../../hooks/useFetch';
-import { displayFamily, gradient, monoFamily } from '../../../theme/tokens';
+import { displayFamily, progressColor, monoFamily } from '../../../theme/tokens';
 import { formatDateTime, initials } from '../../../utils/format';
 import { studentsApi } from '../api';
 import AdvisingRecordLinks from '../components/AdvisingRecordLinks';
@@ -104,7 +104,7 @@ export default function StudentDetailsPage() {
                   height: 52,
                   flexShrink: 0,
                   borderRadius: '50%',
-                  background: gradient.progress,
+                  background: `var(--advisa-progress-fill, ${progressColor})`,
                   color: 'common.white',
                   display: 'grid',
                   placeItems: 'center',

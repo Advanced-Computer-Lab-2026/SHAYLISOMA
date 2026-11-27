@@ -20,8 +20,7 @@ const loadingGlass = {
     width: '40%',
     zIndex: 2,
     pointerEvents: 'none',
-    background:
-      'var(--advisa-decoration-fill, linear-gradient(100deg, rgba(255,255,255,0), rgba(255,255,255,.55) 45%, rgba(255,215,106,.18) 55%, rgba(255,255,255,0)))',
+    background: 'var(--advisa-decoration-fill, rgba(255,255,255,.28))',
     animation: `${sweep} 1.8s cubic-bezier(0.4, 0, 0.2, 1) infinite`,
   },
   '@media (prefers-reduced-motion: reduce)': { '&::before': { display: 'none' } },

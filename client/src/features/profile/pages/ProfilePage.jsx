@@ -7,7 +7,7 @@ import ErrorState from '../../../components/common/ErrorState';
 import LoadingState from '../../../components/common/LoadingState';
 import StatusChip from '../../../components/common/StatusChip';
 import PageLayout from '../../../components/layout/PageLayout';
-import { InkPanel, Panel } from '../../../components/layout/surfaces';
+import { Panel } from '../../../components/layout/surfaces';
 import { rowRule } from '../../../components/layout/surfaceTokens';
 import { ROLES, STUDENT_TYPES } from '../../../constants/enums';
 import { labelFor, roleLabelOf } from '../../../constants/labels';
@@ -15,16 +15,13 @@ import { useAuth } from '../../../hooks/useAuth';
 import { useFetch } from '../../../hooks/useFetch';
 import { useToast } from '../../../hooks/useToast';
 import { FadeIn } from '../../../motion';
-import { displayFamily, gradient, monoFamily, palette } from '../../../theme/tokens';
+import { displayFamily, progressColor, monoFamily, palette } from '../../../theme/tokens';
 import { formatDateTime, initials } from '../../../utils/format';
 import { gucMailComposeUrl } from '../../../utils/gucMail';
 import { profileApi } from '../api';
 
-const inkRule = '1px solid var(--advisa-ink-card-rule, rgba(255,255,255,.1))';
-const muted = 'var(--advisa-ink-card-muted, rgba(255,255,255,.7))';
-
 // A label/value line in a light card
-function Line({ label, children, mono = false }) {
+function Line({ label, children, mono = false, sx }) {
   return (
     <Box
       sx={{
@@ -34,6 +31,7 @@ function Line({ label, children, mono = false }) {
         gap: 2,
         py: 1.1,
         borderTop: rowRule,
+        ...sx,
       }}
     >
       <Typography sx={{ fontSize: 13, color: 'text.secondary', flexShrink: 0 }}>{label}</Typography>
@@ -53,27 +51,12 @@ function Line({ label, children, mono = false }) {
   );
 }
 
-// A label/value line in the ink card; the lines share the card's height
-function InkLine({ label, children }) {
+// The profile summary rows share the card's available height.
+function SummaryLine({ label, children }) {
   return (
-    <Box
-      sx={{
-        flex: '1 0 auto',
-        maxHeight: 120,
-        minHeight: 44,
-        display: 'flex',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        gap: 2,
-        borderTop: inkRule,
-        fontSize: 15,
-      }}
-    >
-      <Box component="span">{label}</Box>
-      <Box component="b" sx={{ fontWeight: 600, textAlign: 'right', minWidth: 0 }}>
-        {children}
-      </Box>
-    </Box>
+    <Line label={label} sx={{ flex: '1 0 auto', minHeight: 44, maxHeight: 120 }}>
+      {children}
+    </Line>
   );
 }
 
@@ -92,8 +75,6 @@ const sectionTitle = { fontSize: 16, fontWeight: 600, mb: 0.75 };
 
 // REQ-4, REQ-15: everyone sees their name, GUC email and role; students also see their student
 // details, and Advising Students their assigned Advisor's name and GUC email.
-// docs/approved-designs/Profile: who you are (black) on the left; account, academic details and
-// your advisor on the right.
 export default function ProfilePage() {
   const { data: profile, loading, error, reload } = useFetch(() => profileApi.getMine(), []);
   const { logout } = useAuth();
@@ -140,7 +121,7 @@ export default function ProfilePage() {
           }}
         >
           <FadeIn variant="drop" sx={{ display: 'flex' }}>
-            <InkPanel
+            <Panel
               aria-label="Your identity"
               sx={{ flex: 1, display: 'flex', flexDirection: 'column', p: '22px 22px 18px' }}
             >
@@ -150,7 +131,7 @@ export default function ProfilePage() {
                   width: 84,
                   height: 84,
                   borderRadius: '50%',
-                  background: gradient.progress,
+                  background: `var(--advisa-progress-fill, ${progressColor})`,
                   color: 'common.white',
                   display: 'grid',
                   placeItems: 'center',
@@ -175,7 +156,7 @@ export default function ProfilePage() {
               >
                 {profile.fullName}
               </Typography>
-              <Typography sx={{ fontSize: 13, color: muted }}>
+              <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
                 {student ? `${labelFor(student.studentType)} student · ` : `${roleLabel} · MET`}
                 {student && (
                   <Box component="span" sx={{ fontFamily: monoFamily }}>
@@ -186,18 +167,12 @@ export default function ProfilePage() {
               {student && (
                 <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75, mt: 1.5, mb: 2 }}>
                   {student.major && (
-                    <Box component="span" sx={pill(palette.ember[500], palette.ink[900])}>
+                    <Box component="span" sx={pill(palette.ember[50], palette.ember[700])}>
                       {student.major}
                     </Box>
                   )}
                   {student.currentSemester && (
-                    <Box
-                      component="span"
-                      sx={pill(
-                        'var(--advisa-ink-card-tint, rgba(255,255,255,.14))',
-                        'var(--advisa-ink-card-fg, #FFFFFF)',
-                      )}
-                    >
+                    <Box component="span" sx={pill(palette.ink[100], palette.text.primary)}>
                       Semester {student.currentSemester}
                     </Box>
                   )}
@@ -209,25 +184,27 @@ export default function ProfilePage() {
               <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column', mt: student ? 0 : 2 }}>
                 {student ? (
                   <>
-                    <InkLine label="Schedule">
+                    <SummaryLine label="Schedule">
                       <StatusChip status={student.workflowStatus} size="small" />
-                    </InkLine>
-                    <InkLine label="Schedule updated">
+                    </SummaryLine>
+                    <SummaryLine label="Schedule updated">
                       {formatDateTime(student.workflowUpdatedAt)}
-                    </InkLine>
+                    </SummaryLine>
                     {advising && (
-                      <InkLine label="Advisor">{advisor?.fullName ?? 'Not assigned yet'}</InkLine>
+                      <SummaryLine label="Advisor">
+                        {advisor?.fullName ?? 'Not assigned yet'}
+                      </SummaryLine>
                     )}
-                    <InkLine label="Faculty">{student.faculty ?? '—'}</InkLine>
+                    <SummaryLine label="Faculty">{student.faculty ?? '—'}</SummaryLine>
                   </>
                 ) : (
                   <>
-                    <InkLine label="Role">{roleLabel}</InkLine>
-                    <InkLine label="GUC email">
+                    <SummaryLine label="Role">{roleLabel}</SummaryLine>
+                    <SummaryLine label="GUC email">
                       <Box component="span" sx={{ fontFamily: monoFamily, fontSize: 13 }}>
                         {profile.email}
                       </Box>
-                    </InkLine>
+                    </SummaryLine>
                   </>
                 )}
               </Box>
@@ -237,20 +214,14 @@ export default function ProfilePage() {
                   to="/my-schedule"
                   variant="contained"
                   fullWidth
-                  sx={{
-                    mt: 1.5,
-                    // The board's gold action on the black card
-                    bgcolor: palette.ember[500],
-                    color: palette.ink[900],
-                    '&:hover': { bgcolor: palette.ember[300] },
-                  }}
+                  sx={{ mt: 1.5 }}
                 >
                   {student.workflowStatus === 'READY_FOR_STUDENT_REVIEW'
                     ? 'Review my schedule'
                     : 'Open my schedule'}
                 </Button>
               )}
-            </InkPanel>
+            </Panel>
           </FadeIn>
 
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>

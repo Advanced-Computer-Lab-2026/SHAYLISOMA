@@ -88,8 +88,6 @@ export default function StepPreview({ pv, minHeight, order }) {
               position: 'relative',
               height: 200,
               borderRadius: '12px',
-              background:
-                'repeating-linear-gradient(90deg, rgba(0,0,0,.035) 0 1px, transparent 1px calc(100% / 6)), repeating-linear-gradient(180deg, rgba(0,0,0,.03) 0 1px, transparent 1px 25%)',
             }}
           >
             {blocks.map(([code, kind, dayIndex, row], i) => {
