@@ -1,5 +1,6 @@
 import CheckRounded from '@mui/icons-material/CheckRounded';
 import DeleteOutlineRounded from '@mui/icons-material/DeleteOutlineRounded';
+import GroupsOutlined from '@mui/icons-material/GroupsOutlined';
 import InfoOutlined from '@mui/icons-material/InfoOutlined';
 import SwapHorizRounded from '@mui/icons-material/SwapHorizRounded';
 import Box from '@mui/material/Box';
@@ -18,6 +19,7 @@ import { SWAP_STATUSES } from '../../../constants/enums';
 import { labelFor } from '../../../constants/labels';
 import { useFetch } from '../../../hooks/useFetch';
 import { useToast } from '../../../hooks/useToast';
+import { tones } from '../../../theme/tokens';
 import { formatDateTime } from '../../../utils/format';
 import { registrationApi } from '../../registration/api';
 import { welcomeApi } from '../../welcome/api';
@@ -547,14 +549,41 @@ export default function SwapRequestPage() {
             <SectionHeading
               end={
                 offers.length ? (
-                  <Box component="span" sx={{ color: 'success.main', fontWeight: 600 }}>
+                  <Box
+                    component="span"
+                    sx={{
+                      display: 'inline-block',
+                      px: 1,
+                      py: 0.25,
+                      borderRadius: 4,
+                      bgcolor: tones.green.bg,
+                      color: 'success.main',
+                      fontWeight: 600,
+                    }}
+                  >
                     {offers.length} available
                   </Box>
                 ) : undefined
               }
               description="Students in other groups who want your group. Taking one trades your whole tutorial schedule with theirs straight away."
             >
-              <Box component="span" id="available-swaps-title">
+              <Box
+                component="span"
+                id="available-swaps-title"
+                sx={{ display: 'inline-flex', alignItems: 'center', gap: 1 }}
+              >
+                <Box
+                  component="span"
+                  sx={{
+                    display: 'inline-flex',
+                    p: 0.75,
+                    borderRadius: 1.5,
+                    bgcolor: 'accent.100',
+                    color: 'accent.700',
+                  }}
+                >
+                  <GroupsOutlined fontSize="small" />
+                </Box>
                 Available swaps
               </Box>
             </SectionHeading>
@@ -574,11 +603,30 @@ export default function SwapRequestPage() {
                   const their = request.requesterSchedule;
                   const open = comparingOffer === request._id;
                   return (
-                    <Box component="li" key={request._id} sx={{ py: 1.25, borderTop: rowRule }}>
-                      <Box
-                        sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1.5 }}
-                      >
-                        <Box sx={{ flex: '1 1 260px', minWidth: 0 }}>
+                    <Box
+                      component="li"
+                      key={request._id}
+                      sx={{
+                        display: 'grid',
+                        gridTemplateAreas: {
+                          xs: '"info" "changes" "actions" "comparison"',
+                          md: '"info actions" "changes changes" "comparison comparison"',
+                          lg: '"info changes actions" "comparison comparison comparison"',
+                        },
+                        gridTemplateColumns: {
+                          xs: 'minmax(0, 1fr)',
+                          md: 'minmax(0, 1fr) auto',
+                          lg: 'minmax(0, 1fr) auto auto',
+                        },
+                        alignItems: 'center',
+                        rowGap: 1,
+                        columnGap: 2,
+                        py: 1.25,
+                        borderTop: rowRule,
+                      }}
+                    >
+                      <Box sx={{ display: 'contents' }}>
+                        <Box sx={{ gridArea: 'info', minWidth: 0 }}>
                           <Typography
                             sx={{ fontSize: 16, fontWeight: 600, overflowWrap: 'anywhere' }}
                           >
@@ -600,7 +648,8 @@ export default function SwapRequestPage() {
                             alignItems: 'center',
                             flexWrap: 'wrap',
                             gap: 1,
-                            ml: 'auto',
+                            gridArea: 'actions',
+                            justifySelf: { xs: 'start', md: 'end' },
                           }}
                         >
                           <Button
@@ -608,7 +657,7 @@ export default function SwapRequestPage() {
                             aria-expanded={open}
                             onClick={() => setComparingOffer(open ? null : request._id)}
                           >
-                            {open ? 'Hide changes' : 'Compare'}
+                            {open ? 'Hide changes' : 'Show changes'}
                           </Button>
                           <Button
                             size="small"
@@ -616,16 +665,17 @@ export default function SwapRequestPage() {
                             disabled={Boolean(completing)}
                             loading={completing === request._id}
                             onClick={() => setSwapWith(request)}
+                            sx={{
+                              bgcolor: 'ember.700',
+                              color: 'common.white',
+                              '&:hover': { bgcolor: 'ember.700' },
+                            }}
                           >
                             Swap into {groupTitle(their)}
                           </Button>
                         </Box>
                       </Box>
-                      {open && current && (
-                        <Box sx={{ mt: 1.25 }}>
-                          <GroupComparison current={current} desired={their} />
-                        </Box>
-                      )}
+                      {open && current && <GroupComparison current={current} desired={their} />}
                     </Box>
                   );
                 })}
