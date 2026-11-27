@@ -105,6 +105,7 @@ export default function StudentDetailsPage() {
                   flexShrink: 0,
                   borderRadius: '50%',
                   background: gradient.progress,
+                  color: 'common.white',
                   display: 'grid',
                   placeItems: 'center',
                   fontFamily: displayFamily,
@@ -122,7 +123,11 @@ export default function StudentDetailsPage() {
                   {student?.fullName}
                 </Typography>
                 <Typography
-                  sx={{ fontFamily: monoFamily, fontSize: 13, color: 'rgba(255,255,255,.6)' }}
+                  sx={{
+                    fontFamily: monoFamily,
+                    fontSize: 13,
+                    color: 'var(--advisa-ink-card-muted, rgba(255,255,255,.6))',
+                  }}
                   noWrap
                 >
                   {profile?.studentId} · {labelFor(profile?.major)} · semester{' '}
@@ -144,7 +149,9 @@ export default function StudentDetailsPage() {
               <InkRow label="Last update" value={formatDateTime(profile?.workflowUpdatedAt)} />
               <InkRow label="Schedule group" value={scheduleGroupLabel(schedule)} />
             </Box>
-            <Typography sx={{ fontSize: 12.5, color: 'rgba(255,255,255,.6)' }}>
+            <Typography
+              sx={{ fontSize: 12.5, color: 'var(--advisa-ink-card-muted, rgba(255,255,255,.6))' }}
+            >
               The scheduling workflow is read only here.
             </Typography>
           </InkPanel>

@@ -68,6 +68,7 @@ export default function UserDetailsPage() {
                   height: 56,
                   borderRadius: '50%',
                   background: gradient.progress,
+                  color: 'common.white',
                   display: 'grid',
                   placeItems: 'center',
                   fontFamily: displayFamily,

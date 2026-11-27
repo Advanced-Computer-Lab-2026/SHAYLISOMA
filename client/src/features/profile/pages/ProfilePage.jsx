@@ -20,8 +20,8 @@ import { formatDateTime, initials } from '../../../utils/format';
 import { gucMailComposeUrl } from '../../../utils/gucMail';
 import { profileApi } from '../api';
 
-const inkRule = '1px solid rgba(255,255,255,.1)';
-const muted = 'rgba(255,255,255,.7)';
+const inkRule = '1px solid var(--advisa-ink-card-rule, rgba(255,255,255,.1))';
+const muted = 'var(--advisa-ink-card-muted, rgba(255,255,255,.7))';
 
 // A label/value line in a light card
 function Line({ label, children, mono = false }) {
@@ -151,6 +151,7 @@ export default function ProfilePage() {
                   height: 84,
                   borderRadius: '50%',
                   background: gradient.progress,
+                  color: 'common.white',
                   display: 'grid',
                   placeItems: 'center',
                   fontFamily: displayFamily,
@@ -190,7 +191,13 @@ export default function ProfilePage() {
                     </Box>
                   )}
                   {student.currentSemester && (
-                    <Box component="span" sx={pill('rgba(255,255,255,.14)', '#FFFFFF')}>
+                    <Box
+                      component="span"
+                      sx={pill(
+                        'var(--advisa-ink-card-tint, rgba(255,255,255,.14))',
+                        'var(--advisa-ink-card-fg, #FFFFFF)',
+                      )}
+                    >
                       Semester {student.currentSemester}
                     </Box>
                   )}

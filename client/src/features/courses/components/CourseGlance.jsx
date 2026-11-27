@@ -28,7 +28,7 @@ function CodeTag({ children }) {
         px: 1,
         py: 0.25,
         borderRadius: 999,
-        bgcolor: 'rgba(255,255,255,.14)',
+        bgcolor: 'var(--advisa-ink-card-tint, rgba(255,255,255,.14))',
         whiteSpace: 'nowrap',
       }}
     >
@@ -56,7 +56,13 @@ export function SelectedCourse({ course, catalogue, onOpen, actions = true }) {
     .map((other) => other.code);
   return (
     <InkPanel aria-label={`${course.code} at a glance`}>
-      <Box sx={{ fontFamily: monoFamily, fontSize: 12, color: 'rgba(255,255,255,.72)' }}>
+      <Box
+        sx={{
+          fontFamily: monoFamily,
+          fontSize: 12,
+          color: 'var(--advisa-ink-card-muted, rgba(255,255,255,.72))',
+        }}
+      >
         {course.code} · {labelFor(course.type)} · semester {course.recommendedSemester ?? '—'}
       </Box>
       <Typography
@@ -94,7 +100,11 @@ export function SelectedCourse({ course, catalogue, onOpen, actions = true }) {
           >
             Edit course
           </Button>
-          <Button variant="outlined" onClick={onOpen} sx={{ flex: 1, color: '#FFFFFF' }}>
+          <Button
+            variant="outlined"
+            onClick={onOpen}
+            sx={{ flex: 1, color: 'var(--advisa-ink-card-fg, #FFFFFF)' }}
+          >
             Open course
           </Button>
         </Box>

@@ -496,10 +496,19 @@ function CoursePreview({ values, editing, sessions }) {
   const code = normalizeCode(values.code) || 'CODE 000';
   return (
     <InkPanel aria-label="Preview">
-      <Typography sx={{ fontSize: 13, color: 'rgba(255,255,255,.72)' }}>
+      <Typography
+        sx={{ fontSize: 13, color: 'var(--advisa-ink-card-muted, rgba(255,255,255,.72))' }}
+      >
         {editing ? 'How it will look after saving' : 'How it will look'}
       </Typography>
-      <Box sx={{ fontFamily: monoFamily, fontSize: 12, color: 'rgba(255,255,255,.72)', mt: 1.25 }}>
+      <Box
+        sx={{
+          fontFamily: monoFamily,
+          fontSize: 12,
+          color: 'var(--advisa-ink-card-muted, rgba(255,255,255,.72))',
+          mt: 1.25,
+        }}
+      >
         {code} · {labelFor(values.type)} · semester {values.recommendedSemester || '—'}
       </Box>
       <Typography
@@ -523,7 +532,10 @@ function CoursePreview({ values, editing, sessions }) {
             </SessionPill>
           ))
         ) : (
-          <Box component="span" sx={{ fontSize: 13, color: 'rgba(255,255,255,.72)' }}>
+          <Box
+            component="span"
+            sx={{ fontSize: 13, color: 'var(--advisa-ink-card-muted, rgba(255,255,255,.72))' }}
+          >
             No weekly sessions yet
           </Box>
         )}

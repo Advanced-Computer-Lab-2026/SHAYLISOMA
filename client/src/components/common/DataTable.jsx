@@ -216,7 +216,8 @@ export default function DataTable({
             px: 2.5,
             py: 1.75,
             borderTop: '1px solid rgba(17,17,17,.06)',
-            background: 'linear-gradient(180deg, rgba(255,255,255,0), rgba(255,255,255,.35))',
+            background:
+              'var(--advisa-decoration-fill, linear-gradient(180deg, rgba(255,255,255,0), rgba(255,255,255,.35)))',
           }}
         >
           <Typography

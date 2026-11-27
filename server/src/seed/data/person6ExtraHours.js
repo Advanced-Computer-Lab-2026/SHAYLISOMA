@@ -35,7 +35,7 @@ const STUDENTS = [
   ['55-2102', 'Youssef Khaled', 'youssef.khaled', 'mona', 'graduate', true],
   ['55-2103', 'Karim Adel', 'karim.adel', 'mona', 'graduate', true],
   ['55-2104', 'Nourhan Fathy', 'nourhan.fathy', 'mona', 'graduate', true],
-  [PROBATION_STUDENT_ID, 'Req 83 Probation Demo', 'req83.probation', 'mona', 'amr'],
+  [PROBATION_STUDENT_ID, 'Nabila Ahmed', 'req83.probation', 'mona', 'amr'],
 ].map(([studentId, fullName, address, advisor, transcript, hasFixturePassword]) => ({
   studentId,
   fullName,
