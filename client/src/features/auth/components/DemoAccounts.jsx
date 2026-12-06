@@ -97,7 +97,7 @@ const EXTRA_HOURS_TEST_ACCOUNTS = import.meta.env.DEV
         'Probation blocks extra-hours requests',
       ],
     ].map(([id, name, address, requirement, description, password]) => ({
-      name,
+      name: `${name} (${description})`,
       email: student(address),
       note: [id, requirement, description].join(' · '),
       password,
@@ -131,36 +131,68 @@ const FINANCIAL_TEST_ACCOUNTS = import.meta.env.DEV
     }))
   : [];
 
+const EVALUATION_ACCOUNTS = import.meta.env.DEV
+  ? [
+      ['99-95001', 'incomplete', 'Salma Ahmed', 'Incomplete Schedule'],
+      ['99-95002', 'complete', 'Mariam Khaled', 'Complete Schedule, Timetable Clash'],
+      ['99-95003', 'full', 'Evaluation Full Slot Occupant', 'Full Tutorial'],
+      ['99-95004', 'removal-pending', 'Nour Hassan', 'Mandatory Removal Pending'],
+      ['99-95005', 'removal-approved', 'Hana Mahmoud', 'Mandatory Removal Approved'],
+      ['99-95006', 'removal-rejected', 'Yara Mostafa', 'Mandatory Removal Rejected'],
+      ['99-95007', 'slot-approved', 'Farah Adel', 'Approved Slot Change'],
+      ['99-95008', 'slot-rejected', 'Evaluation Slot Change Rejected', 'Rejected Slot Change'],
+      ['99-95010', 'reversal-pending', 'Omar Khaled', 'Wallet Reversal Pending'],
+      ['99-95011', 'reversal-completed', 'Mariam Nader', 'Wallet Reversal Completed'],
+      ['99-95012', 'reversal-declined', 'Ahmed Samir', 'Wallet Reversal Declined'],
+    ].map(([id, key, name, condition]) => ({
+      name: `${name} (${condition})`,
+      email: student('sprint2.' + key),
+      note: id,
+    }))
+  : [];
+
 const ROLES = [
   {
     label: 'Normal Student',
+    evaluationTests: [
+      {
+        name: 'Evaluation Nonmatching Swap Student',
+        note: '99-95009 · DMET cohort',
+        email: student('sprint2.nonmatch'),
+      },
+    ],
     accounts: [
       {
-        name: 'Ali Hamdy',
+        name: 'Ali Hamdy (Assigned Schedule)',
         note: 'Classmates want his group: can swap schedules',
         email: student('normal.student'),
       },
       {
-        name: 'Rana Hassan',
+        name: 'Rana Hassan (Open Swap)',
         note: 'Has an open swap request (can withdraw it)',
         email: student('schedule.student1'),
       },
       {
-        name: 'Yara Khaled',
+        name: 'Yara Khaled (Matching Swap)',
         note: 'Can complete Rana’s open request',
         email: student('schedule.student9'),
       },
       {
-        name: 'Nada Adel',
+        name: 'Nada Adel (Completed Swap)',
         note: 'Completed a swap: now in the other tutorial',
         email: student('schedule.student4'),
       },
       {
-        name: 'Mostafa Kamal',
+        name: 'Mostafa Kamal (Withdrawn Swap)',
         note: 'Withdrew a swap request',
         email: student('schedule.student2'),
       },
-      { name: 'Laila Mostafa', note: 'No schedule yet', email: student('laila.mostafa') },
+      { name: 'Laila Mostafa (No Schedule)', note: '58-1006', email: student('laila.mostafa') },
+      {
+        name: 'Nourhan Khaled (Non-matching Swap)',
+        note: '58-1002 · Different course set',
+        email: student('nourhan.khaled'),
+      },
     ],
   },
   {
@@ -168,9 +200,10 @@ const ROLES = [
     graduationTests: GRADUATION_TEST_ACCOUNTS,
     extraHoursTests: EXTRA_HOURS_TEST_ACCOUNTS,
     financialTests: FINANCIAL_TEST_ACCOUNTS,
+    evaluationTests: EVALUATION_ACCOUNTS,
     accounts: [
       {
-        name: 'Farida Samir',
+        name: 'Farida Samir (Review Ready, Withdrawn Slot Change)',
         note: 'On probation · schedule ready for her review',
         email: student('advising.student'),
       },
@@ -178,52 +211,60 @@ const ROLES = [
       // keeps Lena's real address; LENA_LOGIN_EMAIL in server/.env (never committed) points the
       // tile at it. Everyone else gets the synthetic fixture address.
       {
-        name: 'Lena El Otefy',
+        name: 'Lena El Otefy (Probation, Email Testing, Graduation Planning, Exit Exam)',
         note: 'Probation · semester 10 · graduation plan and exit exam',
         email: import.meta.env.VITE_LENA_LOGIN_EMAIL || 'lena.fixture.98119@student.guc.edu.eg',
       },
       {
-        name: 'Adam Elebiary',
+        name: 'Adam Elebiary (Good Standing, Mandatory Courses, Negative Graduation Eligibility)',
         note: 'Good standing · extra hours, wallet and installments',
         email: 'adam.elebiary@student.guc.edu.eg',
       },
       {
-        name: 'Lavie Mohamed',
+        name: 'Lavie Mohamed (30 Mandatory Credits)',
         note: 'REQ-63: mandatory courses use all 30 allowed hours',
         email: student('lavie.mohamed'),
       },
       {
-        name: 'Yassin Nassar',
+        name: 'Yassin Nassar (Probation Threshold)',
         note: 'REQ-59: GPA 3.70, semester 5, 23 allowed hours',
         email: student('yassin.nassar'),
       },
       {
-        name: 'Ibrahim Ramy',
+        name: 'Ibrahim Ramy (Bachelor Project, Humanities Limit)',
         note: 'REQ-60: bachelor project humanities limit',
         email: student('ibrahim.ramy'),
       },
-      { name: 'Hadeer Sameh', note: 'Advisor is still drafting', email: student('hadeer.sameh') },
       {
-        name: 'Reem Sami',
+        name: 'Hadeer Sameh (Existing Draft)',
+        note: 'Advisor is still drafting',
+        email: student('hadeer.sameh'),
+      },
+      {
+        name: 'Reem Sami (Review Ready, Pending Slot Change, Extra Hours)',
         note: 'Asked for a class change · extra hours waiting for approval',
         email: student('reem.sami'),
       },
       {
-        name: 'Mariam Tarek',
+        name: 'Mariam Tarek (Wallet Paid, Reopened Schedule)',
         note: 'Paid extra hours from the wallet',
         email: student('mariam.tarek'),
       },
       {
-        name: 'Dina Ashraf',
+        name: 'Dina Ashraf (Deferred Extra Hours)',
         note: 'Extra hours deferred to the next installment',
         email: student('dina.ashraf'),
       },
       {
-        name: 'Amr Wael',
+        name: 'Amr Wael (Probation, Extra Hours Blocked)',
         note: 'On probation: fewer hours, cannot get extra hours',
         email: student('amr.wael'),
       },
-      { name: 'Seif Nader', note: 'Schedule processed', email: student('seif.nader') },
+      {
+        name: 'Seif Nader (Processed Schedule)',
+        note: 'Schedule processed',
+        email: student('seif.nader'),
+      },
     ],
   },
   {
@@ -235,6 +276,11 @@ const ROLES = [
         email: 'advisor1.demo@guc.edu.eg',
       },
       { name: 'Omar Fathy', note: 'A draft in progress', email: 'advisor2.demo@guc.edu.eg' },
+      {
+        name: 'Evaluation Demo Advisor',
+        note: 'Active in advising with no assigned students',
+        email: 'advisor.evaluation.demo@guc.edu.eg',
+      },
       { name: 'Salma Adel', note: 'Mostly finished students', email: 'advisor3.demo@guc.edu.eg' },
       {
         name: 'Youssef Ibrahim',
@@ -253,7 +299,7 @@ const ROLES = [
   },
   {
     label: 'Deactivated',
-    accounts: [{ name: 'Tarek Nabil', email: student('inactive.student') }],
+    accounts: [{ name: 'Tarek Nabil (Deactivated)', email: student('inactive.student') }],
   },
 ];
 
@@ -262,7 +308,8 @@ const accountCount = (role) =>
   role.accounts.length +
   (role.graduationTests?.length ?? 0) +
   (role.extraHoursTests?.length ?? 0) +
-  (role.financialTests?.length ?? 0);
+  (role.financialTests?.length ?? 0) +
+  (role.evaluationTests?.length ?? 0);
 
 const DEMO_PASSWORD = import.meta.env.VITE_DEMO_PASSWORD ?? '';
 
@@ -291,7 +338,7 @@ export default function DemoAccounts({ onPick }) {
     >
       {/* The label centred over the tiles (docs/approved-designs/Login) */}
       <Typography sx={{ fontSize: 13, color: 'text.secondary', textAlign: 'center' }}>
-        Demo accounts{DEMO_PASSWORD ? ` · ${DEMO_PASSWORD}` : ' · SEED_PASSWORD'}
+        Demo accounts
       </Typography>
       <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 0.75 }}>
         {ROLES.map((role) => (
@@ -359,6 +406,9 @@ export default function DemoAccounts({ onPick }) {
             : []),
           ...(menu?.role.financialTests?.length
             ? [{ heading: 'Person 10 - Extra-Hours Financial Tests' }, ...menu.role.financialTests]
+            : []),
+          ...(menu?.role.evaluationTests?.length
+            ? [{ heading: 'Sprint 2 Evaluation' }, ...menu.role.evaluationTests]
             : []),
         ].map((account) =>
           account.heading ? (
