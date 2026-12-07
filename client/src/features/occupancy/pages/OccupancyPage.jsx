@@ -10,16 +10,21 @@ import EmptyState from '../../../components/common/EmptyState';
 import ErrorState from '../../../components/common/ErrorState';
 import LoadingState from '../../../components/common/LoadingState';
 import PageLayout from '../../../components/layout/PageLayout';
-import { Panel } from '../../../components/layout/surfaces';
+import { Panel, PillTabs } from '../../../components/layout/surfaces';
 import { rowRule } from '../../../components/layout/surfaceTokens';
 import { useFetch } from '../../../hooks/useFetch';
 import { pillFieldSx } from '../../../theme/fieldProps';
 import { getCourseDemand } from '../../courseDemand/api';
+import DemandHeatmap from '../../demandHeatmap/components/DemandHeatmap';
 import { getOccupancy } from '../api';
 import OccupancyTable from '../components/OccupancyTable';
 
 const PAGE_SIZE = 10;
 const count = new Intl.NumberFormat();
+const displayModes = [
+  { value: 'table', label: 'Table' },
+  { value: 'heatmap', label: 'Heatmap' },
+];
 
 function OccupancySummary({ offerings }) {
   const assigned = offerings.reduce((total, offering) => total + offering.assignedCount, 0);
@@ -63,9 +68,12 @@ export default function OccupancyPage() {
   const [search, setSearch] = useState('');
   const [requestedPage, setRequestedPage] = useState(1);
   const [expanded, setExpanded] = useState(() => new Set());
+  const [displayMode, setDisplayMode] = useState('table');
 
   const offerings = data?.offerings ?? [];
-  const demandByOffering = new Map((demand?.offerings ?? []).map((row) => [row.offeringId, row]));
+  const demandByOffering = new Map(
+    (demandError ? [] : (demand?.offerings ?? [])).map((row) => [row.offeringId, row]),
+  );
   const query = search.trim().toLowerCase();
   const matches = query
     ? offerings.filter(({ course }) =>
@@ -95,10 +103,25 @@ export default function OccupancyPage() {
       breadcrumbs={[{ label: 'Home', to: '/' }, { label: 'Seat occupancy' }]}
       subtitle="Monitor course and study group capacity. Assigned seats include advising draft reservations."
       showSearch={false}
+      actions={
+        <PillTabs
+          value={displayMode}
+          onChange={setDisplayMode}
+          items={displayModes}
+          label="Seat occupancy display"
+        />
+      }
     >
       {loading && !data && <LoadingState variant="table" />}
       {error && <ErrorState error={error} onRetry={reload} />}
-      {data && !error && (
+      {data && !error && displayMode === 'heatmap' && (
+        <DemandHeatmap
+          occupancy={offerings}
+          demandByOffering={demandByOffering}
+          demandLoading={demandLoading}
+        />
+      )}
+      {data && !error && displayMode === 'table' && (
         <Box sx={{ display: 'grid', gap: 1.5, minWidth: 0 }} aria-busy={loading}>
           <OccupancySummary offerings={offerings} />
           <Panel flush>
