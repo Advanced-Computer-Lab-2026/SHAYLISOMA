@@ -442,7 +442,13 @@ export default function DemandHeatmap({ occupancy, demandByOffering, demandLoadi
         role="region"
         aria-label="Scrollable heatmap results"
         tabIndex={0}
-        sx={{ height: 'min(648px, calc(74dvh - 12px))', minWidth: 0, overflow: 'auto', p: 0.25 }}
+        sx={{
+          height:
+            view === 'time' ? 'min(676px, calc(74dvh + 16px))' : 'min(648px, calc(74dvh - 12px))',
+          minWidth: 0,
+          overflow: 'auto',
+          p: 0.25,
+        }}
       >
         {!total ? (
           <EmptyState title="No matching results" />
