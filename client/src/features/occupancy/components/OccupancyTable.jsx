@@ -13,6 +13,8 @@ import { rowRule } from '../../../components/layout/surfaceTokens';
 import { SLOT_TYPES } from '../../../constants/enums';
 import { labelFor } from '../../../constants/labels';
 import { radius } from '../../../theme/tokens';
+import UnmetDemandHeading from '../../courseDemand/components/UnmetDemandHeading';
+import { formatUnmetDemand } from '../../courseDemand/formatUnmetDemand';
 
 const percent = new Intl.NumberFormat(undefined, { style: 'percent', maximumFractionDigits: 2 });
 const count = new Intl.NumberFormat();
@@ -152,7 +154,14 @@ function StudyGroups({ groups }) {
   });
 }
 
-export default function OccupancyTable({ offerings, expanded, onToggle }) {
+export default function OccupancyTable({
+  offerings,
+  expanded,
+  onToggle,
+  demandByOffering,
+  demandLoading,
+  demandError,
+}) {
   return (
     <TableContainer
       role="region"
@@ -181,12 +190,16 @@ export default function OccupancyTable({ offerings, expanded, onToggle }) {
               Capacity
             </TableCell>
             <TableCell sx={{ width: { sm: '27%' } }}>Occupancy</TableCell>
+            <TableCell align="right" sx={{ width: { sm: '13%' } }}>
+              <UnmetDemandHeading />
+            </TableCell>
           </TableRow>
         </TableHead>
         {offerings.map((offering) => {
           const { _id, course, term, groups } = offering;
           const isExpanded = expanded.has(_id);
           const code = course?.code ?? 'Course unavailable';
+          const demand = demandError ? undefined : demandByOffering.get(_id);
           return (
             <TableBody
               key={_id}
@@ -251,10 +264,17 @@ export default function OccupancyTable({ offerings, expanded, onToggle }) {
                   </Box>
                 </TableCell>
                 <OccupancyCells row={offering} />
+                <TableCell
+                  align="right"
+                  title={demand?.reason ?? undefined}
+                  sx={{ whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}
+                >
+                  {formatUnmetDemand(demand, demandLoading)}
+                </TableCell>
               </TableRow>
               {isExpanded && (
                 <TableRow>
-                  <TableCell colSpan={4} sx={{ py: 1 }}>
+                  <TableCell colSpan={5} sx={{ py: 1 }}>
                     <Box sx={{ display: 'grid', gap: 2, pl: { xs: 2, sm: 4 } }}>
                       <StudyGroups groups={groups} />
                     </Box>

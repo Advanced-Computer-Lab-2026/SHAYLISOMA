@@ -14,6 +14,7 @@ import { Panel } from '../../../components/layout/surfaces';
 import { rowRule } from '../../../components/layout/surfaceTokens';
 import { useFetch } from '../../../hooks/useFetch';
 import { pillFieldSx } from '../../../theme/fieldProps';
+import { getCourseDemand } from '../../courseDemand/api';
 import { getOccupancy } from '../api';
 import OccupancyTable from '../components/OccupancyTable';
 
@@ -53,11 +54,18 @@ function OccupancySummary({ offerings }) {
 // EF-09
 export default function OccupancyPage() {
   const { data, loading, error, reload } = useFetch(getOccupancy);
+  const {
+    data: demand,
+    loading: demandLoading,
+    error: demandError,
+    reload: retryDemand,
+  } = useFetch(getCourseDemand);
   const [search, setSearch] = useState('');
   const [requestedPage, setRequestedPage] = useState(1);
   const [expanded, setExpanded] = useState(() => new Set());
 
   const offerings = data?.offerings ?? [];
+  const demandByOffering = new Map((demand?.offerings ?? []).map((row) => [row.offeringId, row]));
   const query = search.trim().toLowerCase();
   const matches = query
     ? offerings.filter(({ course }) =>
@@ -134,11 +142,24 @@ export default function OccupancyPage() {
                 offerings={visible}
                 expanded={expanded}
                 onToggle={(id) => toggleExpanded([id], !expanded.has(id))}
+                demandByOffering={demandByOffering}
+                demandLoading={demandLoading}
+                demandError={demandError}
               />
             ) : (
               <EmptyState
                 title={offerings.length ? 'No matching offerings' : 'No course offerings yet'}
               />
+            )}
+            {demandError && (
+              <Box sx={{ px: 2, display: 'flex', alignItems: 'center', gap: 1 }}>
+                <Typography variant="body2" role="status">
+                  Unmet demand is unavailable.
+                </Typography>
+                <Button size="small" onClick={retryDemand}>
+                  Retry demand
+                </Button>
+              </Box>
             )}
             <Box
               sx={{
