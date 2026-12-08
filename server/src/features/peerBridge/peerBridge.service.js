@@ -4,6 +4,7 @@ import { User } from '../../models/User.js';
 import { AppError } from '../../utils/AppError.js';
 import { GRADE_POINTS, PEER_BRIDGE_SETTINGS_KEY } from './peerBridge.constants.js';
 import { PeerBridgeSettings } from './models/PeerBridgeSettings.js';
+import { PeerBridgeTutorProfile } from './models/PeerBridgeTutorProfile.js';
 
 const FINAL_STATUSES = [RESULT_STATUSES.PASSED, RESULT_STATUSES.FAILED, RESULT_STATUSES.UNATTENDED];
 const PERIOD_ORDER = Object.values(RESULT_PERIODS);
@@ -154,4 +155,44 @@ export async function getMyEligibility(studentId) {
   if (!student) throw new AppError(404, 'Student not found');
   const [eligibility] = await evaluateStudents([student], settings);
   return eligibility;
+}
+
+export async function getMyTutorProfile(studentId) {
+  const profile = await PeerBridgeTutorProfile.findOne({ student: studentId })
+    .populate({ path: 'preferredCourses', select: 'code name' })
+    .lean();
+  return profile;
+}
+
+export async function volunteerAsTutor(studentId, input) {
+  const eligibility = await getMyEligibility(studentId);
+  if (!eligibility.eligible)
+    throw new AppError(403, 'You must meet the tutor criteria before volunteering');
+  const eligibleCourseIds = new Set(
+    eligibility.eligibleCourses.map((course) => String(course._id)),
+  );
+  if (input.preferredCourses.some((courseId) => !eligibleCourseIds.has(String(courseId)))) {
+    throw new AppError(
+      400,
+      'Choose only courses where your latest final result meets the tutor criteria',
+    );
+  }
+
+  return PeerBridgeTutorProfile.findOneAndUpdate(
+    { student: studentId },
+    {
+      $set: {
+        preferredCourses: input.preferredCourses,
+        availability: input.availability,
+        isVolunteering: true,
+      },
+      $setOnInsert: { student: studentId, volunteeredAt: new Date() },
+    },
+    { upsert: true, returnDocument: 'after', runValidators: true, setDefaultsOnInsert: true },
+  ).populate({ path: 'preferredCourses', select: 'code name' });
+}
+
+export async function stopVolunteering(studentId) {
+  await PeerBridgeTutorProfile.findOneAndDelete({ student: studentId });
+  return { stopped: true };
 }

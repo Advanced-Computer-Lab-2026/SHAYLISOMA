@@ -4,8 +4,30 @@ import { requireAuth, requireRole, requireStudentType } from '../../middleware/a
 import { validate } from '../../middleware/validate.js';
 import * as peerBridgeController from './peerBridge.controller.js';
 import { updateSettingsSchema } from './peerBridge.validators.js';
+import { tutorProfileSchema } from './peerBridge.profile.validators.js';
 
 const router = Router();
+
+// REQ-18: eligible Normal Students manage only their own volunteer profile.
+router.get(
+  '/tutor-profiles/me',
+  requireAuth,
+  requireStudentType(STUDENT_TYPES.NORMAL),
+  peerBridgeController.getMyTutorProfile,
+);
+router.put(
+  '/tutor-profiles/me',
+  requireAuth,
+  requireStudentType(STUDENT_TYPES.NORMAL),
+  validate(tutorProfileSchema),
+  peerBridgeController.volunteerAsTutor,
+);
+router.delete(
+  '/tutor-profiles/me',
+  requireAuth,
+  requireStudentType(STUDENT_TYPES.NORMAL),
+  peerBridgeController.stopVolunteering,
+);
 
 // REQ-17: only Coordinators can inspect all course-eligible Normal Students.
 router.get(

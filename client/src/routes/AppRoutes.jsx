@@ -75,6 +75,9 @@ const MyTutorEligibilityPage = lazy(
 const TutoringSettingsPage = lazy(
   () => import('../features/peerBridge/pages/TutoringSettingsPage'),
 );
+const VolunteerAsTutorPage = lazy(
+  () => import('../features/peerBridge/pages/VolunteerAsTutorPage'),
+);
 const ProcessedSchedulePage = lazy(
   () => import('../features/registration/pages/ProcessedSchedulePage'),
 );
@@ -236,6 +239,7 @@ export default function AppRoutes() {
           >
             <Route path="/eligible-swap-groups" element={<EligibleSwapGroupsPage />} />
             <Route path="/my-tutor-eligibility" element={<MyTutorEligibilityPage />} />
+            <Route path="/volunteer-as-tutor" element={<VolunteerAsTutorPage />} />
             {/* REQ-35–39 */}
             <Route path="/swaps" element={<SwapRequestPage />} />
           </Route>

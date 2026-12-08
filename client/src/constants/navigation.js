@@ -149,6 +149,12 @@ export const NAVIGATION = {
       studentTypes: [STUDENT_TYPES.NORMAL],
     }, // REQ-17
     {
+      label: 'Volunteer as a tutor',
+      path: '/volunteer-as-tutor',
+      icon: SchoolRounded,
+      studentTypes: [STUDENT_TYPES.NORMAL],
+    }, // REQ-18
+    {
       label: 'Schedule swaps',
       path: '/swaps',
       icon: CalendarViewWeekRounded,
