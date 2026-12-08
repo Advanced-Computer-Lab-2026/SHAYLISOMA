@@ -169,3 +169,61 @@ Race checks:
 All M4 booking writes use a transaction. Unique 30-minute reservation keys enforce non-overlap for
 both participants; invalid status changes return `409`. Notification type values are ordinary
 strings on the existing Notification model, so no shared Notification model change is needed.
+
+## M5 — feedback and Advisor tutoring (EF-24, EF-25)
+
+The M5 fixture uses the same opt-in command from the repository root:
+
+```powershell
+node server/src/features/peerBridge/seedPeerBridgeDemo.js --apply --expect-db <db-name> --demo-data
+```
+
+The script now also creates one labeled completed session for Advising Student 1 and Tutor 1,
+student and tutor feedback for it, a later CourseResult grade for the monitored course, an Advisor
+recommendation with a note and suggested tutor, its notification, and an unassigned second Advisor
+for the wrong-Advisor authorization check. Accounts are `peerbridge.advisee1.demo@student.guc.edu.eg`,
+`peerbridge.tutor1.demo@student.guc.edu.eg`, `peerbridge.advisor.demo@guc.edu.eg`, and
+`peerbridge.otheradvisor.demo@guc.edu.eg`; all use `SEED_PASSWORD` from `server/.env`.
+
+Manual UI flow:
+
+1. Sign in as Advising Student 1 and open **My tutoring sessions**. The seeded completed session
+   should show the submitted feedback. Create and complete another session through the M4 flow;
+   confirm **Feedback pending**, submit a rating and optional comment, then confirm it becomes
+   read-only. Sign in as its tutor and submit that participant's separate feedback.
+2. Open **Find a tutor** as Advising Student 1. Confirm the seeded Advisor-only course appears,
+   the note is visible, and Tutor 1 is marked as suggested. Submit a new recommendation from the
+   Advisor page and confirm the student receives a notification and sees the recommendation.
+3. Sign in as the demo Advisor and open **Tutoring**. Confirm only their three assigned demo
+   Advising Students appear. Check requests/statuses, completed and cancelled counts, student
+   feedback, and the CourseResult grade before/after for the seeded tutored course.
+4. Sign in as the other Advisor. Their list must not contain Advising Student 1. Try to recommend
+   a course to Student 1 through Postman; expect 403. A Coordinator attempting the Advisor endpoint
+   must also receive 403.
+5. On a standalone local MongoDB, submit one valid booking and then race two requests for the same
+   slot. One should succeed and one return 409. Try a reschedule into an occupied slot; expect 409
+   and verify the original session and reservation remain. These checks exercise the standalone
+   reservation fallback without running a replica set.
+
+Postman (get the completed session ID and course/student/tutor IDs from the demo fixture and M4
+session list responses):
+
+| Method and route | Account | Body | Expected |
+|---|---|---|---|
+| `POST /api/tutoring-sessions/<completed-id>/feedback` | Advising Student 1 | `{ "rating":5, "comment":"Very helpful" }` | `201` once; feedback is displayed on both participant pages |
+| Repeat the same feedback POST | Advising Student 1 | `{ "rating":4, "comment":"Edited" }` | `409`; feedback cannot be edited or submitted twice |
+| `POST /api/tutoring-sessions/<completed-id>/feedback` | Tutor 1 | `{ "rating":4, "comment":"Prepared and engaged" }` | `201`; tutor may submit a separate entry |
+| `POST /api/tutoring-sessions/<pending-or-accepted-id>/feedback` | Advising Student 1 | `{ "rating":5 }` | `409`; feedback requires COMPLETED status |
+| `POST /api/tutoring-sessions/<completed-id>/feedback` | Advising Student 2 | `{ "rating":5 }` | `403`; caller is not a participant |
+| `GET /api/tutoring-recommendations` | Advising Student 1 | — | `200`; includes Advisor reason, note, and suggested tutor |
+| `GET /api/tutoring-advising` | Demo Advisor | — | `200`; lists only their assigned Advising Students and monitoring data |
+| `POST /api/tutoring-advising/students/<advisee1-id>/recommendations` | Demo Advisor | `{ "courseId":"<tutorable-course-id>", "suggestedTutorId":"<eligible-tutor-id>", "note":"Let's review this topic together" }` | `201`; student receives `ADVISOR_TUTORING_RECOMMENDATION` |
+| `POST /api/tutoring-advising/students/<advisee1-id>/recommendations` | Other Advisor | same body | `403`; student is assigned to another Advisor |
+| `GET /api/tutoring-advising` | Coordinator | — | `403`; Advisor-only endpoint |
+| `POST /api/tutoring-advising/students/<advisee1-id>/recommendations` | Coordinator | valid body | `403`; wrong role |
+
+No feedback edit endpoint exists: one feedback record per participant per completed session is
+enforced by a unique `(session, submittedBy)` index. Matching performance averages only feedback
+with `fromRole: STUDENT`; tutor-submitted ratings do not affect the score. Standalone booking
+fallback claims unique reservation keys before inserting the session, cleans partial reservations
+on failure, and acquires a short PeerBridge tutor lease while checking accept capacity.

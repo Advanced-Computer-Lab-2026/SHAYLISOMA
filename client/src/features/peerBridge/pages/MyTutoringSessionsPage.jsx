@@ -17,6 +17,7 @@ import PageLayout from '../../../components/layout/PageLayout';
 import { useFetch } from '../../../hooks/useFetch';
 import { formatDateTime } from '../../../utils/format';
 import { peerBridgeApi } from '../api';
+import SessionFeedback from './SessionFeedback';
 
 const FILTERS = ['ALL', 'PENDING', 'ACCEPTED', 'DECLINED', 'COMPLETED', 'CANCELLED'];
 
@@ -155,6 +156,7 @@ export default function MyTutoringSessionsPage() {
                         Cancellation reason: {item.cancelReason}
                       </Typography>
                     )}
+                    <SessionFeedback session={item} onSubmitted={reload} />
                     {['PENDING', 'ACCEPTED'].includes(item.status) && (
                       <Box display="flex" gap={1} flexWrap="wrap">
                         <Button variant="outlined" onClick={() => openReschedule(item)}>

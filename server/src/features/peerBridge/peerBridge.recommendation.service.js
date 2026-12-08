@@ -13,6 +13,7 @@ import { User } from '../../models/User.js';
 import { AppError } from '../../utils/AppError.js';
 import { GRADE_POINTS } from './peerBridge.constants.js';
 import { PeerBridgeTutorProfile } from './models/PeerBridgeTutorProfile.js';
+import { PeerBridgeAdvisorRecommendation } from './models/PeerBridgeAdvisorRecommendation.js';
 import * as eligibilityService from './peerBridge.service.js';
 
 dayjs.extend(utc);
@@ -25,7 +26,7 @@ const DAY_CODES = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
 const PERIOD_ORDER = Object.values(RESULT_PERIODS);
 
 const sessionCollection = () => mongoose.connection.collection('peerbridgesessions');
-// M5 feedback contract: one tutor-side rating is stored as { tutor: ObjectId, rating: 1..5 }.
+// M5 feedback is recorded with { tutor, fromRole: 'STUDENT', rating }.
 const feedbackCollection = () => mongoose.connection.collection('peerbridgefeedbacks');
 
 function hasChallengingReason(results, thresholdPoints) {
@@ -68,12 +69,21 @@ export async function recommendCourses(studentId) {
     eligibilityService.getSettings(),
   ]);
   if (!student) throw new AppError(404, 'Advising Student not found');
-  const [results, profiles, eligibleStudents] = await Promise.all([
+  const [results, profiles, eligibleStudents, advisorRecommendations] = await Promise.all([
     CourseResult.find({ student: studentId, status: { $in: FINAL } })
       .populate({ path: 'course', select: 'code name' })
       .lean(),
     PeerBridgeTutorProfile.find({ isVolunteering: true }).select('student preferredCourses').lean(),
     eligibilityService.listEligibleStudents(),
+    student.studentProfile?.assignedAdvisor
+      ? PeerBridgeAdvisorRecommendation.find({
+          student: studentId,
+          advisor: student.studentProfile.assignedAdvisor,
+        })
+          .populate({ path: 'course', select: 'code name' })
+          .populate({ path: 'suggestedTutor', select: 'fullName studentProfile.studentId' })
+          .lean()
+      : [],
   ]);
   const eligibleByStudent = new Map(
     eligibleStudents.map((entry) => [
@@ -105,6 +115,22 @@ export async function recommendCourses(studentId) {
       tutorCount: teachable.get(String(course._id)).size,
     };
     courseMap.set(String(course._id), record);
+  }
+  for (const recommendation of advisorRecommendations) {
+    const course = recommendation.course;
+    if (!course || !teachable.has(String(course._id))) continue;
+    const id = String(course._id);
+    const record = courseMap.get(id) ?? {
+      _id: course._id,
+      code: course.code,
+      name: course.name,
+      reasons: [],
+      tutorCount: teachable.get(id).size,
+    };
+    if (!record.reasons.includes('ADVISOR')) record.reasons.push('ADVISOR');
+    record.advisorNote = recommendation.note;
+    record.suggestedTutor = recommendation.suggestedTutor;
+    courseMap.set(id, record);
   }
   return [...courseMap.values()].sort((a, b) => a.code.localeCompare(b.code));
 }
@@ -266,7 +292,7 @@ async function tutorStats(tutorId) {
   ).length;
   const completed = booked.filter((session) => session.status === 'COMPLETED').length;
   const feedback = await feedbackCollection()
-    .find({ tutor: tutorId, rating: { $type: 'number' } })
+    .find({ tutor: tutorId, fromRole: 'STUDENT', rating: { $type: 'number' } })
     .toArray();
   const averageRating = feedback.length
     ? feedback.reduce((sum, entry) => sum + entry.rating, 0) / feedback.length

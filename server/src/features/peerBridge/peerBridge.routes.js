@@ -1,6 +1,11 @@
 import { Router } from 'express';
 import { ROLES, STUDENT_TYPES } from '../../constants/enums.js';
-import { requireAuth, requireRole, requireStudentType } from '../../middleware/auth.js';
+import {
+  requireAdvisingMember,
+  requireAuth,
+  requireRole,
+  requireStudentType,
+} from '../../middleware/auth.js';
 import { validate } from '../../middleware/validate.js';
 import * as peerBridgeController from './peerBridge.controller.js';
 import { updateSettingsSchema } from './peerBridge.validators.js';
@@ -8,9 +13,12 @@ import { tutorProfileSchema } from './peerBridge.profile.validators.js';
 import { matchQuerySchema } from './peerBridge.recommendation.validators.js';
 import {
   createSessionSchema,
+  advisorRecommendationSchema,
+  feedbackSchema,
   reasonSchema,
   rescheduleSessionSchema,
   sessionIdParamsSchema,
+  studentIdParamsSchema,
 } from './peerBridge.session.validators.js';
 
 const router = Router();
@@ -79,6 +87,30 @@ router.patch(
   requireStudentType(STUDENT_TYPES.NORMAL),
   validate(sessionIdParamsSchema, 'params'),
   peerBridgeController.completeTutoringSession,
+);
+router.post(
+  '/tutoring-sessions/:sessionId/feedback',
+  requireAuth,
+  requireStudentType(STUDENT_TYPES.ADVISING, STUDENT_TYPES.NORMAL),
+  validate(sessionIdParamsSchema, 'params'),
+  validate(feedbackSchema),
+  peerBridgeController.submitTutoringFeedback,
+);
+router.get(
+  '/tutoring-advising',
+  requireAuth,
+  requireRole(ROLES.ADVISOR),
+  requireAdvisingMember,
+  peerBridgeController.listAdvisorTutoringMonitoring,
+);
+router.post(
+  '/tutoring-advising/students/:studentId/recommendations',
+  requireAuth,
+  requireRole(ROLES.ADVISOR),
+  requireAdvisingMember,
+  validate(studentIdParamsSchema, 'params'),
+  validate(advisorRecommendationSchema),
+  peerBridgeController.recommendCourseToStudent,
 );
 
 // REQ-19: recommend struggling/repeated courses that a currently eligible volunteer can teach.

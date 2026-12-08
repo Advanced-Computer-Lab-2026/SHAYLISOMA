@@ -39,4 +39,16 @@ export const rescheduleSessionSchema = z.object({
 });
 
 export const sessionIdParamsSchema = z.object({ sessionId: objectId });
+export const studentIdParamsSchema = z.object({ studentId: objectId });
 export const reasonSchema = z.object({ reason: z.string().trim().max(500).optional().default('') });
+
+export const feedbackSchema = z.object({
+  rating: z.coerce.number().int().min(1).max(5),
+  comment: z.string().trim().max(1000).optional().default(''),
+});
+
+export const advisorRecommendationSchema = z.object({
+  courseId: objectId,
+  suggestedTutorId: objectId.nullable().optional(),
+  note: z.string().trim().max(500).optional().default(''),
+});

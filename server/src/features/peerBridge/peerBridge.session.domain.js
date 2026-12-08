@@ -21,4 +21,20 @@ export function transitionSession(session, action) {
   return session;
 }
 
+export function assertFeedbackAllowed(session, submittedBy) {
+  const isStudent = String(session.student) === String(submittedBy);
+  const isTutor = String(session.tutor) === String(submittedBy);
+  if (!isStudent && !isTutor)
+    throw new AppError(403, 'Only a session participant can submit feedback');
+  if (session.status !== 'COMPLETED')
+    throw new AppError(409, 'Feedback is available only after the session is completed');
+  return isStudent ? 'STUDENT' : 'TUTOR';
+}
+
+export function assertAssignedAdvisor(student, advisorId) {
+  if (String(student?.studentProfile?.assignedAdvisor) !== String(advisorId))
+    throw new AppError(403, 'You can recommend tutoring only to your assigned Advising Students');
+  return true;
+}
+
 export const SESSION_TRANSITIONS = TRANSITIONS;

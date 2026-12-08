@@ -79,6 +79,7 @@ const VolunteerAsTutorPage = lazy(
   () => import('../features/peerBridge/pages/VolunteerAsTutorPage'),
 );
 const FindTutorPage = lazy(() => import('../features/peerBridge/pages/FindTutorPage'));
+const AdvisorTutoringPage = lazy(() => import('../features/peerBridge/pages/AdvisorTutoringPage'));
 const MyTutoringSessionsPage = lazy(
   () => import('../features/peerBridge/pages/MyTutoringSessionsPage'),
 );
@@ -365,6 +366,7 @@ export default function AppRoutes() {
           {/* Person 9 — REQ-50–53 */}
           <Route element={<ProtectedRoute roles={[ROLES.ADVISOR]} />}>
             <Route element={<AdvisingMemberRoute />}>
+              <Route path="/tutoring" element={<AdvisorTutoringPage />} />
               <Route path="/advising-students" element={<AdvisorStudentsPage />} />
               <Route path="/advising-students/:id" element={<AdvisorStudentDetailsPage />} />
             </Route>

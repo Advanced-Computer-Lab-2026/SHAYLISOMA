@@ -13,6 +13,12 @@ const demoManifestSchema = new Schema(
     label: { type: String, required: true },
     users: { type: [referenceSchema], default: [] },
     courseResults: [{ type: Schema.Types.ObjectId, ref: 'CourseResult' }],
+    sessions: [{ type: Schema.Types.ObjectId, ref: 'PeerBridgeSession' }],
+    feedback: [{ type: Schema.Types.ObjectId, ref: 'PeerBridgeFeedback' }],
+    advisorRecommendations: [
+      { type: Schema.Types.ObjectId, ref: 'PeerBridgeAdvisorRecommendation' },
+    ],
+    notifications: [{ type: Schema.Types.ObjectId, ref: 'Notification' }],
     tutorProfiles: [{ type: Schema.Types.ObjectId, ref: 'PeerBridgeTutorProfile' }],
     tutorProfileRestorations: [
       new Schema(

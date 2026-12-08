@@ -19,6 +19,7 @@ import PageLayout from '../../../components/layout/PageLayout';
 import { useFetch } from '../../../hooks/useFetch';
 import { formatDateTime } from '../../../utils/format';
 import { peerBridgeApi } from '../api';
+import SessionFeedback from './SessionFeedback';
 
 const now = () => Date.now();
 
@@ -186,7 +187,10 @@ export default function TutorSessionsPage() {
                 Mark completed
               </Button>
             ) : (
-              <Typography color="text.secondary">Completed</Typography>
+              <Stack spacing={1}>
+                <Typography color="text.secondary">Completed</Typography>
+                <SessionFeedback session={item} onSubmitted={reload} />
+              </Stack>
             ),
           )}
           {groups.other.length > 0 && section('Declined or cancelled', groups.other, () => null)}

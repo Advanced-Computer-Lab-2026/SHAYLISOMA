@@ -1,8 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { AppError } from '../../utils/AppError.js';
-import { SESSION_TRANSITIONS, transitionSession } from './peerBridge.session.domain.js';
+import {
+  assertAssignedAdvisor,
+  assertFeedbackAllowed,
+  SESSION_TRANSITIONS,
+  transitionSession,
+} from './peerBridge.session.domain.js';
 import { createSessionSchema, rescheduleSessionSchema } from './peerBridge.session.validators.js';
+import { transactionsUnavailable } from './peerBridge.session.service.js';
+import { PeerBridgeFeedback } from './models/PeerBridgeFeedback.js';
 
 test('PeerBridge session status flow exposes only the agreed transitions', () => {
   assert.deepEqual(Object.keys(SESSION_TRANSITIONS), [
@@ -94,5 +101,47 @@ test('session request validators accept valid mode data and reject unsupported d
   assert.equal(
     rescheduleSessionSchema.safeParse({ startsAt: valid.startsAt, duration: 45 }).success,
     false,
+  );
+});
+
+test('standalone Mongo transaction errors select the PeerBridge reservation fallback', () => {
+  assert.equal(transactionsUnavailable({ code: 20, message: 'Transaction not supported' }), true);
+  assert.equal(
+    transactionsUnavailable({
+      codeName: 'IllegalOperation',
+      message: 'Transaction numbers are only allowed on a replica set member or mongos',
+    }),
+    true,
+  );
+  assert.equal(transactionsUnavailable({ code: 11000, message: 'duplicate key' }), false);
+});
+
+test('feedback is limited to each participant and only after completion', () => {
+  const session = { student: 'student-id', tutor: 'tutor-id', status: 'COMPLETED' };
+  assert.equal(assertFeedbackAllowed(session, 'student-id'), 'STUDENT');
+  assert.equal(assertFeedbackAllowed(session, 'tutor-id'), 'TUTOR');
+  assert.throws(
+    () => assertFeedbackAllowed({ ...session, status: 'ACCEPTED' }, 'student-id'),
+    (error) => error instanceof AppError && error.status === 409,
+  );
+  assert.throws(
+    () => assertFeedbackAllowed(session, 'another-student'),
+    (error) => error instanceof AppError && error.status === 403,
+  );
+  assert.ok(
+    PeerBridgeFeedback.schema
+      .indexes()
+      .some(
+        ([fields, options]) => fields.session === 1 && fields.submittedBy === 1 && options.unique,
+      ),
+  );
+});
+
+test('Advisor recommendations require the current assigned Advisor', () => {
+  const student = { studentProfile: { assignedAdvisor: 'advisor-1' } };
+  assert.equal(assertAssignedAdvisor(student, 'advisor-1'), true);
+  assert.throws(
+    () => assertAssignedAdvisor(student, 'advisor-2'),
+    (error) => error instanceof AppError && error.status === 403,
   );
 });

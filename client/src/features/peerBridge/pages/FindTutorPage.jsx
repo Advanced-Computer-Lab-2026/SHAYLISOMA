@@ -27,6 +27,7 @@ const REASON_LABELS = {
   FAILED: 'Failed',
   REPEATED: 'Repeated',
   LOW_GRADE: 'Grade at or below the threshold',
+  ADVISOR: 'Advisor recommendation',
 };
 const SCORE_LABELS = [
   ['courseCompatibility', 'Course compatibility'],
@@ -177,6 +178,11 @@ export default function FindTutorPage() {
                       <Typography color="text.secondary" sx={{ mt: 0.5 }}>
                         {course.name}
                       </Typography>
+                      {course.advisorNote && (
+                        <Alert severity="info" sx={{ mt: 1 }}>
+                          Advisor note: {course.advisorNote}
+                        </Alert>
+                      )}
                       <Stack direction="row" flexWrap="wrap" gap={0.75} sx={{ mt: 1.5 }}>
                         {course.reasons.map((reason) => (
                           <Chip
@@ -254,6 +260,10 @@ export default function FindTutorPage() {
                             </Typography>
                           </Box>
                           <Chip color="primary" label={`Match score ${match.score}/100`} />
+                          {String(matchData?.course?.suggestedTutor?._id) ===
+                            String(match.tutor._id) && (
+                            <Chip color="secondary" label="Suggested by your Advisor" />
+                          )}
                         </Stack>
                         <Stack direction="row" flexWrap="wrap" gap={1} sx={{ my: 1.5 }}>
                           {SCORE_LABELS.map(([key, label]) => (

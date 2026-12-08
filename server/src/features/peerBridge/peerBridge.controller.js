@@ -1,6 +1,7 @@
 import * as peerBridgeService from './peerBridge.service.js';
 import * as recommendationService from './peerBridge.recommendation.service.js';
 import * as sessionService from './peerBridge.session.service.js';
+import * as advisorService from './peerBridge.advisor.service.js';
 
 export async function listEligibleStudents(_req, res) {
   res.json({ data: await peerBridgeService.listEligibleStudents() });
@@ -119,5 +120,31 @@ export async function completeTutoringSession(req, res) {
   res.json({
     data: await sessionService.completeSession(req.user._id, req.valid.params.sessionId),
     message: 'Session marked completed',
+  });
+}
+
+export async function submitTutoringFeedback(req, res) {
+  res.status(201).json({
+    data: await sessionService.submitFeedback(
+      req.user._id,
+      req.valid.params.sessionId,
+      req.valid.body,
+    ),
+    message: 'Feedback submitted',
+  });
+}
+
+export async function listAdvisorTutoringMonitoring(req, res) {
+  res.json({ data: await advisorService.listAdvisorMonitoring(req.user._id) });
+}
+
+export async function recommendCourseToStudent(req, res) {
+  res.status(201).json({
+    data: await advisorService.recommendCourse(
+      req.user._id,
+      req.valid.params.studentId,
+      req.valid.body,
+    ),
+    message: 'Tutoring recommendation sent to the student',
   });
 }

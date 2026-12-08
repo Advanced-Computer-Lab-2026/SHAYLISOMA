@@ -70,6 +70,7 @@ export const NAVIGATION = {
     }, // P3 — REQ-43
   ],
   [ROLES.ADVISOR]: [
+    { label: 'Tutoring', path: '/tutoring', icon: SchoolRounded, advisingMember: true },
     { label: 'Extra-hours history', path: '/extra-hours-history', icon: HistoryEduRounded }, // REQ-95/96
     {
       label: 'Graduation plans',

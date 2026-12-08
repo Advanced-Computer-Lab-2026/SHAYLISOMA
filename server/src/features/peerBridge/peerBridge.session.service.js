@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { Notification } from '../../models/Notification.js';
 import { User } from '../../models/User.js';
 import { AppError } from '../../utils/AppError.js';
@@ -8,7 +9,8 @@ import {
 } from './models/PeerBridgeSession.js';
 import { PeerBridgeBookingSlot } from './models/PeerBridgeBookingSlot.js';
 import { PeerBridgeTutorLock } from './models/PeerBridgeTutorLock.js';
-import { transitionSession } from './peerBridge.session.domain.js';
+import { PeerBridgeFeedback } from './models/PeerBridgeFeedback.js';
+import { assertFeedbackAllowed, transitionSession } from './peerBridge.session.domain.js';
 import { assertValidBookingSlot } from './peerBridge.recommendation.service.js';
 import * as eligibilityService from './peerBridge.service.js';
 
@@ -34,10 +36,69 @@ async function reserve(sessionDoc, dbSession) {
   await PeerBridgeBookingSlot.insertMany(reservations, { session: dbSession, ordered: true });
 }
 
-async function withTransaction(work) {
+async function createStandaloneSession(studentId, input) {
+  const { startsAt, endsAt } = await assertValidBookingSlot(
+    studentId,
+    input.tutorId,
+    input.courseId,
+    input.startsAt,
+    input.duration,
+  );
+  await ensureUnderLimit(input.tutorId, null);
+  const tutor = await User.findById(input.tutorId).select('_id');
+  if (!tutor) throw new AppError(404, 'Tutor not found');
+  const doc = new PeerBridgeSession({
+    tutor: input.tutorId,
+    student: studentId,
+    course: input.courseId,
+    startsAt,
+    endsAt,
+    duration: input.duration,
+    mode: input.mode,
+    note: input.note,
+    location: input.location,
+    meetingLink: input.meetingLink,
+    status: STATUS.PENDING,
+  });
+  let saved = false;
+  try {
+    await reserve(doc, null);
+    await doc.save();
+    saved = true;
+    await notify(
+      tutor._id,
+      'TUTORING_REQUEST_CREATED',
+      'New tutoring request',
+      'A student requested a tutoring session.',
+      null,
+      '/tutor-sessions',
+    );
+    return doc;
+  } catch (error) {
+    await PeerBridgeBookingSlot.deleteMany({ session: doc._id }).catch(() => {});
+    if (saved) await PeerBridgeSession.deleteOne({ _id: doc._id }).catch(() => {});
+    if (error?.code === 11000)
+      throw new AppError(409, 'This time was just booked. Choose another available slot');
+    throw error;
+  }
+}
+
+export function transactionsUnavailable(error) {
+  return (
+    error?.code === 20 ||
+    (error?.codeName === 'IllegalOperation' &&
+      /transaction|replica set|mongos/i.test(error.message ?? '')) ||
+    /transaction numbers are only allowed on a replica set member or mongos/i.test(
+      error?.message ?? '',
+    )
+  );
+}
+
+async function withTransaction(work, standaloneFallback = () => work(null)) {
   try {
     return await PeerBridgeSession.db.transaction(work);
   } catch (error) {
+    if (transactionsUnavailable(error) && standaloneFallback) return standaloneFallback();
     if (
       error?.code === 11000 ||
       error?.code === 112 ||
@@ -45,6 +106,42 @@ async function withTransaction(work) {
     )
       throw new AppError(409, 'This time was just booked. Choose another available slot');
     throw error;
+  }
+}
+
+const pause = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
+
+async function withTutorLease(tutorId, work) {
+  const owner = randomUUID();
+  let acquired = false;
+  for (let attempt = 0; attempt < 100 && !acquired; attempt += 1) {
+    const now = new Date();
+    try {
+      const lease = await PeerBridgeTutorLock.findOneAndUpdate(
+        {
+          tutor: tutorId,
+          $or: [{ lockedUntil: { $exists: false } }, { lockedUntil: { $lte: now } }],
+        },
+        {
+          $set: { lockOwner: owner, lockedUntil: new Date(now.getTime() + 15_000) },
+          $setOnInsert: { tutor: tutorId },
+        },
+        { upsert: true, new: true, setDefaultsOnInsert: true },
+      );
+      acquired = Boolean(lease && lease.lockOwner === owner);
+    } catch (error) {
+      if (error?.code !== 11000) throw error;
+    }
+    if (!acquired) await pause(50);
+  }
+  if (!acquired) throw new AppError(409, 'Another tutor request is being processed; try again');
+  try {
+    return await work();
+  } finally {
+    await PeerBridgeTutorLock.updateOne(
+      { tutor: tutorId, lockOwner: owner },
+      { $set: { lockOwner: null, lockedUntil: new Date(0) } },
+    );
   }
 }
 
@@ -72,23 +169,72 @@ async function loadSessionFor(actor, sessionId, role, dbSession) {
 }
 
 export async function listStudentSessions(studentId) {
-  return PeerBridgeSession.find({ student: studentId })
+  const sessions = await PeerBridgeSession.find({ student: studentId })
     .populate({ path: 'tutor', select: 'fullName studentProfile.studentId' })
     .populate({ path: 'course', select: 'code name' })
     .sort({ startsAt: -1 })
     .lean();
+  return sessionsWithFeedback(sessions, studentId);
 }
 
 export async function listTutorSessions(tutorId) {
-  return PeerBridgeSession.find({ tutor: tutorId })
+  const sessions = await PeerBridgeSession.find({ tutor: tutorId })
     .populate({ path: 'student', select: 'fullName studentProfile.studentId' })
     .populate({ path: 'course', select: 'code name' })
     .sort({ startsAt: 1 })
     .lean();
+  return sessionsWithFeedback(sessions, tutorId);
+}
+
+async function sessionsWithFeedback(sessions, viewerId) {
+  if (!sessions.length) return sessions;
+  const feedback = await PeerBridgeFeedback.find({
+    session: { $in: sessions.map((item) => item._id) },
+  }).lean();
+  const bySession = new Map();
+  for (const entry of feedback) {
+    const key = String(entry.session);
+    bySession.set(key, [...(bySession.get(key) ?? []), entry]);
+  }
+  return sessions.map((item) => {
+    const entries = bySession.get(String(item._id)) ?? [];
+    return {
+      ...item,
+      feedback: entries,
+      myFeedbackSubmitted: entries.some((entry) => String(entry.submittedBy) === String(viewerId)),
+      myFeedback: entries.find((entry) => String(entry.submittedBy) === String(viewerId)) ?? null,
+    };
+  });
+}
+
+export async function submitFeedback(submittedBy, sessionId, input) {
+  await PeerBridgeFeedback.init();
+  const session = await PeerBridgeSession.findById(sessionId);
+  if (!session) throw new AppError(404, 'Tutoring session not found');
+  const fromRole = assertFeedbackAllowed(session, submittedBy);
+  try {
+    return await PeerBridgeFeedback.create({
+      session: session._id,
+      student: session.student,
+      tutor: session.tutor,
+      submittedBy,
+      fromRole,
+      rating: input.rating,
+      comment: input.comment,
+    });
+  } catch (error) {
+    if (error?.code === 11000)
+      throw new AppError(
+        409,
+        'You already submitted feedback for this session; feedback cannot be edited',
+      );
+    throw error;
+  }
 }
 
 export async function createSession(studentId, input) {
-  return withTransaction(async (dbSession) => {
+  await PeerBridgeBookingSlot.init();
+  const createInTransaction = async (dbSession) => {
     const { startsAt, endsAt } = await assertValidBookingSlot(
       studentId,
       input.tutorId,
@@ -123,15 +269,75 @@ export async function createSession(studentId, input) {
       '/tutor-sessions',
     );
     return doc;
-  });
+  };
+  return withTransaction(createInTransaction, () => createStandaloneSession(studentId, input));
+}
+
+async function rescheduleStandaloneSession(studentId, sessionId, input) {
+  const item = await PeerBridgeSession.findOne({ _id: sessionId, student: studentId });
+  if (!item) throw new AppError(404, 'Tutoring session not found');
+  if (![STATUS.PENDING, STATUS.ACCEPTED].includes(item.status))
+    throw new AppError(409, `A ${item.status.toLowerCase()} session cannot be rescheduled`);
+  const { startsAt, endsAt } = await assertValidBookingSlot(
+    studentId,
+    item.tutor,
+    item.course,
+    input.startsAt,
+    input.duration,
+    item._id,
+  );
+  await ensureUnderLimit(item.tutor, null, item._id);
+  const existing = await PeerBridgeBookingSlot.find({ session: item._id }).lean();
+  const existingKeys = new Set(existing.map((entry) => entry.key));
+  const desired = slotKeys([item.tutor, item.student], startsAt, endsAt).map((entry) => ({
+    ...entry,
+    session: item._id,
+  }));
+  const desiredKeys = desired.map((entry) => entry.key);
+  const additions = desired.filter((entry) => !existingKeys.has(entry.key));
+  const additionKeys = additions.map((entry) => entry.key);
+  let saved = false;
+  try {
+    if (additions.length) await PeerBridgeBookingSlot.insertMany(additions, { ordered: true });
+    item.startsAt = startsAt;
+    item.endsAt = endsAt;
+    item.duration = input.duration;
+    transitionSession(item, 'reschedule');
+    item.declineReason = '';
+    await item.save();
+    saved = true;
+    await PeerBridgeBookingSlot.deleteMany({
+      session: item._id,
+      key: { $nin: desiredKeys },
+    });
+    await notify(
+      item.tutor,
+      'TUTORING_SESSION_RESCHEDULED',
+      'Tutoring session rescheduled',
+      'The student selected a new time. Please review the request.',
+      null,
+      '/tutor-sessions',
+    );
+    return item;
+  } catch (error) {
+    if (!saved && additionKeys.length)
+      await PeerBridgeBookingSlot.deleteMany({
+        session: item._id,
+        key: { $in: additionKeys },
+      }).catch(() => {});
+    if (error?.code === 11000)
+      throw new AppError(409, 'This time was just booked. Choose another available slot');
+    throw error;
+  }
 }
 
 export async function rescheduleSession(studentId, sessionId, input) {
+  await PeerBridgeBookingSlot.init();
   const current = await PeerBridgeSession.findOne({ _id: sessionId, student: studentId });
   if (!current) throw new AppError(404, 'Tutoring session not found');
   if (![STATUS.PENDING, STATUS.ACCEPTED].includes(current.status))
     throw new AppError(409, `A ${current.status.toLowerCase()} session cannot be rescheduled`);
-  return withTransaction(async (dbSession) => {
+  const rescheduleInTransaction = async (dbSession) => {
     const sessionDoc = await loadSessionFor(studentId, sessionId, 'student', dbSession);
     if (![STATUS.PENDING, STATUS.ACCEPTED].includes(sessionDoc.status))
       throw new AppError(409, `A ${sessionDoc.status.toLowerCase()} session cannot be rescheduled`);
@@ -161,7 +367,10 @@ export async function rescheduleSession(studentId, sessionId, input) {
       '/tutor-sessions',
     );
     return sessionDoc;
-  });
+  };
+  return withTransaction(rescheduleInTransaction, () =>
+    rescheduleStandaloneSession(studentId, sessionId, input),
+  );
 }
 
 export async function cancelStudentSession(studentId, sessionId, reason) {
@@ -184,12 +393,15 @@ export async function cancelStudentSession(studentId, sessionId, reason) {
 }
 
 export async function acceptRequest(tutorId, sessionId) {
-  return withTransaction(async (dbSession) => {
-    await PeerBridgeTutorLock.findOneAndUpdate(
-      { tutor: tutorId },
-      { $inc: { version: 1 }, $setOnInsert: { tutor: tutorId } },
-      { upsert: true, new: true, session: dbSession, setDefaultsOnInsert: true },
-    );
+  await PeerBridgeTutorLock.init();
+  const acceptInTransaction = async (dbSession) => {
+    if (dbSession) {
+      await PeerBridgeTutorLock.findOneAndUpdate(
+        { tutor: tutorId },
+        { $inc: { version: 1 }, $setOnInsert: { tutor: tutorId } },
+        { upsert: true, new: true, session: dbSession, setDefaultsOnInsert: true },
+      );
+    }
     const item = await loadSessionFor(tutorId, sessionId, 'tutor', dbSession);
     transitionSession(item, 'accept');
     if (item.startsAt <= new Date())
@@ -221,7 +433,10 @@ export async function acceptRequest(tutorId, sessionId) {
       dbSession,
     );
     return item;
-  });
+  };
+  return withTransaction(acceptInTransaction, () =>
+    withTutorLease(tutorId, () => acceptInTransaction(null)),
+  );
 }
 
 export async function declineRequest(tutorId, sessionId, reason) {

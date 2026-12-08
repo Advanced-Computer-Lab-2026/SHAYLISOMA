@@ -13,6 +13,8 @@ import { PeerBridgeSettings } from './models/PeerBridgeSettings.js';
 import { User } from '../../models/User.js';
 import { Course } from '../../models/Course.js';
 import { CourseResult } from '../../models/CourseResult.js';
+import { AcademicTerm } from '../../models/AcademicTerm.js';
+import { Notification } from '../../models/Notification.js';
 import {
   ROLES,
   STUDENT_TYPES,
@@ -21,6 +23,9 @@ import {
   RESULT_STATUSES,
 } from '../../constants/enums.js';
 import { PeerBridgeTutorProfile } from './models/PeerBridgeTutorProfile.js';
+import { PeerBridgeSession } from './models/PeerBridgeSession.js';
+import { PeerBridgeFeedback } from './models/PeerBridgeFeedback.js';
+import { PeerBridgeAdvisorRecommendation } from './models/PeerBridgeAdvisorRecommendation.js';
 import { PeerBridgeDemoManifest } from './models/PeerBridgeDemoManifest.js';
 import bcrypt from 'bcryptjs';
 
@@ -51,6 +56,12 @@ async function removeDemoData() {
   const manifest = await PeerBridgeDemoManifest.findOne({ key: DEMO_KEY });
   if (!manifest) return 'No PeerBridge demo fixture found';
   await CourseResult.deleteMany({ _id: { $in: manifest.courseResults } });
+  await PeerBridgeSession.deleteMany({ _id: { $in: manifest.sessions } });
+  await PeerBridgeFeedback.deleteMany({ _id: { $in: manifest.feedback } });
+  await PeerBridgeAdvisorRecommendation.deleteMany({
+    _id: { $in: manifest.advisorRecommendations },
+  });
+  await Notification.deleteMany({ _id: { $in: manifest.notifications } });
   await PeerBridgeTutorProfile.deleteMany({ _id: { $in: manifest.tutorProfiles } });
   for (const entry of manifest.tutorProfileRestorations) {
     await PeerBridgeTutorProfile.updateOne({ _id: entry.profile }, { $set: entry.previous });
@@ -130,6 +141,28 @@ async function seedDemoData() {
   if (advisorCreated) {
     manifest.users.push({ record: advisor._id, createdByScript: true });
     await manifest.save();
+  }
+  const otherAdvisorEmail = 'peerbridge.otheradvisor.demo@guc.edu.eg';
+  let otherAdvisor = await User.findOne({ email: otherAdvisorEmail });
+  if (!otherAdvisor) {
+    otherAdvisor = new User({
+      fullName: 'PeerBridge Other Advisor',
+      email: otherAdvisorEmail,
+      passwordHash: await bcrypt.hash(env.SEED_PASSWORD, 10),
+      role: ROLES.ADVISOR,
+      advisorProfile: { isInAdvisingSystem: true, addedAt: new Date() },
+    });
+    await otherAdvisor.save();
+    manifest.users.push({ record: otherAdvisor._id, createdByScript: true });
+    await manifest.save();
+  } else if (
+    otherAdvisor.role !== ROLES.ADVISOR ||
+    !otherAdvisor.isActive ||
+    !otherAdvisor.advisorProfile?.isInAdvisingSystem
+  ) {
+    throw new Error(
+      `Existing demo Advisor ${otherAdvisorEmail} must be active and in the advising system`,
+    );
   }
   const results = [];
   const managed = [];
@@ -252,7 +285,81 @@ async function seedDemoData() {
     }
     await manifest.save();
   }
-  return `Created ${manifest.users.length} labeled users, ${createdResults.length} labeled CourseResults, ${manifest.tutorProfiles.length} tutor profiles. Manifest ${manifest._id}.`;
+  const currentTerm = await AcademicTerm.findOne({ isCurrent: true }).lean();
+  if (!currentTerm) throw new Error('Create a current academic term before PeerBridge demo data');
+  const afterPeriod = {
+    WINTER: RESULT_PERIODS.SPRING,
+    SPRING: RESULT_PERIODS.SUMMER,
+    SUMMER: RESULT_PERIODS.WINTER,
+  }[currentTerm.season];
+  let afterYear = currentTerm.academicYear;
+  if (currentTerm.season === 'SUMMER') {
+    const nextStart = Number(currentTerm.academicYear.slice(0, 4)) + 1;
+    afterYear = `${nextStart}/${nextStart + 1}`;
+  }
+  const completedAt = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+  const demoCompleted = await PeerBridgeSession.create({
+    tutor: tutorStudents[0]._id,
+    student: advisingStudents[0]._id,
+    course: courses[0]._id,
+    startsAt: new Date(completedAt.getTime() - 60 * 60 * 1000),
+    endsAt: completedAt,
+    duration: 60,
+    mode: 'ONLINE',
+    meetingLink: 'https://meet.example.test/peerbridge-demo',
+    note: `${DEMO_LABEL}: completed tutoring session`,
+    status: 'COMPLETED',
+  });
+  manifest.sessions.push(demoCompleted._id);
+  const completedFeedback = await PeerBridgeFeedback.insertMany([
+    {
+      session: demoCompleted._id,
+      student: advisingStudents[0]._id,
+      tutor: tutorStudents[0]._id,
+      submittedBy: advisingStudents[0]._id,
+      fromRole: 'STUDENT',
+      rating: 5,
+      comment: `${DEMO_LABEL}: helpful session`,
+    },
+    {
+      session: demoCompleted._id,
+      student: advisingStudents[0]._id,
+      tutor: tutorStudents[0]._id,
+      submittedBy: tutorStudents[0]._id,
+      fromRole: 'TUTOR',
+      rating: 4,
+      comment: `${DEMO_LABEL}: prepared student`,
+    },
+  ]);
+  manifest.feedback.push(...completedFeedback.map((entry) => entry._id));
+  const afterResult = await CourseResult.create({
+    student: advisingStudents[0]._id,
+    course: courses[0]._id,
+    academicYear: afterYear,
+    period: afterPeriod,
+    grade: 'B',
+    status: RESULT_STATUSES.PASSED,
+    creditHours: courses[0].creditHours,
+  });
+  manifest.courseResults.push(afterResult._id);
+  const advisorFlag = await PeerBridgeAdvisorRecommendation.create({
+    advisor: advisor._id,
+    student: advisingStudents[0]._id,
+    course: courses[1]._id,
+    suggestedTutor: tutorStudents[0]._id,
+    note: `${DEMO_LABEL}: review this course with your tutor`,
+  });
+  manifest.advisorRecommendations.push(advisorFlag._id);
+  const advisorNotification = await Notification.create({
+    user: advisingStudents[0]._id,
+    type: 'ADVISOR_TUTORING_RECOMMENDATION',
+    title: 'Your Advisor recommends a tutoring course',
+    message: `${DEMO_LABEL}: ${courses[1].code} is recommended. Open Find a tutor to request a session.`,
+    link: '/find-a-tutor',
+  });
+  manifest.notifications.push(advisorNotification._id);
+  await manifest.save();
+  return `Created ${manifest.users.length} labeled users, ${manifest.courseResults.length} labeled CourseResults, ${manifest.tutorProfiles.length} tutor profiles, 1 completed session, 2 feedback entries, and 1 Advisor recommendation/notification. Manifest ${manifest._id}.`;
 }
 
 async function run() {
@@ -288,7 +395,7 @@ async function run() {
     if (removeData) summary = await removeDemoData();
     else if (demoData) summary = await seedDemoData();
     console.info(
-      `${summary}. Collections written: peerbridgesettings, users, courseresults, peerbridgetutorprofiles, peerbridgedemomanifests.`,
+      `${summary}. Collections written: peerbridgesettings, users, courseresults, peerbridgetutorprofiles, peerbridgesessions, peerbridgefeedbacks, peerbridgeadvisorrecommendations, notifications, peerbridgedemomanifests.`,
     );
   } finally {
     await disconnectDB();

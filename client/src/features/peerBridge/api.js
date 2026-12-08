@@ -24,4 +24,8 @@ export const peerBridgeApi = {
   cancelTutorSession: (id, reason) =>
     http.patch(`/tutoring-sessions/${id}/tutor-cancel`, { reason }),
   completeTutoringSession: (id) => http.patch(`/tutoring-sessions/${id}/complete`),
+  submitTutoringFeedback: (id, input) => http.post(`/tutoring-sessions/${id}/feedback`, input),
+  advisorTutoringMonitoring: () => http.get('/tutoring-advising'),
+  recommendTutoringCourse: (studentId, input) =>
+    http.post(`/tutoring-advising/students/${studentId}/recommendations`, input),
 };
