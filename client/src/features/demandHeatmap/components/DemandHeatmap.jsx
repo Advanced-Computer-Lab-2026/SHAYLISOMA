@@ -33,6 +33,8 @@ import { useFetch } from '../../../hooks/useFetch';
 import { radius, tones } from '../../../theme/tokens';
 import { formatUnmetDemand } from '../../courseDemand/formatUnmetDemand';
 import { getDemandHeatmapMetadata } from '../api';
+import { DEFAULT_GROUP_THRESHOLDS, groupUtilization } from '../groupUtilization';
+import GroupThresholdControls from './GroupThresholdControls';
 import {
   aggregateTimeSlots,
   buildFilterOptions,
@@ -65,12 +67,19 @@ const courseCode = (offering) => offering.course?.code ?? 'Course unavailable';
 const groupName = (group) => `${labelFor(group.type)} ${group.groupNumber}`;
 const entryOccupancy = ({ offering, group }) => (group ?? offering).occupancyPercentage ?? -1;
 
-function HeatCell({ row, label, onInspect, children, compact = false }) {
-  const level = occupancyLevel(row.occupancyPercentage);
+function HeatCell({ row, label, onInspect, children, compact = false, groupStatus }) {
+  const level = groupStatus
+    ? {
+        Underutilized: 'low',
+        Oversubscribed: 'high',
+        'Within thresholds': 'medium',
+        Unavailable: 'unavailable',
+      }[groupStatus]
+    : occupancyLevel(row.occupancyPercentage);
   const tone = tones[HEAT_LEVELS[level].tone];
   return (
     <ButtonBase
-      aria-label={`${label}, occupancy ${formatOccupancy(row.occupancyPercentage)}`}
+      aria-label={`${label}, occupancy ${formatOccupancy(row.occupancyPercentage)}${groupStatus ? `, ${groupStatus}` : ''}`}
       onClick={onInspect}
       sx={{
         width: '100%',
@@ -354,11 +363,12 @@ function HeatmapDetails({ selected, onClose, demandLoading }) {
   );
 }
 
-// EF-11 / EF-12
+// EF-11 / EF-12 / EF-13
 export default function DemandHeatmap({ occupancy, demandByOffering, demandLoading }) {
   const { data, error, reload } = useFetch(getDemandHeatmapMetadata);
   const [filters, setFilters] = useState(EMPTY_FILTERS);
   const [view, setView] = useState('course');
+  const [thresholds, setThresholds] = useState(DEFAULT_GROUP_THRESHOLDS);
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState(null);
   if (error) return <ErrorState error={error} onRetry={reload} />;
@@ -374,6 +384,12 @@ export default function DemandHeatmap({ occupancy, demandByOffering, demandLoadi
   ).sort((a, b) => entryOccupancy(b) - entryOccupancy(a));
   const total =
     view === 'time' ? terms.reduce((sum, term) => sum + term.cells.size, 0) : entries.length;
+  const groupLegend = {
+    low: 'Underutilized',
+    medium: 'Within thresholds',
+    high: 'Oversubscribed',
+    unavailable: 'Unavailable',
+  };
   const pageCount = Math.ceil(total / pageSize);
   const currentPage = Math.min(page, pageCount || 1);
 
@@ -432,11 +448,16 @@ export default function DemandHeatmap({ occupancy, demandByOffering, demandLoadi
                   bgcolor: alpha(tones[tone].solid, 0.4),
                 }}
               />
-              <Typography variant="caption">{label}</Typography>
+              <Typography variant="caption">
+                {view === 'group' ? groupLegend[level] : label}
+              </Typography>
             </Box>
           ))}
         </Box>
       </Box>
+      {view === 'group' && (
+        <GroupThresholdControls thresholds={thresholds} onApply={setThresholds} />
+      )}
       <Box
         key={JSON.stringify([view, currentPage, filters])}
         role="region"
@@ -471,10 +492,13 @@ export default function DemandHeatmap({ occupancy, demandByOffering, demandLoadi
               .slice((currentPage - 1) * pageSize, currentPage * pageSize)
               .map(({ offering, group }) => {
                 const demand = formatUnmetDemand(offering.recordedDemand, demandLoading);
+                const groupStatus =
+                  group && groupUtilization(group.occupancyPercentage, thresholds);
                 return (
                   <HeatCell
                     key={group?._id ?? offering._id}
                     row={group ?? offering}
+                    groupStatus={groupStatus}
                     label={`${courseCode(offering)}${group ? ` ${groupName(group)}` : ''} · ${termLabel(offering.term)}${group ? '' : `, recorded unmet demand ${demand}`}`}
                     onInspect={() => setSelected({ kind: view, offering, group })}
                   >
@@ -519,7 +543,7 @@ export default function DemandHeatmap({ occupancy, demandByOffering, demandLoadi
                     </Box>
                     {group && (
                       <Typography component="span" variant="caption">
-                        {groupName(group)}
+                        {groupName(group)} · {groupStatus}
                       </Typography>
                     )}
                     <Typography component="span" variant="caption">
