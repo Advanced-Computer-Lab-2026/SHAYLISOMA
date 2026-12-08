@@ -35,7 +35,12 @@ import OfferingForm from '../components/OfferingForm';
 import SlotForm from '../components/SlotForm';
 import AddGroupRow from '../components/AddGroupRow';
 import OfferingWeek from '../components/OfferingWeek';
-import { SESSION_TYPES, missingTypes, neededTypes } from '../components/offeringReadiness';
+import {
+  SESSION_TYPES,
+  missingTypes,
+  neededTypes,
+  missingTimeline,
+} from '../components/offeringReadiness';
 
 const typeLabel = (type) => SESSION_TYPES.find(([value]) => value === type)?.[1] ?? type;
 
@@ -235,6 +240,9 @@ export default function OfferingDetailsPage() {
   const slots = offering.slots ?? [];
   const needed = neededTypes(courseInfo);
   const missing = missingTypes(courseInfo, slots);
+  const assessments = [...(offering.assessments ?? [])].sort((a, b) =>
+    a.date.localeCompare(b.date),
+  );
   // Every needed type, plus any other type that already has groups
   const shownTypes = SESSION_TYPES.map(([type]) => type).filter(
     (type) => needed.includes(type) || slots.some((slot) => slot.type === type),
@@ -428,6 +436,57 @@ export default function OfferingDetailsPage() {
             </Box>
           </Box>
         </Panel>
+        <Panel aria-labelledby="offering-timeline">
+          <Box sx={sectionHeader}>
+            <Typography id="offering-timeline" component="h2" variant="h5">
+              Course timeline
+            </Typography>
+          </Box>
+          {assessments.length ? (
+            <Box component="ul" sx={{ listStyle: 'none', p: 0, m: 0, mt: 1 }}>
+              {assessments.map((assessment) => (
+                <Box
+                  component="li"
+                  key={
+                    assessment._id ?? `${assessment.type}-${assessment.date}-${assessment.title}`
+                  }
+                  sx={{
+                    display: 'grid',
+                    gridTemplateColumns: { xs: '1fr', sm: '120px 120px minmax(0, 1fr) 140px auto' },
+                    gap: 1,
+                    alignItems: 'center',
+                    borderTop: rowRule,
+                    py: 1,
+                  }}
+                >
+                  <Typography variant="mono">{assessment.date}</Typography>
+                  <Typography>{labelFor(assessment.type)}</Typography>
+                  <Typography sx={{ overflowWrap: 'anywhere' }}>{assessment.title}</Typography>
+                  <Typography variant="mono">
+                    {assessment.startTime
+                      ? `${assessment.startTime}–${assessment.endTime}`
+                      : 'No set time'}
+                  </Typography>
+                  <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
+                    <Typography>
+                      {assessment.weight === null || assessment.weight === undefined
+                        ? '—'
+                        : `${assessment.weight}%`}
+                    </Typography>
+                    {assessment.isTentative && (
+                      <StatusChip size="small" status="PENDING" label="Tentative" />
+                    )}
+                  </Box>
+                </Box>
+              ))}
+            </Box>
+          ) : (
+            <EmptyState
+              title="No timeline entries"
+              description="This offering cannot be published until a midterm and a final are added."
+            />
+          )}
+        </Panel>
         <Panel aria-labelledby="offering-publication">
           <Box sx={sectionHeader}>
             <Box>
@@ -439,14 +498,18 @@ export default function OfferingDetailsPage() {
                   ? 'This offering is visible to students.'
                   : !courseInfo
                     ? 'Course details are needed to check publication readiness.'
-                    : missing.length
-                      ? 'Add the missing groups before publishing.'
+                    : missing.length || missingTimeline(assessments).length
+                      ? 'Add the missing groups and timeline entries before publishing.'
                       : 'The required group types are present.'}
               </Typography>
             </Box>
             <Button
               variant={offering.isPublished ? 'outlined' : 'contained'}
-              disabled={saving || (!offering.isPublished && (!courseInfo || missing.length > 0))}
+              disabled={
+                saving ||
+                (!offering.isPublished &&
+                  (!courseInfo || missing.length > 0 || missingTimeline(assessments).length > 0))
+              }
               loading={publishing}
               onClick={handleTogglePublish}
             >
@@ -471,6 +534,12 @@ export default function OfferingDetailsPage() {
                   {typeLabel(type)} groups · {missing.includes(type) ? 'Missing' : 'Added'}
                 </Typography>
               ))}
+              <Typography component="li" variant="body2">
+                Timeline ·{' '}
+                {missingTimeline(assessments).length
+                  ? 'Needs a midterm and a final in the timeline'
+                  : 'Midterm and final added'}
+              </Typography>
               <Typography component="li" variant="body2">
                 Instructors · {offering.instructors?.length ? 'Listed' : 'None listed'}
               </Typography>

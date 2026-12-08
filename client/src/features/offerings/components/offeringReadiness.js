@@ -18,6 +18,12 @@ export function missingTypes(course, slots = []) {
   return neededTypes(course).filter((type) => !slots.some((slot) => slot.type === type));
 }
 
+export function missingTimeline(assessments = []) {
+  return ['MIDTERM', 'FINAL'].filter(
+    (type) => !assessments.some((assessment) => assessment.type === type),
+  );
+}
+
 /** 'Needs a lab group' / 'Needs a tutorial and a lab group' */
 export function needsText(missing) {
   const names = missing.map((type) =>
@@ -42,7 +48,9 @@ export function seatsOf(slots = []) {
 export function readinessOf(offering, course, slots) {
   if (offering.isPublished) return 'PUBLISHED';
   if (!slots || !course) return 'UNKNOWN';
-  return missingTypes(course, slots).length ? 'MISSING' : 'READY';
+  return missingTypes(course, slots).length || missingTimeline(offering.assessments).length
+    ? 'MISSING'
+    : 'READY';
 }
 
 /**
@@ -79,4 +87,8 @@ export function useOfferingSlots(ids, version = 0) {
 
   // The last answer stays on screen while a newer one loads
   return { slotsById: state.slots, loading: !loaded };
+}
+
+export function timelineNeedsText(assessments = []) {
+  return missingTimeline(assessments).length ? 'Needs a midterm and a final in the timeline' : '';
 }
