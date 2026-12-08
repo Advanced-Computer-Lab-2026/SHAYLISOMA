@@ -54,6 +54,8 @@ export const NAVIGATION = {
     { label: 'Advisors', path: '/advisors', icon: SupervisorAccountRounded }, // Person 4 — REQ-11
     { label: 'Schedule groups', path: '/schedule-templates', icon: CalendarViewWeekRounded }, // Person 7 — REQ-28–30
     { label: 'Student schedules', path: '/student-schedules', icon: CalendarViewWeekRounded }, // REQ-31
+    { label: 'Tutor eligibility', path: '/peer-tutor-eligibility', icon: SchoolRounded }, // REQ-17
+    { label: 'Tutoring criteria', path: '/tutoring-settings', icon: SchoolRounded }, // REQ-17
     { label: 'Pending work', path: '/pending-work', icon: PendingActionsRounded }, // REQ-122
     {
       label: 'Removal requests',
@@ -140,6 +142,12 @@ export const NAVIGATION = {
       icon: CalendarViewWeekRounded,
       studentTypes: [STUDENT_TYPES.NORMAL],
     }, // REQ-34
+    {
+      label: 'My tutor eligibility',
+      path: '/my-tutor-eligibility',
+      icon: SchoolRounded,
+      studentTypes: [STUDENT_TYPES.NORMAL],
+    }, // REQ-17
     {
       label: 'Schedule swaps',
       path: '/swaps',

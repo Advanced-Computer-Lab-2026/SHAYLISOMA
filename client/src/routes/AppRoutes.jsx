@@ -68,6 +68,13 @@ const RegisteredCourseDetailsPage = lazy(
 const EligibleSwapGroupsPage = lazy(
   () => import('../features/registration/pages/EligibleSwapGroupsPage'),
 );
+const EligibleTutorsPage = lazy(() => import('../features/peerBridge/pages/EligibleTutorsPage'));
+const MyTutorEligibilityPage = lazy(
+  () => import('../features/peerBridge/pages/MyTutorEligibilityPage'),
+);
+const TutoringSettingsPage = lazy(
+  () => import('../features/peerBridge/pages/TutoringSettingsPage'),
+);
 const ProcessedSchedulePage = lazy(
   () => import('../features/registration/pages/ProcessedSchedulePage'),
 );
@@ -228,6 +235,7 @@ export default function AppRoutes() {
             }
           >
             <Route path="/eligible-swap-groups" element={<EligibleSwapGroupsPage />} />
+            <Route path="/my-tutor-eligibility" element={<MyTutorEligibilityPage />} />
             {/* REQ-35–39 */}
             <Route path="/swaps" element={<SwapRequestPage />} />
           </Route>
@@ -328,6 +336,8 @@ export default function AppRoutes() {
           <Route element={<ProtectedRoute roles={[ROLES.COORDINATOR]} />}>
             <Route path="/advisors" element={<AdvisorsPage />} />
             <Route path="/schedule-templates" element={<ScheduleTemplatesPage />} />
+            <Route path="/peer-tutor-eligibility" element={<EligibleTutorsPage />} />
+            <Route path="/tutoring-settings" element={<TutoringSettingsPage />} />
             <Route path="/pending-work" element={<WorkflowDashboardPage />} />
             <Route path="/exit-exams" element={<ExitExamsPage />} />
             <Route
