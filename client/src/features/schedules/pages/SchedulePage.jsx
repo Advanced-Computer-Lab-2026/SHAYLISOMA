@@ -16,6 +16,7 @@ import { useAuth } from '../../../hooks/useAuth';
 import { useFetch } from '../../../hooks/useFetch';
 import { schedulesApi } from '../api';
 import WeeklySchedule from '../components/WeeklySchedule';
+import SurvivabilityCard from '../components/SurvivabilityCard';
 import ScheduleNotReady from '../components/ScheduleNotReady';
 import ScheduleOverview from '../components/ScheduleOverview';
 import CoordinatorScheduleActions from '../components/CoordinatorScheduleActions';
@@ -38,6 +39,12 @@ export default function SchedulePage() {
     [id],
   );
   const schedule = data?.schedule;
+  // Sprint 3 · Survivability score, on the student's own schedule. A schedule that is not ready
+  // to view has no score either: the request fails and the card simply is not shown.
+  const survivability = useFetch(
+    () => (id ? { data: null } : schedulesApi.mySurvivability()),
+    [id],
+  );
   const meetings = schedule ? weeklyMeetings(schedule.items) : [];
   const group = schedule?.template ? tutorialLabel(schedule.template) : undefined;
   const daysOff = [...daysWithoutMeetings(meetings).map(labelFor), 'Friday'].join(', ');
@@ -204,6 +211,9 @@ export default function SchedulePage() {
             }
           />
         </Panel>
+      )}
+      {!id && schedule && survivability.data && (
+        <SurvivabilityCard result={survivability.data} sx={{ mt: 2 }} />
       )}
     </PageLayout>
   );

@@ -93,6 +93,18 @@ test('more courses never raise the score', () => {
   assert.ok(scores.at(-1) > 0, 'a full load does not bottom out at zero');
 });
 
+test('adding a course never raises the score, whatever is already in the schedule', () => {
+  const base = [
+    course('A 1', ['2026-12-05'], ['2027-01-30']),
+    course('B 2', ['2026-12-06'], ['2027-01-31']),
+    course('C 3', ['2026-12-05', '12:00', '14:00'], ['2027-02-04']),
+  ];
+  const before = scoreSchedule(term, base).score;
+  // a course whose exams are far from everything else
+  const calm = course('Z 9', ['2026-11-21'], ['2027-02-20']);
+  assert.ok(scoreSchedule(term, [...base, calm]).score <= before);
+});
+
 test('a course without a midterm or final makes the score incomplete', () => {
   const result = scoreSchedule(term, [
     course('A 1', ['2026-12-05'], ['2027-01-30']),

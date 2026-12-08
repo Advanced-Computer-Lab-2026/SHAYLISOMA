@@ -2,6 +2,8 @@ import http from '../../api/http';
 
 export const schedulesApi = {
   mine: () => http.get('/schedules/mine'),
+  // Sprint 3 · Survivability score of the student's own schedule
+  mySurvivability: () => http.get('/schedules/mine/survivability'),
   get: (id) => http.get(`/schedules/students/${id}`),
   students: (query) =>
     http.get('/schedules/students', {
@@ -45,6 +47,11 @@ export const schedulesApi = {
     }),
   // REQ-79
   advisingValidation: (id) => http.get(`/advising-schedules/${id}/validation`),
+  // Sprint 3 · Survivability score of the draft; `add` = course ids to try ("what if")
+  survivability: (id, add = []) =>
+    http.get(`/advising-schedules/${id}/survivability`, {
+      params: add.length ? { add: add.join(',') } : undefined,
+    }),
   // REQ-80 / REQ-81 / REQ-82
   markAdvisingReady: (id, version) => http.post(`/advising-schedules/${id}/ready`, { version }),
   processAdvising: (id, version) => http.post(`/advising-schedules/${id}/process`, { version }),

@@ -49,6 +49,7 @@ import BachelorProjectCard from './BachelorProjectCard';
 import { companionCounts } from './bachelorLimits';
 import EligibleCoursesCard from './EligibleCoursesCard';
 import StudentPreferences from './StudentPreferences';
+import SurvivabilityCard from '../SurvivabilityCard';
 
 const COMPONENTS = [
   ['LECTURE', 'lectureHours'],
@@ -346,6 +347,28 @@ export default function ScheduleBuilder({
     [studentId],
   );
   const courseIds = items.map((item) => String(item.course._id)).join(',');
+
+  // Sprint 3 · Survivability score. It depends on which courses are in the draft, so it is
+  // asked for again when that list changes, after the saves in front of it have landed. The
+  // last score stays on screen meanwhile.
+  const [survivability, setSurvivability] = useState(null);
+  const [scoring, setScoring] = useState(true);
+  useEffect(() => {
+    if (saving) return undefined;
+    let current = true;
+    queue.current
+      .then(() => schedulesApi.survivability(studentId))
+      .then((response) => {
+        if (current) setSurvivability(response.data);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (current) setScoring(false);
+      });
+    return () => {
+      current = false;
+    };
+  }, [studentId, courseIds, saving]);
   useEffect(() => {
     for (const courseId of courseIds ? courseIds.split(',') : []) {
       if (asked.current.has(courseId)) continue;
@@ -1715,6 +1738,9 @@ export default function ScheduleBuilder({
             )}
           </Box>
         </Panel>
+
+        {/* Sprint 3 · how hard this term will be, from the courses' timelines */}
+        <SurvivabilityCard result={survivability} loading={scoring} whose={firstName} />
 
         {/* REQ-60: next to the checks, so the companion limits are seen while building */}
         {(bachelorEligibility || bachelorSeason) && (
