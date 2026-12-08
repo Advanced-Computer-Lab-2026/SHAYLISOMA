@@ -37,6 +37,7 @@ import {
   readinessOf,
   seatsOf,
   useOfferingSlots,
+  timelineNeedsText,
 } from '../components/offeringReadiness';
 
 const semesterOptions = Array.from({ length: 10 }, (_, i) => ({
@@ -282,7 +283,12 @@ export default function OfferingsPage() {
               variant="caption"
               sx={{ display: 'block', mt: 0.25, color: 'text.secondary' }}
             >
-              {needsText(missingTypes(offering.courseInfo, offering.slots))}
+              {[
+                needsText(missingTypes(offering.courseInfo, offering.slots)),
+                timelineNeedsText(offering.assessments),
+              ]
+                .filter(Boolean)
+                .join(' · ')}
             </Typography>
           </Box>
         ) : (
@@ -317,6 +323,16 @@ export default function OfferingsPage() {
             >
               Publish
             </Button>
+          )}
+          {offering.readiness === 'MISSING' && (
+            <Typography variant="caption" sx={{ color: 'error.main', maxWidth: 220 }}>
+              {[
+                needsText(missingTypes(offering.courseInfo, offering.slots)),
+                timelineNeedsText(offering.assessments),
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </Typography>
           )}
           <Button
             size="small"
