@@ -19,6 +19,8 @@ import { graduationTermsSeeder } from './data/graduationTerms.js';
 import { studentFixturesSeeder } from './studentFixtureInstall.js';
 import { evaluationAdvisorsSeeder } from './data/evaluationAdvisors.js';
 
+import { demandAnalyticsSeeder } from './data/demandAnalytics.js';
+
 export const seeders = [
   usersSeeder, // Person 1 — staff accounts + demo students
   academicTermsSeeder, // Person 5 — REQ-16
@@ -37,4 +39,5 @@ export const seeders = [
   ...(process.env.SKIP_GRADUATION_SEED === '1' ? [] : [graduationTermsSeeder]), // REQ-103–115 — Spring/Summer terms + exit exams
   studentFixturesSeeder, // Lena and Adam test students (docs/testing/LENA-ADAM-TEST-STUDENTS.md)
   evaluationAdvisorsSeeder, // Synthetic evaluation advisor with no students (REQ-11–15)
+  demandAnalyticsSeeder,
 ];

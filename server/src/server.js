@@ -19,7 +19,7 @@ if (
   process.env.npm_lifecycle_event === 'dev' &&
   env.SEED_PASSWORD
 ) {
-  console.info('Checking Person 5 and Person 10 demo logins...');
+  console.info('Checking development demo fixtures...');
   try {
     const { syncDemoFixtures } = await import('./seed/demoFixtureSync.js');
     await syncDemoFixtures(env.SEED_PASSWORD);

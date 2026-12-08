@@ -89,6 +89,23 @@ starts on the next Saturday, week 1 is lectures only with the advising deadline 
 Thursday, tutorials start in week 2 and the swap window closes that Thursday. So run
 `npm run seed` within a few days before a demo, and advising is still open during it.
 
+## Demand Analytics demo data
+
+Demand Analytics examples are installed during normal development startup on an existing seeded demo database with `SEED_PASSWORD` configured. Fresh full seeds include the same examples. Teammates on the branch can sign in as the demo Administrator or Coordinator, open **Demand Analytics**, and pick a course below. Startup adds missing fixture records and upgrades the original demo course labels in place. Production startup does not install demo data.
+
+
+| Demo course | What to show |
+|---|---|
+| **CSEN 9801 · Applied Machine Learning** | Three verified unmet students and a three-seat shortage for each of Lecture, Tutorial, and Lab. Compare expansion and a new group. In Forecast, three students have planned the course, Lecture and Lab each have one seat planned, and Tutorial capacity is unplanned. |
+| **CSEN 9802 · Cloud Computing Foundations** | Full lecture with zero verified unmet demand and no shortage. |
+| **CSEN 9803 · Data Structures Workshop** | Same-time, low-use tutorial groups. Preview merging Group 1 into Group 2, or try a reduction below existing reservations to see validation. |
+| **CSEN 9804 · Embedded Systems Laboratory** | Low-use lab groups with different schedules. Review utilization and try a consolidation to see why it is blocked. |
+| **CSEN 9805 · Applied Data Engineering** | High pressure with capacity still available. |
+| **CSEN 9806 · Computer Vision Laboratory** | Zero-capacity lab with one recorded unmet student. The shortage is one seat and percentage metrics are unavailable. |
+| **CSEN 9807 · Distributed Systems Design** | Accepted-plan demand within planned capacity in the future term. |
+| **CSEN 9808 · Software Architecture** | A synthetic overbooked lecture. Use **Teaching times → Scheduled utilization** with the course filter to see Thursday at 150%. |
+
+For the preference heatmap, select **Teaching times → Student preferences** with **CS**, **Semester 5**. The fixtures include overlapping preferences and students with day-only and time-only preferences. Other synthetic preferences in the database may also appear because preferences are general. Under **Detailed report**, filter to a demo course, sort, and compare the table with **Export CSV**. The observations, forecasts, and reservations are synthetic demonstration data.
 ## Schedule templates and student schedule view (REQ-28–31)
 
 Coordinators open **Schedule groups** to create or edit templates by academic term,

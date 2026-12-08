@@ -2,6 +2,7 @@ import bcrypt from 'bcryptjs';
 import { env } from '../config/env.js';
 import { ROLES, SEASONS } from '../constants/enums.js';
 import { AcademicTerm, User } from '../models/index.js';
+import { installDemandDemo } from './data/demandAnalytics.js';
 import { addGraduationPlanFixtures, graduationTermsSeeder } from './data/graduationTerms.js';
 import { person10FinancialScenariosSeeder } from './data/person10FinancialScenarios.js';
 
@@ -131,6 +132,11 @@ export async function syncDemoFixtures(password) {
     console.info(await installStudentFixtures({ env, password }));
   } catch (error) {
     failures.push('Test students: ' + error.message);
+  }
+  try {
+    console.info(`Demand Analytics demo ready: ${await installDemandDemo({ password })}`);
+  } catch (error) {
+    failures.push('Demand Analytics demo: ' + error.message);
   }
   if (failures.length) throw new Error(failures.join('\n'));
 }
