@@ -49,37 +49,60 @@ test('same major and semester never have two midterms or finals on one day', () 
   }
 });
 
-test('timeline generation is deterministic and contains the documented cross-semester examples', () => {
-  const twice = buildCourseTimeline(
-    COURSES.find((course) => course.code === 'CSEN 301'),
-    term,
-    [{ major: 'CS', semester: 3 }],
-  );
+test('timeline generation is deterministic', () => {
+  const course = COURSES.find((candidate) => candidate.code === 'CSEN 301');
+  const groups = [{ major: 'CS', semester: 3 }];
   assert.deepEqual(
-    twice,
-    buildCourseTimeline(
-      COURSES.find((course) => course.code === 'CSEN 301'),
-      term,
-      [{ major: 'CS', semester: 3 }],
-    ),
+    buildCourseTimeline(course, term, groups),
+    buildCourseTimeline(course, term, groups),
   );
-  const finalOf = (code, semester) =>
-    buildCourseTimeline(
-      COURSES.find((course) => course.code === code),
-      term,
-      [{ major: 'CS', semester }],
-    ).find((entry) => entry.type === 'FINAL');
-  const sameTimeA = finalOf('CSEN 301', 3);
-  const sameTimeB = finalOf('CSEN 401', 4);
-  assert.deepEqual([sameTimeA.date, sameTimeA.startTime], [sameTimeB.date, sameTimeB.startTime]);
-  const sameDayA = finalOf('CSEN 403', 4);
-  const sameDayB = finalOf('CSEN 501', 5);
-  assert.equal(sameDayA.date, sameDayB.date);
-  assert.notEqual(sameDayA.startTime, sameDayB.startTime);
-  const consecutiveA = finalOf('CSEN 503', 5);
-  const consecutiveB = finalOf('CSEN 701', 7);
-  assert.equal(
-    new Date(`${consecutiveB.date}T00:00:00Z`) - new Date(`${consecutiveA.date}T00:00:00Z`),
-    86400000,
+});
+
+const DAY = 86400000;
+const stamp = (entry) => new Date(`${entry.date}T00:00:00Z`).getTime();
+const csExams = (semester) =>
+  COURSES.filter((course) => course.majors.includes('CS') && semesterOf(course, 'CS') === semester)
+    .flatMap((course) => buildCourseTimeline(course, term, [{ major: 'CS', semester }]))
+    .filter((entry) => ['MIDTERM', 'FINAL'].includes(entry.type));
+
+test('inside a semester there is a free day between any two exams', () => {
+  for (let semester = 1; semester <= 8; semester += 1) {
+    const days = csExams(semester)
+      .map(stamp)
+      .sort((x, y) => x - y);
+    days.forEach((day, index) => {
+      if (index) assert.ok(day - days[index - 1] >= 2 * DAY, `CS ${semester} exams back to back`);
+    });
+  }
+});
+
+test('repeating a course from the semester before: midterms back to back, finals can share a day', () => {
+  const of = (semester, type) => csExams(semester).filter((entry) => entry.type === type);
+  const shared = (a, b, type) => {
+    const days = new Set(of(a, type).map((entry) => entry.date));
+    return of(b, type).filter((entry) => days.has(entry.date)).length;
+  };
+  for (let semester = 1; semester < 8; semester += 1)
+    assert.equal(shared(semester, semester + 1, 'MIDTERM'), 0, `CS ${semester} midterms`);
+  const backToBack = of(4, 'MIDTERM').some((exam) =>
+    of(5, 'MIDTERM').some((other) => Math.abs(stamp(exam) - stamp(other)) === DAY),
   );
+  assert.ok(backToBack, 'CS 4 and 5 have midterms on consecutive days');
+  assert.ok(shared(4, 5, 'FINAL') > 0, 'CS 4 and 5 share at least one final day');
+  assert.ok(shared(3, 5, 'MIDTERM') > 0, 'CS 3 and 5 share at least one midterm day');
+});
+
+test('some cross-semester pairs sit at the same time, and some only share the day', () => {
+  let sameTime = 0;
+  let sameDayOnly = 0;
+  for (let a = 1; a <= 10; a += 1)
+    for (let b = a + 1; b <= 10; b += 1)
+      for (const first of csExams(a))
+        for (const second of csExams(b)) {
+          if (first.date !== second.date) continue;
+          if (first.startTime === second.startTime) sameTime += 1;
+          else sameDayOnly += 1;
+        }
+  assert.ok(sameTime > 0, 'no real clash anywhere in the seed');
+  assert.ok(sameDayOnly > sameTime, 'same-time clashes should be the rarer case');
 });

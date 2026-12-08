@@ -5,6 +5,7 @@ import { CourseOffering } from '../../models/CourseOffering.js';
 import { ScheduleTemplate } from '../../models/ScheduleTemplate.js';
 import { Slot } from '../../models/Slot.js';
 import { demoTerm, termCalendar } from './calendar.js';
+import { buildCourseTimeline } from './courseTimelines.js';
 
 // REQ-34: additive demo fixtures; never alter a student's schedule or existing slot.
 export const eligibleSwapGroupsSeeder = {
@@ -43,6 +44,8 @@ export const eligibleSwapGroupsSeeder = {
           isPublished: true,
           eligibleGroups: [{ major: 'CS', semester: 5 }],
           instructors: ['Demo instructor'],
+          // Sprint 3: every published offering has its timeline, this demo elective included
+          assessments: buildCourseTimeline(extra, context.term, [{ major: 'CS', semester: 5 }]),
         },
       },
       { upsert: true, returnDocument: 'after' },
