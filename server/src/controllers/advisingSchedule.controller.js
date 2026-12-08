@@ -10,6 +10,7 @@ import {
   getEligibleCourses,
 } from '../services/advisingEligibility.service.js';
 import * as actions from '../services/advisingScheduleActions.service.js';
+import { getDraftSurvivability } from '../services/survivability.service.js';
 
 export async function get(req, res) {
   res.json({
@@ -133,5 +134,14 @@ export async function reopen(req, res) {
   res.json({
     data: await actions.reopenSchedule(params(req).id, req.user, req.valid.body),
     message: 'Schedule reopened',
+  });
+}
+
+// Sprint 3 · Survivability score
+export async function survivability(req, res) {
+  res.json({
+    data: await getDraftSurvivability(params(req).id, req.user, {
+      add: req.valid.query.add?.split(',') ?? [],
+    }),
   });
 }

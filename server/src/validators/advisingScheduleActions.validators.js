@@ -28,3 +28,11 @@ export const reopenBody = z.strictObject({
     .min(1, 'Give a reason for reopening the schedule')
     .max(1000, 'Keep the reason under 1000 characters'),
 });
+
+// Sprint 3 · Survivability score: ?add=<course id>,<course id> (at most 60 candidates)
+export const survivabilityQuery = z.object({
+  add: z
+    .string()
+    .regex(/^[0-9a-fA-F]{24}(,[0-9a-fA-F]{24}){0,59}$/, 'Send course ids separated by commas')
+    .optional(),
+});

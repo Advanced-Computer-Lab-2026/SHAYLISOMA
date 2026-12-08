@@ -16,6 +16,7 @@ import {
   draftSlotParams,
   reopenBody,
   versionBody,
+  survivabilityQuery,
   versionQuery,
 } from '../validators/advisingScheduleActions.validators.js';
 const router = Router();
@@ -107,6 +108,13 @@ router.delete(
 );
 // REQ-79: every validation issue in the draft
 router.get('/:id/validation', validate(advisingScheduleStudentParams, 'params'), controller.validation);
+// Sprint 3 · Survivability score of the draft; ?add=id,id asks "what if these were added"
+router.get(
+  '/:id/survivability',
+  validate(advisingScheduleStudentParams, 'params'),
+  validate(survivabilityQuery, 'query'),
+  controller.survivability,
+);
 // REQ-80: Ready for Student Review
 router.post(
   '/:id/ready',
