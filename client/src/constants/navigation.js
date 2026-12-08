@@ -1,6 +1,7 @@
 // Sidebar items per role. Owned by the Scrum Master: add ONE line for your page, don't reorder.
 // Icons: @mui/icons-material "Rounded" variants only, imported by path (faster dev server).
 import AccountBalanceWalletRounded from '@mui/icons-material/AccountBalanceWalletRounded';
+import InsightsRounded from '@mui/icons-material/InsightsRounded';
 import HomeRounded from '@mui/icons-material/HomeRounded';
 import GroupsRounded from '@mui/icons-material/GroupsRounded';
 import EventRounded from '@mui/icons-material/EventRounded';
@@ -25,6 +26,7 @@ import AssignmentLateRounded from '@mui/icons-material/AssignmentLateRounded';
  */
 export const NAVIGATION = {
   [ROLES.ADMIN]: [
+    { label: 'Demand Analytics', path: '/demand-analytics', icon: InsightsRounded },
     { label: 'Home', path: '/', icon: HomeRounded },
     {
       label: 'Financial records',
@@ -36,12 +38,11 @@ export const NAVIGATION = {
     { label: 'Academic terms', path: '/academic-terms', icon: EventRounded }, // Person 5 — REQ-16
     { label: 'Course catalogue', path: '/courses', icon: MenuBookRounded }, // Person 5 — REQ-19
     { label: 'Course offerings', path: '/course-offerings', icon: ViewModuleRounded }, // Person 6
-    { label: 'Seat occupancy', path: '/seat-occupancy', icon: ViewModuleRounded }, // EF-09
     { label: 'Student schedules', path: '/student-schedules', icon: CalendarViewWeekRounded }, // REQ-31
     { label: 'Schedule history', path: '/schedule-history', icon: HistoryEduRounded }, // REQ-123–126
   ],
   [ROLES.COORDINATOR]: [
-    { label: 'Seat occupancy', path: '/seat-occupancy', icon: ViewModuleRounded }, // EF-09
+    { label: 'Demand Analytics', path: '/demand-analytics', icon: InsightsRounded },
     { label: 'Extra-hours history', path: '/extra-hours-history', icon: HistoryEduRounded }, // REQ-95
     { label: 'Exit-exam decisions', path: '/exit-exams', icon: SchoolRounded }, // REQ-109
     { label: 'Graduation plans', path: '/graduation-plans', icon: SchoolRounded }, // REQ-110–113
@@ -229,6 +230,7 @@ const RAIL_ORDER = {
   ],
   [ROLES.COORDINATOR]: [
     '/',
+    '/demand-analytics',
     '/pending-work',
     '/students',
     '/advisors',
@@ -244,6 +246,7 @@ const RAIL_ORDER = {
   ],
   [ROLES.ADMIN]: [
     '/',
+    '/demand-analytics',
     '/users',
     '/students',
     '/academic-terms',

@@ -16,6 +16,7 @@ import {
 } from '../constants/enums.js';
 import { creditHourAllowance } from '../constants/rules.js';
 import { AppError } from '../utils/AppError.js';
+import { EnrollmentCapacityError, observeCapacityFailure } from './enrollmentDemand.service.js';
 import { scheduleItems, validateScheduleSlots } from './scheduleValidation.js';
 import { mandatoryCandidates } from './transcript.service.js';
 import { markAdvisingDraftSaved } from './workflow.service.js';
@@ -642,8 +643,53 @@ export async function saveAdvisingSchedule(studentId, viewer, input) {
   const heldSlotIds = new Set(
     (existingSchedule?.items ?? []).flatMap((item) => item.slots.map(String)),
   );
-  validateCapacity(slots, heldSlotIds);
+  const fullSlots = slots.filter(
+    (slot) => !heldSlotIds.has(String(slot._id)) && slot.assignedCount >= slot.capacity,
+  );
+  const firstFull = fullSlots[0];
+  const capacityError =
+    firstFull &&
+    new EnrollmentCapacityError(
+      `${firstFull.course.code} ${firstFull.type.toLowerCase()} group ${firstFull.groupNumber} is full`,
+      fullSlots,
+    );
+  try {
+    return await saveValidatedAdvisingDraft({
+      student,
+      term,
+      existingSchedule,
+      slots,
+      heldSlotIds,
+      input,
+      viewer,
+      capacityError,
+    });
+  } catch (error) {
+    if (error instanceof EnrollmentCapacityError) {
+      await observeCapacityFailure({
+        slots: error.slots,
+        heldSlotIds,
+        student: student._id,
+        term: term._id,
+        source: SCHEDULE_SOURCES.ADVISING,
+        version: existingSchedule.version,
+      });
+    }
+    // Preserve the original capacity-first error for drafts with other validation failures.
+    throw capacityError || error;
+  }
+}
 
+async function saveValidatedAdvisingDraft({
+  student,
+  term,
+  existingSchedule,
+  slots,
+  heldSlotIds,
+  input,
+  viewer,
+  capacityError,
+}) {
   // REQ-74: complete: false, a course may hold only some of its lecture/tutorial/lab groups
   validateScheduleSlots(slots, { term: term._id, complete: false });
   validateAdvisingEligibility(student, slots, await mandatoryCourseIds(student._id));
@@ -721,6 +767,8 @@ export async function saveAdvisingSchedule(studentId, viewer, input) {
     await activeExtraHours(student._id, term._id),
   );
 
+  if (capacityError) throw capacityError;
+
   const items = scheduleItems(slots);
   for (const course of selectedCourses) {
     if (!items.some((item) => String(item.course) === String(course._id)))
@@ -741,9 +789,9 @@ export async function saveAdvisingSchedule(studentId, viewer, input) {
         { session },
       );
       if (!taken) {
-        throw new AppError(
-          409,
+        throw new EnrollmentCapacityError(
           `${slot.course.code} ${slot.type.toLowerCase()} group ${slot.groupNumber} is full`,
+          [slot],
         );
       }
     }

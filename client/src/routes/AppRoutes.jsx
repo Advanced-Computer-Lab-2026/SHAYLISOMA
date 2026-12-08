@@ -13,8 +13,10 @@ import AdvisingMemberRoute from '../features/advisorStudents/components/Advising
 const ForgotPasswordPage = lazy(() => import('../features/auth/pages/ForgotPasswordPage'));
 const ResetPasswordPage = lazy(() => import('../features/auth/pages/ResetPasswordPage'));
 const HomePage = lazy(() => import('../features/home/pages/HomePage'));
+const DemandAnalyticsPage = lazy(
+  () => import('../features/demandAnalytics/pages/DemandAnalyticsPage'),
+);
 const OfferingsPage = lazy(() => import('../features/offerings/pages/OfferingsPage'));
-const OccupancyPage = lazy(() => import('../features/occupancy/pages/OccupancyPage'));
 const OfferingDetailsPage = lazy(() => import('../features/offerings/pages/OfferingDetailsPage'));
 const AcademicTermsPage = lazy(() => import('../features/academicTerms/pages/AcademicTermsPage'));
 const CreateCoursePage = lazy(() => import('../features/courses/pages/CreateCoursePage'));
@@ -301,8 +303,8 @@ export default function AppRoutes() {
 
           {/* Person 3 — student directory (Coordinator/Admin) */}
           <Route element={<ProtectedRoute roles={[ROLES.COORDINATOR, ROLES.ADMIN]} />}>
+            <Route path="/demand-analytics" element={<DemandAnalyticsPage />} />
             <Route path="/students" element={<StudentsPage />} />
-            <Route path="/seat-occupancy" element={<OccupancyPage />} />
             {/* REQ-98 */}
             <Route path="/extra-hours-financial-records" element={<FinancialRecordsPage />} />
             {/* REQ-101 */}

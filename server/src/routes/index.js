@@ -37,9 +37,8 @@ import deferredChargeRoutes from './deferredCharge.routes.js';
 import settlementDocumentRoutes from './settlementDocument.routes.js';
 import financialRecordRoutes from './financialRecord.routes.js';
 import homeRoutes from './home.routes.js';
-import occupancyRoutes from './occupancy.routes.js';
-import courseDemandRoutes from './courseDemand.routes.js';
-import demandHeatmapRoutes from './demandHeatmap.routes.js';
+
+import demandAnalyticsRoutes from './demandAnalytics.routes.js';
 
 const router = Router();
 
@@ -87,8 +86,7 @@ router.use('/settlement-documents', settlementDocumentRoutes); // REQ-94
 
 router.use('/extra-hours-financial-records', financialRecordRoutes); // REQ-97, REQ-98
 router.use('/home', homeRoutes);
-router.use('/seat-occupancy', occupancyRoutes); // EF-09
-router.use('/course-demand', courseDemandRoutes); // EF-10
-router.use('/demand-heatmap', demandHeatmapRoutes); // EF-11 / EF-12
+
+router.use('/demand-analytics', demandAnalyticsRoutes);
 
 export default router;
