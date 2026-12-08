@@ -22,8 +22,11 @@ export const LOAD = { [QUIZ]: 1, [PROJECT]: 2, [MIDTERM]: 4, [FINAL]: 4 };
 export const WEEK_LIMIT = 8;
 // The parts of the score and their share of it
 const SHARE = { examDays: 0.4, rest: 0.25, weeks: 0.35 };
-// Points over the limit, summed over the term, at which the "weeks" part reaches zero
-const OVERLOAD_FLOOR = 30;
+// Where each part reaches zero. They are fixed counts, not shares of the schedule's size, so
+// adding a course can add problems but can never make the score go up.
+const SAME_DAY_FLOOR = 3; // pairs of exams sharing a day
+const NO_REST_FLOOR = 6; // exam days straight after another exam day
+const OVERLOAD_FLOOR = 30; // points over the weekly limit, summed over the term
 // A schedule with two exams at the same time can never score above this
 const BLOCKED_CAP = 40;
 
@@ -169,8 +172,8 @@ export function scoreSchedule(term, courses) {
 
   const share = (value) => Math.round(100 * Math.max(0, Math.min(1, value)));
   const parts = {
-    examDays: share(1 - (sameDay + sameTime) / Math.max(1, exams.length / 2)),
-    rest: share(1 - noRest / Math.max(1, examDays.length - 1)),
+    examDays: share(1 - (sameDay + sameTime) / SAME_DAY_FLOOR),
+    rest: share(1 - noRest / NO_REST_FLOOR),
     weeks: share(1 - overload / OVERLOAD_FLOOR),
   };
   let score = Math.round(

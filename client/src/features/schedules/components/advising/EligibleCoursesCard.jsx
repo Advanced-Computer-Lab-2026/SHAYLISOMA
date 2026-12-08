@@ -39,6 +39,39 @@ const rowLayout = {
   gap: { xs: 0.75, md: 1.5 },
 };
 
+// Sprint 3 · Survivability score: what the draft's score becomes if this course is added, so
+// the Advisor sees the cost of a course before choosing it
+function WhatIfHint({ entry }) {
+  if (!entry.complete)
+    return (
+      <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+        No timeline yet
+      </Typography>
+    );
+  const text = entry.blocked
+    ? 'Exam clash'
+    : entry.change === 0
+      ? `Score stays ${entry.score}`
+      : `Score ${entry.change > 0 ? '+' : '−'}${Math.abs(entry.change)} → ${entry.score}`;
+  return (
+    <Typography
+      variant="body2"
+      title={entry.newReasons.join(' · ') || undefined}
+      sx={{
+        color: entry.blocked
+          ? 'error.main'
+          : entry.change < -10
+            ? 'warning.main'
+            : 'text.secondary',
+        fontWeight: entry.blocked ? 600 : 400,
+        whiteSpace: 'nowrap',
+      }}
+    >
+      {text}
+    </Typography>
+  );
+}
+
 function eligibilityText(course, excluded) {
   if (excluded) {
     const reason = REASONS[course.reason] ?? labelFor(course.reason);
@@ -75,6 +108,23 @@ export default function EligibleCoursesCard({
   );
 
   const eligible = data?.eligible ?? [];
+  // Sprint 3: one request scores the draft with each eligible course added in turn. It is asked
+  // again when the draft changes, because every answer is relative to the courses in it.
+  const candidateIds = (data?.eligible ?? [])
+    .map((course) => String(course._id))
+    .filter((id) => !draftCourseIds?.has(id))
+    .slice(0, 60);
+  const candidateKey = candidateIds.join(',');
+  const whatIfFetch = useFetch(
+    () =>
+      candidateKey
+        ? schedulesApi.survivability(studentId, candidateKey.split(','))
+        : { data: null },
+    [studentId, candidateKey],
+  );
+  const whatIf = new Map(
+    (whatIfFetch.data?.whatIf ?? []).map((entry) => [String(entry.course), entry]),
+  );
   const excluded = data?.excluded ?? [];
   const types = [
     ...new Set([...eligible, ...excluded].map((course) => course.type).filter(Boolean)),
@@ -235,6 +285,10 @@ export default function EligibleCoursesCard({
                           label={status}
                           size="small"
                         />
+                        {/* Sprint 3 · what the survivability score becomes with this course */}
+                        {!inDraft && !unavailable && whatIf.get(String(course._id)) && (
+                          <WhatIfHint entry={whatIf.get(String(course._id))} />
+                        )}
                         {!inDraft && !unavailable && onAdd && addLimitReason && (
                           <Typography variant="body2" sx={{ color: 'text.secondary' }}>
                             {addLimitReason}
