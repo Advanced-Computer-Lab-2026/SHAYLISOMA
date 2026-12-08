@@ -10,6 +10,8 @@ const router = Router();
 router.use(requireAuth);
 // REQ-31
 router.get('/mine', requireRole(ROLES.STUDENT), controller.mine);
+// Sprint 3 · Survivability score of the student's own schedule
+router.get('/mine/survivability', requireRole(ROLES.STUDENT), controller.mySurvivability);
 router.get(
   '/students',
   requireRole(ROLES.ADVISOR, ROLES.COORDINATOR, ROLES.ADMIN),
