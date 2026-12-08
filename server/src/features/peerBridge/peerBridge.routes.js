@@ -6,8 +6,80 @@ import * as peerBridgeController from './peerBridge.controller.js';
 import { updateSettingsSchema } from './peerBridge.validators.js';
 import { tutorProfileSchema } from './peerBridge.profile.validators.js';
 import { matchQuerySchema } from './peerBridge.recommendation.validators.js';
+import {
+  createSessionSchema,
+  reasonSchema,
+  rescheduleSessionSchema,
+  sessionIdParamsSchema,
+} from './peerBridge.session.validators.js';
 
 const router = Router();
+
+router.get(
+  '/tutoring-sessions/me',
+  requireAuth,
+  requireStudentType(STUDENT_TYPES.ADVISING),
+  peerBridgeController.listMyTutoringSessions,
+);
+router.post(
+  '/tutoring-sessions',
+  requireAuth,
+  requireStudentType(STUDENT_TYPES.ADVISING),
+  validate(createSessionSchema),
+  peerBridgeController.createTutoringSession,
+);
+router.patch(
+  '/tutoring-sessions/:sessionId/reschedule',
+  requireAuth,
+  requireStudentType(STUDENT_TYPES.ADVISING),
+  validate(sessionIdParamsSchema, 'params'),
+  validate(rescheduleSessionSchema),
+  peerBridgeController.rescheduleTutoringSession,
+);
+router.patch(
+  '/tutoring-sessions/:sessionId/cancel',
+  requireAuth,
+  requireStudentType(STUDENT_TYPES.ADVISING),
+  validate(sessionIdParamsSchema, 'params'),
+  validate(reasonSchema),
+  peerBridgeController.cancelMyTutoringSession,
+);
+router.get(
+  '/tutoring-sessions/tutor/me',
+  requireAuth,
+  requireStudentType(STUDENT_TYPES.NORMAL),
+  peerBridgeController.listTutorSessions,
+);
+router.patch(
+  '/tutoring-sessions/:sessionId/accept',
+  requireAuth,
+  requireStudentType(STUDENT_TYPES.NORMAL),
+  validate(sessionIdParamsSchema, 'params'),
+  peerBridgeController.acceptTutoringRequest,
+);
+router.patch(
+  '/tutoring-sessions/:sessionId/decline',
+  requireAuth,
+  requireStudentType(STUDENT_TYPES.NORMAL),
+  validate(sessionIdParamsSchema, 'params'),
+  validate(reasonSchema),
+  peerBridgeController.declineTutoringRequest,
+);
+router.patch(
+  '/tutoring-sessions/:sessionId/tutor-cancel',
+  requireAuth,
+  requireStudentType(STUDENT_TYPES.NORMAL),
+  validate(sessionIdParamsSchema, 'params'),
+  validate(reasonSchema),
+  peerBridgeController.cancelTutorTutoringSession,
+);
+router.patch(
+  '/tutoring-sessions/:sessionId/complete',
+  requireAuth,
+  requireStudentType(STUDENT_TYPES.NORMAL),
+  validate(sessionIdParamsSchema, 'params'),
+  peerBridgeController.completeTutoringSession,
+);
 
 // REQ-19: recommend struggling/repeated courses that a currently eligible volunteer can teach.
 router.get(

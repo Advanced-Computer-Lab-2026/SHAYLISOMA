@@ -137,6 +137,12 @@ export const NAVIGATION = {
       studentTypes: [STUDENT_TYPES.ADVISING],
     }, // REQ-19/20/21
     {
+      label: 'My tutoring sessions',
+      path: '/my-tutoring-sessions',
+      icon: SchoolRounded,
+      studentTypes: [STUDENT_TYPES.ADVISING],
+    },
+    {
       label: 'Approved extra hours',
       path: '/approved-extra-hours',
       icon: PendingActionsRounded,
@@ -160,6 +166,12 @@ export const NAVIGATION = {
       icon: SchoolRounded,
       studentTypes: [STUDENT_TYPES.NORMAL],
     }, // REQ-18
+    {
+      label: 'Tutoring requests and sessions',
+      path: '/tutor-sessions',
+      icon: SchoolRounded,
+      studentTypes: [STUDENT_TYPES.NORMAL],
+    },
     {
       label: 'Schedule swaps',
       path: '/swaps',

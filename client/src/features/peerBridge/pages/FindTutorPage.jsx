@@ -1,15 +1,19 @@
 import AccessTimeRounded from '@mui/icons-material/AccessTimeRounded';
 import SchoolRounded from '@mui/icons-material/SchoolRounded';
 import { useEffect, useState } from 'react';
+import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
 import ButtonBase from '@mui/material/ButtonBase';
 import Card from '@mui/material/Card';
 import CardContent from '@mui/material/CardContent';
 import Chip from '@mui/material/Chip';
 import Divider from '@mui/material/Divider';
+import MenuItem from '@mui/material/MenuItem';
 import Stack from '@mui/material/Stack';
 import ToggleButton from '@mui/material/ToggleButton';
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
+import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import EmptyState from '../../../components/common/EmptyState';
 import ErrorState from '../../../components/common/ErrorState';
@@ -45,6 +49,14 @@ export default function FindTutorPage() {
   const [matchLoading, setMatchLoading] = useState(false);
   const [matchError, setMatchError] = useState(null);
   const [matchRetry, setMatchRetry] = useState(0);
+  const [selectedSlot, setSelectedSlot] = useState(null);
+  const [mode, setMode] = useState('ONLINE');
+  const [location, setLocation] = useState('');
+  const [meetingLink, setMeetingLink] = useState('');
+  const [note, setNote] = useState('');
+  const [bookingBusy, setBookingBusy] = useState(false);
+  const [bookingMessage, setBookingMessage] = useState('');
+  const [bookingError, setBookingError] = useState('');
 
   useEffect(() => {
     let active = true;
@@ -73,6 +85,33 @@ export default function FindTutorPage() {
     };
   }, [courseId, duration, matchRetry]);
 
+  const bookSelectedSlot = async () => {
+    if (!selectedSlot) return;
+    setBookingBusy(true);
+    setBookingMessage('');
+    setBookingError('');
+    try {
+      await peerBridgeApi.createTutoringSession({
+        tutorId: selectedSlot.tutorId,
+        courseId,
+        startsAt: selectedSlot.slot.startsAt,
+        duration,
+        mode,
+        note,
+        location: mode === 'IN_PERSON' ? location : '',
+        meetingLink: mode === 'ONLINE' ? meetingLink : '',
+      });
+      setBookingMessage('Request sent. You can follow its status in My tutoring sessions.');
+      setSelectedSlot(null);
+      setNote('');
+      setMatchRetry((key) => key + 1);
+    } catch (failure) {
+      setBookingError(failure.message || 'The selected time is no longer available.');
+    } finally {
+      setBookingBusy(false);
+    }
+  };
+
   return (
     <PageLayout
       title="Find a tutor"
@@ -80,6 +119,16 @@ export default function FindTutorPage() {
       breadcrumbs={[{ label: 'Find a tutor' }]}
       maxWidth={1000}
     >
+      {bookingMessage && (
+        <Alert severity="success" role="status">
+          {bookingMessage}
+        </Alert>
+      )}
+      {bookingError && (
+        <Alert severity="error" role="alert">
+          {bookingError}
+        </Alert>
+      )}
       {loading ? (
         <LoadingState variant="cards" count={3} />
       ) : error ? (
@@ -102,7 +151,11 @@ export default function FindTutorPage() {
               {recommendations.map((course) => (
                 <ButtonBase
                   key={course._id}
-                  onClick={() => setCourseId(String(course._id))}
+                  onClick={() => {
+                    setCourseId(String(course._id));
+                    setSelectedSlot(null);
+                    setBookingError('');
+                  }}
                   sx={{ textAlign: 'left', borderRadius: 3 }}
                 >
                   <Card
@@ -155,7 +208,13 @@ export default function FindTutorPage() {
                   exclusive
                   size="small"
                   value={duration}
-                  onChange={(_event, value) => value && setDuration(value)}
+                  onChange={(_event, value) => {
+                    if (value) {
+                      setDuration(value);
+                      setSelectedSlot(null);
+                      setBookingError('');
+                    }
+                  }}
                   aria-label="Session length"
                 >
                   <ToggleButton value={30}>30 minutes</ToggleButton>
@@ -225,15 +284,75 @@ export default function FindTutorPage() {
                           Available slots · {duration} minutes
                         </Typography>
                         <Stack direction="row" flexWrap="wrap" gap={1}>
-                          {match.availableSlots.slice(0, 12).map((slot) => (
-                            <Chip
-                              key={slot.startsAt}
-                              icon={<AccessTimeRounded />}
-                              variant="outlined"
-                              label={`${formatDateTime(slot.startsAt)} – ${formatDateTime(slot.endsAt)}`}
-                            />
-                          ))}
+                          {match.availableSlots.slice(0, 12).map((slot) => {
+                            const isSelected =
+                              selectedSlot?.slot.startsAt === slot.startsAt &&
+                              selectedSlot?.tutorId === String(match.tutor._id);
+                            return (
+                              <Chip
+                                key={slot.startsAt}
+                                icon={<AccessTimeRounded />}
+                                variant={isSelected ? 'filled' : 'outlined'}
+                                color={isSelected ? 'primary' : 'default'}
+                                clickable
+                                aria-pressed={isSelected}
+                                aria-label={`Select ${formatDateTime(slot.startsAt)} with ${match.tutor.fullName}`}
+                                onClick={() => {
+                                  setSelectedSlot({ tutorId: String(match.tutor._id), slot });
+                                  setBookingError('');
+                                }}
+                                label={`${formatDateTime(slot.startsAt)} – ${formatDateTime(slot.endsAt)}`}
+                              />
+                            );
+                          })}
                         </Stack>
+                        {selectedSlot?.tutorId === String(match.tutor._id) && (
+                          <Stack spacing={1.5} sx={{ mt: 2, maxWidth: 620 }}>
+                            <Typography variant="subtitle2">Request this time</Typography>
+                            <TextField
+                              select
+                              label="Session mode"
+                              value={mode}
+                              onChange={(event) => setMode(event.target.value)}
+                            >
+                              <MenuItem value="ONLINE">Online</MenuItem>
+                              <MenuItem value="IN_PERSON">In person</MenuItem>
+                            </TextField>
+                            {mode === 'ONLINE' ? (
+                              <TextField
+                                label="Meeting link"
+                                type="url"
+                                required
+                                value={meetingLink}
+                                onChange={(event) => setMeetingLink(event.target.value)}
+                                helperText="Add a valid URL for the online meeting."
+                              />
+                            ) : (
+                              <TextField
+                                label="Location"
+                                required
+                                value={location}
+                                onChange={(event) => setLocation(event.target.value)}
+                              />
+                            )}
+                            <TextField
+                              label="Optional note for the tutor"
+                              multiline
+                              minRows={2}
+                              value={note}
+                              onChange={(event) => setNote(event.target.value)}
+                            />
+                            <Button
+                              variant="contained"
+                              onClick={bookSelectedSlot}
+                              disabled={
+                                bookingBusy || (mode === 'ONLINE' ? !meetingLink : !location.trim())
+                              }
+                            >
+                              {bookingBusy ? 'Sending request…' : 'Request session'}
+                            </Button>
+                          </Stack>
+                        )}
                       </CardContent>
                     </Card>
                   ))}

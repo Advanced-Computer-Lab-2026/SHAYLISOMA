@@ -20,7 +20,7 @@ dayjs.extend(timezone);
 
 const FINAL = [RESULT_STATUSES.PASSED, RESULT_STATUSES.FAILED, RESULT_STATUSES.UNATTENDED];
 // M4 session document contract: tutor/student ObjectIds, startsAt/endsAt Dates, and these blocking states.
-const BUSY_STATUSES = ['REQUESTED', 'ACCEPTED', 'SCHEDULED', 'RESCHEDULE_REQUESTED'];
+const BUSY_STATUSES = ['PENDING', 'ACCEPTED'];
 const DAY_CODES = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
 const PERIOD_ORDER = Object.values(RESULT_PERIODS);
 
@@ -139,16 +139,16 @@ async function academicBlocks(studentId, startDate, endDate) {
   return blocks;
 }
 
-async function bookedIntervals(userIds, startDate, endDate) {
+async function bookedIntervals(userIds, startDate, endDate, excludeSessionId) {
+  const filter = {
+    $or: [{ tutor: { $in: userIds } }, { student: { $in: userIds } }],
+    status: { $in: BUSY_STATUSES },
+    startsAt: { $lt: endDate },
+    endsAt: { $gt: startDate },
+  };
+  if (excludeSessionId) filter._id = { $ne: excludeSessionId };
   const collection = sessionCollection();
-  const found = await collection
-    .find({
-      $or: [{ tutor: { $in: userIds } }, { student: { $in: userIds } }],
-      status: { $in: BUSY_STATUSES },
-      startsAt: { $lt: endDate },
-      endsAt: { $gt: startDate },
-    })
-    .toArray();
+  const found = await collection.find(filter).toArray();
   return found;
 }
 
@@ -175,12 +175,12 @@ function overlapsBooked(slots, booked) {
   );
 }
 
-async function getTutorSlots(profile, studentId, duration, from, to) {
+async function getTutorSlots(profile, studentId, duration, from, to, excludeSessionId) {
   const tutorId = profile.student;
   const [tutorBlocks, studentBlocks, booked] = await Promise.all([
     academicBlocks(tutorId, from, to),
     academicBlocks(studentId, from, to),
-    bookedIntervals([tutorId, studentId], from, to),
+    bookedIntervals([tutorId, studentId], from, to, excludeSessionId),
   ]);
   const slots = [];
   const firstDay = dayjs(from).tz(TIMEZONE).startOf('day');
@@ -212,9 +212,58 @@ async function getTutorSlots(profile, studentId, duration, from, to) {
   }));
 }
 
+export async function assertValidBookingSlot(
+  studentId,
+  tutorId,
+  courseId,
+  startsAt,
+  duration,
+  excludeSessionId,
+) {
+  const starts = new Date(startsAt);
+  if (!Number.isFinite(starts.getTime()) || starts <= new Date())
+    throw new AppError(400, 'Choose a future tutoring slot');
+  if (![30, 60].includes(Number(duration)))
+    throw new AppError(400, 'Duration must be 30 or 60 minutes');
+  const recommendations = await recommendCourses(studentId);
+  if (!recommendations.some((course) => String(course._id) === String(courseId)))
+    throw new AppError(400, 'This course is not currently recommended for you');
+  const profile = await PeerBridgeTutorProfile.findOne({
+    student: tutorId,
+    isVolunteering: true,
+    preferredCourses: courseId,
+  }).lean();
+  if (!profile) throw new AppError(409, 'This tutor is no longer volunteering for the course');
+  const eligibility = await eligibilityService.getMyEligibility(tutorId);
+  if (!eligibility.eligibleCourses.some((course) => String(course._id) === String(courseId)))
+    throw new AppError(409, 'This tutor is no longer eligible to teach the course');
+  const end = new Date(starts.getTime() + Number(duration) * 60_000);
+  const now = dayjs().tz(TIMEZONE);
+  const horizon = now.add(14, 'day').endOf('day').toDate();
+  if (end > horizon) throw new AppError(400, 'Choose a slot within the next 14 days');
+  const slots = await getTutorSlots(
+    profile,
+    studentId,
+    Number(duration),
+    starts,
+    end,
+    excludeSessionId,
+  );
+  if (
+    !slots.some(
+      (slot) =>
+        slot.startsAt.getTime() === starts.getTime() && slot.endsAt.getTime() === end.getTime(),
+    )
+  )
+    throw new AppError(409, 'This slot is no longer available');
+  return { startsAt: starts, endsAt: end };
+}
+
 async function tutorStats(tutorId) {
   const booked = await sessionCollection().find({ tutor: tutorId }).toArray();
-  const active = booked.filter((session) => BUSY_STATUSES.includes(session.status)).length;
+  const active = booked.filter(
+    (session) => session.status === 'ACCEPTED' && new Date(session.startsAt) > new Date(),
+  ).length;
   const completed = booked.filter((session) => session.status === 'COMPLETED').length;
   const feedback = await feedbackCollection()
     .find({ tutor: tutorId, rating: { $type: 'number' } })

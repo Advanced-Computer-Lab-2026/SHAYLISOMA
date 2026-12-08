@@ -1,5 +1,6 @@
 import * as peerBridgeService from './peerBridge.service.js';
 import * as recommendationService from './peerBridge.recommendation.service.js';
+import * as sessionService from './peerBridge.session.service.js';
 
 export async function listEligibleStudents(_req, res) {
   res.json({ data: await peerBridgeService.listEligibleStudents() });
@@ -45,5 +46,78 @@ export async function findTutorMatches(req, res) {
       req.valid.query.courseId,
       req.valid.query.duration,
     ),
+  });
+}
+
+export async function createTutoringSession(req, res) {
+  res.status(201).json({
+    data: await sessionService.createSession(req.user._id, req.valid.body),
+    message: 'Tutoring request sent',
+  });
+}
+
+export async function listMyTutoringSessions(req, res) {
+  res.json({ data: await sessionService.listStudentSessions(req.user._id) });
+}
+
+export async function rescheduleTutoringSession(req, res) {
+  res.json({
+    data: await sessionService.rescheduleSession(
+      req.user._id,
+      req.valid.params.sessionId,
+      req.valid.body,
+    ),
+    message: 'New time requested from the tutor',
+  });
+}
+
+export async function cancelMyTutoringSession(req, res) {
+  res.json({
+    data: await sessionService.cancelStudentSession(
+      req.user._id,
+      req.valid.params.sessionId,
+      req.valid.body.reason,
+    ),
+    message: 'Tutoring session cancelled',
+  });
+}
+
+export async function listTutorSessions(req, res) {
+  res.json({ data: await sessionService.listTutorSessions(req.user._id) });
+}
+
+export async function acceptTutoringRequest(req, res) {
+  res.json({
+    data: await sessionService.acceptRequest(req.user._id, req.valid.params.sessionId),
+    message: 'Tutoring request accepted',
+  });
+}
+
+export async function declineTutoringRequest(req, res) {
+  res.json({
+    data: await sessionService.declineRequest(
+      req.user._id,
+      req.valid.params.sessionId,
+      req.valid.body.reason,
+    ),
+    message: 'Tutoring request declined',
+  });
+}
+
+export async function cancelTutorTutoringSession(req, res) {
+  res.json({
+    data: await sessionService.cancelTutorSession(
+      req.user._id,
+      req.valid.params.sessionId,
+      req.valid.body.reason,
+    ),
+    message: 'Tutoring session cancelled',
+  });
+}
+
+export async function completeTutoringSession(req, res) {
+  res.json({
+    data: await sessionService.completeSession(req.user._id, req.valid.params.sessionId),
+    message: 'Session marked completed',
   });
 }

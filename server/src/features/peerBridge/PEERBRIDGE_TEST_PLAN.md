@@ -101,3 +101,71 @@ performance is average rating / 5 × 20 (neutral 3/5 = 12 with no ratings); work
 `(1 − active sessions / configured limit) × 10`. Tutors at the limit are excluded. Ties sort by
 completed sessions descending, then volunteering date ascending. Advisor course flags are deferred
 to M5.
+
+## M4 — session requests and management (EF-22, EF-23)
+
+Seed command (run once after the existing project seed, from the repository root; replace the
+placeholder with the exact target database name):
+
+```powershell
+node server/src/features/peerBridge/seedPeerBridgeDemo.js --apply --expect-db <db-name> --demo-data
+```
+
+Use `SEED_PASSWORD` from `server/.env`. Use `peerbridge.advisee1.demo@student.guc.edu.eg` to
+request sessions, `peerbridge.advisee2.demo@student.guc.edu.eg` for the same-slot race, and
+`peerbridge.tutor1.demo@student.guc.edu.eg` for tutor actions. First complete the M2 volunteer
+steps for Tutor 1 and the M3 matching steps for the Advising Students.
+
+Manual UI flow:
+
+1. Sign in as Advising Student 1, open **Find a tutor**, choose a recommended course, duration,
+   tutor, and free slot. Submit an ONLINE request with a valid meeting URL and note; repeat with an
+   IN_PERSON request and location if another slot is available. Confirm a success message and that
+   the slot disappears from matching.
+2. Open **My tutoring sessions**. Confirm the request appears as PENDING, filter by status, then
+   request a different available time. Confirm it returns to PENDING and the tutor is notified.
+   Cancel one pending request and confirm the dialog, status, notification, and released slot.
+3. Sign in as Tutor 1 and open **Tutoring requests and sessions**. Accept one request; decline
+   another with a reason. Confirm the student sees the new statuses and reason. Cancel an accepted
+   upcoming session with a reason, then accept a fresh request and mark it completed only after its
+   end time.
+4. Confirm controls are absent for terminal states. Try an Advising Student viewing another
+   student's session id and a tutor acting on another tutor's id; both should receive 404.
+
+Postman (authenticate each request as the named demo account; get IDs and slot timestamps from the
+M3 `GET /api/tutor-matches` response):
+
+| Method and route | Account | Body | Expected |
+|---|---|---|---|
+| `POST /api/tutoring-sessions` | Advising Student 1 | `{ "tutorId":"<tutor-id>", "courseId":"<recommended-course-id>", "startsAt":"<slot-start>", "duration":30, "mode":"ONLINE", "meetingLink":"https://meet.example.test/peerbridge", "note":"Please focus on the final topic" }` | `201`, PENDING; tutor gets `TUTORING_REQUEST_CREATED` |
+| `POST /api/tutoring-sessions` | Advising Student 1 | `{ "tutorId":"<tutor-id>", "courseId":"<recommended-course-id>", "startsAt":"<another-slot-start>", "duration":30, "mode":"IN_PERSON", "location":"Campus library, room 204" }` | `201`, PENDING; in-person location is stored |
+| `GET /api/tutoring-sessions/me` | Advising Student 1 | — | `200`, own sessions only |
+| `GET /api/tutoring-sessions/tutor/me` | Tutor 1 | — | `200`, own requests and sessions only |
+| `PATCH /api/tutoring-sessions/<id>/accept` | Tutor 1 | — | `200`, ACCEPTED; student gets accepted notification |
+| `PATCH /api/tutoring-sessions/<id>/decline` | Tutor 1 | `{ "reason":"I am unavailable then" }` | `200`, DECLINED; student gets reason and notification |
+| `PATCH /api/tutoring-sessions/<id>/reschedule` | Advising Student 1 | `{ "startsAt":"<another-matched-slot>", "duration":60 }` | `200`, PENDING with new time; tutor gets rescheduled notification |
+| `PATCH /api/tutoring-sessions/<id>/cancel` | Advising Student 1 | `{ "reason":"Plans changed" }` | `200`, CANCELLED; tutor notified |
+| `PATCH /api/tutoring-sessions/<id>/tutor-cancel` | Tutor 1 | `{ "reason":"Unexpected conflict" }` | `200`, CANCELLED; student notified |
+| `PATCH /api/tutoring-sessions/<id>/tutor-cancel` without reason | Tutor 1 | `{}` | `400`, cancellation reason required |
+| `PATCH /api/tutoring-sessions/<id>/complete` | Tutor 1 | — | `200` only after `endsAt`; student gets feedback prompt |
+| `PATCH /api/tutoring-sessions/<id>/accept` after it is accepted | Tutor 1 | — | `409`, invalid transition |
+| `PATCH /api/tutoring-sessions/<id>/complete` before `endsAt` | Tutor 1 | — | `409`, completion time check |
+| `POST /api/tutoring-sessions` with a past or stale slot | Advising Student 1 | valid request body with old slot timestamp | `400` for past; `409` for stale/unavailable |
+| `POST /api/tutoring-sessions` with a non-recommended course | Advising Student 1 | valid request body using another course | `400`, recommendation rule |
+| `PATCH /api/tutoring-sessions/<id>/decline` after cancellation | Tutor 1 | `{}` | `409`, invalid transition |
+| `PATCH /api/tutoring-sessions/<other-student-id>/cancel` | Advising Student 1 | `{}` | `404`, ownership check |
+
+Race checks:
+
+1. From Postman Runner or two parallel clients, submit the same tutor, course, startsAt, and
+   duration at nearly the same time as Advising Student 1 and Advising Student 2. Exactly one
+   request should return `201`; the other should return `409` and no duplicate notification/session.
+2. Send two simultaneous `PATCH /api/tutoring-sessions/<same-pending-id>/accept` requests as
+   Tutor 1. One should return `200`; the other should return `409` because the request is no longer
+   PENDING. For capacity serialization, set the coordinator's session limit to 1, create two
+   non-overlapping pending requests for Tutor 1, and accept them in parallel; only one can become
+   ACCEPTED. Restore the default limit of 3 afterwards.
+
+All M4 booking writes use a transaction. Unique 30-minute reservation keys enforce non-overlap for
+both participants; invalid status changes return `409`. Notification type values are ordinary
+strings on the existing Notification model, so no shared Notification model change is needed.

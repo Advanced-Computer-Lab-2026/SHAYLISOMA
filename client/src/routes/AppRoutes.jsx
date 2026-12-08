@@ -79,6 +79,10 @@ const VolunteerAsTutorPage = lazy(
   () => import('../features/peerBridge/pages/VolunteerAsTutorPage'),
 );
 const FindTutorPage = lazy(() => import('../features/peerBridge/pages/FindTutorPage'));
+const MyTutoringSessionsPage = lazy(
+  () => import('../features/peerBridge/pages/MyTutoringSessionsPage'),
+);
+const TutorSessionsPage = lazy(() => import('../features/peerBridge/pages/TutorSessionsPage'));
 const ProcessedSchedulePage = lazy(
   () => import('../features/registration/pages/ProcessedSchedulePage'),
 );
@@ -241,6 +245,7 @@ export default function AppRoutes() {
             <Route path="/eligible-swap-groups" element={<EligibleSwapGroupsPage />} />
             <Route path="/my-tutor-eligibility" element={<MyTutorEligibilityPage />} />
             <Route path="/volunteer-as-tutor" element={<VolunteerAsTutorPage />} />
+            <Route path="/tutor-sessions" element={<TutorSessionsPage />} />
             {/* REQ-35–39 */}
             <Route path="/swaps" element={<SwapRequestPage />} />
           </Route>
@@ -290,6 +295,7 @@ export default function AppRoutes() {
           >
             <Route path="/transcript" element={<TranscriptPage />} />
             <Route path="/find-a-tutor" element={<FindTutorPage />} />
+            <Route path="/my-tutoring-sessions" element={<MyTutoringSessionsPage />} />
           </Route>
 
           {/* Person 10 — REQ-57 */}
