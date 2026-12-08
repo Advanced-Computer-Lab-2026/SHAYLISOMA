@@ -5,8 +5,25 @@ import { validate } from '../../middleware/validate.js';
 import * as peerBridgeController from './peerBridge.controller.js';
 import { updateSettingsSchema } from './peerBridge.validators.js';
 import { tutorProfileSchema } from './peerBridge.profile.validators.js';
+import { matchQuerySchema } from './peerBridge.recommendation.validators.js';
 
 const router = Router();
+
+// REQ-19: recommend struggling/repeated courses that a currently eligible volunteer can teach.
+router.get(
+  '/tutoring-recommendations',
+  requireAuth,
+  requireStudentType(STUDENT_TYPES.ADVISING),
+  peerBridgeController.getTutoringRecommendations,
+);
+// REQ-20/21: ranked tutors and conflict-free mutual slots for one recommended course.
+router.get(
+  '/tutor-matches',
+  requireAuth,
+  requireStudentType(STUDENT_TYPES.ADVISING),
+  validate(matchQuerySchema, 'query'),
+  peerBridgeController.findTutorMatches,
+);
 
 // REQ-18: eligible Normal Students manage only their own volunteer profile.
 router.get(

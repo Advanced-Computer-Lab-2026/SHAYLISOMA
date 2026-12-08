@@ -78,6 +78,7 @@ const TutoringSettingsPage = lazy(
 const VolunteerAsTutorPage = lazy(
   () => import('../features/peerBridge/pages/VolunteerAsTutorPage'),
 );
+const FindTutorPage = lazy(() => import('../features/peerBridge/pages/FindTutorPage'));
 const ProcessedSchedulePage = lazy(
   () => import('../features/registration/pages/ProcessedSchedulePage'),
 );
@@ -288,6 +289,7 @@ export default function AppRoutes() {
             }
           >
             <Route path="/transcript" element={<TranscriptPage />} />
+            <Route path="/find-a-tutor" element={<FindTutorPage />} />
           </Route>
 
           {/* Person 10 — REQ-57 */}

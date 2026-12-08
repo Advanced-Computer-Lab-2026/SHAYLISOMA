@@ -131,6 +131,12 @@ export const NAVIGATION = {
       studentTypes: [STUDENT_TYPES.ADVISING],
     }, // REQ-97
     {
+      label: 'Find a tutor',
+      path: '/find-a-tutor',
+      icon: SchoolRounded,
+      studentTypes: [STUDENT_TYPES.ADVISING],
+    }, // REQ-19/20/21
+    {
       label: 'Approved extra hours',
       path: '/approved-extra-hours',
       icon: PendingActionsRounded,

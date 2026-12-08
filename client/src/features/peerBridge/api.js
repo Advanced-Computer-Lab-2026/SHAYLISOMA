@@ -8,4 +8,7 @@ export const peerBridgeApi = {
   tutorProfile: () => http.get('/tutor-profiles/me'),
   volunteer: (input) => http.put('/tutor-profiles/me', input),
   stopVolunteering: () => http.delete('/tutor-profiles/me'),
+  tutoringRecommendations: () => http.get('/tutoring-recommendations'),
+  tutorMatches: (courseId, duration) =>
+    http.get('/tutor-matches', { params: { courseId, duration } }),
 };
