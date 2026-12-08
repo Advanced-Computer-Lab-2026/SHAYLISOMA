@@ -84,6 +84,8 @@ const MyTutoringSessionsPage = lazy(
   () => import('../features/peerBridge/pages/MyTutoringSessionsPage'),
 );
 const TutorSessionsPage = lazy(() => import('../features/peerBridge/pages/TutorSessionsPage'));
+const TutoringReportsPage = lazy(() => import('../features/peerBridge/pages/TutoringReportsPage'));
+const MyContributionsPage = lazy(() => import('../features/peerBridge/pages/MyContributionsPage'));
 const ProcessedSchedulePage = lazy(
   () => import('../features/registration/pages/ProcessedSchedulePage'),
 );
@@ -247,6 +249,7 @@ export default function AppRoutes() {
             <Route path="/my-tutor-eligibility" element={<MyTutorEligibilityPage />} />
             <Route path="/volunteer-as-tutor" element={<VolunteerAsTutorPage />} />
             <Route path="/tutor-sessions" element={<TutorSessionsPage />} />
+            <Route path="/my-contributions" element={<MyContributionsPage />} />
             {/* REQ-35–39 */}
             <Route path="/swaps" element={<SwapRequestPage />} />
           </Route>
@@ -346,6 +349,9 @@ export default function AppRoutes() {
             <Route path="/users/:id" element={<UserDetailsPage />} />
           </Route>
           {/* Person 4 — REQ-11 */}
+          <Route element={<ProtectedRoute roles={[ROLES.COORDINATOR, ROLES.ADMIN]} />}>
+            <Route path="/tutoring-reports" element={<TutoringReportsPage />} />
+          </Route>
           <Route element={<ProtectedRoute roles={[ROLES.COORDINATOR]} />}>
             <Route path="/advisors" element={<AdvisorsPage />} />
             <Route path="/schedule-templates" element={<ScheduleTemplatesPage />} />

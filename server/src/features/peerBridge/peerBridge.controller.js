@@ -2,6 +2,7 @@ import * as peerBridgeService from './peerBridge.service.js';
 import * as recommendationService from './peerBridge.recommendation.service.js';
 import * as sessionService from './peerBridge.session.service.js';
 import * as advisorService from './peerBridge.advisor.service.js';
+import * as reportService from './peerBridge.report.service.js';
 
 export async function listEligibleStudents(_req, res) {
   res.json({ data: await peerBridgeService.listEligibleStudents() });
@@ -147,4 +148,13 @@ export async function recommendCourseToStudent(req, res) {
     ),
     message: 'Tutoring recommendation sent to the student',
   });
+}
+
+// REQ-26
+export async function getTutoringReport(req, res) {
+  res.json({ data: await reportService.getTutoringReport(req.valid.query) });
+}
+
+export async function getMyTutoringContributions(req, res) {
+  res.json({ data: await reportService.getMyTutoringContributions(req.user._id) });
 }

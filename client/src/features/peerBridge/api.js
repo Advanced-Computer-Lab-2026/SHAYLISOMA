@@ -28,4 +28,6 @@ export const peerBridgeApi = {
   advisorTutoringMonitoring: () => http.get('/tutoring-advising'),
   recommendTutoringCourse: (studentId, input) =>
     http.post(`/tutoring-advising/students/${studentId}/recommendations`, input),
+  tutoringReport: (filters) => http.get('/tutoring-reports', { params: filters }),
+  myTutoringContributions: () => http.get('/tutoring-reports/me'),
 };

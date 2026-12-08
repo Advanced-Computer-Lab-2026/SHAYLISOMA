@@ -1,229 +1,158 @@
-# PeerBridge manual test plan
+# Advisa PeerBridge end-to-end test plan
 
-Run these steps in order after all sprint milestones are complete. The PeerBridge demo fixture
-depends on the project course catalogue, base users, and `SEED_PASSWORD` already being available.
-For a fresh dedicated demo database, the repo's `npm run seed -w server` rebuilds the database;
-run it only against the intended disposable/evaluation database. Then create the PeerBridge fixture:
+Run this walkthrough in order after M1–M6 are installed. The fixture depends on the project's course
+catalogue, base accounts, and `SEED_PASSWORD`. For a fresh disposable database, first run the normal
+project seed. Then, from the repository root, create the PeerBridge fixture (the script prints a dry
+run unless both `--apply` and `--demo-data` are provided):
 
 ```powershell
 node server/src/features/peerBridge/seedPeerBridgeDemo.js --apply --expect-db <db-name> --demo-data
 ```
 
-Use the password configured in `server/.env` as `SEED_PASSWORD`. Fixture accounts:
+Sign-in password for seeded accounts is the `SEED_PASSWORD` configured in `server/.env`.
 
+Demo accounts:
+
+- Admin: `admin.demo@guc.edu.eg`
 - Coordinator: `coordinator.demo@guc.edu.eg`
-- Demo Advisor: `peerbridge.advisor.demo@guc.edu.eg`
+- Advisor assigned to the demo Advising Students: `peerbridge.advisor.demo@guc.edu.eg`
+- Other Advisor for the forbidden-access check: `peerbridge.otheradvisor.demo@guc.edu.eg`
 - Tutors: `peerbridge.tutor1.demo@student.guc.edu.eg` through `peerbridge.tutor4.demo@student.guc.edu.eg`
-- Non-eligible Normal Students: `peerbridge.noteligible1.demo@student.guc.edu.eg` and `peerbridge.noteligible2.demo@student.guc.edu.eg`
-- Advising Students: `peerbridge.advisee1.demo@student.guc.edu.eg` through `peerbridge.advisee3.demo@student.guc.edu.eg`
+- Non-eligible Normal Students: `peerbridge.noteligible1.demo@student.guc.edu.eg` and
+  `peerbridge.noteligible2.demo@student.guc.edu.eg`
+- Advising Students: `peerbridge.advisee1.demo@student.guc.edu.eg` through
+  `peerbridge.advisee3.demo@student.guc.edu.eg`
 
-The PeerBridge script is idempotent and tracks its records in `peerbridgedemomanifests`. Remove its
-fixture only after the demo with:
+The fixture manifest labels inserted records in `peerbridgedemomanifests`. To remove it after the
+demo, use the same database name:
 
 ```powershell
 node server/src/features/peerBridge/seedPeerBridgeDemo.js --apply --expect-db <db-name> --remove-demo-data
 ```
 
-Do not run either seed command against a database whose contents you need to preserve.
+## Ordered manual walkthrough
 
-## M1 — eligibility and criteria (EF-17)
+### 1. Coordinator: criteria and eligibility (EF-17)
 
-1. Sign in as `coordinator.demo@guc.edu.eg`; open **Tutor eligibility**. Expect four PeerBridge
-   tutor demo students with the three qualifying course results each.
-2. Open **Tutoring criteria**. Expect B / 2 periods / 3 active sessions / C. Change a value and save;
-   expect a success notification and the saved value after reload.
-3. Sign in as `peerbridge.tutor1.demo@student.guc.edu.eg`; open **My tutor eligibility**. Expect the
-   student’s eligible courses and period count only.
-4. Sign in as either `peerbridge.noteligible1...` (low grades) or `peerbridge.noteligible2...` (one
-   completed period). Expect no eligible course.
+1. Sign in as the Coordinator. Open **Tutor eligibility** and confirm four eligible Tutor accounts
+   and three qualifying courses per tutor. Open **Tutoring criteria**; defaults should be minimum B,
+   two completed periods, maximum three active sessions, and challenging grade C.
+2. Save a valid change and reload to confirm persistence. Try minimum periods `0`; expect validation
+   error. Sign in as Not Eligible 1 and Not Eligible 2 to confirm low grades / insufficient periods
+   keep volunteering unavailable.
 
-Postman (send the app's bearer token for each named account):
+Postman: `GET /api/tutor-eligibility`; `GET /api/tutoring-settings`; valid and invalid
+`PATCH /api/tutoring-settings`; `GET /api/tutor-eligibility/me` as Tutor 1 and as Advising Student 1
+(latter `403`). Restore the default settings before booking checks.
 
-| Method and route | Account | Body | Expected |
-|---|---|---|---|
-| `GET /api/tutor-eligibility` | Coordinator | — | `200`, eligible Normal Student list |
-| `GET /api/tutor-eligibility/me` | Tutor 1 | — | `200`, own eligibility only |
-| `GET /api/tutor-eligibility/me` | Advising Student 1 | — | `403` |
-| `GET /api/tutoring-settings` | Coordinator | — | `200`, default criteria |
-| `PATCH /api/tutoring-settings` | Coordinator | `{"minimumTutorGrade":"B+"}` | `200`, saved criteria |
-| `PATCH /api/tutoring-settings` | Coordinator | `{"minimumCompletedPeriods":0}` | `400` |
-| `PATCH /api/tutoring-settings` | Tutor 1 | `{"minimumTutorGrade":"B"}` | `403` |
+### 2. Normal Student tutor: volunteer and profile (EF-18)
 
-## M2 — tutor volunteering (EF-18)
+1. Sign in as Tutor 1, open **Volunteer as a tutor**, choose one eligible course, and add weekly
+   windows, for example Mon 09:00–12:00 and Wed 13:00–16:00. Save and reload; profile and windows
+   should persist. Stop volunteering and confirm the profile is removed; volunteer again for the
+   demo course.
+2. Try overlapping windows; expect a validation error. Confirm Not Eligible 1 cannot volunteer and
+   an Advising Student cannot open tutor profile management.
 
-1. Sign in as eligible `peerbridge.tutor1.demo@student.guc.edu.eg`; open **Volunteer as a tutor**.
-   Select a qualifying course and add weekly windows such as Mon 09:00–12:00 and Wed 13:00–16:00.
-2. Save. Expect a volunteering status and the saved courses/windows on reload. Times must use
-   30-minute increments in the project timezone, Africa/Cairo.
-3. Add overlapping same-day windows and save; expect a validation error. Choose **Stop volunteering**,
-   cancel once, then confirm; expect the profile to remain on cancel and be removed on confirmation.
-4. Sign in as `peerbridge.noteligible1...`; expect volunteering to be blocked. Sign in as
-   `peerbridge.advisee1...`; expect the Normal Student page to be inaccessible.
+Postman: `GET/PUT/DELETE /api/tutor-profiles/me` as Tutor 1; overlapping `PUT` -> `400`; `PUT` as
+Not Eligible 1 -> `403`; `GET` as Advising Student 1 -> `403`.
 
-Postman:
+### 3. Advising Student: find, rank, and book (EF-19, EF-20, EF-21, EF-22)
 
-| Method and route | Account | Body | Expected |
-|---|---|---|---|
-| `GET /api/tutor-profiles/me` | Tutor 1 | — | `200`, own profile or `data: null` |
-| `PUT /api/tutor-profiles/me` | Tutor 1 | `{"preferredCourses":["<eligible-course-id>"],"availability":[{"day":"MON","startTime":"09:00","endTime":"11:00"}]}` | `201`, volunteering profile |
-| `PUT /api/tutor-profiles/me` | Tutor 1 | Same day, overlapping windows | `400` |
-| `PUT /api/tutor-profiles/me` | Not Eligible 1 | Valid-shaped profile body | `403` |
-| `GET /api/tutor-profiles/me` | Advising Student 1 | — | `403` |
-| `DELETE /api/tutor-profiles/me` | Tutor 1 | — | `200`; following GET returns `data: null` |
+1. Sign in as Advising Student 1 and open **Find a tutor**. Confirm failed/repeated/C-or-lower
+   courses appear only when a current eligible volunteer can teach them. Check Advisor recommendation
+   note and suggested tutor from the seeded recommendation.
+2. Select a recommended course and 30-minute duration. Confirm ranked tutors show score and four
+   components; slots respect weekly windows, both academic timetables, current bookings, eligibility,
+   and capacity. Try 60 minutes and confirm slot duration. A non-recommended course should not match.
+3. Request a free ONLINE slot with a meeting URL and note. Make another request IN_PERSON with a
+   location. Confirm both appear on **My tutoring sessions** as PENDING and the slots are no longer
+   offered. Reschedule one request to a different valid slot; it returns to PENDING. Cancel the other
+   pending request after confirmation; its slot becomes available again.
 
-## M3 — recommendations, slots, and matching (EF-19, EF-21, EF-20)
+Postman: `GET /api/tutoring-recommendations`; `GET /api/tutor-matches?courseId=<recommended-course-id>&duration=30`
+and duration `60`; duration `45` -> `400`; non-recommended course -> `404`. `POST /api/tutoring-sessions`
+with a slot response -> `201`; `GET /api/tutoring-sessions/me`; `PATCH
+/api/tutoring-sessions/<id>/reschedule`; `PATCH /api/tutoring-sessions/<id>/cancel`.
 
-1. Confirm Tutors 1–4 are volunteering for their preferred courses (M2), then sign in as
-   `peerbridge.advisee1@student.guc.edu.eg` and open **Find a tutor**. Expect recommended courses
-   among the tutors’ three courses, with the failed-course reason.
-2. Choose a course and 30 minutes. Expect ranked currently eligible tutors, each score out of 100,
-   four score components, rating context, and available upcoming slots. Change to 60 minutes and
-   confirm only full-hour windows are returned.
-3. Check that a tutor at the configured concurrent-session limit is omitted. Check that times
-   overlapping either participant’s `StudentSchedule` slots are omitted. Existing tutoring bookings
-   in M4's blocking statuses must also remove overlapping times.
-4. Confirm a course with no currently volunteering eligible tutor is not recommended, and that a
-   Normal Student cannot access the Advising Student recommendation/matching endpoints.
+Race check: send two simultaneous create requests for the same tutor and slot as Advising Students 1
+and 2; exactly one returns `201`, the other `409`. Use two overlapping pending requests and accept
+them concurrently in Step 4; capacity/overlap must permit at most one.
 
-Postman:
+### 4. Tutor: requests and session completion (EF-23)
 
-| Method and route | Account | Body/query | Expected |
-|---|---|---|---|
-| `GET /api/tutoring-recommendations` | Advising Student 1 | — | `200`, courses with reason flags and eligible tutor counts |
-| `GET /api/tutor-matches?courseId=<recommended-course-id>&duration=30` | Advising Student 1 | — | `200`, ranked scores, breakdowns, and conflict-free slots |
-| `GET /api/tutor-matches?courseId=<recommended-course-id>&duration=60` | Advising Student 1 | — | `200`, 60-minute slots only |
-| `GET /api/tutor-matches?courseId=<other-course-id>&duration=30` | Advising Student 1 | — | `404` if the course is not currently recommended |
-| `GET /api/tutor-matches?courseId=<recommended-course-id>&duration=45` | Advising Student 1 | — | `400` |
-| `GET /api/tutoring-recommendations` | Tutor 1 | — | `403` |
+1. Sign in as Tutor 1 and open **Tutoring requests and sessions**. Accept the request to complete;
+   decline another with a reason and cancel an accepted future session with a reason. Check student
+   statuses and notifications. Accept a fresh request, wait until its scheduled end time, then mark it
+   completed.
+2. Invalid status transitions return clear `4xx` errors. A tutor cannot act on another tutor's
+   session. A tutor at the concurrent accepted-session limit cannot accept another request.
 
-Match score checks: course compatibility 40; availability overlap 30 when at least one slot exists;
-performance is average rating / 5 × 20 (neutral 3/5 = 12 with no ratings); workload is
-`(1 − active sessions / configured limit) × 10`. Tutors at the limit are excluded. Ties sort by
-completed sessions descending, then volunteering date ascending. Advisor course flags are deferred
-to M5.
+Postman: `GET /api/tutoring-sessions/tutor/me`; `PATCH /api/tutoring-sessions/<id>/accept`,
+`/decline`, `/tutor-cancel`, and `/complete`. Re-accept or decline a terminal session -> `409`;
+complete before end time -> `409`; wrong tutor -> `404`; over-capacity accept -> `409`.
 
-## M4 — session requests and management (EF-22, EF-23)
+### 5. Advising Student and tutor: feedback (EF-24)
 
-Seed command (run once after the existing project seed, from the repository root; replace the
-placeholder with the exact target database name):
+1. On both session pages, check the completed session has a **Feedback pending** prompt. Submit a
+   student rating/comment, then sign in as Tutor 1 and submit a separate rating/comment. Both entries
+   should display read-only on the participant pages. Tutor matching performance uses only feedback
+   received from students; absent ratings are neutral 3/5.
+2. Submit a second rating from either participant; expect `409`. Attempt feedback before a session is
+   completed; expect `409`. Attempt as a nonparticipant; expect `403`.
 
-```powershell
-node server/src/features/peerBridge/seedPeerBridgeDemo.js --apply --expect-db <db-name> --demo-data
-```
+Postman: `POST /api/tutoring-sessions/<completed-id>/feedback` as Advising Student 1 and Tutor 1
+(each `201` once); duplicate same participant -> `409`; use a pending session -> `409`; Advising
+Student 2 on another student's session -> `403`.
 
-Use `SEED_PASSWORD` from `server/.env`. Use `peerbridge.advisee1.demo@student.guc.edu.eg` to
-request sessions, `peerbridge.advisee2.demo@student.guc.edu.eg` for the same-slot race, and
-`peerbridge.tutor1.demo@student.guc.edu.eg` for tutor actions. First complete the M2 volunteer
-steps for Tutor 1 and the M3 matching steps for the Advising Students.
+### 6. Advisor: recommendation and assigned-student monitoring (EF-25)
 
-Manual UI flow:
+1. Sign in as the demo Advisor and open **Tutoring**. Confirm only the three assigned demo Advising
+   Students appear, with recommendations, requests, completed/cancelled totals, feedback given, and
+   tutoring course grades before/after.
+2. Recommend an eligible tutorable course, optionally with a tutor/note. Advising Student 1 should
+   receive a notification and see the course/note on **Find a tutor**. Sign in as the other Advisor;
+   they must not see Student 1. Their recommendation request to Student 1 must be forbidden.
 
-1. Sign in as Advising Student 1, open **Find a tutor**, choose a recommended course, duration,
-   tutor, and free slot. Submit an ONLINE request with a valid meeting URL and note; repeat with an
-   IN_PERSON request and location if another slot is available. Confirm a success message and that
-   the slot disappears from matching.
-2. Open **My tutoring sessions**. Confirm the request appears as PENDING, filter by status, then
-   request a different available time. Confirm it returns to PENDING and the tutor is notified.
-   Cancel one pending request and confirm the dialog, status, notification, and released slot.
-3. Sign in as Tutor 1 and open **Tutoring requests and sessions**. Accept one request; decline
-   another with a reason. Confirm the student sees the new statuses and reason. Cancel an accepted
-   upcoming session with a reason, then accept a fresh request and mark it completed only after its
-   end time.
-4. Confirm controls are absent for terminal states. Try an Advising Student viewing another
-   student's session id and a tutor acting on another tutor's id; both should receive 404.
+Postman: `GET /api/tutoring-advising`; `POST /api/tutoring-advising/students/<advisee1-id>/recommendations`
+as the demo Advisor -> `201`; same POST as Other Advisor -> `403`; `GET /api/tutoring-advising` as
+Coordinator -> `403`.
 
-Postman (authenticate each request as the named demo account; get IDs and slot timestamps from the
-M3 `GET /api/tutor-matches` response):
+### 7. Coordinator and Admin: reports (EF-26)
 
-| Method and route | Account | Body | Expected |
-|---|---|---|---|
-| `POST /api/tutoring-sessions` | Advising Student 1 | `{ "tutorId":"<tutor-id>", "courseId":"<recommended-course-id>", "startsAt":"<slot-start>", "duration":30, "mode":"ONLINE", "meetingLink":"https://meet.example.test/peerbridge", "note":"Please focus on the final topic" }` | `201`, PENDING; tutor gets `TUTORING_REQUEST_CREATED` |
-| `POST /api/tutoring-sessions` | Advising Student 1 | `{ "tutorId":"<tutor-id>", "courseId":"<recommended-course-id>", "startsAt":"<another-slot-start>", "duration":30, "mode":"IN_PERSON", "location":"Campus library, room 204" }` | `201`, PENDING; in-person location is stored |
-| `GET /api/tutoring-sessions/me` | Advising Student 1 | — | `200`, own sessions only |
-| `GET /api/tutoring-sessions/tutor/me` | Tutor 1 | — | `200`, own requests and sessions only |
-| `PATCH /api/tutoring-sessions/<id>/accept` | Tutor 1 | — | `200`, ACCEPTED; student gets accepted notification |
-| `PATCH /api/tutoring-sessions/<id>/decline` | Tutor 1 | `{ "reason":"I am unavailable then" }` | `200`, DECLINED; student gets reason and notification |
-| `PATCH /api/tutoring-sessions/<id>/reschedule` | Advising Student 1 | `{ "startsAt":"<another-matched-slot>", "duration":60 }` | `200`, PENDING with new time; tutor gets rescheduled notification |
-| `PATCH /api/tutoring-sessions/<id>/cancel` | Advising Student 1 | `{ "reason":"Plans changed" }` | `200`, CANCELLED; tutor notified |
-| `PATCH /api/tutoring-sessions/<id>/tutor-cancel` | Tutor 1 | `{ "reason":"Unexpected conflict" }` | `200`, CANCELLED; student notified |
-| `PATCH /api/tutoring-sessions/<id>/tutor-cancel` without reason | Tutor 1 | `{}` | `400`, cancellation reason required |
-| `PATCH /api/tutoring-sessions/<id>/complete` | Tutor 1 | — | `200` only after `endsAt`; student gets feedback prompt |
-| `PATCH /api/tutoring-sessions/<id>/accept` after it is accepted | Tutor 1 | — | `409`, invalid transition |
-| `PATCH /api/tutoring-sessions/<id>/complete` before `endsAt` | Tutor 1 | — | `409`, completion time check |
-| `POST /api/tutoring-sessions` with a past or stale slot | Advising Student 1 | valid request body with old slot timestamp | `400` for past; `409` for stale/unavailable |
-| `POST /api/tutoring-sessions` with a non-recommended course | Advising Student 1 | valid request body using another course | `400`, recommendation rule |
-| `PATCH /api/tutoring-sessions/<id>/decline` after cancellation | Tutor 1 | `{}` | `409`, invalid transition |
-| `PATCH /api/tutoring-sessions/<other-student-id>/cancel` | Advising Student 1 | `{}` | `404`, ownership check |
+1. Sign in as Coordinator, then Admin. Open **Tutoring reports**. Confirm counts by status, course,
+   and academic period; requests, acceptance/completion/cancellation rates; average student rating;
+   and tutor contributions (completed sessions, hours, average rating, distinct students helped).
+2. Filter by date range, course, and tutor; verify every section reflects the filters. Export CSV and
+   confirm it contains the displayed report. Choose a date range with no sessions and confirm the
+   empty state and disabled export. An invalid date range and malformed course/tutor ID return `400`.
+3. Sign in as Tutor 1. **My contributions** shows Tutor 1's own numbers only; attempting the global
+   report route returns `403`. Confirm a tutor cannot add `tutorId` to obtain another tutor's report.
 
-Race checks:
+Postman: `GET /api/tutoring-reports`; filtered `GET /api/tutoring-reports?from=2026-01-01&to=2026-12-31&courseId=<course-id>&tutorId=<tutor-id>`;
+invalid `to < from` and malformed IDs -> `400`; global route as tutor -> `403`; `GET
+/api/tutoring-reports/me` as Tutor 1 -> own summary; same as Advising Student -> `403`.
 
-1. From Postman Runner or two parallel clients, submit the same tutor, course, startsAt, and
-   duration at nearly the same time as Advising Student 1 and Advising Student 2. Exactly one
-   request should return `201`; the other should return `409` and no duplicate notification/session.
-2. Send two simultaneous `PATCH /api/tutoring-sessions/<same-pending-id>/accept` requests as
-   Tutor 1. One should return `200`; the other should return `409` because the request is no longer
-   PENDING. For capacity serialization, set the coordinator's session limit to 1, create two
-   non-overlapping pending requests for Tutor 1, and accept them in parallel; only one can become
-   ACCEPTED. Restore the default limit of 3 afterwards.
+## Known limitations
 
-All M4 booking writes use a transaction. Unique 30-minute reservation keys enforce non-overlap for
-both participants; invalid status changes return `409`. Notification type values are ordinary
-strings on the existing Notification model, so no shared Notification model change is needed.
+- Acceptance and completion/cancellation rates use current session statuses; status-transition history
+  is not stored. Acceptance rate is current ACCEPTED plus COMPLETED divided by all requests.
+- Academic period is the configured term containing session start; sessions outside terms are grouped
+  separately. Grades before/after a tutored course do not imply tutoring caused the change.
+- Matching and slot generation are derived at read time. Notification delivery is an in-app record.
+- The demo fixture needs the base seed and must be run manually against the intended database.
 
-## M5 — feedback and Advisor tutoring (EF-24, EF-25)
+## EF-17–EF-26 traceability
 
-The M5 fixture uses the same opt-in command from the repository root:
-
-```powershell
-node server/src/features/peerBridge/seedPeerBridgeDemo.js --apply --expect-db <db-name> --demo-data
-```
-
-The script now also creates one labeled completed session for Advising Student 1 and Tutor 1,
-student and tutor feedback for it, a later CourseResult grade for the monitored course, an Advisor
-recommendation with a note and suggested tutor, its notification, and an unassigned second Advisor
-for the wrong-Advisor authorization check. Accounts are `peerbridge.advisee1.demo@student.guc.edu.eg`,
-`peerbridge.tutor1.demo@student.guc.edu.eg`, `peerbridge.advisor.demo@guc.edu.eg`, and
-`peerbridge.otheradvisor.demo@guc.edu.eg`; all use `SEED_PASSWORD` from `server/.env`.
-
-Manual UI flow:
-
-1. Sign in as Advising Student 1 and open **My tutoring sessions**. The seeded completed session
-   should show the submitted feedback. Create and complete another session through the M4 flow;
-   confirm **Feedback pending**, submit a rating and optional comment, then confirm it becomes
-   read-only. Sign in as its tutor and submit that participant's separate feedback.
-2. Open **Find a tutor** as Advising Student 1. Confirm the seeded Advisor-only course appears,
-   the note is visible, and Tutor 1 is marked as suggested. Submit a new recommendation from the
-   Advisor page and confirm the student receives a notification and sees the recommendation.
-3. Sign in as the demo Advisor and open **Tutoring**. Confirm only their three assigned demo
-   Advising Students appear. Check requests/statuses, completed and cancelled counts, student
-   feedback, and the CourseResult grade before/after for the seeded tutored course.
-4. Sign in as the other Advisor. Their list must not contain Advising Student 1. Try to recommend
-   a course to Student 1 through Postman; expect 403. A Coordinator attempting the Advisor endpoint
-   must also receive 403.
-5. On a standalone local MongoDB, submit one valid booking and then race two requests for the same
-   slot. One should succeed and one return 409. Try a reschedule into an occupied slot; expect 409
-   and verify the original session and reservation remain. These checks exercise the standalone
-   reservation fallback without running a replica set.
-
-Postman (get the completed session ID and course/student/tutor IDs from the demo fixture and M4
-session list responses):
-
-| Method and route | Account | Body | Expected |
-|---|---|---|---|
-| `POST /api/tutoring-sessions/<completed-id>/feedback` | Advising Student 1 | `{ "rating":5, "comment":"Very helpful" }` | `201` once; feedback is displayed on both participant pages |
-| Repeat the same feedback POST | Advising Student 1 | `{ "rating":4, "comment":"Edited" }` | `409`; feedback cannot be edited or submitted twice |
-| `POST /api/tutoring-sessions/<completed-id>/feedback` | Tutor 1 | `{ "rating":4, "comment":"Prepared and engaged" }` | `201`; tutor may submit a separate entry |
-| `POST /api/tutoring-sessions/<pending-or-accepted-id>/feedback` | Advising Student 1 | `{ "rating":5 }` | `409`; feedback requires COMPLETED status |
-| `POST /api/tutoring-sessions/<completed-id>/feedback` | Advising Student 2 | `{ "rating":5 }` | `403`; caller is not a participant |
-| `GET /api/tutoring-recommendations` | Advising Student 1 | — | `200`; includes Advisor reason, note, and suggested tutor |
-| `GET /api/tutoring-advising` | Demo Advisor | — | `200`; lists only their assigned Advising Students and monitoring data |
-| `POST /api/tutoring-advising/students/<advisee1-id>/recommendations` | Demo Advisor | `{ "courseId":"<tutorable-course-id>", "suggestedTutorId":"<eligible-tutor-id>", "note":"Let's review this topic together" }` | `201`; student receives `ADVISOR_TUTORING_RECOMMENDATION` |
-| `POST /api/tutoring-advising/students/<advisee1-id>/recommendations` | Other Advisor | same body | `403`; student is assigned to another Advisor |
-| `GET /api/tutoring-advising` | Coordinator | — | `403`; Advisor-only endpoint |
-| `POST /api/tutoring-advising/students/<advisee1-id>/recommendations` | Coordinator | valid body | `403`; wrong role |
-
-No feedback edit endpoint exists: one feedback record per participant per completed session is
-enforced by a unique `(session, submittedBy)` index. Matching performance averages only feedback
-with `fromRole: STUDENT`; tutor-submitted ratings do not affect the score. Standalone booking
-fallback claims unique reservation keys before inserting the session, cleans partial reservations
-on failure, and acquires a short PeerBridge tutor lease while checking accept capacity.
+| Requirement | Implementation files and API routes | Walkthrough proof |
+|---|---|---|
+| EF-17 Eligibility and settings | `peerBridge.service.js`, `PeerBridgeSettings.js`, `peerBridge.routes.js`; `/api/tutor-eligibility`, `/api/tutor-eligibility/me`, `/api/tutoring-settings` | Step 1 |
+| EF-18 Volunteering | `peerBridge.service.js`, `PeerBridgeTutorProfile.js`, `VolunteerAsTutorPage.jsx`; `/api/tutor-profiles/me` | Step 2 |
+| EF-19 Recommended courses | `peerBridge.recommendation.service.js`; `/api/tutoring-recommendations` | Step 3 |
+| EF-20 Tutor match ranking | `peerBridge.recommendation.service.js`, `FindTutorPage.jsx`; `/api/tutor-matches` | Step 3 |
+| EF-21 Mutual availability | `peerBridge.recommendation.service.js`, `peerBridge.session.domain.js`; `/api/tutor-matches` | Step 3 |
+| EF-22 Student booking and management | `peerBridge.session.service.js`, `PeerBridgeSession.js`, `FindTutorPage.jsx`, `MyTutoringSessionsPage.jsx`; `/api/tutoring-sessions` | Step 3 |
+| EF-23 Tutor request/session management | `peerBridge.session.service.js`, `TutorSessionsPage.jsx`; `/api/tutoring-sessions/tutor/me` and session action routes | Step 4 |
+| EF-24 Feedback | `peerBridge.session.service.js`, `PeerBridgeFeedback.js`, `SessionFeedback.jsx`; `/api/tutoring-sessions/:sessionId/feedback` | Step 5 |
+| EF-25 Advisor recommendations and monitoring | `peerBridge.advisor.service.js`, `PeerBridgeAdvisorRecommendation.js`, `AdvisorTutoringPage.jsx`; `/api/tutoring-advising` | Step 6 |
+| EF-26 Reports | `peerBridge.report.service.js`, `peerBridge.report.validators.js`, `TutoringReportsPage.jsx`, `MyContributionsPage.jsx`; `/api/tutoring-reports`, `/api/tutoring-reports/me` | Step 7 |

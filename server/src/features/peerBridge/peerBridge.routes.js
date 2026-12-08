@@ -11,6 +11,7 @@ import * as peerBridgeController from './peerBridge.controller.js';
 import { updateSettingsSchema } from './peerBridge.validators.js';
 import { tutorProfileSchema } from './peerBridge.profile.validators.js';
 import { matchQuerySchema } from './peerBridge.recommendation.validators.js';
+import { tutoringReportQuerySchema } from './peerBridge.report.validators.js';
 import {
   createSessionSchema,
   advisorRecommendationSchema,
@@ -22,6 +23,21 @@ import {
 } from './peerBridge.session.validators.js';
 
 const router = Router();
+
+// REQ-26: global reports are restricted to Coordinator/Admin; tutors receive their own summary only.
+router.get(
+  '/tutoring-reports',
+  requireAuth,
+  requireRole(ROLES.COORDINATOR, ROLES.ADMIN),
+  validate(tutoringReportQuerySchema, 'query'),
+  peerBridgeController.getTutoringReport,
+);
+router.get(
+  '/tutoring-reports/me',
+  requireAuth,
+  requireStudentType(STUDENT_TYPES.NORMAL),
+  peerBridgeController.getMyTutoringContributions,
+);
 
 router.get(
   '/tutoring-sessions/me',

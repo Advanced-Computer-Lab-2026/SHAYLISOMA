@@ -38,6 +38,7 @@ export const NAVIGATION = {
     { label: 'Course offerings', path: '/course-offerings', icon: ViewModuleRounded }, // Person 6
     { label: 'Student schedules', path: '/student-schedules', icon: CalendarViewWeekRounded }, // REQ-31
     { label: 'Schedule history', path: '/schedule-history', icon: HistoryEduRounded }, // REQ-123–126
+    { label: 'Tutoring reports', path: '/tutoring-reports', icon: SchoolRounded }, // REQ-26
   ],
   [ROLES.COORDINATOR]: [
     { label: 'Extra-hours history', path: '/extra-hours-history', icon: HistoryEduRounded }, // REQ-95
@@ -56,6 +57,7 @@ export const NAVIGATION = {
     { label: 'Student schedules', path: '/student-schedules', icon: CalendarViewWeekRounded }, // REQ-31
     { label: 'Tutor eligibility', path: '/peer-tutor-eligibility', icon: SchoolRounded }, // REQ-17
     { label: 'Tutoring criteria', path: '/tutoring-settings', icon: SchoolRounded }, // REQ-17
+    { label: 'Tutoring reports', path: '/tutoring-reports', icon: SchoolRounded }, // REQ-26
     { label: 'Pending work', path: '/pending-work', icon: PendingActionsRounded }, // REQ-122
     {
       label: 'Removal requests',
@@ -173,6 +175,7 @@ export const NAVIGATION = {
       icon: SchoolRounded,
       studentTypes: [STUDENT_TYPES.NORMAL],
     },
+    { label: 'My contributions', path: '/my-contributions', icon: SchoolRounded, studentTypes: [STUDENT_TYPES.NORMAL] }, // REQ-26
     {
       label: 'Schedule swaps',
       path: '/swaps',
