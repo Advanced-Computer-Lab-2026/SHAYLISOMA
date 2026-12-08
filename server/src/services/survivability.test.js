@@ -39,19 +39,20 @@ test('two exams at the same time cap the score and name the pair', () => {
   ]);
   assert.equal(result.blocked, true);
   assert.equal(result.band, BANDS.NOT_POSSIBLE);
-  assert.ok(result.score <= 40);
+  assert.ok(result.score <= 20);
   assert.equal(result.reasons[0].kind, 'SAME_TIME');
   assert.match(result.reasons[0].text, /CSEN 501 midterm and CSEN 301 midterm/);
 });
 
-test('two exams on one day at different times lower the score without blocking', () => {
+test('two exams on one day is very hard, even when nothing else is wrong', () => {
   const result = scoreSchedule(term, [
     course('CSEN 501', ['2026-12-05'], ['2027-01-30']),
     course('CSEN 301', ['2026-12-05', '12:00', '14:00'], ['2027-02-03']),
   ]);
   assert.equal(result.blocked, false);
   assert.deepEqual(kinds(result), ['SAME_DAY']);
-  assert.ok(result.score < 100 && result.score > 40);
+  assert.equal(result.band, BANDS.VERY_TOUGH);
+  assert.ok(result.score < 40 && result.score > 20);
 });
 
 test('an exam the day after another is reported; a Friday in between is a rest day', () => {
@@ -67,16 +68,28 @@ test('an exam the day after another is reported; a Friday in between is a rest d
   assert.deepEqual(kinds(overFriday), []);
 });
 
-test('a week with more than 8 points is heavy and lists what is due', () => {
-  const result = scoreSchedule(term, [
-    course('A 1', ['2026-12-05'], ['2027-01-30'], [quiz('2026-12-07')]),
-    course('B 2', ['2026-12-08'], ['2027-02-03']),
-    course('C 3', ['2026-12-10'], ['2027-02-07']),
-  ]);
-  const heavy = result.reasons.find((reason) => reason.kind === 'HEAVY_WEEK');
-  assert.equal(heavy.week, 8);
-  assert.match(heavy.text, /A 1 midterm, A 1 quiz, B 2 midterm, C 3 midterm/);
-  assert.equal(result.weeks.find((week) => week.week === 8).load, 13);
+// Week 8 runs Sat 5 Dec to Thu 10 Dec: `count` midterms in it, every final in a week of its own
+const MIDTERM_DAYS = ['2026-12-05', '2026-12-06', '2026-12-07', '2026-12-08', '2026-12-09'];
+const FINAL_DAYS = ['2027-01-30', '2027-02-06', '2027-02-13', '2027-02-20', '2027-02-27'];
+const week8 = (count, extra = []) =>
+  MIDTERM_DAYS.slice(0, count).map((date, index) =>
+    course(`C ${index + 1}`, [date], [FINAL_DAYS[index]], index ? [] : extra),
+  );
+const hardWeeks = (result) => result.reasons.filter((reason) => reason.kind === 'HEAVY_WEEK');
+
+test('four exams in a week is not a hard week; five is', () => {
+  assert.deepEqual(hardWeeks(scoreSchedule(term, week8(4))), []);
+  const five = scoreSchedule(term, week8(5));
+  assert.equal(hardWeeks(five).length, 1);
+  assert.equal(hardWeeks(five)[0].week, 8);
+  assert.match(hardWeeks(five)[0].text, /more than 4 exams/);
+  assert.equal(five.weeks.find((week) => week.week === 8).load, 20);
+});
+
+test('four exams and a quiz in one week is over the line too', () => {
+  const result = scoreSchedule(term, week8(4, [quiz('2026-12-10')]));
+  assert.equal(hardWeeks(result).length, 1);
+  assert.match(hardWeeks(result)[0].text, /C 1 quiz/);
 });
 
 test('more courses never raise the score', () => {

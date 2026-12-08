@@ -15,20 +15,25 @@ dayjs.extend(utc);
 const { QUIZ, MIDTERM, FINAL, PROJECT, ANNOUNCEMENT } = ASSESSMENT_TYPES;
 const EXAMS = [MIDTERM, FINAL];
 
-// How much one item weighs on its week. A week above WEEK_LIMIT points is a heavy week: two
-// exams fit (8), two exams and a quiz do not. A final weighs the same as a midterm on purpose:
-// finals always fall in the few exam weeks, so two of them in one week is normal, not a warning.
+// The two rules the score is built on:
+//   1. A week is hard when it holds more than 4 exams. Smaller items count towards that too:
+//      a project deadline is half an exam, a quiz a quarter, so 4 exams and a quiz is also
+//      over the line. A final counts the same as a midterm.
+//   2. Two exams on one day is very hard: that alone puts the schedule in the "Very tough"
+//      band, whatever else is true of it.
 export const LOAD = { [QUIZ]: 1, [PROJECT]: 2, [MIDTERM]: 4, [FINAL]: 4 };
-export const WEEK_LIMIT = 8;
+export const EXAMS_PER_WEEK = 4;
+export const WEEK_LIMIT = EXAMS_PER_WEEK * LOAD[MIDTERM];
 // The parts of the score and their share of it
 const SHARE = { examDays: 0.4, rest: 0.25, weeks: 0.35 };
 // Where each part reaches zero. They are fixed counts, not shares of the schedule's size, so
 // adding a course can add problems but can never make the score go up.
 const SAME_DAY_FLOOR = 3; // pairs of exams sharing a day
 const NO_REST_FLOOR = 6; // exam days straight after another exam day
-const OVERLOAD_FLOOR = 30; // points over the weekly limit, summed over the term
-// A schedule with two exams at the same time can never score above this
-const BLOCKED_CAP = 40;
+const OVERLOAD_FLOOR = 3 * LOAD[MIDTERM]; // three exams too many, summed over the term
+// Two exams on one day: never better than "Very tough". At the same time: never above 20.
+const SAME_DAY_CAP = 39;
+const SAME_TIME_CAP = 20;
 
 export const BANDS = Object.freeze({
   COMFORTABLE: 'COMFORTABLE',
@@ -122,7 +127,7 @@ export function scoreSchedule(term, courses) {
       if (!clashing.length || list.length > clashing.length)
         reasons.push({
           kind: 'SAME_DAY',
-          severity: 2,
+          severity: 3,
           week: list[0].week,
           text: `${list.length} exams on ${longDate(date)}: ${names(list).join(', ')}`,
         });
@@ -164,9 +169,9 @@ export function scoreSchedule(term, courses) {
     overload += entry.load - WEEK_LIMIT;
     reasons.push({
       kind: 'HEAVY_WEEK',
-      severity: entry.load - WEEK_LIMIT >= 6 ? 2 : 1,
+      severity: 2,
       week: entry.week,
-      text: `Week ${entry.week} is heavy: ${names(entry.events).join(', ')}`,
+      text: `Week ${entry.week} is a hard week, more than ${EXAMS_PER_WEEK} exams' worth: ${names(entry.events).join(', ')}`,
     });
   }
 
@@ -180,7 +185,10 @@ export function scoreSchedule(term, courses) {
     SHARE.examDays * parts.examDays + SHARE.rest * parts.rest + SHARE.weeks * parts.weeks,
   );
   const blocked = sameTime > 0;
-  if (blocked) score = Math.min(score, BLOCKED_CAP);
+  // Squeezed under the cap rather than cut off at it, so two schedules that both have the
+  // problem still score differently and "what if I add this course" still shows a change
+  if (blocked) score = Math.round((score * SAME_TIME_CAP) / 100);
+  else if (sameDay > 0) score = Math.round((score * SAME_DAY_CAP) / 100);
 
   return {
     score,
