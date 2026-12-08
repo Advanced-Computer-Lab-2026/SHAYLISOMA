@@ -18,6 +18,8 @@ import utc from 'dayjs/plugin/utc.js';
 import { ASSESSMENT_TYPES, COURSE_TYPES } from '../../constants/enums.js';
 import { TIMEZONE } from '../../constants/rules.js';
 import { COURSES, SEMESTER_OVERRIDES } from './courses.js';
+import { CourseOffering } from '../../models/CourseOffering.js';
+import { timelineProblems } from '../../services/courseTimeline.js';
 
 dayjs.extend(utc);
 dayjs.extend(timezone);
@@ -150,3 +152,32 @@ export function buildCourseTimeline(course, term, eligibleGroups = []) {
     });
   return timeline;
 }
+
+// Runs last. Several seeders create their own published offerings after the main one (demo
+// electives, evaluation fixtures); this gives a timeline to every published offering that
+// still has no midterm or final, so no seeded schedule shows "Not enough data".
+export const courseTimelinesSeeder = {
+  name: 'Course timelines',
+
+  async run() {
+    const offerings = await CourseOffering.find({ isPublished: true })
+      .populate('course', 'code majors recommendedSemester labHours')
+      .populate('term', 'startDate endDate teachingStartDate');
+    let filled = 0;
+    let complete = 0;
+    for (const offering of offerings) {
+      if (!offering.course || !offering.term) continue;
+      if (!timelineProblems(offering.assessments, offering.term).length) {
+        complete += 1;
+        continue;
+      }
+      const timeline = buildCourseTimeline(offering.course, offering.term, offering.eligibleGroups);
+      // a term too short for the standard layout keeps what it has
+      if (timelineProblems(timeline, offering.term).length) continue;
+      offering.assessments = timeline;
+      await offering.save();
+      filled += 1;
+    }
+    return `${complete + filled} of ${offerings.length} published offerings have a timeline (${filled} filled in here)`;
+  },
+};

@@ -58,16 +58,20 @@ export default function TimelineEditor({ assessments = [], onChange, error }) {
       <Stack spacing={2}>
         {entries.map(({ assessment, index }) => {
           const path = `assessments.${index}`;
+          // only a midterm or a final needs its sitting times
+          const isExam = [ASSESSMENT_TYPES.MIDTERM, ASSESSMENT_TYPES.FINAL].includes(
+            assessment.type,
+          );
           return (
+            // entries are rows of one list, separated by a line: not a card inside the dialog
             <Box
               key={assessment._id ?? `new-${index}`}
               sx={{
                 display: 'grid',
                 gap: 1.25,
-                p: 1.5,
-                border: '1px solid',
+                pt: 2,
+                borderTop: '1px solid',
                 borderColor: 'divider',
-                borderRadius: 2,
               }}
             >
               <Box
@@ -112,9 +116,11 @@ export default function TimelineEditor({ assessments = [], onChange, error }) {
               <Box
                 sx={{
                   display: 'grid',
-                  gridTemplateColumns: { xs: '1fr 1fr', sm: '1fr 1fr 1fr auto' },
+                  gridTemplateColumns: { xs: '1fr 1fr', sm: '1fr 1fr 1fr auto auto' },
                   gap: 1.25,
+                  // the checkbox and Remove sit on the inputs' line, under the labels
                   alignItems: 'start',
+                  '& > .MuiFormControlLabel-root, & > .MuiIconButton-root': { mt: 3 },
                 }}
               >
                 <TextField
@@ -124,7 +130,9 @@ export default function TimelineEditor({ assessments = [], onChange, error }) {
                   placeholder="09:00"
                   onChange={(e) => update(index, 'startTime', e.target.value)}
                   error={!!error(`${path}.startTime`)}
-                  helperText={error(`${path}.startTime`) || 'Required for exams'}
+                  helperText={
+                    error(`${path}.startTime`) || (isExam ? 'Required for an exam' : 'Optional')
+                  }
                   slotProps={{ inputLabel: { shrink: true } }}
                 />
                 <TextField
@@ -134,7 +142,9 @@ export default function TimelineEditor({ assessments = [], onChange, error }) {
                   placeholder="11:00"
                   onChange={(e) => update(index, 'endTime', e.target.value)}
                   error={!!error(`${path}.endTime`)}
-                  helperText={error(`${path}.endTime`) || 'Required for exams'}
+                  helperText={
+                    error(`${path}.endTime`) || (isExam ? 'Required for an exam' : 'Optional')
+                  }
                   slotProps={{ inputLabel: { shrink: true } }}
                 />
                 <TextField

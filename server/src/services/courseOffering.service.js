@@ -91,13 +91,15 @@ async function assertReadyToPublish(offering, session) {
 // Sprint 3 · Survivability score: a published offering always has its timeline (at least the
 // midterm and the final, every date inside the term), so a schedule built from published
 // offerings can always be scored.
-async function assertTimelineReady(offering, session, courseCode) {
+async function assertTimelineReady(offering, session, courseCode, { published = false } = {}) {
   const term = await AcademicTerm.findById(offering.term)
     .select('startDate endDate')
     .session(session);
   const problems = timelineProblems(offering.assessments ?? [], term);
   if (!problems.length) return;
-  const message = `${courseCode ?? 'This offering'} can't be published yet: ${problems.join(', and ')}.`;
+  // already published: the edit is refused, the offering stays as it was
+  const why = published ? 'is published, so its timeline must stay complete' : "can't be published yet";
+  const message = `${courseCode ?? 'This offering'} ${why}: ${problems.join(', and ')}.`;
   throw new AppError(409, message, [{ field: 'assessments', message }]);
 }
 
@@ -354,7 +356,7 @@ export async function updateOffering(id, { slots, ...input }) {
     } else if (updated.isPublished && (input.assessments || input.term)) {
       // a published offering keeps a complete timeline when it is edited
       const course = await Course.findById(updated.course).select('code').session(session);
-      await assertTimelineReady(updated, session, course?.code);
+      await assertTimelineReady(updated, session, course?.code, { published: true });
     }
 
     return updated;
