@@ -1,0 +1,90 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { timelineProblems } from './courseTimeline.js';
+import {
+  createOfferingSchema,
+  updateOfferingSchema,
+} from '../validators/courseOffering.validators.js';
+
+const term = {
+  startDate: new Date('2026-10-17T00:00:00+02:00'),
+  endDate: new Date('2027-02-25T23:59:00+02:00'),
+};
+const midterm = {
+  type: 'MIDTERM',
+  title: 'Midterm',
+  date: '2026-12-05',
+  startTime: '09:00',
+  endTime: '11:00',
+};
+const final = { ...midterm, type: 'FINAL', title: 'Final', date: '2027-02-06' };
+const quiz = { type: 'QUIZ', title: 'Quiz 1', date: '2026-11-10' };
+
+test('a timeline with a midterm and a final inside the term can be published', () => {
+  assert.deepEqual(timelineProblems([quiz, midterm, final], term), []);
+});
+
+test('publishing names what is missing', () => {
+  assert.match(timelineProblems([], term)[0], /midterm and the final/);
+  assert.match(timelineProblems([midterm], term)[0], /add the final/);
+  assert.match(timelineProblems([final, quiz], term)[0], /add the midterm/);
+});
+
+test('a date outside the term is refused, and the entry is named', () => {
+  const late = { ...final, title: 'Late final', date: '2027-03-20' };
+  const problems = timelineProblems([midterm, late], term);
+  assert.equal(problems.length, 1);
+  assert.match(problems[0], /"Late final"/);
+  // the first and last day of the term are inside it
+  assert.deepEqual(
+    timelineProblems(
+      [
+        { ...midterm, date: '2026-10-17' },
+        { ...final, date: '2027-02-25' },
+      ],
+      term,
+    ),
+    [],
+  );
+});
+
+const ID = 'a'.repeat(24);
+const offering = (assessments) => ({ course: ID, term: ID, assessments });
+const messages = (result) => result.error.issues.map((issue) => issue.message);
+
+test('an exam needs its sitting times; a quiz may be a day only', () => {
+  assert.equal(createOfferingSchema.safeParse(offering([quiz, midterm, final])).success, true);
+  const noTimes = createOfferingSchema.safeParse(
+    offering([{ type: 'FINAL', title: 'Final', date: '2027-02-06' }]),
+  );
+  assert.deepEqual(messages(noTimes), ['An exam needs a start time', 'An exam needs an end time']);
+});
+
+test('times are both or neither, and end after start', () => {
+  const half = createOfferingSchema.safeParse(offering([{ ...quiz, startTime: '10:00' }]));
+  assert.deepEqual(messages(half), ['Enter both times, or neither']);
+  const backwards = createOfferingSchema.safeParse(
+    offering([{ ...midterm, startTime: '11:00', endTime: '09:00' }]),
+  );
+  assert.deepEqual(messages(backwards), ['End time must be later than start time']);
+  // the form sends an untouched time as ""
+  assert.equal(
+    createOfferingSchema.safeParse(offering([{ ...quiz, startTime: '', endTime: '' }])).success,
+    true,
+  );
+});
+
+test('type, title, date and weight are checked', () => {
+  const bad = updateOfferingSchema.safeParse({
+    assessments: [{ type: 'EXAM', title: ' ', date: '05/12/2026', weight: 140 }],
+  });
+  assert.equal(bad.success, false);
+  assert.deepEqual(
+    [...new Set(bad.error.issues.map((issue) => issue.path.at(-1)))],
+    ['type', 'title', 'date', 'weight'],
+  );
+});
+
+test('an offering without a timeline is still a valid draft', () => {
+  assert.equal(createOfferingSchema.safeParse({ course: ID, term: ID }).success, true);
+});

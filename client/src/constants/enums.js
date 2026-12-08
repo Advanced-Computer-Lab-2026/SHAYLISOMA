@@ -66,6 +66,15 @@ export const SLOT_TYPES = Object.freeze({
   LAB: 'LAB',
 });
 
+// Sprint 3 · Survivability score: what a course timeline is made of
+export const ASSESSMENT_TYPES = Object.freeze({
+  QUIZ: 'QUIZ',
+  MIDTERM: 'MIDTERM',
+  FINAL: 'FINAL',
+  PROJECT: 'PROJECT',
+  ANNOUNCEMENT: 'ANNOUNCEMENT',
+});
+
 // GUC teaching week: Saturday to Thursday (Friday is off)
 export const DAYS = Object.freeze({
   SAT: 'SAT',

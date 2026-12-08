@@ -10,6 +10,7 @@ import { AppError } from '../utils/AppError.js';
 import { paginate, searchFilter } from '../utils/query.js';
 import { slotPopulation } from './scheduleTemplate.service.js';
 import { validateScheduleSlots } from './scheduleValidation.js';
+import { timelineProblems } from './courseTimeline.js';
 
 // "Lecture group 2"
 const slotName = (slot) =>
@@ -80,9 +81,24 @@ async function assertReadyToPublish(offering, session) {
     ['LAB', 'lab', course?.labHours],
   ].filter(([, , hours]) => Number(hours) > 0);
   const missing = needed.filter(([type]) => count(type) === 0).map(([, name]) => name);
-  if (!missing.length) return;
-  const message = `${course?.code ?? 'This offering'} can't be published yet: add at least one ${missing.join(' and one ')} group first.`;
-  throw new AppError(409, message, [{ field: 'isPublished', message }]);
+  if (missing.length) {
+    const message = `${course?.code ?? 'This offering'} can't be published yet: add at least one ${missing.join(' and one ')} group first.`;
+    throw new AppError(409, message, [{ field: 'isPublished', message }]);
+  }
+  await assertTimelineReady(offering, session, course?.code);
+}
+
+// Sprint 3 · Survivability score: a published offering always has its timeline (at least the
+// midterm and the final, every date inside the term), so a schedule built from published
+// offerings can always be scored.
+async function assertTimelineReady(offering, session, courseCode) {
+  const term = await AcademicTerm.findById(offering.term)
+    .select('startDate endDate')
+    .session(session);
+  const problems = timelineProblems(offering.assessments ?? [], term);
+  if (!problems.length) return;
+  const message = `${courseCode ?? 'This offering'} can't be published yet: ${problems.join(', and ')}.`;
+  throw new AppError(409, message, [{ field: 'assessments', message }]);
 }
 
 async function validatePublicationChange(offeringId, nextState, session) {
@@ -335,6 +351,10 @@ export async function updateOffering(id, { slots, ...input }) {
     // Checked last, so groups added in this same save count
     if (input.isPublished === true && !offering.isPublished) {
       await assertReadyToPublish(updated, session);
+    } else if (updated.isPublished && (input.assessments || input.term)) {
+      // a published offering keeps a complete timeline when it is edited
+      const course = await Course.findById(updated.course).select('code').session(session);
+      await assertTimelineReady(updated, session, course?.code);
     }
 
     return updated;

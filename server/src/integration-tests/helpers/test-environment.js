@@ -144,6 +144,23 @@ export async function startTestEnvironment(t, { empty = false } = {}) {
         instructors: ['Test instructor'],
         eligibleGroups: [{ major: 'CS', semester: 3 }],
         isPublished: true,
+        // Sprint 3: an offering is published with its midterm and final
+        assessments: [
+          {
+            type: 'MIDTERM',
+            title: 'Midterm',
+            date: '2026-11-10',
+            startTime: '09:00',
+            endTime: '11:00',
+          },
+          {
+            type: 'FINAL',
+            title: 'Final',
+            date: '2027-01-20',
+            startTime: '09:00',
+            endTime: '12:00',
+          },
+        ],
         slots,
       }),
       201,

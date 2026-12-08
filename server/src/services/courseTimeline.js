@@ -1,0 +1,53 @@
+// Sprint 3 · Survivability score. A course offering's timeline: the quizzes, project deadlines,
+// announcements, midterm and final of one course in one term. Pure functions only (no database),
+// shared by the offering rules (publishing needs a timeline) and the score.
+import dayjs from 'dayjs';
+import timezone from 'dayjs/plugin/timezone.js';
+import utc from 'dayjs/plugin/utc.js';
+import { ASSESSMENT_TYPES } from '../constants/enums.js';
+import { TIMEZONE } from '../constants/rules.js';
+
+dayjs.extend(utc);
+dayjs.extend(timezone);
+
+/** A term date as the calendar day it falls on in Cairo, "YYYY-MM-DD". */
+export const cairoDay = (date) => dayjs(date).tz(TIMEZONE).format('YYYY-MM-DD');
+
+const NAMES = {
+  [ASSESSMENT_TYPES.QUIZ]: 'quiz',
+  [ASSESSMENT_TYPES.MIDTERM]: 'midterm',
+  [ASSESSMENT_TYPES.FINAL]: 'final',
+  [ASSESSMENT_TYPES.PROJECT]: 'project deadline',
+  [ASSESSMENT_TYPES.ANNOUNCEMENT]: 'announcement',
+};
+export const assessmentName = (type) => NAMES[type] ?? 'assessment';
+
+// What every published offering must have: students sit one midterm and one final per course
+export const REQUIRED_TO_PUBLISH = [ASSESSMENT_TYPES.MIDTERM, ASSESSMENT_TYPES.FINAL];
+
+/**
+ * Why this timeline can't go on a published offering, as a list of sentences (empty when it
+ * can). `term` needs startDate and endDate; without a term only the required types are checked.
+ */
+export function timelineProblems(assessments = [], term = null) {
+  const problems = [];
+  const missing = REQUIRED_TO_PUBLISH.filter(
+    (type) => !assessments.some((assessment) => assessment.type === type),
+  );
+  if (missing.length)
+    problems.push(
+      `add the ${missing.map(assessmentName).join(' and the ')} to the course timeline`,
+    );
+
+  if (term?.startDate && term?.endDate) {
+    const [first, last] = [cairoDay(term.startDate), cairoDay(term.endDate)];
+    const outside = assessments.filter(
+      (assessment) => assessment.date < first || assessment.date > last,
+    );
+    if (outside.length)
+      problems.push(
+        `move ${outside.map((assessment) => `"${assessment.title}"`).join(', ')} inside the term (${first} to ${last})`,
+      );
+  }
+  return problems;
+}
