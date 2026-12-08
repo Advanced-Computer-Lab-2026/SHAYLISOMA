@@ -34,6 +34,7 @@ import { radius, tones } from '../../../theme/tokens';
 import { formatUnmetDemand } from '../../courseDemand/formatUnmetDemand';
 import { getDemandHeatmapMetadata } from '../api';
 import { DEFAULT_GROUP_THRESHOLDS, groupUtilization } from '../groupUtilization';
+import GroupRecommendations from './GroupRecommendations';
 import GroupThresholdControls from './GroupThresholdControls';
 import {
   aggregateTimeSlots,
@@ -295,7 +296,7 @@ function GroupDetail({ group, rooms }) {
   );
 }
 
-function HeatmapDetails({ selected, onClose, demandLoading }) {
+function HeatmapDetails({ selected, onClose, demandLoading, fullOffering, thresholds }) {
   if (!selected) return null;
   const { offering, group, cell, kind } = selected;
   const isTime = kind === 'time';
@@ -339,6 +340,13 @@ function HeatmapDetails({ selected, onClose, demandLoading }) {
           </>
         )}
         {kind === 'group' && <GroupDetail group={group} />}
+        {fullOffering && (
+          <GroupRecommendations
+            offering={fullOffering}
+            thresholds={thresholds}
+            demandLoading={demandLoading}
+          />
+        )}
         {isTime && (
           <Box sx={{ mt: 1 }}>
             <Typography variant="body2" sx={{ color: 'text.secondary' }}>
@@ -573,6 +581,8 @@ export default function DemandHeatmap({ occupancy, demandByOffering, demandLoadi
       </Typography>
       <HeatmapDetails
         selected={selected}
+        fullOffering={offerings.find(({ _id }) => _id === selected?.offering?._id)}
+        thresholds={thresholds}
         onClose={() => setSelected(null)}
         demandLoading={demandLoading}
       />
