@@ -6,7 +6,7 @@ import { StudentSchedule } from '../models/StudentSchedule.js';
 import { SCHEDULE_SOURCES, SLOT_TYPES, ROLES, STUDENT_TYPES } from '../constants/enums.js';
 import { AppError } from '../utils/AppError.js';
 
-const componentHours = {
+export const componentHours = {
   [SLOT_TYPES.LECTURE]: 'lectureHours',
   [SLOT_TYPES.TUTORIAL]: 'tutorialHours',
   [SLOT_TYPES.LAB]: 'labHours',
@@ -124,7 +124,7 @@ export function summarizeDemand(offerings, slots, demand, { component, hasCovera
   };
 }
 
-async function loadDemandContext(term, filters, offeringId) {
+export async function loadDemandContext(term, filters, offeringId, { includeDemand = true } = {}) {
   const eligible = {};
   if (filters.major) eligible.major = filters.major;
   if (filters.semester) eligible.semester = filters.semester;
@@ -142,7 +142,7 @@ async function loadDemandContext(term, filters, offeringId) {
     Slot.find({ term: term._id, offering: { $in: offeringIds } })
       .select('offering type groupNumber capacity assignedCount meetings')
       .lean(),
-    term.isCurrent
+    includeDemand && term.isCurrent
       ? EnrollmentDemand.find({
           term: term._id,
           offering: { $in: offeringIds },

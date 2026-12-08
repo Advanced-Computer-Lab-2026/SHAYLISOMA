@@ -11,6 +11,7 @@ import { rowRule } from '../../../components/layout/surfaceTokens';
 import { labelFor } from '../../../constants/labels';
 import { useFetch } from '../../../hooks/useFetch';
 import { demandAnalyticsApi } from '../api';
+import CapacityScenario from './CapacityScenario';
 import { formatMetric } from '../demandMetrics';
 
 const metrics = [
@@ -22,7 +23,14 @@ const metrics = [
   ['shortage', 'Seat shortage'],
 ];
 
-export default function DemandComponentDialog({ course, component, offering, cohort, onClose }) {
+export default function DemandComponentDialog({
+  course,
+  component,
+  offering,
+  cohort,
+  suggestion,
+  onClose,
+}) {
   const { data, loading, error, reload } = useFetch(
     () => demandAnalyticsApi.component(offering, component, cohort),
     [offering, component, cohort.major, cohort.semester],
@@ -61,8 +69,16 @@ export default function DemandComponentDialog({ course, component, offering, coh
               sx={{ display: 'block', mt: 1.5, color: 'text.secondary' }}
             >
               Demand comes from validated advising and template assignments blocked by full
-              components. Reservations can include advising drafts.
+              components. Slot changes and swaps measure redistribution. Reservations can include
+              advising drafts.
             </Typography>
+            <CapacityScenario
+              offering={offering}
+              component={component}
+              cohort={cohort}
+              groups={data.groups}
+              suggestion={suggestion}
+            />
             <Typography component="h3" variant="h6" sx={{ mt: 2 }}>
               Scheduled groups
             </Typography>

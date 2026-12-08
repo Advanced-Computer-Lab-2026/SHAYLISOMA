@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import InsightsRounded from '@mui/icons-material/InsightsRounded';
 import RefreshRounded from '@mui/icons-material/RefreshRounded';
 import Box from '@mui/material/Box';
@@ -19,9 +19,20 @@ import { useFetch } from '../../../hooks/useFetch';
 import { demandAnalyticsApi } from '../api';
 import CourseDemandMatrix from '../components/CourseDemandMatrix';
 import DemandComponentDialog from '../components/DemandComponentDialog';
+import TeachingTimes from '../components/TeachingTimes';
+import DemandRecommendations from '../components/DemandRecommendations';
+import DemandForecast from '../components/DemandForecast';
+import DemandReport from '../components/DemandReport';
 import { formatMetric, modes, rankOfferings } from '../demandMetrics';
 
 const pageSize = 15;
+const views = [
+  { value: 'overview', label: 'Course heatmap' },
+  { value: 'recommendations', label: 'Recommendations' },
+  { value: 'teaching', label: 'Teaching times' },
+  { value: 'forecast', label: 'Forecast' },
+  { value: 'report', label: 'Detailed report' },
+];
 const kpis = [
   ['offerings', 'Offerings monitored', 'Course offerings matching the selected filters.'],
   [
@@ -54,12 +65,19 @@ const kpis = [
 export default function DemandAnalyticsPage() {
   const [filters, setFilters] = useState({});
   const [mode, setMode] = useState('pressure');
+  const [view, setView] = useState('overview');
+  const [refresh, setRefresh] = useState(0);
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState(null);
   const { data, loading, error, reload } = useFetch(
     () => demandAnalyticsApi.dashboard(filters),
     [filters],
   );
+  const advancedFilters = useMemo(
+    () => ({ ...filters, term: data?.term?._id }),
+    [filters, data?.term?._id],
+  );
+  const analyticsKey = JSON.stringify([advancedFilters, refresh]);
   const rows = rankOfferings(data?.rows ?? [], mode);
   const pageCount = Math.ceil(rows.length / pageSize);
   const currentPage = Math.min(page, pageCount || 1);
@@ -109,7 +127,14 @@ export default function DemandAnalyticsPage() {
       breadcrumbs={[{ label: 'Home', to: '/' }, { label: 'Demand Analytics' }]}
       showSearch={false}
       actions={
-        <Button startIcon={<RefreshRounded />} onClick={reload} disabled={loading}>
+        <Button
+          startIcon={<RefreshRounded />}
+          onClick={() => {
+            reload();
+            setRefresh((value) => value + 1);
+          }}
+          disabled={loading}
+        >
           Refresh data
         </Button>
       }
@@ -184,61 +209,83 @@ export default function DemandAnalyticsPage() {
               ))}
             </Box>
           )}
-          <Panel>
-            <Box
-              sx={{
-                display: 'flex',
-                flexWrap: 'wrap',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                gap: 1,
-                mb: 1,
-              }}
-            >
-              <Typography
-                component="h2"
-                variant="h5"
-                sx={{ display: 'flex', alignItems: 'center', gap: 1 }}
-              >
-                <InsightsRounded fontSize="small" /> Course demand heatmap
-              </Typography>
-              <PillTabs
-                label="Heatmap measure"
-                items={modes}
-                value={mode}
-                onChange={(value) => {
-                  setMode(value);
-                  setPage(1);
+          <PillTabs
+            label="Demand Analytics sections"
+            items={views}
+            value={view}
+            onChange={setView}
+          />
+          {data.term && view === 'recommendations' && (
+            <DemandRecommendations
+              key={analyticsKey}
+              filters={advancedFilters}
+              onSelect={setSelected}
+            />
+          )}
+          {data.term && view === 'teaching' && (
+            <TeachingTimes key={analyticsKey} filters={advancedFilters} />
+          )}
+          {view === 'forecast' && <DemandForecast key={analyticsKey} filters={advancedFilters} />}
+          {data.term && view === 'report' && (
+            <DemandReport key={analyticsKey} filters={advancedFilters} onSelect={setSelected} />
+          )}
+          {view === 'overview' && (
+            <Panel>
+              <Box
+                sx={{
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  gap: 1,
+                  mb: 1,
                 }}
-              />
-            </Box>
-            <Typography variant="body2" sx={{ color: 'text.secondary', mb: 1.25 }}>
-              {data.coverage === 'recorded-attempts'
-                ? 'Demand reflects active recorded capacity blocks. Zero means no active blocks were recorded.'
-                : 'Active demand is available for the current term. This view can still show seat reservations.'}
-            </Typography>
-            {rows.length ? (
-              <CourseDemandMatrix
-                rows={rows.slice((currentPage - 1) * pageSize, currentPage * pageSize)}
-                mode={mode}
-                component={filters.component}
-                onSelect={(row, component) =>
-                  setSelected({ offering: row._id, course: row.course, component })
-                }
-              />
-            ) : (
-              <EmptyState title="No offerings match these filters" />
-            )}
-            {pageCount > 1 && (
-              <Pagination
-                aria-label="Course demand pages"
-                count={pageCount}
-                page={currentPage}
-                onChange={(_event, value) => setPage(value)}
-                sx={{ mt: 1 }}
-              />
-            )}
-          </Panel>
+              >
+                <Typography
+                  component="h2"
+                  variant="h5"
+                  sx={{ display: 'flex', alignItems: 'center', gap: 1 }}
+                >
+                  <InsightsRounded fontSize="small" /> Course demand heatmap
+                </Typography>
+                <PillTabs
+                  label="Heatmap measure"
+                  items={modes}
+                  value={mode}
+                  onChange={(value) => {
+                    setMode(value);
+                    setPage(1);
+                  }}
+                />
+              </Box>
+              <Typography variant="body2" sx={{ color: 'text.secondary', mb: 1.25 }}>
+                {data.coverage === 'recorded-attempts'
+                  ? 'Demand reflects active recorded capacity blocks. Zero means no active blocks were recorded.'
+                  : 'Active demand is available for the current term. This view can still show seat reservations.'}
+              </Typography>
+              {rows.length ? (
+                <CourseDemandMatrix
+                  rows={rows.slice((currentPage - 1) * pageSize, currentPage * pageSize)}
+                  mode={mode}
+                  component={filters.component}
+                  onSelect={(row, component) =>
+                    setSelected({ offering: row._id, course: row.course, component })
+                  }
+                />
+              ) : (
+                <EmptyState title="No offerings match these filters" />
+              )}
+              {pageCount > 1 && (
+                <Pagination
+                  aria-label="Course demand pages"
+                  count={pageCount}
+                  page={currentPage}
+                  onChange={(_event, value) => setPage(value)}
+                  sx={{ mt: 1 }}
+                />
+              )}
+            </Panel>
+          )}
         </Box>
       )}
       {selected && (
