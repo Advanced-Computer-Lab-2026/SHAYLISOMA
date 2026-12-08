@@ -987,12 +987,24 @@ export default function ScheduleBuilder({
   );
 
   return (
+    // One screen, no page scroll: courses, the week, and the checks with the survivability score
+    // sit side by side and share the height left under the page header (PageLayout gives it to
+    // `.page-fill`). A long course list or a long list of issues scrolls inside its own column.
     <Box
+      className="page-fill"
       sx={{
         display: 'grid',
         gap: 2,
-        alignItems: 'start',
-        gridTemplateColumns: { xs: 'minmax(0, 1fr)', lg: 'minmax(240px, 1fr) minmax(0, 2fr)' },
+        alignItems: { xs: 'start', lg: 'stretch' },
+        gridTemplateColumns: {
+          xs: 'minmax(0, 1fr)',
+          lg: '300px minmax(0, 1fr) 332px',
+        },
+        gridTemplateRows: { lg: 'minmax(0, 1fr)' },
+        flex: { md: '1 1 0' },
+        minHeight: 0,
+        // below the three-column width the steps stack and scroll inside the page's frame
+        overflowY: { md: 'auto', lg: 'visible' },
       }}
     >
       {/* 1 · courses */}
@@ -1001,6 +1013,8 @@ export default function ScheduleBuilder({
           display: 'flex',
           flexDirection: 'column',
           p: '18px',
+          minHeight: 0,
+          overflowY: { lg: 'auto' },
         }}
       >
         <StepTitle
@@ -1122,6 +1136,7 @@ export default function ScheduleBuilder({
       <Panel
         sx={{
           minWidth: 0,
+          minHeight: 0,
           display: 'flex',
           flexDirection: 'column',
           gap: 1.5,
@@ -1185,7 +1200,11 @@ export default function ScheduleBuilder({
               xs: `25px repeat(${DAY_SLOTS.length}, minmax(0, 1fr))`,
               sm: `44px repeat(${DAY_SLOTS.length}, minmax(0, 1fr))`,
             },
-            gridTemplateRows: `30px repeat(${scheduleDays.length}, minmax(${items.length ? 62 : 34}px, auto))`,
+            // on a wide screen the days share the card's height; stacked, they keep a fixed one
+            gridTemplateRows: {
+              xs: `30px repeat(${scheduleDays.length}, minmax(${items.length ? 62 : 34}px, auto))`,
+              lg: `30px repeat(${scheduleDays.length}, minmax(0, 1fr))`,
+            },
           }}
         >
           <span />
@@ -1483,14 +1502,15 @@ export default function ScheduleBuilder({
         </Box>
       </Panel>
 
-      {/* 3 · check and send: a light card across the full width, under the courses and the week */}
+      {/* 3 · check and send, with the survivability score: the third column */}
       <Box
         sx={{
           display: 'flex',
           flexDirection: 'column',
           gap: 2,
           minWidth: 0,
-          gridColumn: '1 / -1',
+          minHeight: 0,
+          overflowY: { lg: 'auto' },
           '& > *': { flexShrink: 0 },
         }}
       >
@@ -1521,9 +1541,11 @@ export default function ScheduleBuilder({
             aria-label="Credit hours"
             sx={{
               display: 'grid',
+              // four across when the card is wide (stacked layout), two by two in the column
               gridTemplateColumns: {
                 xs: 'repeat(2, minmax(0, 1fr))',
                 sm: 'repeat(4, minmax(0, 1fr))',
+                lg: 'repeat(2, minmax(0, 1fr))',
               },
               gap: 1,
               m: 0,
@@ -1596,7 +1618,19 @@ export default function ScheduleBuilder({
             )}
           </Box>
           {blockerCount > 0 && (
-            <Box component="ul" aria-label="Issues to fix" sx={{ listStyle: 'none', m: 0, p: 0 }}>
+            <Box
+              component="ul"
+              aria-label="Issues to fix"
+              sx={{
+                listStyle: 'none',
+                m: 0,
+                p: 0,
+                // in the side column a long list scrolls here, so the Send button and the
+                // survivability score under it stay on screen
+                maxHeight: { lg: 116 },
+                overflowY: { lg: 'auto' },
+              }}
+            >
               {missingGroups.map(({ course, type }) => (
                 <CheckRow
                   key={`group-${course._id}-${type}`}
@@ -1740,7 +1774,7 @@ export default function ScheduleBuilder({
         </Panel>
 
         {/* Sprint 3 · how hard this term will be, from the courses' timelines */}
-        <SurvivabilityCard result={survivability} loading={scoring} whose={firstName} />
+        <SurvivabilityCard result={survivability} loading={scoring} whose={firstName} compact />
 
         {/* REQ-60: next to the checks, so the companion limits are seen while building */}
         {(bachelorEligibility || bachelorSeason) && (

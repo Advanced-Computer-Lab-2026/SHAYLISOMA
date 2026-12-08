@@ -60,7 +60,7 @@ const names = (events) => events.map((event) => `${event.code} ${assessmentName(
 /**
  * Scores one set of courses.
  *
- *   term     { startDate }             week 1 starts on the term's first day
+ *   term     { teachingStartDate }     week 1 is the first teaching week (falls back to startDate)
  *   courses  [{ _id, code, name, assessments }]   `assessments` is the offering's timeline,
  *            or null / [] when the course has no offering or no timeline this term
  *
@@ -77,7 +77,11 @@ export function scoreSchedule(term, courses) {
     )
     .map((course) => ({ _id: course._id, code: course.code, name: course.name }));
 
-  const firstDay = day(cairoDay(term.startDate));
+  // Weeks are teaching weeks, counted from the first teaching day. Without a date there is
+  // nothing to count from: refuse, never fall back to today (the weeks would move every day).
+  const termStart = term?.teachingStartDate ?? term?.startDate;
+  if (!termStart) throw new Error('scoreSchedule needs the teachingStartDate of the term');
+  const firstDay = day(cairoDay(termStart));
   const events = courses
     .flatMap((course) =>
       (course.assessments ?? [])

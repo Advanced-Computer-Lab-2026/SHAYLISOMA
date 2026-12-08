@@ -144,6 +144,17 @@ test('announcements never count', () => {
   assert.equal(scoreSchedule(term, noted).events.length, scoreSchedule(term, plain).events.length);
 });
 
+test('weeks are teaching weeks, and a term without a start date is refused', () => {
+  const later = {
+    startDate: new Date('2026-10-10T00:00:00+02:00'),
+    teachingStartDate: new Date('2026-10-17T08:15:00+02:00'),
+  };
+  const [first] = scoreSchedule(later, [course('A 1', ['2026-12-05'], ['2027-01-30'])]).weeks;
+  assert.equal(first.week, 8);
+  assert.equal(first.startsOn, '2026-12-05');
+  assert.throws(() => scoreSchedule({}, []), /teachingStartDate/);
+});
+
 test('an empty schedule is complete and scores 100', () => {
   const result = scoreSchedule(term, []);
   assert.equal(result.score, 100);
