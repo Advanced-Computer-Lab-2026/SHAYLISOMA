@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { timelineProblems } from './courseTimeline.js';
+import { shiftTimeline, timelineProblems } from './courseTimeline.js';
 import {
   createOfferingSchema,
   updateOfferingSchema,
@@ -87,4 +87,42 @@ test('type, title, date and weight are checked', () => {
 
 test('an offering without a timeline is still a valid draft', () => {
   assert.equal(createOfferingSchema.safeParse({ course: ID, term: ID }).success, true);
+});
+
+test('shiftTimeline moves dates by whole Cairo days and marks copies tentative', () => {
+  const source = { startDate: '2026-10-17', endDate: '2027-02-25' };
+  const target = { startDate: '2027-02-20', endDate: '2027-07-01' };
+  const result = shiftTimeline(
+    [
+      {
+        _id: ID,
+        type: 'MIDTERM',
+        title: 'Midterm',
+        date: '2026-11-07',
+        startTime: '09:00',
+        endTime: '11:00',
+        weight: 25,
+        isTentative: false,
+      },
+    ],
+    source,
+    target,
+  );
+  assert.equal(result.assessments[0].date, '2027-03-13');
+  assert.equal(new Date(`${result.assessments[0].date}T00:00:00Z`).getUTCDay(), 6);
+  assert.equal(result.assessments[0].isTentative, true);
+  assert.equal('_id' in result.assessments[0], false);
+});
+
+test('shiftTimeline drops entries beyond the target term and handles empty timelines', () => {
+  const source = { startDate: '2026-10-17', endDate: '2027-02-25' };
+  const target = { startDate: '2027-02-20', endDate: '2027-03-01' };
+  const result = shiftTimeline(
+    [{ title: 'Late final', date: '2027-02-25', type: 'FINAL' }],
+    source,
+    target,
+  );
+  assert.deepEqual(result.assessments, []);
+  assert.deepEqual(result.dropped, ['Late final']);
+  assert.deepEqual(shiftTimeline([], source, target), { assessments: [], dropped: [] });
 });

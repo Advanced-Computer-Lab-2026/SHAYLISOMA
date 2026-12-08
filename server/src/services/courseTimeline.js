@@ -51,3 +51,25 @@ export function timelineProblems(assessments = [], term = null) {
   }
   return problems;
 }
+
+// REQ-24: copied dates move by whole Cairo calendar days, so DST and clock times cannot skew them.
+export function shiftTimeline(assessments = [], sourceTerm, targetTerm) {
+  const sourceStart = dayjs.tz(cairoDay(sourceTerm.startDate), TIMEZONE);
+  const targetStart = dayjs.tz(cairoDay(targetTerm.startDate), TIMEZONE);
+  const shiftDays = targetStart.diff(sourceStart, 'day');
+  const first = cairoDay(targetTerm.startDate);
+  const last = cairoDay(targetTerm.endDate);
+  const dropped = [];
+  const shifted = [];
+
+  for (const assessment of assessments) {
+    const date = dayjs.tz(assessment.date, TIMEZONE).add(shiftDays, 'day').format('YYYY-MM-DD');
+    if (date < first || date > last) {
+      dropped.push(assessment.title);
+      continue;
+    }
+    const { _id: _ignoredId, ...withoutId } = assessment;
+    shifted.push({ ...withoutId, date, isTentative: true });
+  }
+  return { assessments: shifted, dropped };
+}
