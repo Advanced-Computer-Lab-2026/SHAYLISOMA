@@ -7,7 +7,11 @@ import { validateScheduleSlots } from './scheduleValidation.js';
 export const doubleSwitchSchedulePopulation = [
   { path: 'template', select: 'term isPublished groupNumber tutorialNumber major semester slots' },
   { path: 'items.course', select: 'code name creditHours' },
-  { path: 'items.slots', options: { retainNullValues: true }, populate: slotPopulation },
+  {
+    path: 'items.slots',
+    options: { retainNullValues: true },
+    populate: slotPopulation.map((path) => ({ ...path, ordered: true })),
+  },
 ];
 
 export const doubleSwitchStudentFilter = {

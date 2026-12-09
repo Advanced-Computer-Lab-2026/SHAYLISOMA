@@ -50,9 +50,11 @@ function candidatesByGroup(candidates) {
 export function findDoubleSwitchCycles(entries, term, now = new Date()) {
   const candidates = entries
     .map((entry) => doubleSwitchCandidate(entry, term, now))
-    .filter(Boolean)
-    .sort((a, b) => String(a.participant.request).localeCompare(String(b.participant.request)));
-  const inDirectMatch = directMatches(candidates);
+    .filter(Boolean);
+  return matchDoubleSwitchCandidates(candidates, directMatches(candidates));
+}
+
+export function matchDoubleSwitchCandidates(candidates, inDirectMatch) {
   const available = candidates.filter((candidate) => !inDirectMatch.has(candidate));
   const groups = candidatesByGroup(available);
   const cycles = new Map();
