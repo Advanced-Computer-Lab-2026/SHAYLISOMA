@@ -17,6 +17,7 @@ import { ROLES, STUDENT_TYPES } from './enums';
 import HistoryEduRounded from '@mui/icons-material/HistoryEduRounded';
 import PendingActionsRounded from '@mui/icons-material/PendingActionsRounded';
 import AssignmentLateRounded from '@mui/icons-material/AssignmentLateRounded';
+import TutoringBookIcon from '../features/peerBridge/components/TutoringBookIcon';
 
 /**
  * { label, path, icon, studentTypes? }
@@ -55,9 +56,7 @@ export const NAVIGATION = {
     { label: 'Advisors', path: '/advisors', icon: SupervisorAccountRounded }, // Person 4 — REQ-11
     { label: 'Schedule groups', path: '/schedule-templates', icon: CalendarViewWeekRounded }, // Person 7 — REQ-28–30
     { label: 'Student schedules', path: '/student-schedules', icon: CalendarViewWeekRounded }, // REQ-31
-    { label: 'Tutor eligibility', path: '/peer-tutor-eligibility', icon: SchoolRounded }, // REQ-17
-    { label: 'Tutoring criteria', path: '/tutoring-settings', icon: SchoolRounded }, // REQ-17
-    { label: 'Tutoring reports', path: '/tutoring-reports', icon: SchoolRounded }, // REQ-26
+    { label: 'Tutoring Management', path: '/tutoring-management', icon: TutoringBookIcon }, // REQ-17, REQ-26
     { label: 'Pending work', path: '/pending-work', icon: PendingActionsRounded }, // REQ-122
     {
       label: 'Removal requests',

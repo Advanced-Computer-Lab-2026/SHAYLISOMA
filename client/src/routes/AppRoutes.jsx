@@ -1,6 +1,6 @@
 // Page registry. Owned by the Scrum Master: add your routes in your slice's block, don't reorder.
 import { lazy, Suspense } from 'react';
-import { Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes } from 'react-router-dom';
 import ExtraHoursHistoryRoute from '../features/extraHoursHistory/ExtraHoursHistoryRoute';
 import FullPageLoader from '../components/common/FullPageLoader';
 import AppShell from '../components/layout/AppShell';
@@ -68,14 +68,13 @@ const RegisteredCourseDetailsPage = lazy(
 const EligibleSwapGroupsPage = lazy(
   () => import('../features/registration/pages/EligibleSwapGroupsPage'),
 );
-const EligibleTutorsPage = lazy(() => import('../features/peerBridge/pages/EligibleTutorsPage'));
-const TutoringSettingsPage = lazy(
-  () => import('../features/peerBridge/pages/TutoringSettingsPage'),
+const TutoringManagementPage = lazy(
+  () => import('../features/peerBridge/pages/TutoringManagementPage'),
 );
+const TutoringReportsRoute = lazy(() => import('../features/peerBridge/TutoringReportsRoute'));
 const TutoringHubPage = lazy(() => import('../features/peerBridge/pages/TutoringHubPage'));
 const FindTutorPage = lazy(() => import('../features/peerBridge/pages/FindTutorPage'));
 const AdvisorTutoringPage = lazy(() => import('../features/peerBridge/pages/AdvisorTutoringPage'));
-const TutoringReportsPage = lazy(() => import('../features/peerBridge/pages/TutoringReportsPage'));
 const MyContributionsPage = lazy(() => import('../features/peerBridge/pages/MyContributionsPage'));
 const ProcessedSchedulePage = lazy(
   () => import('../features/registration/pages/ProcessedSchedulePage'),
@@ -342,13 +341,20 @@ export default function AppRoutes() {
           </Route>
           {/* Person 4 — REQ-11 */}
           <Route element={<ProtectedRoute roles={[ROLES.COORDINATOR, ROLES.ADMIN]} />}>
-            <Route path="/tutoring-reports" element={<TutoringReportsPage />} />
+            <Route path="/tutoring-reports" element={<TutoringReportsRoute />} />
           </Route>
           <Route element={<ProtectedRoute roles={[ROLES.COORDINATOR]} />}>
+            <Route path="/tutoring-management" element={<TutoringManagementPage />} />
+            <Route
+              path="/peer-tutor-eligibility"
+              element={<Navigate to="/tutoring-management" replace />}
+            />
+            <Route
+              path="/tutoring-settings"
+              element={<Navigate to="/tutoring-management" replace />}
+            />
             <Route path="/advisors" element={<AdvisorsPage />} />
             <Route path="/schedule-templates" element={<ScheduleTemplatesPage />} />
-            <Route path="/peer-tutor-eligibility" element={<EligibleTutorsPage />} />
-            <Route path="/tutoring-settings" element={<TutoringSettingsPage />} />
             <Route path="/pending-work" element={<WorkflowDashboardPage />} />
             <Route path="/exit-exams" element={<ExitExamsPage />} />
             <Route

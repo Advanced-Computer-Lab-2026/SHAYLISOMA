@@ -17,10 +17,7 @@ function pipeline(match) {
           {
             $match: {
               $expr: {
-                $and: [
-                  { $eq: ['$session', '$$sessionId'] },
-                  { $eq: ['$fromRole', 'STUDENT'] },
-                ],
+                $and: [{ $eq: ['$session', '$$sessionId'] }, { $eq: ['$fromRole', 'STUDENT'] }],
               },
             },
           },
@@ -56,11 +53,7 @@ function pipeline(match) {
 }
 
 function groupPipeline(match, group, sort) {
-  return [
-    ...pipeline(match),
-    { $group: group },
-    ...(sort ? [{ $sort: sort }] : []),
-  ];
+  return [...pipeline(match), { $group: group }, ...(sort ? [{ $sort: sort }] : [])];
 }
 
 export async function getTutoringReport(filters = {}, tutorScope = null) {
@@ -93,11 +86,7 @@ export async function getTutoringReport(filters = {}, tutorScope = null) {
         }),
       ),
       PeerBridgeSession.aggregate(
-        groupPipeline(
-          match,
-          { _id: '$status', count: { $sum: 1 } },
-          { _id: 1 },
-        ),
+        groupPipeline(match, { _id: '$status', count: { $sum: 1 } }, { _id: 1 }),
       ),
       PeerBridgeSession.aggregate(
         groupPipeline(
@@ -105,6 +94,9 @@ export async function getTutoringReport(filters = {}, tutorScope = null) {
           {
             _id: '$course',
             requests: { $sum: 1 },
+            accepted: {
+              $sum: { $cond: [{ $in: ['$status', ['ACCEPTED', 'COMPLETED']] }, 1, 0] },
+            },
             completed: { $sum: { $cond: [{ $eq: ['$status', 'COMPLETED'] }, 1, 0] } },
             cancelled: { $sum: { $cond: [{ $eq: ['$status', 'CANCELLED'] }, 1, 0] } },
           },
@@ -119,7 +111,15 @@ export async function getTutoringReport(filters = {}, tutorScope = null) {
             },
           },
           { $unwind: { path: '$course', preserveNullAndEmptyArrays: true } },
-          { $project: { course: { _id: '$course._id', code: '$course.code', name: '$course.name' }, requests: 1, completed: 1, cancelled: 1 } },
+          {
+            $project: {
+              course: { _id: '$course._id', code: '$course.code', name: '$course.name' },
+              requests: 1,
+              accepted: 1,
+              completed: 1,
+              cancelled: 1,
+            },
+          },
         ]),
       ),
       PeerBridgeSession.aggregate(
@@ -130,6 +130,9 @@ export async function getTutoringReport(filters = {}, tutorScope = null) {
             season: { $first: '$academicPeriod.season' },
             academicYear: { $first: '$academicPeriod.academicYear' },
             requests: { $sum: 1 },
+            accepted: {
+              $sum: { $cond: [{ $in: ['$status', ['ACCEPTED', 'COMPLETED']] }, 1, 0] },
+            },
             completed: { $sum: { $cond: [{ $eq: ['$status', 'COMPLETED'] }, 1, 0] } },
             cancelled: { $sum: { $cond: [{ $eq: ['$status', 'CANCELLED'] }, 1, 0] } },
           },
@@ -148,7 +151,9 @@ export async function getTutoringReport(filters = {}, tutorScope = null) {
               },
             },
             averageRating: { $avg: '$studentFeedback.rating' },
-            students: { $addToSet: { $cond: [{ $eq: ['$status', 'COMPLETED'] }, '$student', null] } },
+            students: {
+              $addToSet: { $cond: [{ $eq: ['$status', 'COMPLETED'] }, '$student', null] },
+            },
           },
           { sessionsCompleted: -1, _id: 1 },
         ).concat([
@@ -163,7 +168,15 @@ export async function getTutoringReport(filters = {}, tutorScope = null) {
             },
           },
           { $unwind: { path: '$tutor', preserveNullAndEmptyArrays: true } },
-          { $project: { tutor: 1, sessionsCompleted: 1, hoursTutored: 1, averageRating: 1, studentsHelped: 1 } },
+          {
+            $project: {
+              tutor: 1,
+              sessionsCompleted: 1,
+              hoursTutored: 1,
+              averageRating: 1,
+              studentsHelped: 1,
+            },
+          },
         ]),
       ),
       User.find({
@@ -207,6 +220,8 @@ export async function getTutoringReport(filters = {}, tutorScope = null) {
     summary: {
       requests: summary.requests,
       accepted: summary.accepted,
+      completed: summary.completed,
+      cancelled: summary.cancelled,
       acceptanceRate: summary.requests ? (summary.accepted / summary.requests) * 100 : 0,
       completionRate: summary.requests ? (summary.completed / summary.requests) * 100 : 0,
       cancellationRate: summary.requests ? (summary.cancelled / summary.requests) * 100 : 0,
@@ -226,11 +241,13 @@ export async function getTutoringReport(filters = {}, tutorScope = null) {
 export async function getMyTutoringContributions(tutorId) {
   if (!tutorId) throw new AppError(403, 'Tutor access is required');
   const report = await getTutoringReport({}, tutorId);
-  return report.tutorContributions[0] ?? {
-    tutor: { _id: tutorId },
-    sessionsCompleted: 0,
-    hoursTutored: 0,
-    averageRating: null,
-    studentsHelped: 0,
-  };
+  return (
+    report.tutorContributions[0] ?? {
+      tutor: { _id: tutorId },
+      sessionsCompleted: 0,
+      hoursTutored: 0,
+      averageRating: null,
+      studentsHelped: 0,
+    }
+  );
 }
