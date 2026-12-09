@@ -57,6 +57,33 @@ const overlaps = (a, b) =>
   a.startTime && b.startTime && a.startTime < b.endTime && b.startTime < a.endTime;
 const names = (events) => events.map((event) => `${event.code} ${assessmentName(event.type)}`);
 
+// One day's exams grouped into sittings: an exam joins every exam its time overlaps, directly or
+// through another exam (09:00–11:00, 10:00–12:00 and 11:30–13:00 are one sitting).
+function sittingsOf(exams) {
+  const sittings = [];
+  for (const exam of exams) {
+    const joined = sittings.filter((sitting) => sitting.some((other) => overlaps(exam, other)));
+    const merged = [...joined.flat(), exam];
+    for (const sitting of joined) sittings.splice(sittings.indexOf(sitting), 1);
+    sittings.push(merged);
+  }
+  return sittings;
+}
+
+// Names only the exams that really overlap: "A and B are at the same time" when every exam in
+// the sitting overlaps every other, otherwise each overlapping pair.
+function clashText(sitting) {
+  const pairs = sitting.flatMap((exam, index) =>
+    sitting
+      .slice(index + 1)
+      .filter((other) => overlaps(exam, other))
+      .map((other) => [exam, other]),
+  );
+  const everyPair = (sitting.length * (sitting.length - 1)) / 2;
+  if (pairs.length === everyPair) return `${names(sitting).join(' and ')} are at the same time`;
+  return `${pairs.map((pair) => names(pair).join(' and ')).join(', ')} overlap`;
+}
+
 /**
  * Scores one set of courses.
  *
@@ -113,28 +140,28 @@ export function scoreSchedule(term, courses) {
   let sameDay = 0;
   for (const [date, list] of examsByDay) {
     if (list.length < 2) continue;
-    const clashing = list.filter((exam) =>
-      list.some((other) => other !== exam && overlaps(exam, other)),
-    );
-    if (clashing.length) {
-      sameTime += clashing.length - 1;
+    // Exams joined by overlapping times form one sitting. Two separate clashes on one day (09:00
+    // and 14:00) are two sittings, never one "all at the same time" group.
+    const sittings = sittingsOf(list);
+    for (const sitting of sittings) {
+      if (sitting.length < 2) continue;
+      sameTime += sitting.length - 1;
       reasons.push({
         kind: 'SAME_TIME',
         severity: 3,
         week: list[0].week,
-        text: `${names(clashing).join(' and ')} are at the same time on ${longDate(date)}`,
+        text: `${clashText(sitting)} on ${longDate(date)}`,
       });
     }
-    const separate = list.length - 1 - Math.max(0, clashing.length - 1);
+    const separate = sittings.length - 1;
     if (separate > 0) {
       sameDay += separate;
-      if (!clashing.length || list.length > clashing.length)
-        reasons.push({
-          kind: 'SAME_DAY',
-          severity: 3,
-          week: list[0].week,
-          text: `${list.length} exams on ${longDate(date)}: ${names(list).join(', ')}`,
-        });
+      reasons.push({
+        kind: 'SAME_DAY',
+        severity: 3,
+        week: list[0].week,
+        text: `${list.length} exams on ${longDate(date)}: ${names(list).join(', ')}`,
+      });
     }
   }
 

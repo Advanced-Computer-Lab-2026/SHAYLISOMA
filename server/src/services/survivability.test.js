@@ -44,6 +44,46 @@ test('two exams at the same time cap the score and name the pair', () => {
   assert.match(result.reasons[0].text, /CSEN 501 midterm and CSEN 301 midterm/);
 });
 
+test('two separate clashes on one day are two clashes, and their sittings are a same-day pair', () => {
+  const result = scoreSchedule(term, [
+    course('CSEN 401', ['2026-12-05', '09:00', '11:00'], ['2027-01-30']),
+    course('CSEN 402', ['2026-12-05', '09:00', '11:00'], ['2027-02-06']),
+    course('CSEN 403', ['2026-12-05', '14:00', '16:00'], ['2027-02-13']),
+    course('CSEN 404', ['2026-12-05', '14:00', '16:00'], ['2027-02-20']),
+  ]);
+  assert.equal(result.band, BANDS.NOT_POSSIBLE);
+  assert.equal(result.counts.sameTime, 2);
+  assert.equal(result.counts.sameDay, 1);
+  const clashes = result.reasons.filter((reason) => reason.kind === 'SAME_TIME');
+  assert.deepEqual(
+    clashes.map((reason) => reason.text),
+    [
+      'CSEN 401 midterm and CSEN 402 midterm are at the same time on Sat 5 Dec',
+      'CSEN 403 midterm and CSEN 404 midterm are at the same time on Sat 5 Dec',
+    ],
+  );
+  assert.deepEqual(
+    kinds(result).filter((kind) => kind === 'SAME_DAY'),
+    ['SAME_DAY'],
+  );
+});
+
+test('a chain of overlaps names only the exams that really overlap', () => {
+  const result = scoreSchedule(term, [
+    course('CSEN 401', ['2026-12-05', '09:00', '11:00'], ['2027-01-30']),
+    course('CSEN 402', ['2026-12-05', '10:00', '12:00'], ['2027-02-06']),
+    course('CSEN 403', ['2026-12-05', '11:30', '13:00'], ['2027-02-13']),
+  ]);
+  assert.equal(result.band, BANDS.NOT_POSSIBLE);
+  assert.equal(result.counts.sameTime, 2);
+  assert.equal(result.counts.sameDay, 0);
+  assert.deepEqual(kinds(result), ['SAME_TIME']);
+  assert.equal(
+    result.reasons[0].text,
+    'CSEN 401 midterm and CSEN 402 midterm, CSEN 402 midterm and CSEN 403 midterm overlap on Sat 5 Dec',
+  );
+});
+
 test('two exams on one day is very hard, even when nothing else is wrong', () => {
   const result = scoreSchedule(term, [
     course('CSEN 501', ['2026-12-05'], ['2027-01-30']),
