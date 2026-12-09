@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Alert from '@mui/material/Alert';
 import Button from '@mui/material/Button';
 import MenuItem from '@mui/material/MenuItem';
@@ -7,12 +7,22 @@ import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { peerBridgeApi } from '../api';
 
-export default function SessionFeedback({ session, onSubmitted }) {
+export default function SessionFeedback({ session, onSubmitted, showComment = true }) {
   const [rating, setRating] = useState(5);
   const [comment, setComment] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(false);
+  const [sessionEnded, setSessionEnded] = useState(false);
+  useEffect(() => {
+    const updateSessionEnd = () => {
+      const endTime = new Date(session.endsAt).getTime();
+      setSessionEnded(Number.isFinite(endTime) && endTime <= Date.now());
+    };
+    updateSessionEnd();
+    const timer = window.setInterval(updateSessionEnd, 30_000);
+    return () => window.clearInterval(timer);
+  }, [session.endsAt]);
   if (session.status !== 'COMPLETED') return null;
 
   const submit = async () => {
@@ -29,12 +39,19 @@ export default function SessionFeedback({ session, onSubmitted }) {
     }
   };
 
+  if (!sessionEnded)
+    return (
+      <Alert severity="info">
+        Feedback becomes available after the scheduled session end time.
+      </Alert>
+    );
+
   return (
     <Stack spacing={1} sx={{ mt: 1 }}>
       {session.myFeedbackSubmitted || success ? (
         <Alert severity="success" role="status">
           Feedback submitted · {session.myFeedback?.rating ?? rating}/5
-          {(session.myFeedback?.comment ?? comment) &&
+          {showComment && (session.myFeedback?.comment ?? comment) &&
             ` · ${session.myFeedback?.comment ?? comment}`}
           <Typography component="span" display="block" variant="caption">
             Feedback cannot be edited after submission.

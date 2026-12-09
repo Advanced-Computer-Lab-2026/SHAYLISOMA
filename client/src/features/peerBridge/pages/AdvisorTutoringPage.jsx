@@ -1,12 +1,22 @@
 import { useState } from 'react';
+import ExpandMoreRounded from '@mui/icons-material/ExpandMoreRounded';
+import SearchRounded from '@mui/icons-material/SearchRounded';
 import Alert from '@mui/material/Alert';
 import Button from '@mui/material/Button';
 import Card from '@mui/material/Card';
 import CardContent from '@mui/material/CardContent';
 import Chip from '@mui/material/Chip';
+import Collapse from '@mui/material/Collapse';
 import Divider from '@mui/material/Divider';
+import InputAdornment from '@mui/material/InputAdornment';
 import MenuItem from '@mui/material/MenuItem';
 import Stack from '@mui/material/Stack';
+import Table from '@mui/material/Table';
+import TableBody from '@mui/material/TableBody';
+import TableCell from '@mui/material/TableCell';
+import TableContainer from '@mui/material/TableContainer';
+import TableHead from '@mui/material/TableHead';
+import TableRow from '@mui/material/TableRow';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import EmptyState from '../../../components/common/EmptyState';
@@ -24,6 +34,7 @@ function AssignedStudentCard({ studentData, courses, onRecommended }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  const [detailsOpen, setDetailsOpen] = useState(false);
   const student = studentData.student;
   const selectedCourse = courses.find((course) => String(course._id) === courseId);
 
@@ -47,7 +58,35 @@ function AssignedStudentCard({ studentData, courses, onRecommended }) {
   };
 
   return (
-    <Card>
+    <>
+      <TableRow>
+        <TableCell>
+          <Stack>
+            <Typography fontWeight={600}>{student.fullName}</Typography>
+            <Typography variant="body2" color="text.secondary">
+              Student ID {student.studentProfile?.studentId}
+            </Typography>
+          </Stack>
+        </TableCell>
+        <TableCell align="center">{studentData.counts.requests}</TableCell>
+        <TableCell align="center">{studentData.counts.completed}</TableCell>
+        <TableCell align="center">{studentData.counts.cancelled}</TableCell>
+        <TableCell align="center">{studentData.counts.feedbackGiven}</TableCell>
+        <TableCell align="right">
+          <Button
+            size="small"
+            endIcon={<ExpandMoreRounded sx={{ transform: detailsOpen ? 'rotate(180deg)' : 'none', transition: 'transform 160ms ease' }} />}
+            aria-expanded={detailsOpen}
+            onClick={() => setDetailsOpen((open) => !open)}
+          >
+            {detailsOpen ? 'Hide details' : 'View details'}
+          </Button>
+        </TableCell>
+      </TableRow>
+      <TableRow>
+        <TableCell colSpan={6} sx={{ py: 0, borderBottom: detailsOpen ? undefined : 0 }}>
+          <Collapse in={detailsOpen} timeout="auto" unmountOnExit>
+      <Card>
       <CardContent>
         <Stack spacing={1.5}>
           <Stack
@@ -180,6 +219,10 @@ function AssignedStudentCard({ studentData, courses, onRecommended }) {
         </Stack>
       </CardContent>
     </Card>
+          </Collapse>
+        </TableCell>
+      </TableRow>
+    </>
   );
 }
 
@@ -196,6 +239,13 @@ function BoxName({ student }) {
 
 export default function AdvisorTutoringPage() {
   const { data, loading, error, reload } = useFetch(peerBridgeApi.advisorTutoringMonitoring, []);
+  const [searchQuery, setSearchQuery] = useState('');
+  const normalizedQuery = searchQuery.trim().toLowerCase();
+  const filteredStudents = (data?.students ?? []).filter((item) =>
+    [item.student.fullName, item.student.studentProfile?.studentId, item.student.email].some(
+      (value) => String(value ?? '').toLowerCase().includes(normalizedQuery),
+    ),
+  );
   return (
     <PageLayout
       title="Tutoring"
@@ -207,15 +257,85 @@ export default function AdvisorTutoringPage() {
       ) : error ? (
         <ErrorState error={error} onRetry={reload} />
       ) : data?.students?.length ? (
-        <Stack spacing={2}>
-          {data.students.map((item) => (
-            <AssignedStudentCard
-              key={item.student._id}
-              studentData={item}
-              courses={data.courses}
-              onRecommended={reload}
-            />
-          ))}
+        <Stack spacing={1.5}>
+        <TextField
+          label="Search students"
+          placeholder="Name, student ID, or email"
+          value={searchQuery}
+          onChange={(event) => setSearchQuery(event.target.value)}
+          sx={{ maxWidth: 480 }}
+          slotProps={{
+            input: {
+              startAdornment: (
+                <InputAdornment position="start">
+                  <SearchRounded fontSize="small" />
+                </InputAdornment>
+              ),
+            },
+          }}
+        />
+        <Card sx={{ overflow: 'hidden' }}>
+          <TableContainer sx={{ overflowX: 'auto' }}>
+            <Table size="small" aria-label="Assigned Advising Students" sx={{ minWidth: 760 }}>
+              <TableHead>
+                <TableRow>
+                  <TableCell sx={{ fontWeight: 700, color: '#000000' }}>
+                    Advising Student
+                  </TableCell>
+                  <TableCell align="center">
+                    <Chip
+                      size="small"
+                      label="Requests"
+                      sx={{ bgcolor: '#FFF0D5', color: '#815416', border: '1px solid #F1D39C', borderRadius: 999, fontWeight: 700 }}
+                    />
+                  </TableCell>
+                  <TableCell align="center">
+                    <Chip
+                      size="small"
+                      label="Completed"
+                      sx={{ bgcolor: '#DDF3E4', color: '#27643C', border: '1px solid #A8D8B5', borderRadius: 999, fontWeight: 700 }}
+                    />
+                  </TableCell>
+                  <TableCell align="center">
+                    <Chip
+                      size="small"
+                      label="Cancelled"
+                      sx={{ bgcolor: '#FCE2E2', color: '#9A3540', border: '1px solid #F0B5BA', borderRadius: 999, fontWeight: 700 }}
+                    />
+                  </TableCell>
+                  <TableCell align="center">
+                    <Chip
+                      size="small"
+                      label="Feedback"
+                      sx={{ bgcolor: '#EFE8FF', color: '#634BA5', border: '1px solid #D8CCFA', borderRadius: 999, fontWeight: 700 }}
+                    />
+                  </TableCell>
+                  <TableCell align="right" sx={{ fontWeight: 700, color: '#000000' }}>
+                    Details
+                  </TableCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {filteredStudents.length ? filteredStudents.map((item) => (
+                  <AssignedStudentCard
+                    key={item.student._id}
+                    studentData={item}
+                    courses={data.courses}
+                    onRecommended={reload}
+                  />
+                )) : (
+                  <TableRow>
+                    <TableCell colSpan={6} align="center" sx={{ py: 4 }}>
+                      <Typography color="text.secondary">
+                        No students match that name, ID, or email.
+                      </Typography>
+                    </TableCell>
+                  </TableRow>
+                )}
+              </TableBody>
+            </Table>
+          </TableContainer>
+        </Card>
         </Stack>
       ) : (
         <Card>

@@ -6,12 +6,29 @@ const time = z
   .string()
   .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
   .refine((value) => ['00', '30'].includes(value.slice(3)), 'Use 30-minute time steps');
+const minutesOf = (value) => {
+  const [hours, minutes] = value.split(':').map(Number);
+  return hours * 60 + minutes;
+};
 
 export const tutorProfileSchema = z
   .strictObject({
     preferredCourses: z.array(objectId).min(1).max(20),
     availability: z
-      .array(z.strictObject({ day: z.enum(Object.values(DAYS)), startTime: time, endTime: time }))
+      .array(
+        z.union([
+          z.strictObject({
+            day: z.enum(Object.values(DAYS)),
+            startTime: time,
+            duration: z.union([z.literal(30), z.literal(60)]),
+          }),
+          z.strictObject({
+            day: z.enum(Object.values(DAYS)),
+            startTime: time,
+            endTime: time,
+          }),
+        ]),
+      )
       .min(1)
       .max(42),
   })
@@ -26,13 +43,15 @@ export const tutorProfileSchema = z
     }
     const byDay = new Map();
     profile.availability.forEach((window, index) => {
-      const start = Number(window.startTime.replace(':', ''));
-      const end = Number(window.endTime.replace(':', ''));
-      if (end <= start)
+      const start = minutesOf(window.startTime);
+      const end = window.duration
+        ? start + window.duration
+        : minutesOf(window.endTime);
+      if (end <= start || end > 24 * 60)
         context.addIssue({
           code: 'custom',
-          path: ['availability', index, 'endTime'],
-          message: 'End time must be after start time',
+          path: ['availability', index],
+          message: 'The session must end after its start and before midnight',
         });
       const windows = byDay.get(window.day) ?? [];
       if (windows.some((existing) => start < existing.end && end > existing.start)) {

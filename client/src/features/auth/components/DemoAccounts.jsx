@@ -135,12 +135,12 @@ const EVALUATION_ACCOUNTS = import.meta.env.DEV
   ? [
       ['99-95001', 'incomplete', 'Salma Ahmed', 'Incomplete Schedule'],
       ['99-95002', 'complete', 'Mariam Khaled', 'Complete Schedule, Timetable Clash'],
-      ['99-95003', 'full', 'Evaluation Full Slot Occupant', 'Full Tutorial'],
+      ['99-95003', 'full', 'Youssef Galal', 'Full Tutorial'],
       ['99-95004', 'removal-pending', 'Nour Hassan', 'Mandatory Removal Pending'],
       ['99-95005', 'removal-approved', 'Hana Mahmoud', 'Mandatory Removal Approved'],
       ['99-95006', 'removal-rejected', 'Yara Mostafa', 'Mandatory Removal Rejected'],
       ['99-95007', 'slot-approved', 'Farah Adel', 'Approved Slot Change'],
-      ['99-95008', 'slot-rejected', 'Evaluation Slot Change Rejected', 'Rejected Slot Change'],
+      ['99-95008', 'slot-rejected', 'Maha Said', 'Rejected Slot Change'],
       ['99-95010', 'reversal-pending', 'Omar Khaled', 'Wallet Reversal Pending'],
       ['99-95011', 'reversal-completed', 'Mariam Nader', 'Wallet Reversal Completed'],
       ['99-95012', 'reversal-declined', 'Ahmed Samir', 'Wallet Reversal Declined'],
@@ -156,7 +156,7 @@ const ROLES = [
     label: 'Normal Student',
     evaluationTests: [
       {
-        name: 'Evaluation Nonmatching Swap Student',
+        name: 'Dina Hassan',
         note: '99-95009 · DMET cohort',
         email: student('sprint2.nonmatch'),
       },

@@ -72,7 +72,7 @@ export const NAVIGATION = {
     }, // P3 — REQ-43
   ],
   [ROLES.ADVISOR]: [
-    { label: 'Tutoring', path: '/tutoring', icon: SchoolRounded, advisingMember: true },
+    { label: 'Tutoring', path: '/tutoring', icon: MenuBookRounded, advisingMember: true },
     { label: 'Extra-hours history', path: '/extra-hours-history', icon: HistoryEduRounded }, // REQ-95/96
     {
       label: 'Graduation plans',
@@ -134,17 +134,11 @@ export const NAVIGATION = {
       studentTypes: [STUDENT_TYPES.ADVISING],
     }, // REQ-97
     {
-      label: 'Find a tutor',
+      label: 'Tutoring',
       path: '/find-a-tutor',
-      icon: SchoolRounded,
+      icon: MenuBookRounded,
       studentTypes: [STUDENT_TYPES.ADVISING],
-    }, // REQ-19/20/21
-    {
-      label: 'My tutoring sessions',
-      path: '/my-tutoring-sessions',
-      icon: SchoolRounded,
-      studentTypes: [STUDENT_TYPES.ADVISING],
-    },
+    }, // REQ-19/20/21/22/23/24
     {
       label: 'Approved extra hours',
       path: '/approved-extra-hours',
@@ -158,24 +152,11 @@ export const NAVIGATION = {
       studentTypes: [STUDENT_TYPES.NORMAL],
     }, // REQ-34
     {
-      label: 'My tutor eligibility',
-      path: '/my-tutor-eligibility',
-      icon: SchoolRounded,
+      label: 'Tutoring Hub',
+      path: '/tutoring-hub',
+      icon: MenuBookRounded,
       studentTypes: [STUDENT_TYPES.NORMAL],
-    }, // REQ-17
-    {
-      label: 'Volunteer as a tutor',
-      path: '/volunteer-as-tutor',
-      icon: SchoolRounded,
-      studentTypes: [STUDENT_TYPES.NORMAL],
-    }, // REQ-18
-    {
-      label: 'Tutoring requests and sessions',
-      path: '/tutor-sessions',
-      icon: SchoolRounded,
-      studentTypes: [STUDENT_TYPES.NORMAL],
-    },
-    { label: 'My contributions', path: '/my-contributions', icon: SchoolRounded, studentTypes: [STUDENT_TYPES.NORMAL] }, // REQ-26
+    }, // REQ-17, REQ-18
     {
       label: 'Schedule swaps',
       path: '/swaps',
@@ -332,10 +313,7 @@ const RAIL_GROUPS = {
   ],
   [ROLES.ADMIN]: [
     ['People', ['/users', '/students']],
-    [
-      'Catalogue',
-      ['/academic-terms', '/courses', '/course-offerings'],
-    ],
+    ['Catalogue', ['/academic-terms', '/courses', '/course-offerings']],
     ['Schedules', ['/student-schedules', '/schedule-history']],
   ],
 };

@@ -69,21 +69,12 @@ const EligibleSwapGroupsPage = lazy(
   () => import('../features/registration/pages/EligibleSwapGroupsPage'),
 );
 const EligibleTutorsPage = lazy(() => import('../features/peerBridge/pages/EligibleTutorsPage'));
-const MyTutorEligibilityPage = lazy(
-  () => import('../features/peerBridge/pages/MyTutorEligibilityPage'),
-);
 const TutoringSettingsPage = lazy(
   () => import('../features/peerBridge/pages/TutoringSettingsPage'),
 );
-const VolunteerAsTutorPage = lazy(
-  () => import('../features/peerBridge/pages/VolunteerAsTutorPage'),
-);
+const TutoringHubPage = lazy(() => import('../features/peerBridge/pages/TutoringHubPage'));
 const FindTutorPage = lazy(() => import('../features/peerBridge/pages/FindTutorPage'));
 const AdvisorTutoringPage = lazy(() => import('../features/peerBridge/pages/AdvisorTutoringPage'));
-const MyTutoringSessionsPage = lazy(
-  () => import('../features/peerBridge/pages/MyTutoringSessionsPage'),
-);
-const TutorSessionsPage = lazy(() => import('../features/peerBridge/pages/TutorSessionsPage'));
 const TutoringReportsPage = lazy(() => import('../features/peerBridge/pages/TutoringReportsPage'));
 const MyContributionsPage = lazy(() => import('../features/peerBridge/pages/MyContributionsPage'));
 const ProcessedSchedulePage = lazy(
@@ -246,9 +237,10 @@ export default function AppRoutes() {
             }
           >
             <Route path="/eligible-swap-groups" element={<EligibleSwapGroupsPage />} />
-            <Route path="/my-tutor-eligibility" element={<MyTutorEligibilityPage />} />
-            <Route path="/volunteer-as-tutor" element={<VolunteerAsTutorPage />} />
-            <Route path="/tutor-sessions" element={<TutorSessionsPage />} />
+            <Route path="/tutoring-hub" element={<TutoringHubPage />} />
+            <Route path="/my-tutor-eligibility" element={<TutoringHubPage />} />
+            <Route path="/volunteer-as-tutor" element={<TutoringHubPage />} />
+            <Route path="/tutor-sessions" element={<TutoringHubPage />} />
             <Route path="/my-contributions" element={<MyContributionsPage />} />
             {/* REQ-35–39 */}
             <Route path="/swaps" element={<SwapRequestPage />} />
@@ -299,7 +291,7 @@ export default function AppRoutes() {
           >
             <Route path="/transcript" element={<TranscriptPage />} />
             <Route path="/find-a-tutor" element={<FindTutorPage />} />
-            <Route path="/my-tutoring-sessions" element={<MyTutoringSessionsPage />} />
+            <Route path="/my-tutoring-sessions" element={<FindTutorPage />} />
           </Route>
 
           {/* Person 10 — REQ-57 */}

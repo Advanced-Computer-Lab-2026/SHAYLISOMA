@@ -18,7 +18,6 @@ test('PeerBridge session status flow exposes only the agreed transitions', () =>
     'studentCancel',
     'tutorCancel',
     'complete',
-    'reschedule',
   ]);
   assert.deepEqual(SESSION_TRANSITIONS.accept, {
     from: ['PENDING'],
@@ -37,11 +36,6 @@ test('PeerBridge session status flow exposes only the agreed transitions', () =>
     to: 'COMPLETED',
     label: 'completed',
   });
-  assert.deepEqual(SESSION_TRANSITIONS.reschedule, {
-    from: ['PENDING', 'ACCEPTED'],
-    to: 'PENDING',
-    label: 'rescheduled',
-  });
 });
 
 test('valid tutoring session transitions update the session status', () => {
@@ -52,8 +46,6 @@ test('valid tutoring session transitions update the session status', () => {
     ['studentCancel', 'ACCEPTED', 'CANCELLED'],
     ['tutorCancel', 'ACCEPTED', 'CANCELLED'],
     ['complete', 'ACCEPTED', 'COMPLETED'],
-    ['reschedule', 'PENDING', 'PENDING'],
-    ['reschedule', 'ACCEPTED', 'PENDING'],
   ]) {
     const session = { status: initial };
     assert.equal(transitionSession(session, action).status, expected);
@@ -67,7 +59,6 @@ test('invalid tutoring session transitions return a clear conflict error', () =>
     ['studentCancel', 'DECLINED'],
     ['tutorCancel', 'PENDING'],
     ['complete', 'PENDING'],
-    ['reschedule', 'CANCELLED'],
   ]) {
     assert.throws(
       () => transitionSession({ status }, action),
@@ -99,7 +90,22 @@ test('session request validators accept valid mode data and reject unsupported d
     true,
   );
   assert.equal(
-    rescheduleSessionSchema.safeParse({ startsAt: valid.startsAt, duration: 45 }).success,
+    rescheduleSessionSchema.safeParse({ startsAtOptions: [valid.startsAt], duration: 30 }).success,
+    true,
+  );
+  assert.equal(
+    rescheduleSessionSchema.safeParse({ startsAtOptions: [valid.startsAt], duration: 45 }).success,
+    false,
+  );
+  assert.equal(
+    rescheduleSessionSchema.safeParse({ startsAtOptions: [], duration: 30 }).success,
+    false,
+  );
+  assert.equal(
+    rescheduleSessionSchema.safeParse({
+      startsAtOptions: Array.from({ length: 6 }, (_, index) => `2030-01-01T${String(10 + index).padStart(2, '0')}:00:00.000Z`),
+      duration: 30,
+    }).success,
     false,
   );
 });
@@ -116,13 +122,22 @@ test('standalone Mongo transaction errors select the PeerBridge reservation fall
   assert.equal(transactionsUnavailable({ code: 11000, message: 'duplicate key' }), false);
 });
 
-test('feedback is limited to each participant and only after completion', () => {
-  const session = { student: 'student-id', tutor: 'tutor-id', status: 'COMPLETED' };
+test('feedback is limited to each participant and only after the scheduled end time', () => {
+  const session = {
+    student: 'student-id',
+    tutor: 'tutor-id',
+    status: 'COMPLETED',
+    endsAt: new Date(Date.now() - 60_000),
+  };
   assert.equal(assertFeedbackAllowed(session, 'student-id'), 'STUDENT');
   assert.equal(assertFeedbackAllowed(session, 'tutor-id'), 'TUTOR');
   assert.throws(
     () => assertFeedbackAllowed({ ...session, status: 'ACCEPTED' }, 'student-id'),
     (error) => error instanceof AppError && error.status === 409,
+  );
+  assert.throws(
+    () => assertFeedbackAllowed({ ...session, endsAt: new Date(Date.now() + 60_000) }, 'student-id'),
+    (error) => error instanceof AppError && error.status === 409 && /after the scheduled session end time/.test(error.message),
   );
   assert.throws(
     () => assertFeedbackAllowed(session, 'another-student'),

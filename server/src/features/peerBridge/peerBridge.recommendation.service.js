@@ -13,6 +13,7 @@ import { User } from '../../models/User.js';
 import { AppError } from '../../utils/AppError.js';
 import { GRADE_POINTS } from './peerBridge.constants.js';
 import { PeerBridgeTutorProfile } from './models/PeerBridgeTutorProfile.js';
+import { PeerBridgeBookingSlot } from './models/PeerBridgeBookingSlot.js';
 import { PeerBridgeAdvisorRecommendation } from './models/PeerBridgeAdvisorRecommendation.js';
 import * as eligibilityService from './peerBridge.service.js';
 
@@ -215,6 +216,22 @@ async function getTutorSlots(profile, studentId, duration, from, to, excludeSess
     const dayCode = DAY_CODES[day.day()];
     for (const window of profile.availability.filter((entry) => entry.day === dayCode)) {
       const start = minuteOf(window.startTime);
+      if (window.duration) {
+        if (window.duration !== duration) continue;
+        const endMinute = start + duration;
+        if (endMinute > 24 * 60) continue;
+        const startTime = `${String(Math.floor(start / 60)).padStart(2, '0')}:${String(start % 60).padStart(2, '0')}`;
+        const endTime = `${String(Math.floor(endMinute / 60)).padStart(2, '0')}:${String(endMinute % 60).padStart(2, '0')}`;
+        const startsAt = dayjs.tz(`${day.format('YYYY-MM-DD')} ${startTime}`, TIMEZONE).toDate();
+        const endsAt = dayjs.tz(`${day.format('YYYY-MM-DD')} ${endTime}`, TIMEZONE).toDate();
+        if (startsAt <= new Date()) continue;
+        if (
+          slotOverlapsAcademic(tutorBlocks, startsAt, endsAt) ||
+          slotOverlapsAcademic(studentBlocks, startsAt, endsAt)
+        ) continue;
+        slots.push({ startsAt, endsAt });
+        continue;
+      }
       const end = minuteOf(window.endTime);
       for (let minute = start; minute + duration <= end; minute += 30) {
         const startTime = `${String(Math.floor(minute / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`;
@@ -232,10 +249,35 @@ async function getTutorSlots(profile, studentId, duration, from, to, excludeSess
       }
     }
   }
-  return overlapsBooked(slots, booked).map((slot) => ({
+  const nonOverlapping = overlapsBooked(slots, booked);
+  const reservationKeys = nonOverlapping.flatMap((slot) =>
+    [tutorId, studentId].flatMap((owner) => {
+      const keys = [];
+      for (let time = slot.startsAt.getTime(); time < slot.endsAt.getTime(); time += 30 * 60_000)
+        keys.push(`${owner}:${time}`);
+      return keys;
+    }),
+  );
+  const held = reservationKeys.length
+    ? await PeerBridgeBookingSlot.find({
+        key: { $in: reservationKeys },
+        ...(excludeSessionId ? { session: { $ne: excludeSessionId } } : {}),
+      })
+        .select('key')
+        .lean()
+    : [];
+  const heldKeys = new Set(held.map((entry) => entry.key));
+  return nonOverlapping
+    .filter((slot) => {
+      for (const owner of [tutorId, studentId])
+        for (let time = slot.startsAt.getTime(); time < slot.endsAt.getTime(); time += 30 * 60_000)
+          if (heldKeys.has(`${owner}:${time}`)) return false;
+      return true;
+    })
+    .map((slot) => ({
     startsAt: slot.startsAt,
     endsAt: slot.endsAt,
-  }));
+    }));
 }
 
 export async function assertValidBookingSlot(
@@ -283,6 +325,32 @@ export async function assertValidBookingSlot(
   )
     throw new AppError(409, 'This slot is no longer available');
   return { startsAt: starts, endsAt: end };
+}
+
+export async function findTutorRescheduleSlots(
+  studentId,
+  tutorId,
+  courseId,
+  duration,
+  excludeSessionId,
+) {
+  const recommendations = await recommendCourses(studentId);
+  if (!recommendations.some((course) => String(course._id) === String(courseId)))
+    throw new AppError(400, 'This course is not currently recommended for you');
+  const profile = await PeerBridgeTutorProfile.findOne({
+    student: tutorId,
+    isVolunteering: true,
+    preferredCourses: courseId,
+  }).lean();
+  if (!profile) throw new AppError(409, 'This tutor is no longer volunteering for the course');
+  const eligibility = await eligibilityService.getMyEligibility(tutorId);
+  if (!eligibility.eligibleCourses.some((course) => String(course._id) === String(courseId)))
+    throw new AppError(409, 'This tutor is no longer eligible to teach the course');
+  const now = dayjs().tz(TIMEZONE);
+  const from = now.toDate();
+  const to = now.add(14, 'day').endOf('day').toDate();
+  const availableSlots = await getTutorSlots(profile, studentId, Number(duration), from, to, excludeSessionId);
+  return { availableSlots, windowEnd: to };
 }
 
 async function tutorStats(tutorId) {

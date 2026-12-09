@@ -30,6 +30,18 @@ const sessionSchema = new Schema(
     },
     declineReason: { type: String, trim: true, maxlength: 500, default: '' },
     cancelReason: { type: String, trim: true, maxlength: 500, default: '' },
+    rescheduleRequest: {
+      status: { type: String, enum: ['PENDING', 'REJECTED'] },
+      options: [
+        {
+          startsAt: { type: Date, required: true },
+          endsAt: { type: Date, required: true },
+        },
+      ],
+      proposedAt: Date,
+      rejectedAt: Date,
+      rejectedReason: { type: String, trim: true, maxlength: 500, default: '' },
+    },
   },
   schemaOptions(),
 );

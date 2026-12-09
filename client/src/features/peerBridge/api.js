@@ -13,8 +13,14 @@ export const peerBridgeApi = {
     http.get('/tutor-matches', { params: { courseId, duration } }),
   myTutoringSessions: () => http.get('/tutoring-sessions/me'),
   createTutoringSession: (input) => http.post('/tutoring-sessions', input),
+  tutoringRescheduleOptions: (id) => http.get(`/tutoring-sessions/${id}/reschedule-options`),
   rescheduleTutoringSession: (id, input) =>
     http.patch(`/tutoring-sessions/${id}/reschedule`, input),
+  acceptRescheduleTutoringSession: (id, startsAt) =>
+    http.patch(`/tutoring-sessions/${id}/reschedule/accept`, { startsAt }),
+  rejectRescheduleTutoringSession: (id, reason = '') =>
+    http.patch(`/tutoring-sessions/${id}/reschedule/reject`, { reason }),
+  keepOriginalTutoringSession: (id) => http.patch(`/tutoring-sessions/${id}/reschedule/keep`),
   cancelTutoringSession: (id, reason = '') =>
     http.patch(`/tutoring-sessions/${id}/cancel`, { reason }),
   tutorSessions: () => http.get('/tutoring-sessions/tutor/me'),

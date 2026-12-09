@@ -32,11 +32,13 @@ export const createSessionSchema = z
   });
 
 export const rescheduleSessionSchema = z.object({
-  startsAt: z.coerce.date(),
+  startsAtOptions: z.array(z.coerce.date()).min(1).max(5),
   duration: z.coerce
     .number()
     .refine((value) => [30, 60].includes(value), 'Duration must be 30 or 60 minutes'),
 });
+
+export const acceptRescheduleSchema = z.object({ startsAt: z.coerce.date() });
 
 export const sessionIdParamsSchema = z.object({ sessionId: objectId });
 export const studentIdParamsSchema = z.object({ studentId: objectId });

@@ -62,6 +62,15 @@ export async function listMyTutoringSessions(req, res) {
   res.json({ data: await sessionService.listStudentSessions(req.user._id) });
 }
 
+export async function getTutoringRescheduleOptions(req, res) {
+  res.json({
+    data: await sessionService.getRescheduleOptions(
+      req.user._id,
+      req.valid.params.sessionId,
+    ),
+  });
+}
+
 export async function rescheduleTutoringSession(req, res) {
   res.json({
     data: await sessionService.rescheduleSession(
@@ -69,7 +78,39 @@ export async function rescheduleTutoringSession(req, res) {
       req.valid.params.sessionId,
       req.valid.body,
     ),
-    message: 'New time requested from the tutor',
+    message: 'Your suggested times were sent to the tutor',
+  });
+}
+
+export async function acceptRescheduleTutoringSession(req, res) {
+  res.json({
+    data: await sessionService.acceptReschedule(
+      req.user._id,
+      req.valid.params.sessionId,
+      req.valid.body.startsAt,
+    ),
+    message: 'Suggested time accepted',
+  });
+}
+
+export async function rejectRescheduleTutoringSession(req, res) {
+  res.json({
+    data: await sessionService.rejectReschedule(
+      req.user._id,
+      req.valid.params.sessionId,
+      req.valid.body.reason,
+    ),
+    message: 'Suggested times declined; the original session remains scheduled',
+  });
+}
+
+export async function keepOriginalTutoringSession(req, res) {
+  res.json({
+    data: await sessionService.keepOriginalSession(
+      req.user._id,
+      req.valid.params.sessionId,
+    ),
+    message: 'The original session time is kept',
   });
 }
 

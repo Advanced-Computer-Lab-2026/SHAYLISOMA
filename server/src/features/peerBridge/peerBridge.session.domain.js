@@ -6,7 +6,6 @@ const TRANSITIONS = Object.freeze({
   studentCancel: { from: ['PENDING', 'ACCEPTED'], to: 'CANCELLED', label: 'cancelled' },
   tutorCancel: { from: ['ACCEPTED'], to: 'CANCELLED', label: 'cancelled' },
   complete: { from: ['ACCEPTED'], to: 'COMPLETED', label: 'completed' },
-  reschedule: { from: ['PENDING', 'ACCEPTED'], to: 'PENDING', label: 'rescheduled' },
 });
 
 export function transitionSession(session, action) {
@@ -28,6 +27,8 @@ export function assertFeedbackAllowed(session, submittedBy) {
     throw new AppError(403, 'Only a session participant can submit feedback');
   if (session.status !== 'COMPLETED')
     throw new AppError(409, 'Feedback is available only after the session is completed');
+  if (!session.endsAt || new Date(session.endsAt).getTime() > Date.now())
+    throw new AppError(409, 'Feedback can be submitted only after the scheduled session end time');
   return isStudent ? 'STUDENT' : 'TUTOR';
 }
 

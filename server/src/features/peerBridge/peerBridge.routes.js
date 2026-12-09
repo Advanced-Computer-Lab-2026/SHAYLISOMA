@@ -15,6 +15,7 @@ import { tutoringReportQuerySchema } from './peerBridge.report.validators.js';
 import {
   createSessionSchema,
   advisorRecommendationSchema,
+  acceptRescheduleSchema,
   feedbackSchema,
   reasonSchema,
   rescheduleSessionSchema,
@@ -52,6 +53,13 @@ router.post(
   validate(createSessionSchema),
   peerBridgeController.createTutoringSession,
 );
+router.get(
+  '/tutoring-sessions/:sessionId/reschedule-options',
+  requireAuth,
+  requireStudentType(STUDENT_TYPES.ADVISING),
+  validate(sessionIdParamsSchema, 'params'),
+  peerBridgeController.getTutoringRescheduleOptions,
+);
 router.patch(
   '/tutoring-sessions/:sessionId/reschedule',
   requireAuth,
@@ -59,6 +67,29 @@ router.patch(
   validate(sessionIdParamsSchema, 'params'),
   validate(rescheduleSessionSchema),
   peerBridgeController.rescheduleTutoringSession,
+);
+router.patch(
+  '/tutoring-sessions/:sessionId/reschedule/accept',
+  requireAuth,
+  requireStudentType(STUDENT_TYPES.NORMAL),
+  validate(sessionIdParamsSchema, 'params'),
+  validate(acceptRescheduleSchema),
+  peerBridgeController.acceptRescheduleTutoringSession,
+);
+router.patch(
+  '/tutoring-sessions/:sessionId/reschedule/reject',
+  requireAuth,
+  requireStudentType(STUDENT_TYPES.NORMAL),
+  validate(sessionIdParamsSchema, 'params'),
+  validate(reasonSchema),
+  peerBridgeController.rejectRescheduleTutoringSession,
+);
+router.patch(
+  '/tutoring-sessions/:sessionId/reschedule/keep',
+  requireAuth,
+  requireStudentType(STUDENT_TYPES.ADVISING),
+  validate(sessionIdParamsSchema, 'params'),
+  peerBridgeController.keepOriginalTutoringSession,
 );
 router.patch(
   '/tutoring-sessions/:sessionId/cancel',
