@@ -93,6 +93,7 @@ http.interceptors.response.use(
 const FRESH_MS = 12_000;
 const MAX_STALE_MS = 60_000;
 const inFlight = new Map();
+const freshInFlight = new Map();
 const responseCache = new Map();
 let mutationEpoch = 0;
 let peeking = false;
@@ -114,6 +115,7 @@ const makeCacheKey = (url, params) => JSON.stringify([getTabToken(), url, normal
 export function clearGetCache() {
   mutationEpoch += 1;
   inFlight.clear();
+  freshInFlight.clear();
   responseCache.clear();
 }
 
@@ -189,7 +191,19 @@ http.get = (url, config = {}) => {
     return NOOP_PROMISE;
   }
 
-  if (config.signal || config.responseType || config.cache === false) return plainGet(url, config); // downloads, cancellable
+  if (config.signal || config.responseType) return plainGet(url, config);
+  if (config.cache === false) {
+    const tabToken = getTabToken();
+    if (!config.dedupe || !tabToken) return plainGet(url, config);
+    const key = makeCacheKey(url, config.params);
+    if (freshInFlight.has(key)) return freshInFlight.get(key);
+    // Share only a running request for the same account. Never store a protected response.
+    const request = plainGet(url, config).finally(() => {
+      if (freshInFlight.get(key) === request) freshInFlight.delete(key);
+    });
+    freshInFlight.set(key, request);
+    return request;
+  }
   const key = makeCacheKey(url, config.params);
   const fetchFresh = () => {
     if (!inFlight.has(key)) {

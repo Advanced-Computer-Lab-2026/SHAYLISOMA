@@ -8,6 +8,7 @@ import LoginPage from '../features/auth/pages/LoginPage';
 import { ROLES, STUDENT_TYPES } from '../constants/enums';
 import ProtectedRoute from './ProtectedRoute';
 import WelcomeAtRoot from './WelcomeAtRoot';
+import GraduationPlanBoundary from '../features/graduationPlans/components/GraduationPlanBoundary';
 import AdvisingMemberRoute from '../features/advisorStudents/components/AdvisingMemberRoute';
 
 const ForgotPasswordPage = lazy(() => import('../features/auth/pages/ForgotPasswordPage'));
@@ -38,6 +39,12 @@ const FinancialRecordDetailsPage = lazy(
 const UsersPage = lazy(() => import('../features/users/pages/UsersPage'));
 const UserDetailsPage = lazy(() => import('../features/users/pages/UserDetailsPage'));
 const AdvisorsPage = lazy(() => import('../features/advisors/pages/AdvisorsPage'));
+const DelegatorInsightsPage = lazy(
+  () => import('../features/advisorWorkload/pages/DelegatorInsightsPage'),
+);
+const AdvisorWorkloadPage = lazy(
+  () => import('../features/advisorWorkload/pages/AdvisorWorkloadPage'),
+);
 const GraduationPlansPage = lazy(
   () => import('../features/graduationPlans/pages/GraduationPlansPage'),
 );
@@ -49,6 +56,10 @@ const MyGraduationPlansPage = lazy(
 );
 const MyExitExamsPage = lazy(() => import('../features/graduationPlans/pages/MyExitExamsPage'));
 const ExitExamsPage = lazy(() => import('../features/graduationPlans/pages/ExitExamsPage'));
+const DelegatedWorkPage = lazy(() => import('../features/advisorWorkload/pages/DelegatedWorkPage'));
+const AdvisorAvailabilityPage = lazy(
+  () => import('../features/advisorWorkload/pages/AdvisorAvailabilityPage'),
+);
 const AdvisorInboxPage = lazy(() => import('../features/advisorEmails/pages/AdvisorInboxPage'));
 const AdvisorEmailDetailsPage = lazy(
   () => import('../features/advisorEmails/pages/AdvisorEmailDetailsPage'),
@@ -327,6 +338,8 @@ export default function AppRoutes() {
           {/* Person 4 — REQ-11 */}
           <Route element={<ProtectedRoute roles={[ROLES.COORDINATOR]} />}>
             <Route path="/advisors" element={<AdvisorsPage />} />
+            <Route path="/advisor-workload" element={<AdvisorWorkloadPage />} />
+            <Route path="/advisor-workload/insights" element={<DelegatorInsightsPage />} />
             <Route path="/schedule-templates" element={<ScheduleTemplatesPage />} />
             <Route path="/pending-work" element={<WorkflowDashboardPage />} />
             <Route path="/exit-exams" element={<ExitExamsPage />} />
@@ -343,6 +356,8 @@ export default function AppRoutes() {
           {/* Person 9 — REQ-50–53 */}
           <Route element={<ProtectedRoute roles={[ROLES.ADVISOR]} />}>
             <Route element={<AdvisingMemberRoute />}>
+              <Route path="/delegated-work" element={<DelegatedWorkPage />} />
+              <Route path="/my-availability" element={<AdvisorAvailabilityPage />} />
               <Route path="/advising-students" element={<AdvisorStudentsPage />} />
               <Route path="/advising-students/:id" element={<AdvisorStudentDetailsPage />} />
             </Route>
@@ -352,7 +367,14 @@ export default function AppRoutes() {
           <Route element={<ProtectedRoute roles={[ROLES.ADVISOR, ROLES.COORDINATOR]} />}>
             <Route element={<AdvisingMemberRoute />}>
               <Route path="/graduation-plans" element={<GraduationPlansPage />} />
-              <Route path="/graduation-plans/:id" element={<GraduationPlanPage />} />
+              <Route
+                path="/graduation-plans/:id"
+                element={
+                  <GraduationPlanBoundary>
+                    <GraduationPlanPage />
+                  </GraduationPlanBoundary>
+                }
+              />
             </Route>
           </Route>
 
@@ -360,6 +382,7 @@ export default function AppRoutes() {
           <Route element={<ProtectedRoute roles={[ROLES.ADVISOR, ROLES.COORDINATOR]} />}>
             <Route element={<AdvisingMemberRoute />}>
               <Route path="/advising-schedules/:id" element={<AdvisingSchedulePage />} />
+              <Route path="/delegated-work/schedules/:id" element={<AdvisingSchedulePage coverage />} />
             </Route>
           </Route>
 

@@ -1,5 +1,5 @@
 // REQ-58
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
@@ -7,12 +7,13 @@ import Card from '@mui/material/Card';
 import CircularProgress from '@mui/material/CircularProgress';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useBlocker, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 
-import { schedulesApi } from '../api.js';
+import { scheduleCoverageApi, schedulesApi } from '../api.js';
 
 import ScheduleBuilder from '../components/advising/ScheduleBuilder';
 import StudentPreferences from '../components/advising/StudentPreferences.jsx';
+import ConfirmDialog from '../../../components/common/ConfirmDialog.jsx';
 import ErrorState from '../../../components/common/ErrorState.jsx';
 import LoadingState from '../../../components/common/LoadingState.jsx';
 import StatusChip from '../../../components/common/StatusChip.jsx';
@@ -25,14 +26,53 @@ import { isInAdvisingSystem } from '../../../constants/navigation';
 import { labelFor } from '../../../constants/labels.js';
 import { useAuth } from '../../../hooks/useAuth.js';
 import { useToast } from '../../../hooks/useToast.js';
-import { formatDateTime, formatShortDateTime } from '../../../utils/format.js';
+import { formatDateTime } from '../../../utils/format.js';
+
+function isTemporaryFailure(error) {
+  return error.status === 0 || error.status >= 500;
+}
+
+function createEditorApi(coverage) {
+  const base = coverage ? scheduleCoverageApi : schedulesApi;
+  let eligible;
+  let pending;
+  return {
+    ...base,
+    eligibleCourses: (target) => {
+      // Delegated dialogs reauthorize on every opening. Concurrent identical reads share a promise.
+      if (!coverage && eligible && eligible.expires > Date.now())
+        return Promise.resolve(eligible.result);
+      pending ??= base
+        .eligibleCourses(target)
+        .then((result) => {
+          if (!coverage) eligible = { result, expires: Date.now() + 30_000 };
+          return result;
+        })
+        .finally(() => {
+          pending = null;
+        });
+      return pending;
+    },
+    invalidateEligible: () => {
+      eligible = null;
+    },
+  };
+}
 
 // One screen: the builder (REQ-60, 62, 63, 70, 71–82). Every change in it is saved the moment it
 // is made, so there is no second tab of edits waiting for a save.
-export default function AdvisingSchedulePage() {
+export default function AdvisingSchedulePage({ coverage = false }) {
+  const { id } = useParams();
+  const { user } = useAuth();
+  return <ScheduleEditor key={String(user?._id) + ':' + id + ':' + coverage} coverage={coverage} />;
+}
+
+function ScheduleEditor({ coverage }) {
   const { id } = useParams();
   const toast = useToast();
   const { user } = useAuth();
+  const editorScope = String(user?._id) + ':' + id + ':' + coverage;
+  const api = useMemo(() => createEditorApi(coverage), [coverage]);
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   // REQ-58: an advisor jumps from one builder to the next by searching their assigned students
@@ -42,7 +82,33 @@ export default function AdvisingSchedulePage() {
   const [mandatoryCourses, setMandatoryCourses] = useState([]);
   const [allowance, setAllowance] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
+  const [saveStatus, setSaveStatus] = useState('saved');
+  const [reconnecting, setReconnecting] = useState(false);
+  const reconnectingRef = useRef(false);
+  const reportConnectivity = useCallback(
+    (error) => {
+      if (!coverage || !isTemporaryFailure(error)) return false;
+      reconnectingRef.current = true;
+      setReconnecting(true);
+      return true;
+    },
+    [coverage],
+  );
+  const controls = useRef(null);
+  const dirty = saveStatus !== 'saved';
+  const blocker = useBlocker(
+    ({ currentLocation, nextLocation }) =>
+      dirty && currentLocation.pathname !== nextLocation.pathname,
+  );
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (event) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty]);
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState(null);
   // REQ-60: the student's bachelor-project eligibility (REQ-59's rule)
@@ -51,6 +117,7 @@ export default function AdvisingSchedulePage() {
   const [validation, setValidation] = useState(null);
   // the draft version those checks were worked out for: a newer draft means they are not in yet
   const [validatedVersion, setValidatedVersion] = useState(undefined);
+  const [validationRevision, setValidationRevision] = useState(0);
 
   // Each load gets a ticket; answers for an older load (another student, or a reload that was
   // overtaken) are ignored so one student's data can never show on another's page
@@ -66,77 +133,97 @@ export default function AdvisingSchedulePage() {
     try {
       // Everything the page needs is asked for at once. The checks are asked for too, before
       // knowing whether there is a draft: without one they are simply not used
-      const [scheduleResponse, optionsResponse, summaryResponse, checks] = await Promise.all([
-        schedulesApi.advising(id),
-        schedulesApi.advisingOptions(id),
-        schedulesApi.advisingSummary(id),
-        schedulesApi.advisingValidation(id).catch(() => null),
+      const [scheduleResponse, optionsResponse] = await Promise.all([
+        api.advising(id),
+        api.editorOptions(id),
       ]);
       if (ticket !== latestLoad.current) return;
-      const validationResponse = scheduleResponse.data?.schedule ? checks : null;
+      setValidation(null);
+      setValidatedVersion(undefined);
 
       loadedFor.current = id;
-      setValidation(validationResponse?.data ?? null);
-      setValidatedVersion(scheduleResponse.data?.schedule?.version);
       setData(scheduleResponse.data);
       setMandatoryCourses(optionsResponse.data?.mandatoryCourses ?? []);
       setAllowance(optionsResponse.data?.creditHourAllowance ?? null);
-      setBachelorEligibility(summaryResponse.data?.bachelorProject ?? null);
+      if (!coverage) {
+        api
+          .advisingSummary(id)
+          .then((summary) => {
+            if (ticket === latestLoad.current)
+              setBachelorEligibility(summary.data?.bachelorProject ?? null);
+          })
+          .catch(() => {});
+      }
     } catch (requestError) {
       // the http client rejects with an ApiError whose message is the server's reason
       if (ticket === latestLoad.current) setError(requestError);
     } finally {
       if (ticket === latestLoad.current) setLoading(false);
     }
-  }, [id]);
+  }, [api, id, coverage]);
 
   // After a change in the builder only the draft and its checks can differ. The course list and
   // the allowance stay as loaded, so those slower requests are not repeated
   const refreshDraft = useCallback(async () => {
     const ticket = ++latestLoad.current;
     try {
-      const [scheduleResponse, validationResponse] = await Promise.all([
-        schedulesApi.advising(id),
-        schedulesApi.advisingValidation(id).catch(() => null),
-      ]);
+      const scheduleResponse = await api.advising(id);
       if (ticket !== latestLoad.current) return null;
       setData(scheduleResponse.data);
-      setValidation(validationResponse?.data ?? null);
-      setValidatedVersion(scheduleResponse.data?.schedule?.version);
+      setValidatedVersion(undefined);
+      setValidationRevision((current) => current + 1);
       return scheduleResponse.data;
     } catch (requestError) {
-      if (ticket === latestLoad.current) setError(requestError);
+      if (ticket === latestLoad.current) {
+        if (reportConnectivity(requestError)) return null;
+        setError(requestError);
+        if (coverage && [401, 403, 404].includes(requestError.status)) {
+          setData(null);
+          setSaveStatus('saved');
+        }
+      }
     }
     return null;
-  }, [id]);
+  }, [api, coverage, id, reportConnectivity]);
 
-  // The builder shows a change the moment it is clicked and saves it behind the scenes.
-  // `patchDraft` puts that expected draft on screen; `applyDraft` swaps in the server's answer to
-  // the save (every save answers with the whole draft, so nothing is loaded a second time) and
-  // fetches the checks without holding the page up.
-  const currentId = useRef(id);
-  useEffect(() => {
-    currentId.current = id;
-  }, [id]);
   const latestCheck = useRef(0);
   const patchDraft = useCallback((next) => setData(next), []);
-  const applyDraft = useCallback(
-    (fresh) => {
-      // an answer that arrives after the advisor moved to another student is dropped
-      if (currentId.current !== id || !fresh?.schedule) return;
-      setData(fresh);
-      const ticket = ++latestCheck.current;
-      schedulesApi
-        .advisingValidation(id)
-        .then((response) => {
-          if (ticket !== latestCheck.current || currentId.current !== id) return;
-          setValidation(response.data ?? null);
-          setValidatedVersion(fresh.schedule.version);
-        })
-        .catch(() => {});
-    },
-    [id],
-  );
+  const savedVersion = data?.schedule?.version;
+  useEffect(() => {
+    const ticket = ++latestCheck.current;
+    if (reconnecting || saveStatus !== 'saved' || savedVersion === undefined) return;
+    const timer = setTimeout(async () => {
+      try {
+        const response = await api.advisingValidation(id);
+        if (ticket !== latestCheck.current) return;
+        setValidation(response.data);
+        setValidatedVersion(response.data?.version);
+      } catch (failure) {
+        if (ticket === latestCheck.current && reportConnectivity(failure)) return;
+        if (
+          ticket === latestCheck.current &&
+          coverage &&
+          [401, 403, 404].includes(failure.status)
+        ) {
+          setError(failure);
+          setData(null);
+        }
+      }
+    }, 250);
+    return () => {
+      clearTimeout(timer);
+      latestCheck.current += 1;
+    };
+  }, [
+    api,
+    id,
+    coverage,
+    reportConnectivity,
+    reconnecting,
+    savedVersion,
+    saveStatus,
+    validationRevision,
+  ]);
 
   useEffect(() => {
     const timeoutId = setTimeout(() => {
@@ -148,6 +235,43 @@ export default function AdvisingSchedulePage() {
       latestLoad.current += 1; // leaving this student: drop any answer still on its way
     };
   }, [loadPage]);
+
+  const hasData = Boolean(data);
+  useEffect(() => {
+    if (!coverage || !hasData || error) return;
+    let current = true;
+    let checking = false;
+    async function recheckCoverage() {
+      if (document.hidden || checking) return;
+      checking = true;
+      try {
+        await api.checkCoverage(id);
+        if (current && reconnectingRef.current) {
+          reconnectingRef.current = false;
+          setReconnecting(false);
+          setValidationRevision((revision) => revision + 1);
+        }
+      } catch (failure) {
+        if (current && reportConnectivity(failure)) return;
+        if (current && [401, 403, 404].includes(failure.status)) {
+          setError(failure);
+          setData(null);
+          setSaveStatus('saved');
+        }
+      } finally {
+        checking = false;
+      }
+    }
+    const interval = setInterval(recheckCoverage, reconnecting ? 2_000 : 20_000);
+    window.addEventListener('online', recheckCoverage);
+    document.addEventListener('visibilitychange', recheckCoverage);
+    return () => {
+      current = false;
+      clearInterval(interval);
+      window.removeEventListener('online', recheckCoverage);
+      document.removeEventListener('visibilitychange', recheckCoverage);
+    };
+  }, [api, coverage, id, hasData, error, reconnecting, reportConnectivity]);
 
   const preference = data?.preference ?? null;
   const student = data?.student;
@@ -166,42 +290,13 @@ export default function AdvisingSchedulePage() {
   const extraHours = data?.creditHours?.extra ?? 0;
   const hourLimit = allowance === null ? null : allowance + extraHours;
 
-  // REQ-74: every builder change is already saved. "Save draft" saves the draft as it stands
-  // again (so the saved time moves on) and confirms it can be continued later. The server keeps
-  // every course already in the draft, including other courses still waiting for groups.
-  async function handleSave() {
-    setSaving(true);
-    try {
-      const items = (schedule?.items ?? []).filter((item) => item.course);
-      const mandatoryIds = new Set(mandatoryCourses.map((entry) => String(entry.course?._id)));
-      await schedulesApi.saveAdvising(id, {
-        slotIds: items.flatMap((item) => (item.slots ?? []).map((slot) => String(slot._id))),
-        courseIds: items
-          .map((item) => String(item.course._id))
-          .filter((courseId) => mandatoryIds.has(courseId)),
-        bachelorProject: schedule?.bachelorProject?.season
-          ? { season: schedule.bachelorProject.season }
-          : null,
-        version: schedule?.version,
-      });
-      await loadPage();
-      toast.success('Draft saved. You can continue editing it later');
-    } catch (requestError) {
-      // the http client rejects with an ApiError whose message is the server's reason
-      toast.error(requestError?.message ?? 'Failed to save the advising schedule');
-      await loadPage();
-    } finally {
-      setSaving(false);
-    }
-  }
-
   async function handleCreateDraft() {
     setCreating(true);
     try {
       // the answer is the new draft itself: the page is not loaded a second time
-      const response = await schedulesApi.createAdvisingDraft(id);
+      const response = await api.createAdvisingDraft(id);
       toast.success('Draft schedule created');
-      if (response.data?.schedule) applyDraft(response.data);
+      if (response.data?.schedule) patchDraft(response.data);
       else await loadPage();
     } catch (requestError) {
       toast.error(requestError?.message ?? 'Failed to create the draft schedule');
@@ -212,7 +307,7 @@ export default function AdvisingSchedulePage() {
 
   // Arriving from "Build a schedule" (?start=1): the draft is created straight away, so the
   // advisor lands in the builder and not on a page that asks for one more click
-  const wantsStart = searchParams.get('start') === '1';
+  const wantsStart = !coverage && searchParams.get('start') === '1';
   useEffect(() => {
     if (!wantsStart || loading || error) return undefined;
     setSearchParams({}, { replace: true });
@@ -230,30 +325,54 @@ export default function AdvisingSchedulePage() {
       : ['Students', '/students'];
   const breadcrumbs = [
     { label: 'Home', to: '/' },
-    { label: listLabel, to: listPath },
-    { label: student?.fullName ?? 'Student', to: `${listPath}/${id}` },
+    ...(coverage
+      ? [{ label: 'Delegated Work', to: '/delegated-work' }]
+      : [
+          { label: listLabel, to: listPath },
+          { label: student?.fullName ?? 'Student', to: `${listPath}/${id}` },
+        ]),
     { label: 'Advising schedule' },
   ];
 
   // REQ-74: always say that the draft is saved and when; Save draft is secondary (outlined)
   // because "Send to …" in the builder is the page's main action
+  const saveLabels = {
+    saved: 'All changes saved',
+    unsaved: 'Unsaved changes',
+    saving: 'Saving',
+    failed: 'Save failed',
+    conflict: 'External version conflict',
+  };
   const saveActions = hasDraft && !readOnly && (
     <>
-      {schedule?.updatedAt && (
-        <StatusChip
-          status="COMPLETED"
-          label={`All changes saved · ${formatShortDateTime(schedule.updatedAt)}`}
-          size="small"
-        />
-      )}
+      <StatusChip
+        status={
+          saveStatus === 'saved'
+            ? 'COMPLETED'
+            : saveStatus === 'failed' || saveStatus === 'conflict'
+              ? 'REJECTED'
+              : 'PENDING'
+        }
+        label={saveLabels[saveStatus]}
+        size="small"
+      />
       <Button
         variant="outlined"
-        onClick={handleSave}
-        disabled={saving}
-        startIcon={saving ? <CircularProgress size={16} color="inherit" /> : null}
+        onClick={() => controls.current?.()}
+        disabled={reconnecting || saveStatus === 'saving' || saveStatus === 'saved'}
+        startIcon={saveStatus === 'saving' ? <CircularProgress size={16} color="inherit" /> : null}
       >
-        Save draft
+        {saveStatus === 'conflict'
+          ? 'Reload draft'
+          : saveStatus === 'failed'
+            ? 'Retry save'
+            : 'Save draft'}
       </Button>
+      {saveStatus === 'failed' && (
+        <Button disabled={reconnecting} onClick={() => controls.current?.(true)}>
+          Discard failed edits
+        </Button>
+      )}
     </>
   );
 
@@ -266,14 +385,22 @@ export default function AdvisingSchedulePage() {
   }
 
   if (error) {
+    const unavailable = coverage && [401, 403, 404].includes(error.status);
     return (
       <PageLayout title="Advising schedule" breadcrumbs={breadcrumbs}>
         <Card>
           <ErrorState
-            title="We couldn't load the advising schedule"
+            title={
+              unavailable
+                ? 'Temporary coverage is unavailable'
+                : "We couldn't load the advising schedule"
+            }
             error={error}
-            onRetry={loadPage}
+            onRetry={unavailable ? undefined : loadPage}
           />
+          {unavailable && (
+            <Button onClick={() => navigate('/delegated-work')}>Back to Delegated Work</Button>
+          )}
         </Card>
       </PageLayout>
     );
@@ -293,7 +420,7 @@ export default function AdvisingSchedulePage() {
       showSearch={false}
       actions={
         <>
-          {user?.role === ROLES.ADVISOR && isInAdvisingSystem(user) && (
+          {!coverage && user?.role === ROLES.ADVISOR && isInAdvisingSystem(user) && (
             <Button variant="outlined" onClick={() => setPickerOpen(true)}>
               Switch student
             </Button>
@@ -339,19 +466,40 @@ export default function AdvisingSchedulePage() {
         ) : (
           lock && <Alert severity="warning">{lock}</Alert>
         )}
+        {reconnecting && (
+          <Alert severity="warning">
+            Reconnecting. Schedule edits will resume once access is verified.
+          </Alert>
+        )}
+        <ConfirmDialog
+          open={blocker.state === 'blocked'}
+          title="Leave with unsaved schedule changes?"
+          message="Wait for the save or retry it to keep your latest edits."
+          confirmLabel="Leave"
+          onClose={() => blocker.reset?.()}
+          onConfirm={() => blocker.proceed?.()}
+        />
         {hasDraft ? (
           <ScheduleBuilder
-            key={id}
+            key={editorScope}
             studentId={id}
+            api={api}
+            coverage={coverage}
+            onCoverageSent={() => setTimeout(() => navigate('/delegated-work'), 0)}
             data={data}
             mandatoryCourses={mandatoryCourses}
             validation={validation}
             validationFresh={validatedVersion === data?.schedule?.version}
             hourLimit={hourLimit}
-            readOnly={readOnly}
+            readOnly={readOnly || reconnecting}
+            reconnectingRef={reconnectingRef}
+            reconnecting={reconnecting}
+            onConnectionFailure={reportConnectivity}
             onChanged={refreshDraft}
             onLocal={patchDraft}
-            onSynced={applyDraft}
+            onSynced={patchDraft}
+            onSaveStatus={setSaveStatus}
+            saveControlRef={controls}
             bachelorEligibility={bachelorEligibility} // REQ-60
           />
         ) : (
@@ -369,7 +517,7 @@ export default function AdvisingSchedulePage() {
                   <Button
                     variant="contained"
                     onClick={handleCreateDraft}
-                    disabled={creating}
+                    disabled={creating || reconnecting}
                     startIcon={creating ? <CircularProgress size={16} color="inherit" /> : null}
                   >
                     Create draft
@@ -392,7 +540,7 @@ export default function AdvisingSchedulePage() {
           </>
         )}
       </Stack>
-      {isPickerOpen && (
+      {!coverage && isPickerOpen && (
         <AssignedStudentPicker
           advisorId={user._id}
           title="Switch student"

@@ -5,29 +5,19 @@ import {
   getAdvisingScheduleOptions,
   saveAdvisingSchedule,
 } from '../services/advisingSchedule.service.js';
-import {
-  getAdvisingSummary,
-  getEligibleCourses,
-} from '../services/advisingEligibility.service.js';
+import { getAdvisingSummary, getEligibleCourses } from '../services/advisingEligibility.service.js';
 import * as actions from '../services/advisingScheduleActions.service.js';
 
 export async function get(req, res) {
   res.json({
-    data: await getAdvisingSchedule(
-      req.valid.params.id,
-      req.user,
-    ),
+    data: await getAdvisingSchedule(req.valid.params.id, req.user),
   });
 }
 
 // REQ-58
 export async function save(req, res) {
   res.json({
-    data: await saveAdvisingSchedule(
-      req.valid.params.id,
-      req.user,
-      req.valid.body,
-    ),
+    data: await saveAdvisingSchedule(req.valid.params.id, req.user, req.valid.body),
     message: 'Advising schedule saved',
   });
 }
@@ -35,10 +25,9 @@ export async function save(req, res) {
 // REQ-58
 export async function options(req, res) {
   res.json({
-    data: await getAdvisingScheduleOptions(
-      req.valid.params.id,
-      req.user,
-    ),
+    data: await getAdvisingScheduleOptions(req.valid.params.id, req.user, {
+      metadataOnly: req.query.view === 'editor',
+    }),
   });
 }
 

@@ -1,5 +1,5 @@
-import { useRef, useState } from 'react';
-import { useLocation, useNavigate, useParams } from 'react-router';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useBlocker, useLocation, useNavigate, useParams } from 'react-router-dom';
 import ArrowForwardRounded from '@mui/icons-material/ArrowForwardRounded';
 import CheckRounded from '@mui/icons-material/CheckRounded';
 import EditOutlined from '@mui/icons-material/EditOutlined';
@@ -39,10 +39,12 @@ import { glass, radius } from '../../../theme/tokens';
 import { graduationApi } from '../api';
 import { useShake } from '../../../motion';
 import { useAuth } from '../../../hooks/useAuth';
+import DraftCoverage from '../components/DraftCoverage';
 import CoordinatorPlanReview from '../components/CoordinatorPlanReview';
 import { EarlierVersionsButton } from '../components/PlanReview';
 import MyGraduationPlansPage from './MyGraduationPlansPage';
 import { termName } from '../planLabels';
+import { createDraftSaveQueue } from '../draftSaveQueue';
 
 // REQ-103
 // REQ-104
@@ -62,6 +64,7 @@ function StaffGraduationPlanPage() {
   const { id } = useParams();
   const { search } = useLocation();
   const coordinator = user.role === 'COORDINATOR';
+  const fromDelegated = new URLSearchParams(search).get('from') === 'delegated';
   const backTo = '/graduation-plans' + search;
   const state = useFetch(() => graduationApi.get(id), [id]);
   const name = state.data?.studentDetails?.fullName;
@@ -70,13 +73,13 @@ function StaffGraduationPlanPage() {
   const advisorTitle = studentId ? `Graduation plan — ${studentId}` : 'Graduation plan';
   const breadcrumbs = [
     {
-      label: 'Graduation plans',
-      to: '/graduation-plans',
+      label: fromDelegated || state.data?.delegated ? 'Delegated Work' : 'Graduation plans',
+      to: fromDelegated || state.data?.delegated ? '/delegated-work' : '/graduation-plans',
     },
     { label: name ?? 'Plan' },
   ];
 
-  if (coordinator && (state.loading || state.error)) {
+  if (coordinator && (state.loading || state.error || !state.data)) {
     return (
       <PageLayout
         title="Graduation plan review"
@@ -84,8 +87,10 @@ function StaffGraduationPlanPage() {
       >
         {state.error ? (
           <ErrorState error={state.error} onRetry={state.reload} />
-        ) : (
+        ) : state.loading ? (
           <LoadingState variant="details" />
+        ) : (
+          <ErrorState title="Graduation plan unavailable" onRetry={state.reload} />
         )}
       </PageLayout>
     );
@@ -102,13 +107,13 @@ function StaffGraduationPlanPage() {
       />
     );
 
-  if (state.loading || state.error)
+  if (state.loading || state.error || !state.data)
     return (
       <PageLayout title={user.role === 'ADVISOR' ? advisorTitle : title} breadcrumbs={breadcrumbs}>
         {state.loading ? (
           <LoadingState variant="details" />
         ) : (
-          <ErrorState error={state.error} onRetry={state.reload} />
+          <PlanLoadFailure error={state.error} retry={state.reload} delegated={fromDelegated} />
         )}
       </PageLayout>
     );
@@ -128,10 +133,45 @@ function StaffGraduationPlanPage() {
   );
 }
 
+function delegationAccessLost(error) {
+  return error?.status === 403 || error?.status === 404;
+}
+
+function PlanLoadFailure({ error, retry, delegated }) {
+  if (delegated && delegationAccessLost(error)) {
+    return (
+      <Alert
+        severity="warning"
+        action={
+          <Button component={Link} to="/delegated-work">
+            Back to Delegated Work
+          </Button>
+        }
+      >
+        {error.status === 403
+          ? 'You do not have permission to open this delegated plan.'
+          : 'This delegated plan is unavailable. Coverage may have expired, been revoked, or already been completed.'}
+      </Alert>
+    );
+  }
+  return <ErrorState error={error} title="Graduation plan unavailable" onRetry={retry} />;
+}
+
 // REQ-103/106/107/108/113
-function Editor({ plan, reload, title, breadcrumbs }) {
+function Editor({ plan: initialPlan, reload, title, breadcrumbs }) {
+  const [saveState, setSaveState] = useState({
+    version: initialPlan.version,
+    savedAt: initialPlan.updatedAt,
+  });
+  const plan = { ...initialPlan, version: saveState.version, updatedAt: saveState.savedAt };
   const [scope, shake] = useShake();
-  const options = useFetch(() => graduationApi.options(plan.student), [plan.student]);
+  const options = useFetch(
+    () =>
+      plan.delegated
+        ? graduationApi.delegatedOptions(plan._id)
+        : graduationApi.options(plan.student),
+    [plan._id, plan.student, plan.delegated],
+  );
   const [items, setItems] = useState(plan.items);
   const [exitExamRequest, setExit] = useState(plan.exitExamRequest ?? '');
   const [reason, setReason] = useState('');
@@ -143,9 +183,64 @@ function Editor({ plan, reload, title, breadcrumbs }) {
   const toast = useToast();
   const navigate = useNavigate();
   const ctx = options.data;
-  const dirty =
-    JSON.stringify(items) !== JSON.stringify(plan.items) ||
-    exitExamRequest !== (plan.exitExamRequest ?? '');
+
+  const coverageState = useFetch(
+    () => (plan.delegated ? Promise.resolve({ data: null }) : graduationApi.coverage(plan._id)),
+    [plan._id, plan.delegated, plan.version],
+  );
+  const [saveQueue] = useState(() =>
+    createDraftSaveQueue(initialPlan, (snapshot) =>
+      graduationApi.save(initialPlan._id, { ...snapshot, preserveCoverageConsent: true }),
+    ),
+  );
+  const dirty = Boolean(saveState.dirty);
+  const saving = Boolean(saveState.saving);
+  const bypassNavigation = useRef(false);
+  const blocker = useBlocker(
+    ({ currentLocation, nextLocation }) =>
+      !bypassNavigation.current &&
+      (dirty || saving) &&
+      (currentLocation.pathname !== nextLocation.pathname ||
+        currentLocation.search !== nextLocation.search ||
+        currentLocation.hash === nextLocation.hash),
+  );
+  const terms = useMemo(() => ctx?.terms.map((term) => term._id), [ctx]);
+  const coveragePaused =
+    !plan.delegated &&
+    (coverageState.loading ||
+      coverageState.error ||
+      coverageState.data?.consent ||
+      coverageState.data?.active);
+  const canSave = Boolean(
+    ctx &&
+    !options.error &&
+    !coveragePaused &&
+    items.length <= 100 &&
+    items.every(
+      ({ course, term }) =>
+        terms.includes(term) && ctx.courses.some((entry) => entry._id === course),
+    ) &&
+    (!exitExamRequest ||
+      (!plan.delegated &&
+        ctx.exitRequests.some(
+          (request) => request._id === exitExamRequest && request.status === 'APPROVED',
+        ))),
+  );
+
+  useEffect(() => saveQueue.subscribe(setSaveState), [saveQueue]);
+  useEffect(() => {
+    saveQueue.update({ items, terms, exitExamRequest }, canSave, !busy && !dialog);
+  }, [saveQueue, items, terms, exitExamRequest, canSave, busy, dialog]);
+
+  useEffect(() => {
+    if (!dirty && !saving) return;
+    const warn = (event) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty, saving]);
 
   async function run(action, operation, success) {
     setBusy(action);
@@ -166,7 +261,19 @@ function Editor({ plan, reload, title, breadcrumbs }) {
     }
   }
 
-  if (!ctx || options.error) {
+  const leaveConfirmation = (
+    <ConfirmDialog
+      open={blocker.state === 'blocked'}
+      title="Leave with unsaved changes?"
+      message="Changes that have not been confirmed as saved may be lost."
+      confirmLabel="Leave plan"
+      cancelLabel="Keep editing"
+      onClose={() => blocker.reset?.()}
+      onConfirm={() => blocker.proceed?.()}
+    />
+  );
+
+  if (!ctx || options.error || (plan.delegated && delegationAccessLost(error))) {
     return (
       <PageLayout
         title={title}
@@ -174,16 +281,20 @@ function Editor({ plan, reload, title, breadcrumbs }) {
         breadcrumbs={breadcrumbs}
         showSearch={false}
       >
-        {options.error ? (
-          <ErrorState error={options.error} onRetry={options.reload} />
-        ) : (
+        {leaveConfirmation}
+        {options.loading && !options.error ? (
           <LoadingState variant="details" />
+        ) : (
+          <PlanLoadFailure
+            error={options.error ?? error}
+            retry={options.reload}
+            delegated={plan.delegated}
+          />
         )}
       </PageLayout>
     );
   }
 
-  const terms = ctx.terms.map((term) => term._id);
   const passed = passedCourses(ctx.results);
   const unresolved = new Set(
     ctx.results.filter((r) => ['FAILED', 'UNATTENDED'].includes(r.status)).map((r) => r.course),
@@ -206,12 +317,14 @@ function Editor({ plan, reload, title, breadcrumbs }) {
   const approvedRequests = ctx.exitRequests.filter((request) => request.status === 'APPROVED');
   const unresolvedFailed = [...failed].filter((id) => !passed.has(id));
   const exitCourse = unresolvedFailed.length === 1 ? courses.get(unresolvedFailed[0]) : undefined;
-  const exitBlock = exitEligibilityMessage(ctx, unresolvedFailed.length, exitCourse);
+  const exitBlock = plan.delegated
+    ? 'Exit-exam requests are outside this delegation.'
+    : exitEligibilityMessage(ctx, unresolvedFailed.length, exitCourse);
   const activeRequest = ctx.exitRequests.some(
     (request) =>
       request.course === exitCourse?._id && ['PENDING', 'APPROVED'].includes(request.status),
   );
-  const canRequestExit = !exitBlock && !activeRequest;
+  const canRequestExit = !plan.delegated && !exitBlock && !activeRequest;
 
   function openExitRequest() {
     setError(null);
@@ -302,19 +415,11 @@ function Editor({ plan, reload, title, breadcrumbs }) {
   }
 
   async function saveDraft() {
-    await run(
-      'save',
-      async () => {
-        await graduationApi.save(plan._id, {
-          items,
-          terms,
-          exitExamRequest: exitExamRequest || null,
-          version: plan.version,
-        });
-        reload();
-      },
-      'Private draft saved',
-    );
+    try {
+      await saveQueue.flush();
+    } catch {
+      // The queue exposes the failure without discarding unsaved changes.
+    }
   }
 
   async function deleteDraft() {
@@ -325,6 +430,7 @@ function Editor({ plan, reload, title, breadcrumbs }) {
         'delete',
         async () => {
           await graduationApi.remove(plan._id, plan.version);
+          bypassNavigation.current = true;
           navigate('/graduation-plans');
         },
         'Draft deleted',
@@ -516,12 +622,12 @@ function Editor({ plan, reload, title, breadcrumbs }) {
             </Button>
             <Button
               variant="outlined"
-              disabled={!!busy}
-              loading={busy === 'save'}
+              disabled={!!busy || !dirty || !canSave}
+              loading={saving}
               onClick={saveDraft}
               sx={{ minHeight: { xs: 44, sm: 38 } }}
             >
-              Save draft
+              {saveState.failure ? 'Retry save' : 'Save draft'}
             </Button>
           </Box>
           <Typography
@@ -529,18 +635,56 @@ function Editor({ plan, reload, title, breadcrumbs }) {
             role="status"
             sx={{ ...secondary, display: 'flex', alignItems: 'center', gap: 0.5, px: 0.5 }}
           >
-            {busy === 'save' ? (
+            {saving ? (
               <SyncRounded fontSize="inherit" />
             ) : dirty ? (
               <EditOutlined fontSize="inherit" />
             ) : (
               <CheckRounded fontSize="inherit" />
             )}
-            {busy === 'save' ? 'Saving…' : dirty ? 'Unsaved changes' : 'All changes saved'}
+            {saving
+              ? 'Saving'
+              : saveState.failure
+                ? 'Save Failed'
+                : dirty
+                  ? 'Unsaved Changes'
+                  : 'All Changes Saved'}
+            {saveState.savedAt && ' / Last saved ' + formatDateTime(saveState.savedAt)}
           </Typography>
         </Box>
+        {saveState.failure && (
+          <Alert severity="error">
+            {saveState.failure.message}
+            {saveState.failure.status === 409 && (
+              <Button size="small" onClick={() => setDialog('reload')}>
+                Reload latest version
+              </Button>
+            )}
+          </Alert>
+        )}
+        {dirty && coveragePaused && (
+          <Alert severity="warning">
+            {coverageState.data?.consent || coverageState.data?.active
+              ? 'Withdraw coverage permission before saving changes to this protected draft.'
+              : 'Saving is paused until coverage permission can be checked.'}
+            {coverageState.error && (
+              <Button size="small" onClick={coverageState.reload}>
+                Check again
+              </Button>
+            )}
+          </Alert>
+        )}
+        {plan.delegated && (
+          <Alert severity="info">
+            You are editing this draft under temporary delegation. Submission completes the
+            delegation and returns you to Delegated Work.
+          </Alert>
+        )}
         <Panel aria-label="Student and plan status">
-          <PlanIdentity student={ctx.student} plan={plan} />
+          <PlanIdentity
+            student={plan.delegated ? (plan.studentDetails ?? ctx.student) : ctx.student}
+            plan={plan}
+          />
           <Facts
             sx={{ mt: 1.5 }}
             items={[
@@ -642,122 +786,124 @@ function Editor({ plan, reload, title, breadcrumbs }) {
           )}
         </Panel>
 
-        <Panel aria-labelledby="exit-exam-heading">
-          <Typography
-            component="h2"
-            variant="h5"
-            id="exit-exam-heading"
-            tabIndex={-1}
-            sx={{ scrollMarginTop: { xs: 112, sm: 80 } }}
-          >
-            Exit-exam request
-          </Typography>
-          {!ctx.exitRequests.length && (
-            <StatusChip status="NOT_STARTED" label="Not requested" size="small" sx={{ mt: 1 }} />
-          )}
-          {canRequestExit && (
-            <Box sx={{ ...actionRowSx, mt: 1.5 }}>
-              <Box sx={{ minWidth: 0, overflowWrap: 'anywhere' }}>
-                <NameCode name={exitCourse.name} code={exitCourse.code} />
-                <Typography variant="body2" sx={secondary}>
-                  {exitCourse.creditHours} credits · Failed
-                </Typography>
-                <Typography variant="body2" sx={{ ...secondary, mt: 0.5 }}>
-                  The planning terms have no published repeat offering in an eligible season. The
-                  Coordinator reviews each request.
-                </Typography>
-              </Box>
-              <Button
-                variant="contained"
-                disabled={!!busy || options.loading}
-                onClick={openExitRequest}
-              >
-                Request exit exam{ctx.exitRequests.length === 0 ? ' for ' + exitCourse.code : ''}
-              </Button>
-            </Box>
-          )}
-          {exitBlock && (
-            <Typography variant="body2" sx={{ ...secondary, mt: 1 }}>
-              {exitBlock}
-            </Typography>
-          )}
-          {ctx.exitRequests.map((request) => {
-            const course = courses.get(request.course);
-            return (
-              <Box
-                key={request._id}
-                sx={{
-                  mt: 1.5,
-                  pt: 1.5,
-                  borderTop: 1,
-                  borderColor: 'divider',
-                  overflowWrap: 'anywhere',
-                }}
-              >
-                <Box sx={{ ...actionRowSx, justifyContent: 'flex-start' }}>
-                  <NameCode name={course?.name ?? 'Course unavailable'} code={course?.code} />
-                  <StatusChip status={request.status} size="small" />
-                </Box>
-                {request.status === 'PENDING' && (
-                  <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                    Awaiting Coordinator decision
-                  </Typography>
-                )}
-                {request.reason && (
-                  <Typography variant="body2" sx={secondary}>
-                    Request reason · {request.reason}
-                  </Typography>
-                )}
-                {request.responseNote && (
-                  <Typography variant="body2" sx={{ mt: 0.5 }}>
-                    Coordinator response · {request.responseNote}
-                  </Typography>
-                )}
-                {request.status === 'REJECTED' && (
-                  <Typography variant="body2" sx={{ ...secondary, mt: 0.5 }}>
-                    Review the Coordinator’s response before deciding how to proceed.
-                  </Typography>
-                )}
-              </Box>
-            );
-          })}
-          {approvedRequests.length > 0 ? (
-            <TextField
-              id="approved-exit-exam"
-              slotProps={{ inputLabel: { shrink: true }, select: { displayEmpty: true } }}
-              select
-              fullWidth
-              size="small"
-              disabled={!!busy}
-              label="Apply approved exit-exam exception"
-              value={exitExamRequest}
-              onChange={(event) => setExit(event.target.value)}
-              sx={{ mt: 2, maxWidth: 380 }}
+        {!plan.delegated && (
+          <Panel aria-labelledby="exit-exam-heading">
+            <Typography
+              component="h2"
+              variant="h5"
+              id="exit-exam-heading"
+              tabIndex={-1}
+              sx={{ scrollMarginTop: { xs: 112, sm: 80 } }}
             >
-              <MenuItem value="">None</MenuItem>
-              {exitExamRequest && !approved && (
-                <MenuItem value={exitExamRequest} disabled>
-                  Previously selected request
-                </MenuItem>
-              )}
-              {approvedRequests.map((request) => (
-                <MenuItem key={request._id} value={request._id}>
-                  {courses.get(request.course)?.code ?? 'Course unavailable'} ·{' '}
-                  {labelFor(request.status)}
-                </MenuItem>
-              ))}
-            </TextField>
-          ) : (
-            exitExamRequest && (
-              <Alert severity="warning" sx={{ mt: 1.5 }}>
-                The saved exit-exam exception is unavailable.
-                <Button size="small" disabled={!!busy} onClick={() => setExit('')}>
-                  Clear exception
+              Exit-exam request
+            </Typography>
+            {!ctx.exitRequests.length && (
+              <StatusChip status="NOT_STARTED" label="Not requested" size="small" sx={{ mt: 1 }} />
+            )}
+            {canRequestExit && (
+              <Box sx={{ ...actionRowSx, mt: 1.5 }}>
+                <Box sx={{ minWidth: 0, overflowWrap: 'anywhere' }}>
+                  <NameCode name={exitCourse.name} code={exitCourse.code} />
+                  <Typography variant="body2" sx={secondary}>
+                    {exitCourse.creditHours} credits · Failed
+                  </Typography>
+                  <Typography variant="body2" sx={{ ...secondary, mt: 0.5 }}>
+                    The planning terms have no published repeat offering in an eligible season. The
+                    Coordinator reviews each request.
+                  </Typography>
+                </Box>
+                <Button
+                  variant="contained"
+                  disabled={!!busy || options.loading}
+                  onClick={openExitRequest}
+                >
+                  Request exit exam{ctx.exitRequests.length === 0 ? ' for ' + exitCourse.code : ''}
                 </Button>
-              </Alert>
-            )
-          )}
-        </Panel>
+              </Box>
+            )}
+            {exitBlock && (
+              <Typography variant="body2" sx={{ ...secondary, mt: 1 }}>
+                {exitBlock}
+              </Typography>
+            )}
+            {ctx.exitRequests.map((request) => {
+              const course = courses.get(request.course);
+              return (
+                <Box
+                  key={request._id}
+                  sx={{
+                    mt: 1.5,
+                    pt: 1.5,
+                    borderTop: 1,
+                    borderColor: 'divider',
+                    overflowWrap: 'anywhere',
+                  }}
+                >
+                  <Box sx={{ ...actionRowSx, justifyContent: 'flex-start' }}>
+                    <NameCode name={course?.name ?? 'Course unavailable'} code={course?.code} />
+                    <StatusChip status={request.status} size="small" />
+                  </Box>
+                  {request.status === 'PENDING' && (
+                    <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                      Awaiting Coordinator decision
+                    </Typography>
+                  )}
+                  {request.reason && (
+                    <Typography variant="body2" sx={secondary}>
+                      Request reason · {request.reason}
+                    </Typography>
+                  )}
+                  {request.responseNote && (
+                    <Typography variant="body2" sx={{ mt: 0.5 }}>
+                      Coordinator response · {request.responseNote}
+                    </Typography>
+                  )}
+                  {request.status === 'REJECTED' && (
+                    <Typography variant="body2" sx={{ ...secondary, mt: 0.5 }}>
+                      Review the Coordinator’s response before deciding how to proceed.
+                    </Typography>
+                  )}
+                </Box>
+              );
+            })}
+            {approvedRequests.length > 0 ? (
+              <TextField
+                id="approved-exit-exam"
+                slotProps={{ inputLabel: { shrink: true }, select: { displayEmpty: true } }}
+                select
+                fullWidth
+                size="small"
+                disabled={!!busy}
+                label="Apply approved exit-exam exception"
+                value={exitExamRequest}
+                onChange={(event) => setExit(event.target.value)}
+                sx={{ mt: 2, maxWidth: 380 }}
+              >
+                <MenuItem value="">None</MenuItem>
+                {exitExamRequest && !approved && (
+                  <MenuItem value={exitExamRequest} disabled>
+                    Previously selected request
+                  </MenuItem>
+                )}
+                {approvedRequests.map((request) => (
+                  <MenuItem key={request._id} value={request._id}>
+                    {courses.get(request.course)?.code ?? 'Course unavailable'} ·{' '}
+                    {labelFor(request.status)}
+                  </MenuItem>
+                ))}
+              </TextField>
+            ) : (
+              exitExamRequest && (
+                <Alert severity="warning" sx={{ mt: 1.5 }}>
+                  The saved exit-exam exception is unavailable.
+                  <Button size="small" disabled={!!busy} onClick={() => setExit('')}>
+                    Clear exception
+                  </Button>
+                </Alert>
+              )
+            )}
+          </Panel>
+        )}
 
         <Panel aria-labelledby="plan-review">
           <SectionTitle id="plan-review">3. Review plan and submit</SectionTitle>
@@ -803,148 +949,159 @@ function Editor({ plan, reload, title, breadcrumbs }) {
           )}
           {dirty && (
             <Typography variant="body2" sx={{ ...secondary, mt: 1.5 }}>
-              Save your draft before submitting.
+              Pending changes will be saved before submission.
             </Typography>
           )}
           <Box sx={{ ...actionRowSx, mt: 1.5, justifyContent: 'flex-end' }}>
             <Button
               variant="contained"
-              disabled={!!busy || dirty}
+              disabled={!!busy || (dirty && !canSave)}
               onClick={() => setDialog('submit')}
             >
               Submit to Coordinator
             </Button>
           </Box>
-          <Box sx={{ ...actionRowSx, mt: 2, pt: 1, borderTop: 1, borderColor: 'divider' }}>
-            <EarlierVersionsButton plan={plan} size="small" />
-            <Button
-              size="small"
-              variant="outlined"
-              color="error"
-              startIcon={<DeleteOutlineRounded />}
-              disabled={!!busy}
-              onClick={() => setDialog('delete')}
-            >
-              Delete draft
-            </Button>
-          </Box>
+          {!plan.delegated && (
+            <Box sx={{ ...actionRowSx, mt: 2, pt: 1, borderTop: 1, borderColor: 'divider' }}>
+              <EarlierVersionsButton plan={plan} size="small" />
+              <Button
+                size="small"
+                variant="outlined"
+                color="error"
+                startIcon={<DeleteOutlineRounded />}
+                disabled={!!busy || saving || plan.delegated}
+                onClick={() => setDialog('delete')}
+              >
+                Delete draft
+              </Button>
+            </Box>
+          )}
         </Panel>
       </Box>
 
-      <FormDialog
-        open={dialog === 'exit'}
-        title="Request an exit exam"
-        description="Explain why the failed course cannot be repeated before graduation. Your reason goes to the Coordinator."
-        submitLabel="Request exit exam"
-        loading={busy === 'exit'}
-        onClose={() => {
-          setDialog(null);
-          setError(null);
-        }}
-        onSubmit={async () => {
-          if (requestingExit.current || options.loading) return;
-          if (!canRequestExit || !exitCourse) {
-            setError({ message: exitBlock ?? 'An active request already exists for this course.' });
-            return;
-          }
-          if (!reason.trim()) {
-            setError({ fieldErrors: { reason: 'Enter a reason.' } });
-            return;
-          }
-          requestingExit.current = true;
-          try {
-            const ok = await run(
-              'exit',
-              async () => {
-                await graduationApi.requestExit({
-                  student: plan.student,
-                  course: exitCourse._id,
-                  terms,
-                  reason,
+      {!plan.delegated && (
+        <DraftCoverage plan={plan} coverage={coverageState} dirty={dirty || saving} />
+      )}
+      {!plan.delegated && (
+        <>
+          <FormDialog
+            open={dialog === 'exit'}
+            title="Request an exit exam"
+            description="Explain why the failed course cannot be repeated before graduation. Your reason goes to the Coordinator."
+            submitLabel="Request exit exam"
+            loading={busy === 'exit'}
+            onClose={() => {
+              setDialog(null);
+              setError(null);
+            }}
+            onSubmit={async () => {
+              if (requestingExit.current || options.loading) return;
+              if (!canRequestExit || !exitCourse) {
+                setError({
+                  message: exitBlock ?? 'An active request already exists for this course.',
                 });
-                options.reload();
-              },
-              'Exit-exam request sent',
-            );
-            if (ok) setReason('');
-          } finally {
-            requestingExit.current = false;
-          }
-        }}
-      >
-        <Typography variant="body2">{ctx.student.fullName}</Typography>
-        <NameCode name={exitCourse?.name} code={exitCourse?.code} />
-        {error?.fieldErrors?.course && (
-          <Typography variant="body2" sx={{ color: 'error.main' }}>
-            {error.fieldErrors.course}
-          </Typography>
-        )}
-        <TextField
-          id="exit-exam-reason"
-          label="Reason for requesting an exit exam"
-          multiline
-          required
-          autoFocus
-          disabled={busy === 'exit'}
-          minRows={2}
-          value={reason}
-          onChange={(event) => setReason(event.target.value)}
-          error={!!error?.fieldErrors?.reason}
-          helperText={error?.fieldErrors?.reason}
-        />
-        {dialog === 'exit' && error?.message && <Alert severity="error">{error.message}</Alert>}
-      </FormDialog>
+                return;
+              }
+              if (!reason.trim()) {
+                setError({ fieldErrors: { reason: 'Enter a reason.' } });
+                return;
+              }
+              requestingExit.current = true;
+              try {
+                const ok = await run(
+                  'exit',
+                  async () => {
+                    await graduationApi.requestExit({
+                      student: plan.student,
+                      course: exitCourse._id,
+                      terms,
+                      reason,
+                    });
+                    options.reload();
+                  },
+                  'Exit-exam request sent',
+                );
+                if (ok) setReason('');
+              } finally {
+                requestingExit.current = false;
+              }
+            }}
+          >
+            <Typography variant="body2">{ctx.student.fullName}</Typography>
+            <NameCode name={exitCourse?.name} code={exitCourse?.code} />
+            {error?.fieldErrors?.course && (
+              <Typography variant="body2" sx={{ color: 'error.main' }}>
+                {error.fieldErrors.course}
+              </Typography>
+            )}
+            <TextField
+              id="exit-exam-reason"
+              label="Reason for requesting an exit exam"
+              multiline
+              required
+              autoFocus
+              disabled={busy === 'exit'}
+              minRows={2}
+              value={reason}
+              onChange={(event) => setReason(event.target.value)}
+              error={!!error?.fieldErrors?.reason}
+              helperText={error?.fieldErrors?.reason}
+            />
+            {dialog === 'exit' && error?.message && <Alert severity="error">{error.message}</Alert>}
+          </FormDialog>
 
-      <Dialog
-        open={dialog === 'delete'}
-        onClose={busy === 'delete' ? undefined : () => setDialog(null)}
-        slotProps={{ paper: { role: 'alertdialog' } }}
-        aria-labelledby="delete-draft-title"
-        aria-describedby="delete-draft-warning delete-draft-description delete-draft-scope"
-        maxWidth="xs"
-        fullWidth
-      >
-        <DialogTitle id="delete-draft-title">Delete draft permanently?</DialogTitle>
-        <DialogContent sx={{ display: 'grid', gap: 1.5 }}>
-          <Alert id="delete-draft-warning" severity="error" icon={<WarningAmberRounded />}>
-            This action cannot be undone.
-          </Alert>
-          <DialogContentText
-            id="delete-draft-description"
-            variant="body2"
-            sx={{ color: 'text.primary', overflowWrap: 'anywhere' }}
+          <Dialog
+            open={dialog === 'delete'}
+            onClose={busy === 'delete' ? undefined : () => setDialog(null)}
+            slotProps={{ paper: { role: 'alertdialog' } }}
+            aria-labelledby="delete-draft-title"
+            aria-describedby="delete-draft-warning delete-draft-description delete-draft-scope"
+            maxWidth="xs"
+            fullWidth
           >
-            The private graduation-plan draft for <strong>{ctx.student.fullName}</strong>{' '}
-            <Typography component="span" variant="mono">
-              ({ctx.student.studentProfile.studentId})
-            </Typography>{' '}
-            will be permanently deleted.
-          </DialogContentText>
-          <DialogContentText id="delete-draft-scope" variant="body2">
-            Only this draft will be removed. The student account and unrelated records will remain
-            unchanged.
-          </DialogContentText>
-        </DialogContent>
-        <DialogActions sx={{ flexWrap: 'wrap' }}>
-          <Button
-            autoFocus
-            color="inherit"
-            disabled={busy === 'delete'}
-            onClick={() => setDialog(null)}
-          >
-            Cancel
-          </Button>
-          <Button
-            variant="contained"
-            color="error"
-            startIcon={<DeleteOutlineRounded />}
-            loading={busy === 'delete'}
-            onClick={deleteDraft}
-          >
-            Delete draft permanently
-          </Button>
-        </DialogActions>
-      </Dialog>
+            <DialogTitle id="delete-draft-title">Delete draft permanently?</DialogTitle>
+            <DialogContent sx={{ display: 'grid', gap: 1.5 }}>
+              <Alert id="delete-draft-warning" severity="error" icon={<WarningAmberRounded />}>
+                This action cannot be undone.
+              </Alert>
+              <DialogContentText
+                id="delete-draft-description"
+                variant="body2"
+                sx={{ color: 'text.primary', overflowWrap: 'anywhere' }}
+              >
+                The private graduation-plan draft for <strong>{ctx.student.fullName}</strong>{' '}
+                <Typography component="span" variant="mono">
+                  ({ctx.student.studentProfile.studentId})
+                </Typography>{' '}
+                will be permanently deleted.
+              </DialogContentText>
+              <DialogContentText id="delete-draft-scope" variant="body2">
+                Only this draft will be removed. The student account and unrelated records will
+                remain unchanged.
+              </DialogContentText>
+            </DialogContent>
+            <DialogActions sx={{ flexWrap: 'wrap' }}>
+              <Button
+                autoFocus
+                color="inherit"
+                disabled={busy === 'delete'}
+                onClick={() => setDialog(null)}
+              >
+                Cancel
+              </Button>
+              <Button
+                variant="contained"
+                color="error"
+                startIcon={<DeleteOutlineRounded />}
+                loading={busy === 'delete'}
+                onClick={deleteDraft}
+              >
+                Delete draft permanently
+              </Button>
+            </DialogActions>
+          </Dialog>
+        </>
+      )}
       <ConfirmDialog
         open={dialog === 'submit'}
         title="Submit graduation plan?"
@@ -956,13 +1113,17 @@ function Editor({ plan, reload, title, breadcrumbs }) {
           run(
             'submit',
             async () => {
-              await graduationApi.submit(plan._id, plan.version);
-              reload();
+              const version = await saveQueue.flush();
+              await graduationApi.submit(plan._id, version);
+              bypassNavigation.current = true;
+              if (plan.delegated) navigate('/delegated-work');
+              else reload();
             },
             'Plan submitted',
           )
         }
       />
+      {leaveConfirmation}
       <ConfirmDialog
         open={dialog === 'reload'}
         title="Reload the latest plan?"

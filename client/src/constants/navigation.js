@@ -52,6 +52,7 @@ export const NAVIGATION = {
     { label: 'Extra-hours requests', path: '/extra-hours-requests', icon: PendingActionsRounded }, // P6 — REQ-84–85
     { label: 'Students', path: '/students', icon: GroupsRounded }, // REQ-6, REQ-14
     { label: 'Advisors', path: '/advisors', icon: SupervisorAccountRounded }, // Person 4 — REQ-11
+    { label: 'Advisor Workload', path: '/advisor-workload', icon: SupervisorAccountRounded },
     { label: 'Schedule groups', path: '/schedule-templates', icon: CalendarViewWeekRounded }, // Person 7 — REQ-28–30
     { label: 'Student schedules', path: '/student-schedules', icon: CalendarViewWeekRounded }, // REQ-31
     { label: 'Pending work', path: '/pending-work', icon: PendingActionsRounded }, // REQ-122
@@ -82,6 +83,18 @@ export const NAVIGATION = {
       icon: PendingActionsRounded,
       advisingMember: true,
     }, // P6 — REQ-83
+    {
+      label: 'Delegated Work',
+      path: '/delegated-work',
+      icon: PendingActionsRounded,
+      advisingMember: true,
+    },
+    {
+      label: 'My availability',
+      path: '/my-availability',
+      icon: EventRounded,
+      advisingMember: true,
+    },
     { label: 'Inbox', path: '/inbox', icon: MailOutlineRounded }, // REQ-13
     {
       label: 'Student schedules',
@@ -218,6 +231,8 @@ const RAIL_ORDER = {
   [ROLES.ADVISOR]: [
     '/',
     '/advising-students',
+    '/my-availability',
+    '/delegated-work',
     '/student-schedules',
     '/advising-slot-change-requests',
     '/extra-hours-requests/new',
@@ -230,6 +245,7 @@ const RAIL_ORDER = {
     '/pending-work',
     '/students',
     '/advisors',
+    '/advisor-workload',
     '/schedule-templates',
     '/student-schedules',
     '/advising-slot-change-requests',
@@ -274,14 +290,17 @@ const RAIL_GROUPS = {
     ],
   ],
   [ROLES.ADVISOR]: [
-    ['Students', ['/advising-students', '/student-schedules', '/graduation-plans']],
+    [
+      'Students',
+      ['/advising-students', '/my-availability', '/student-schedules', '/graduation-plans'],
+    ],
     [
       'Requests',
       ['/advising-slot-change-requests', '/extra-hours-requests/new', '/extra-hours-history'],
     ],
   ],
   [ROLES.COORDINATOR]: [
-    ['People', ['/students', '/advisors']],
+    ['People', ['/students', '/advisors', '/advisor-workload']],
     ['Schedules', ['/schedule-templates', '/student-schedules', '/schedule-history']],
     [
       'Requests',
@@ -296,10 +315,7 @@ const RAIL_GROUPS = {
   ],
   [ROLES.ADMIN]: [
     ['People', ['/users', '/students']],
-    [
-      'Catalogue',
-      ['/academic-terms', '/courses', '/course-offerings'],
-    ],
+    ['Catalogue', ['/academic-terms', '/courses', '/course-offerings']],
     ['Schedules', ['/student-schedules', '/schedule-history']],
   ],
 };

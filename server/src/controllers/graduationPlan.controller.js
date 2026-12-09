@@ -1,10 +1,13 @@
+import * as coverage from '../services/graduationDelegation.service.js';
 import * as service from '../services/graduationPlan.service.js';
 
 export async function list(req, res) {
   res.json(await service.listPlans(req.user, req.valid.query));
 }
 export async function get(req, res) {
-  res.json({ data: await service.getPlanDetails(req.valid.params.id, req.user) });
+  res
+    .set('Cache-Control', 'no-store')
+    .json({ data: await service.getPlanDetails(req.valid.params.id, req.user) });
 }
 export async function advisors(req, res) {
   res.json({ data: await service.listPlanAdvisors(req.user) });
@@ -38,4 +41,21 @@ export async function requestExit(req, res) {
 }
 export async function decideExit(req, res) {
   res.json({ data: await service.decideExitRequest(req.valid.params.id, req.body, req.user) });
+}
+
+export async function coverageOptions(req, res) {
+  res
+    .set('Cache-Control', 'no-store')
+    .json({ data: await coverage.coverageOptions(req.valid.params.id, req.user) });
+}
+export async function giveCoverage(req, res) {
+  res.json({ data: await coverage.giveCoverageConsent(req.valid.params.id, req.user, req.body) });
+}
+export async function withdrawCoverage(req, res) {
+  res.json({ data: await coverage.withdrawCoverageConsent(req.valid.params.id, req.user) });
+}
+export async function delegatedOptions(req, res) {
+  res
+    .set('Cache-Control', 'no-store')
+    .json({ data: await service.delegatedPlanOptions(req.valid.params.id, req.user) });
 }

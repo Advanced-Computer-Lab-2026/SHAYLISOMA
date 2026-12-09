@@ -2,6 +2,7 @@ import Box from '@mui/material/Box';
 import ButtonBase from '@mui/material/ButtonBase';
 import ListSubheader from '@mui/material/ListSubheader';
 import Menu from '@mui/material/Menu';
+import TextField from '@mui/material/TextField';
 import MenuItem from '@mui/material/MenuItem';
 import Typography from '@mui/material/Typography';
 import { motion } from 'motion/react';
@@ -96,11 +97,10 @@ const EXTRA_HOURS_TEST_ACCOUNTS = import.meta.env.DEV
         'REQ-83',
         'Probation blocks extra-hours requests',
       ],
-    ].map(([id, name, address, requirement, description, password]) => ({
+    ].map(([id, name, address, requirement, description]) => ({
       name: `${name} (${description})`,
       email: student(address),
       note: [id, requirement, description].join(' · '),
-      password,
     }))
   : [];
 
@@ -150,6 +150,17 @@ const EVALUATION_ACCOUNTS = import.meta.env.DEV
       note: id,
     }))
   : [];
+
+const DELEGATOR_ACCOUNTS = [
+  { name: 'Mariam Khaled [Overloaded source]', email: 'delegator.eval.source@guc.edu.eg' },
+  { name: 'Ahmed Nabil [Receiving advisor]', email: 'delegator.eval.receiver@guc.edu.eg' },
+  { name: 'Nour Adel [Slot-change specialist]', email: 'delegator.eval.specialist@guc.edu.eg' },
+  { name: 'Farah Samir [On leave]', email: 'delegator.eval.leave@guc.edu.eg' },
+  {
+    name: 'Mostafa Ibrahim [Outside advising system]',
+    email: 'delegator.eval.ineligible@guc.edu.eg',
+  },
+];
 
 const ROLES = [
   {
@@ -269,6 +280,7 @@ const ROLES = [
   },
   {
     label: 'Advisor',
+    delegatorTests: DELEGATOR_ACCOUNTS,
     accounts: [
       {
         name: 'Mona Hassan',
@@ -303,13 +315,63 @@ const ROLES = [
   },
 ];
 
-// SEED_PASSWORD from server/.env, injected by vite.config.js on the dev server only
 const accountCount = (role) =>
   role.accounts.length +
   (role.graduationTests?.length ?? 0) +
   (role.extraHoursTests?.length ?? 0) +
   (role.financialTests?.length ?? 0) +
-  (role.evaluationTests?.length ?? 0);
+  (role.evaluationTests?.length ?? 0) +
+  (role.delegatorTests?.length ?? 0);
+
+const evaluationGroups = [
+  ['Graduation Workload Relief', [['Reem Magdy', 'grad', 'Five private graduation drafts']]],
+  ['Slot-Change Optimization', [['Hassan Yasser', 'slot', 'Five pending slot changes']]],
+  ['Receiving Advisors', [
+    ['Laila Maher', 'specialist', 'Graduation planning specialist'],
+    ['Karim Adel', 'limited', 'Graduation planning with limited availability'],
+  ]],
+  ['Leave and Availability', [['Dina Mostafa', 'leave', 'On leave with a pending slot change']]],
+  ['Authorization Restrictions', [['Sherif Mahmoud', 'excluded', 'Outside the advising system']]],
+];
+
+const evaluationStudents = [
+  ['Aya Mahmoud', 'Long waiting time'],
+  ['Ziad Hossam', 'Academic probation'],
+  ['Rana Tarek', 'Pending slot change'],
+  ['Mahmoud Nader', 'Pending slot change'],
+  ['Lina Wael', 'Pending slot change'],
+  ['Hana Ehab', 'Slot change requiring leave coverage'],
+  ['Salma Fawzy', 'Saved draft needs one course assignment'],
+  ['Yassin Samir', 'Saved graduation draft'],
+  ['Menna Hatem', 'Saved graduation draft'],
+  ['Adham Ashraf', 'Saved graduation draft'],
+  ['Nadine Osama', 'Saved draft needs one course assignment'],
+];
+
+function evaluationAccounts(role, run) {
+  if (!import.meta.env.DEV || !/^(?!00)\d{2}$/.test(run)) return [];
+  const prefix = 'delegator.eval.r' + run + '.';
+  if (role === 'Advisor') {
+    return evaluationGroups.flatMap(([heading, accounts]) => [
+      { heading },
+      ...accounts.map(([name, key, note]) => ({
+        name,
+        note,
+        email: prefix + key + '@guc.edu.eg',
+      })),
+    ]);
+  }
+  if (role === 'Advising Student') {
+    return [
+      { heading: 'Evaluation Students' },
+      ...evaluationStudents.map(([name, note], index) => ({
+        name, note,
+        email: prefix + 'student' + String(index + 1).padStart(2, '0') + '@student.guc.edu.eg',
+      })),
+    ];
+  }
+  return [];
+}
 
 const DEMO_PASSWORD = import.meta.env.VITE_DEMO_PASSWORD ?? '';
 
@@ -320,13 +382,15 @@ const chipsIn = {
 
 /**
  * Flat glass tiles at the foot of the login card, one per role. A role with one account fills
- * its email + password in one click; a role with several opens the list of situations first.
+ * its email in one click; a role with several opens the list of situations first.
  */
 export default function DemoAccounts({ onPick }) {
   const [menu, setMenu] = useState(null); // { anchor, role }
+  const [run, setRun] = useState('01');
+  const showRuns = import.meta.env.DEV && ['Advisor', 'Advising Student'].includes(menu?.role.label);
   const pick = (account) => {
     setMenu(null);
-    onPick(account.email, account.password ?? DEMO_PASSWORD);
+    onPick(account.email, DEMO_PASSWORD);
   };
   return (
     <Box
@@ -394,10 +458,16 @@ export default function DemoAccounts({ onPick }) {
         onClose={() => setMenu(null)}
         anchorOrigin={{ vertical: 'top', horizontal: 'center' }}
         transformOrigin={{ vertical: 'bottom', horizontal: 'center' }}
-        slotProps={{ paper: { sx: { width: 340, maxHeight: 380 } } }}
+        slotProps={{
+          paper: { sx: { width: 340, maxHeight: 380 } },
+        }}
       >
         {[
           ...(menu?.role.accounts ?? []),
+          ...(showRuns ? [{ runInput: true }, ...evaluationAccounts(menu.role.label, run)] : []),
+          ...(menu?.role.delegatorTests
+            ? [{ heading: 'Earlier Delegator Fixtures' }, ...menu.role.delegatorTests]
+            : []),
           ...(menu?.role.graduationTests
             ? [{ heading: 'Person 5 - Graduation Plan Tests' }, ...menu.role.graduationTests]
             : []),
@@ -411,7 +481,21 @@ export default function DemoAccounts({ onPick }) {
             ? [{ heading: 'Sprint 2 Evaluation' }, ...menu.role.evaluationTests]
             : []),
         ].map((account) =>
-          account.heading ? (
+          account.runInput ? (
+            <ListSubheader key="delegator-run" disableSticky sx={{ py: 1 }}>
+              <TextField
+                label="Advisa Delegator Testing run"
+                value={run}
+                onChange={(event) => setRun(event.target.value.replace(/\D/g, '').slice(0, 2))}
+                onKeyDown={(event) => {
+                  if (event.key !== 'Escape' && event.key !== 'Tab') event.stopPropagation();
+                }}
+                size="small"
+                fullWidth
+                error={!/^(?!00)\d{2}$/.test(run)}
+              />
+            </ListSubheader>
+          ) : account.heading ? (
             <ListSubheader key={account.heading} disableSticky sx={{ color: 'text.secondary' }}>
               {account.heading}
             </ListSubheader>

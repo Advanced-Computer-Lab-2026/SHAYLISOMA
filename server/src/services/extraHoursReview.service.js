@@ -50,6 +50,18 @@ export async function filterExtraHoursRequests(viewer, query) {
   return paginate(ExtraHoursRequest, filter, { query, populate });
 }
 
+// Coordinator Home only needs its existing pending rows and the people displayed on them.
+export async function listPendingForCoordinatorHome(viewer) {
+  assertCoordinator(viewer);
+  return ExtraHoursRequest.find({ decision: 'PENDING' })
+    .sort({ createdAt: -1, _id: -1 })
+    .limit(100)
+    .select('requestedHours totalCost student advisor createdAt')
+    .populate('student', 'fullName studentProfile.studentId')
+    .populate('advisor', 'fullName')
+    .lean();
+}
+
 // REQ-86: include requesting Advisors even if subsequently removed/deactivated.
 export async function getRequestingAdvisors(viewer) {
   assertCoordinator(viewer);

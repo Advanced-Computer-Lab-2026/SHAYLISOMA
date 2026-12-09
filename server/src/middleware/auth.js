@@ -1,3 +1,11 @@
+import {
+  evaluationDraftTarget,
+  evaluationRequestAllowed,
+  isDelegatorRunEmail,
+  isDelegatorEvaluationEmail,
+} from '../utils/delegatorEvaluationIdentity.js';
+import { SlotChangeRequest } from '../models/SlotChangeRequest.js';
+import { GraduationPlan } from '../models/GraduationPlan.js';
 import { User } from '../models/User.js';
 import { AppError } from '../utils/AppError.js';
 import { clearAuthCookie, verifyToken } from '../utils/token.js';
@@ -76,8 +84,70 @@ export async function requireAuth(req, res, next) {
     throw new AppError(401, 'Your session has ended. Please log in again');
   }
 
+  if (process.env.NODE_ENV === 'production' && isDelegatorEvaluationEmail(user.email)) {
+    endSession();
+    throw new AppError(401, 'Your account is no longer active');
+  }
+  if (isDelegatorEvaluationEmail(user.email)) {
+    const requestId = /^\/api\/slot-change-requests\/staff\/([a-f\d]{24})(?:\/|$)/i.exec(
+      req.originalUrl.split('?')[0],
+    )?.[1];
+    if (requestId) {
+      const slotRequest = await SlotChangeRequest.findById(requestId).select('student').lean();
+      const matchesStudent = isDelegatorRunEmail(user.email)
+        ? isDelegatorRunEmail
+        : isDelegatorEvaluationEmail;
+      if (!(await isRunStudent(slotRequest?.student, undefined, matchesStudent)))
+        throw new AppError(
+          403,
+          'This evaluation account can only review synthetic slot-change cases.',
+        );
+    }
+  }
+  if (
+    isDelegatorEvaluationEmail(user.email) &&
+    !evaluationRequestAllowed(req.method, req.originalUrl, user.email)
+  ) {
+    if (!(await allowEvaluationGraduation(req, user))) {
+      throw new AppError(403, 'This evaluation account is limited to scoped Delegator work.');
+    }
+  }
+
   req.user = user;
   next();
+}
+
+async function allowEvaluationGraduation(req, user) {
+  if (!isDelegatorRunEmail(user.email) || user.role !== ROLES.ADVISOR) return false;
+  const path = req.originalUrl.split('?')[0];
+  // The relief service checks that the caller is the requested author or source.
+  if (
+    req.method === 'POST' &&
+    /^\/api\/advisor-workload\/relief-requests\/[a-f\d]{24}\/respond\/?$/i.test(path)
+  )
+    return true;
+
+  const studentId =
+    req.method === 'GET' && /^\/api\/graduation-plans\/options\/([a-f\d]{24})\/?$/i.exec(path)?.[1];
+  if (studentId) return isRunStudent(studentId, user._id);
+
+  const id = evaluationDraftTarget(req.method, path);
+  if (!id) return false;
+  const plan = await GraduationPlan.findById(id).select('student').lean();
+  // The graduation service still verifies authorship, granted actions, versions and expiry.
+  return isRunStudent(plan?.student);
+}
+
+async function isRunStudent(studentId, advisor, matchesEmail = isDelegatorRunEmail) {
+  if (!studentId) return false;
+  const student = await User.findOne({
+    _id: studentId,
+    role: ROLES.STUDENT,
+    ...(advisor && { 'studentProfile.assignedAdvisor': advisor }),
+  })
+    .select('email')
+    .lean();
+  return matchesEmail(student?.email);
 }
 
 /** Allows only the listed roles: `requireRole(ROLES.ADMIN, ROLES.COORDINATOR)` */

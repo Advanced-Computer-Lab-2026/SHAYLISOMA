@@ -1,3 +1,6 @@
+import { findCaseGrant, closeCaseGrant } from './advisorDelegationAccess.service.js';
+import { withAllocationFence } from './advisorAllocationFence.service.js';
+import { isDelegatorEvaluationEmail } from '../utils/delegatorEvaluationIdentity.js';
 import { AcademicTerm } from '../models/AcademicTerm.js';
 import { StudentSchedule } from '../models/StudentSchedule.js';
 import { SlotChangeRequest } from '../models/SlotChangeRequest.js';
@@ -75,7 +78,7 @@ function hasIncompleteAssignments(items) {
   );
 }
 
-async function submissionContext(viewer, session = null) {
+async function submissionContext(viewer, session = null, now = new Date()) {
   assertAdvisingStudent(viewer);
   const term = await AcademicTerm.findOne({ isCurrent: true })
     .select('season academicYear advisingDeadline')
@@ -90,7 +93,7 @@ async function submissionContext(viewer, session = null) {
         .populate(scheduleSlotPopulation)
         .session(session)
     : null;
-  let reason = submissionLock(viewer, term, schedule);
+  let reason = submissionLock(viewer, term, schedule, now);
   if (!reason) {
     try {
       // REQ-40: a stale review status must not expose an incomplete or invalid schedule.
@@ -155,6 +158,26 @@ const requestPopulation = [
   { path: 'respondedBy', select: 'fullName role' },
 ];
 const orderedRequestPopulation = requestPopulation.map((path) => ({ ...path, ordered: true }));
+
+// Internal evaluation installer only. HTTP submissions always use the actual clock.
+export async function validateDelegatorEvaluationSubmission(student, slotId, session) {
+  if (!isDelegatorEvaluationEmail(student.email) || !session?.inTransaction()) {
+    throw new AppError(
+      403,
+      'Slot-change fixture validation is limited to synthetic evaluation installs',
+    );
+  }
+  const { schedule, reason } = await submissionContext(student, session);
+  if (reason) throw new AppError(409, reason);
+  if (
+    !schedule.items.some((item) => item.slots.some((slot) => String(slot._id) === String(slotId)))
+  ) {
+    throw new AppError(
+      409,
+      'Evaluation request must refer to a slot on its own validated schedule',
+    );
+  }
+}
 
 // REQ-40: processing already uses a schedule version check. Share that write guard so
 // processing cannot commit after its pending-request check if a new request wins the race.
@@ -245,7 +268,7 @@ export async function getSlotChangeRequest(viewer, id) {
 // REQ-42 / REQ-119: ownership, Pending check, and Advisor alert commit atomically.
 export async function withdrawSlotChangeRequest(viewer, id) {
   assertAdvisingStudent(viewer);
-  return SlotChangeRequest.db.transaction(async (session) => {
+  return withAllocationFence(async (session) => {
     const request = await SlotChangeRequest.findOneAndUpdate(
       { _id: id, student: viewer._id, status: REQUEST_STATUSES.PENDING },
       { $set: { status: REQUEST_STATUSES.WITHDRAWN } },
@@ -271,6 +294,7 @@ export async function withdrawSlotChangeRequest(viewer, id) {
       },
       { session },
     );
+    await closeCaseGrant(request._id, viewer._id, 'WITHDRAWN', session);
     return request;
   });
 }
@@ -358,17 +382,32 @@ export async function getStaffFilterOptions(viewer) {
 }
 
 // REQ-46: direct URLs enforce the same scope as the staff list, including reassignment.
-export async function getStaffSlotChangeRequest(viewer, id) {
-  const students = await User.find(staffStudentFilter(viewer)).select('_id');
-  const request = await SlotChangeRequest.findOne({
-    _id: id,
-    student: { $in: ids(students) },
-  }).populate([
+export async function getStaffSlotChangeRequest(viewer, id, action = 'VIEW') {
+  const scope = staffStudentFilter(viewer);
+  const request = await SlotChangeRequest.findOne({ _id: id }).populate([
     ...requestPopulation,
     { path: 'student', select: 'fullName studentProfile.studentId studentProfile.workflowStatus' },
   ]);
-  if (!request) throw new AppError(404, 'Slot-change request not found');
+  if (!request?.student || !(await authorizedCaseStudent(viewer, request, scope, action))) {
+    throw new AppError(404, 'Slot-change request not found');
+  }
   return request;
+}
+
+async function authorizedCaseStudent(viewer, request, scope, action, session = null) {
+  const id = request.student?._id ?? request.student;
+  const owner = await User.findOne({ ...scope, _id: id }).session(session);
+  if (owner) return owner;
+  const grant = await findCaseGrant(viewer, request._id, action, session);
+  if (!grant || request.status !== REQUEST_STATUSES.PENDING || String(grant.student) !== String(id))
+    return null;
+  return User.findOne({
+    _id: id,
+    role: ROLES.STUDENT,
+    isActive: true,
+    'studentProfile.studentType': STUDENT_TYPES.ADVISING,
+    'studentProfile.assignedAdvisor': grant.originalAdvisor,
+  }).session(session);
 }
 
 // REQ-47: reuse the complete timetable validator; removing the current slot avoids self-clashes.
@@ -404,7 +443,7 @@ export function compareSlotAlternative(assignedSlots, currentSlot, alternative, 
 
 // REQ-47: read only; no status checks here authorize a decision or reserve a seat.
 export async function getSlotChangeComparison(viewer, id) {
-  const request = await getStaffSlotChangeRequest(viewer, id);
+  const request = await getStaffSlotChangeRequest(viewer, id, 'COMPARE');
   const term = await AcademicTerm.findOne({ isCurrent: true }).select('_id');
   const unavailable = (reason) => ({ currentSlot: null, alternatives: [], reason });
   if (!term || String(request.term?._id) !== String(term._id))
@@ -542,15 +581,24 @@ async function applySlotReplacement(request, student, replacementId, session) {
 // REQ-48: only one Pending decision/withdrawal can win; failures roll back all seat/schedule writes.
 export async function decideSlotChangeRequest(viewer, id, input, approve) {
   const scope = staffStudentFilter(viewer);
-  return SlotChangeRequest.db.transaction(async (session) => {
+  return withAllocationFence(async (session) => {
     const request = await SlotChangeRequest.findOne({ _id: id }).session(session);
     const student = request
-      ? await User.findOne({ ...scope, _id: request.student }).session(session)
+      ? await authorizedCaseStudent(viewer, request, scope, approve ? 'APPROVE' : 'REJECT', session)
       : null;
     if (!student) throw new AppError(404, 'Slot-change request not found');
     if (request.status !== REQUEST_STATUSES.PENDING)
       throw new AppError(409, 'Only a Pending request can be approved or rejected. Reload it.');
     if (approve) await applySlotReplacement(request, student, input.replacementSlot, session);
+    const delegated =
+      viewer.role === ROLES.ADVISOR &&
+      String(student.studentProfile.assignedAdvisor ?? '') !== String(viewer._id);
+    if (
+      delegated &&
+      !(await findCaseGrant(viewer, request._id, approve ? 'APPROVE' : 'REJECT', session))
+    ) {
+      throw new AppError(409, 'The delegation expired or is no longer available.');
+    }
     const decided = await SlotChangeRequest.findOneAndUpdate(
       { _id: request._id, student: student._id, status: REQUEST_STATUSES.PENDING },
       {
@@ -567,6 +615,7 @@ export async function decideSlotChangeRequest(viewer, id, input, approve) {
       { path: 'student', select: 'fullName studentProfile.studentId', ordered: true },
     ]);
     if (!decided) throw new AppError(409, 'This request has already changed. Reload it.');
+    await closeCaseGrant(request._id, viewer._id, decided.status, session);
     // The shared derivation currently leaves advising review status unchanged (REQ-48).
     await recomputeWorkflowStatus(student._id, session);
     // REQ-117: notify the Advising Student atomically with the decision.
