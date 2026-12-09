@@ -353,22 +353,29 @@ export default function ScheduleBuilder({
   // last score stays on screen meanwhile.
   const [survivability, setSurvivability] = useState(null);
   const [scoring, setScoring] = useState(true);
+  // A failed request is shown with a retry (§7.2), never a card that silently disappears
+  const [scoreError, setScoreError] = useState(null);
+  const [scoreAttempt, setScoreAttempt] = useState(0);
   useEffect(() => {
     if (saving) return undefined;
     let current = true;
     queue.current
       .then(() => schedulesApi.survivability(studentId))
       .then((response) => {
-        if (current) setSurvivability(response.data);
+        if (!current) return;
+        setSurvivability(response.data);
+        setScoreError(null);
       })
-      .catch(() => {})
+      .catch((error) => {
+        if (current) setScoreError(error);
+      })
       .finally(() => {
         if (current) setScoring(false);
       });
     return () => {
       current = false;
     };
-  }, [studentId, courseIds, saving]);
+  }, [studentId, courseIds, saving, scoreAttempt]);
   useEffect(() => {
     for (const courseId of courseIds ? courseIds.split(',') : []) {
       if (asked.current.has(courseId)) continue;
@@ -1774,7 +1781,17 @@ export default function ScheduleBuilder({
         </Panel>
 
         {/* Sprint 3 · how hard this term will be, from the courses' timelines */}
-        <SurvivabilityCard result={survivability} loading={scoring} whose={firstName} compact />
+        <SurvivabilityCard
+          result={survivability}
+          loading={scoring}
+          error={scoreError}
+          onRetry={() => {
+            setScoring(true);
+            setScoreAttempt((attempt) => attempt + 1);
+          }}
+          whose={firstName}
+          compact
+        />
 
         {/* REQ-60: next to the checks, so the companion limits are seen while building */}
         {(bachelorEligibility || bachelorSeason) && (

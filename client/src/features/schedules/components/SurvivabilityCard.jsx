@@ -13,6 +13,7 @@ import Skeleton from '@mui/material/Skeleton';
 import Typography from '@mui/material/Typography';
 import dayjs from 'dayjs';
 import { useState } from 'react';
+import ErrorState from '../../../components/common/ErrorState';
 import StatusChip from '../../../components/common/StatusChip';
 import { Panel, Progress } from '../../../components/layout/surfaces';
 import { labelFor } from '../../../constants/labels';
@@ -185,9 +186,28 @@ function Score({ result, size }) {
  * the main reason, with the breakdown and the term timeline one click away. It keeps the whole
  * builder on one screen.
  */
-export default function SurvivabilityCard({ result, loading = false, whose, compact = false, sx }) {
+export default function SurvivabilityCard({
+  result,
+  loading = false,
+  error = null,
+  onRetry,
+  whose,
+  compact = false,
+  sx,
+}) {
   const [detailsOpen, setDetailsOpen] = useState(false);
 
+  if (!result && error && !loading)
+    return (
+      <Panel aria-label="Survivability score" sx={sx}>
+        <ErrorState
+          title="We couldn't load the survivability score"
+          error={error}
+          onRetry={onRetry}
+          sx={{ py: 2 }}
+        />
+      </Panel>
+    );
   if (!result)
     return loading ? (
       <Panel aria-busy="true" aria-label="Survivability score" sx={sx}>
@@ -226,6 +246,20 @@ export default function SurvivabilityCard({ result, loading = false, whose, comp
           </Button>
         )}
       </Box>
+
+      {/* the last score stays, but never passes as current when its refresh failed */}
+      {error && !loading && (
+        <Box role="alert" sx={{ mt: 0.75, display: 'flex', alignItems: 'center', gap: 1 }}>
+          <Typography variant="body2" sx={{ color: 'error.main' }}>
+            This score may be out of date.
+          </Typography>
+          {onRetry && (
+            <Button size="small" variant="text" onClick={onRetry}>
+              Try again
+            </Button>
+          )}
+        </Box>
+      )}
 
       {empty ? (
         <Typography variant="body2" sx={{ mt: 1, color: 'text.secondary' }}>
