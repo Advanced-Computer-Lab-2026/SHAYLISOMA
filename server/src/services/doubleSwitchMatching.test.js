@@ -168,3 +168,33 @@ test('proposal schema requires three distinct assignments, students and requests
   proposal.participants[2].student = proposal.participants[0].student;
   await assert.rejects(proposal.validate(), /three distinct/);
 });
+
+test('timetable edits invalidate the snapshot without reopening the same versioned cycle', () => {
+  const entries = basicEntries();
+  const [original] = match(entries);
+  entries[0].schedule.items[0].slots[0].meetings[0].room = 'C2';
+  const [changed] = match(entries);
+  assert.equal(changed.cycleKey, original.cycleKey);
+  assert.notEqual(changed.participants[0].fingerprint, original.participants[0].fingerprint);
+});
+
+test('a shared slot must account for every participant already assigned to it', () => {
+  const entries = basicEntries();
+  const sharedSlots = entries.map(({ schedule }) => {
+    const item = schedule.items[0];
+    const lecture = {
+      ...item.slots[0],
+      _id: 'shared-lecture',
+      type: 'LECTURE',
+      assignedCount: 2,
+      capacity: 3,
+      meetings: [{ day: 'MON', startTime: '08:15', endTime: '09:45', room: 'H1' }],
+    };
+    item.slots.push(lecture);
+    schedule.template.slots.push(lecture._id);
+    return lecture;
+  });
+  assert.deepEqual(match(entries), []);
+  for (const lecture of sharedSlots) lecture.assignedCount = 3;
+  assert.equal(match(entries).length, 1);
+});

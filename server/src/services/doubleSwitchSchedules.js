@@ -77,6 +77,19 @@ export function usableSwapSlot(slot) {
   );
 }
 
+export function hasConsistentSeatCounts(cycle) {
+  const membersPerSlot = new Map();
+  for (const { slots } of cycle) {
+    for (const slot of slots) {
+      const id = String(slot._id);
+      const occupants = (membersPerSlot.get(id) ?? 0) + 1;
+      if (occupants > slot.assignedCount) return false;
+      membersPerSlot.set(id, occupants);
+    }
+  }
+  return true;
+}
+
 export function doubleSwitchCandidate({ request, student, schedule }, term, now) {
   if (
     !beforeDoubleSwitchDeadline(term, now) ||

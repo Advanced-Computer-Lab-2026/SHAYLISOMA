@@ -1,11 +1,23 @@
 import assert from 'node:assert/strict';
 import test, { after, before } from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
+import mongoose from 'mongoose';
+import { databaseOptions, expectStatus, models, testUri } from './helpers/test-environment.js';
+import { startAlertWorker } from '../services/alertWorker.js';
+import { scanDoubleSwitches } from '../services/doubleSwitch.service.js';
+import { drainNotificationDeliveries } from '../services/notificationDelivery.service.js';
 import { DoubleSwitchProposal } from '../models/DoubleSwitchProposal.js';
 import { doubleSwitchFixture } from './helpers/doubleSwitchFixture.js';
-import { databaseOptions, expectStatus, models, testUri } from './helpers/test-environment.js';
 
-const { AcademicTerm, ScheduleTemplate, StudentSchedule, SwapRequest, User } = models;
+const {
+  AcademicTerm,
+  Notification,
+  NotificationDelivery,
+  ScheduleTemplate,
+  StudentSchedule,
+  SwapRequest,
+  User,
+} = models;
 
 const scheduleGroups = (schedules) => schedules.map(({ template }) => String(template));
 
@@ -176,23 +188,19 @@ test(
   },
 );
 
-test(
-  'simultaneous and duplicate confirmations execute one rotation',
-  databaseOptions,
-  async () => {
-    const e = await openedFixture();
-    const before = await e.schedules();
-    const outcomes = await Promise.all(
-      [...e.students, e.students[2]].map((actor) => e.respond(e.proposal, actor)),
-    );
-    for (const outcome of outcomes) expectStatus(outcome, 200);
-    assert.equal((await e.list())[0].status, 'COMPLETED');
-    assert.deepEqual(
-      (await e.schedules()).map(({ version }) => version),
-      before.map(({ version }) => version + 1),
-    );
-  },
-);
+test('simultaneous and duplicate confirmations execute one rotation', databaseOptions, async () => {
+  const e = await openedFixture();
+  const before = await e.schedules();
+  const outcomes = await Promise.all(
+    [...e.students, e.students[2]].map((actor) => e.respond(e.proposal, actor)),
+  );
+  for (const outcome of outcomes) expectStatus(outcome, 200);
+  assert.equal((await e.list())[0].status, 'COMPLETED');
+  assert.deepEqual(
+    (await e.schedules()).map(({ version }) => version),
+    before.map(({ version }) => version + 1),
+  );
+});
 
 test(
   'withdrawal or direct completion racing the third acceptance can never also consume its request',
@@ -246,6 +254,7 @@ test('two overlapping proposals cannot consume the same requests', databaseOptio
   expectStatus(await e.assign(e.outsider, e.templates[1]), 200);
   await e.openCycle();
   await e.open(e.outsider, [2]);
+  await scanDoubleSwitches();
   const proposals = await e.list();
   assert.equal(proposals.length, 2);
   const forSecond = (await e.list(second))[0];
@@ -314,5 +323,163 @@ test(
     assert.equal(result.status, 'EXPIRED');
     assert.deepEqual(await e.schedules(), original);
     assert.equal(await SwapRequest.countDocuments({ status: 'OPEN' }), 3);
+  },
+);
+
+async function waitForNotificationCount(type, expected) {
+  for (let attempt = 0; attempt < 100; attempt += 1) {
+    if ((await Notification.countDocuments({ type })) === expected) return;
+    await delay(30);
+  }
+  assert.equal(await Notification.countDocuments({ type }), expected);
+}
+
+test(
+  'background discovery and delivery work without visiting the Double Switch tab',
+  databaseOptions,
+  async () => {
+    const e = await resetFixture();
+    await e.openCycle({ scan: false });
+    assert.equal(await DoubleSwitchProposal.countDocuments(), 0);
+    assert.deepEqual(await e.list(), []);
+    const stop = startAlertWorker();
+    try {
+      await waitForNotificationCount('DOUBLE_SWITCH_AVAILABLE', 3);
+    } finally {
+      stop();
+    }
+    await Promise.all([scanDoubleSwitches(), scanDoubleSwitches()]);
+    await drainNotificationDeliveries();
+    assert.equal(await DoubleSwitchProposal.countDocuments(), 1);
+    const available = await Notification.find({ type: 'DOUBLE_SWITCH_AVAILABLE' }).lean();
+    assert.deepEqual(
+      available.map(({ user }) => String(user)).sort(),
+      e.students.map(({ _id }) => String(_id)).sort(),
+    );
+    for (const notification of available) {
+      assert.equal(notification.link, '/swaps?switch=double');
+      for (const student of e.students) assert.ok(!notification.message.includes(student.fullName));
+    }
+    assert.equal(
+      await NotificationDelivery.countDocuments({ eventType: 'DOUBLE_SWITCH_AVAILABLE' }),
+      3,
+    );
+  },
+);
+
+test(
+  'concurrent discovery queues one proposal and one availability alert per participant',
+  databaseOptions,
+  async () => {
+    const e = await resetFixture();
+    await e.openCycle({ scan: false });
+    await Promise.all([scanDoubleSwitches(), scanDoubleSwitches(), scanDoubleSwitches()]);
+    await drainNotificationDeliveries();
+    assert.equal(await DoubleSwitchProposal.countDocuments(), 1);
+    assert.equal(await Notification.countDocuments({ type: 'DOUBLE_SWITCH_AVAILABLE' }), 3);
+  },
+);
+
+test(
+  'completion outbox rolls back with schedules and becomes visible only after commit',
+  databaseOptions,
+  async (t) => {
+    const e = await openedFixture();
+    const original = await e.schedules();
+    for (const actor of e.students.slice(0, 2))
+      expectStatus(await e.respond(e.proposal, actor), 200);
+
+    const eventType = 'DOUBLE_SWITCH_COMPLETED';
+    const updateOne = NotificationDelivery.updateOne.bind(NotificationDelivery);
+    let outboxWrites = 0;
+    const hook = t.mock.method(NotificationDelivery, 'updateOne', async (...args) => {
+      if (args[1].$setOnInsert?.eventType === eventType) {
+        assert.equal(await NotificationDelivery.countDocuments({ eventType }), 0);
+        assert.deepEqual(await e.schedules(), original);
+        if (++outboxWrites === 2) throw new Error('Intentional transactional outbox rollback test');
+      }
+      return updateOne(...args);
+    });
+    expectStatus(await e.respond(e.proposal, e.students[2]), 500);
+    hook.mock.restore();
+    assert.equal(outboxWrites, 2);
+    assert.equal(await NotificationDelivery.countDocuments({ eventType }), 0);
+    assert.equal(await Notification.countDocuments({ type: eventType }), 0);
+    assert.deepEqual(await e.schedules(), original);
+
+    assert.equal(expectStatus(await e.respond(e.proposal, e.students[2]), 200).status, 'COMPLETED');
+    assert.equal(await NotificationDelivery.countDocuments({ eventType }), 3);
+    assert.equal(await Notification.countDocuments({ type: eventType }), 0);
+    assert.equal(expectStatus(await e.respond(e.proposal, e.students[2]), 200).status, 'COMPLETED');
+    await drainNotificationDeliveries();
+    await drainNotificationDeliveries();
+    assert.equal(await Notification.countDocuments({ type: eventType }), 3);
+  },
+);
+
+test(
+  'decline, withdrawal and expiration each queue one terminal notification per participant',
+  databaseOptions,
+  async (t) => {
+    for (const [reason, expectedStatus, event] of [
+      ['decline', 'DECLINED', 'DOUBLE_SWITCH_CANCELLED'],
+      ['withdrawal', 'CANCELLED', 'DOUBLE_SWITCH_CANCELLED'],
+      ['deadline', 'EXPIRED', 'DOUBLE_SWITCH_EXPIRED'],
+    ]) {
+      await t.test(reason, async () => {
+        const e = await openedFixture();
+        const before = await e.schedules();
+        if (reason === 'decline')
+          expectStatus(await e.respond(e.proposal, e.students[0], 'decline'), 200);
+        else if (reason === 'withdrawal') {
+          expectStatus(
+            await e.request(`/swaps/${e.requests[0]._id}/withdraw`, e.students[0], 'POST', {}),
+            200,
+          );
+        } else {
+          await DoubleSwitchProposal.updateOne(
+            { _id: e.proposal._id },
+            { expiresAt: new Date(Date.now() - 1000) },
+          );
+        }
+        await scanDoubleSwitches();
+        await scanDoubleSwitches();
+        await drainNotificationDeliveries();
+        assert.equal((await e.list())[0].status, expectedStatus);
+        assert.equal(await Notification.countDocuments({ type: event }), 3);
+        assert.deepEqual(await e.schedules(), before);
+      });
+    }
+  },
+);
+
+test(
+  'a transient driver error retries the transaction without applying the rotation twice',
+  databaseOptions,
+  async (t) => {
+    const e = await openedFixture();
+    const before = await e.schedules();
+    for (const actor of e.students.slice(0, 2))
+      expectStatus(await e.respond(e.proposal, actor), 200);
+    const updateOne = StudentSchedule.updateOne.bind(StudentSchedule);
+    let writes = 0;
+    t.mock.method(StudentSchedule, 'updateOne', async (...args) => {
+      if (++writes === 2) {
+        const conflict = new mongoose.mongo.MongoServerError({
+          message: 'Test write conflict',
+          code: 112,
+        });
+        conflict.addErrorLabel('TransientTransactionError');
+        throw conflict;
+      }
+      return updateOne(...args);
+    });
+    const result = expectStatus(await e.respond(e.proposal, e.students[2]), 200);
+    assert.equal(result.status, 'COMPLETED');
+    assert.equal(writes, 5);
+    assert.deepEqual(
+      (await e.schedules()).map(({ version }) => version),
+      before.map(({ version }) => version + 1),
+    );
   },
 );

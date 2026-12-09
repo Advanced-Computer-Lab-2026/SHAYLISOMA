@@ -18,9 +18,11 @@ import {
   doubleSwitchCandidate,
   doubleSwitchSchedulePopulation,
   doubleSwitchStudentFilter,
+  hasConsistentSeatCounts,
   isActiveNormalStudent,
 } from './doubleSwitchSchedules.js';
 import { executeDoubleSwitch } from './doubleSwitchExecution.js';
+import { queueDoubleSwitchNotifications } from './doubleSwitchNotifications.js';
 
 const REASON = {
   DEADLINE: 'DEADLINE',
@@ -93,7 +95,10 @@ function checkProposal(proposal, context, now = new Date()) {
         candidate.participant.fingerprint !== proposal.participants[index].fingerprint ||
         String(candidate.participant.student) !== String(proposal.participants[index].student),
     ) ||
-    cycle.some((candidate, index) => !wantsAssignment(candidate, cycle[(index + 1) % cycle.length]))
+    cycle.some(
+      (candidate, index) => !wantsAssignment(candidate, cycle[(index + 1) % cycle.length]),
+    ) ||
+    !hasConsistentSeatCounts(cycle)
   ) {
     return { status: STATUS.CANCELLED, reason: REASON.REQUEST_OR_SCHEDULE_CHANGED };
   }
@@ -103,45 +108,49 @@ function checkProposal(proposal, context, now = new Date()) {
   return { cycle };
 }
 
-export async function discoverDoubleSwitches(viewerId = null) {
-  const context = await loadContext();
-  const { term } = context;
-  if (!beforeDoubleSwitchDeadline(term, new Date())) return context;
-  const cycles = matchDoubleSwitchCandidates(context.candidates, context.direct).filter(
-    ({ participants }) =>
-      viewerId === null || participants.some(({ student }) => String(student) === String(viewerId)),
+async function queueNewProposals(context) {
+  const { term, candidates, direct } = context;
+  if (!beforeDoubleSwitchDeadline(term, new Date())) return;
+  const cycles = matchDoubleSwitchCandidates(candidates, direct);
+  if (!cycles.length) return;
+
+  await DoubleSwitchProposal.init();
+  const existing = new Set(
+    await DoubleSwitchProposal.distinct('cycleKey', {
+      cycleKey: { $in: cycles.map(({ cycleKey }) => cycleKey) },
+    }),
   );
-  if (cycles.length) {
-    const now = new Date();
+  for (const cycle of cycles) {
+    if (existing.has(cycle.cycleKey)) continue;
     try {
-      await DoubleSwitchProposal.bulkWrite(
-        cycles.map(({ cycleKey, participants }) => ({
-          updateOne: {
-            filter: { cycleKey },
-            update: {
-              $setOnInsert: {
-                cycleKey,
-                participants,
-                term: term._id,
-                status: STATUS.PENDING,
-                expiresAt: term.swapDeadline,
-                createdAt: now,
-                updatedAt: now,
-              },
+      await DoubleSwitchProposal.db.transaction(async (session) => {
+        if (!beforeDoubleSwitchDeadline(term, new Date())) return;
+        const [proposal] = await DoubleSwitchProposal.create(
+          [
+            {
+              ...cycle,
+              term: term._id,
+              expiresAt: term.swapDeadline,
             },
-            upsert: true,
-            // Successive scans must not touch matching proposals.
-            timestamps: false,
-          },
-        })),
-        { ordered: false },
-      );
+          ],
+          { session },
+        );
+        await queueDoubleSwitchNotifications(proposal, session);
+      });
     } catch (error) {
-      if (error.code !== 11000 || error.writeErrors?.some(({ code }) => code !== 11000))
-        throw error;
+      // Parallel app workers can discover this cycle together. The unique key owns the event.
+      if (error.code !== 11000 || !error.keyPattern?.cycleKey) throw error;
     }
   }
-  return context;
+}
+
+export async function scanDoubleSwitches() {
+  const context = await loadContext();
+  const proposals = DoubleSwitchProposal.find({ status: STATUS.PENDING })
+    .sort({ expiresAt: 1 })
+    .cursor({ batchSize: 50 });
+  for await (const proposal of proposals) await reconcileProposal(proposal, context);
+  await queueNewProposals(context);
 }
 
 function forViewer(proposal, viewerId) {
@@ -199,21 +208,28 @@ async function reconcileProposal(proposal, context) {
   if (proposal.status !== STATUS.PENDING) return proposal;
   const { status, reason } = checkProposal(proposal, context);
   if (!status) return proposal;
-  const updated = await DoubleSwitchProposal.findOneAndUpdate(
-    { _id: proposal._id, status: STATUS.PENDING },
-    { $set: { status, reason } },
-    { returnDocument: 'after' },
-  );
-  return updated ?? DoubleSwitchProposal.findById(proposal._id);
+  return DoubleSwitchProposal.db.transaction(async (session) => {
+    const updated = await DoubleSwitchProposal.findOneAndUpdate(
+      { _id: proposal._id, status: STATUS.PENDING },
+      { $set: { status, reason } },
+      { session, returnDocument: 'after' },
+    );
+    if (!updated) return DoubleSwitchProposal.findById(proposal._id).session(session);
+    await queueDoubleSwitchNotifications(updated, session);
+    return updated;
+  });
 }
 
 export async function listDoubleSwitches(viewer) {
   ensureParticipantRole(viewer);
-  const context = await discoverDoubleSwitches(viewer._id);
   const proposals = await DoubleSwitchProposal.find({ 'participants.student': viewer._id }).sort({
     createdAt: -1,
     _id: -1,
   });
+  if (!proposals.some(({ status }) => status === STATUS.PENDING)) {
+    return proposals.map((proposal) => forViewer(proposal, viewer._id));
+  }
+  const context = await loadContext();
   const reconciled = await Promise.all(
     proposals.map((proposal) => reconcileProposal(proposal, context)),
   );
@@ -252,7 +268,9 @@ async function respondInTransaction(viewer, id, action, session) {
   if (status || action === 'decline') {
     proposal.status = status ?? STATUS.DECLINED;
     proposal.reason = reason ?? REASON.DECLINED;
-    return proposal.save({ session });
+    await proposal.save({ session });
+    await queueDoubleSwitchNotifications(proposal, session);
+    return proposal;
   }
 
   const member = proposal.participants.find(
@@ -266,6 +284,7 @@ async function respondInTransaction(viewer, id, action, session) {
     proposal.status = STATUS.COMPLETED;
     proposal.completedAt = new Date();
     await proposal.save({ session });
+    await queueDoubleSwitchNotifications(proposal, session);
     // Recheck after the last write so slow transactions roll back if the window closes.
     if (deadlineReached(proposal, context.term)) throw new DeadlineElapsed();
     return proposal;

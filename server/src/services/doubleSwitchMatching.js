@@ -1,6 +1,10 @@
 import { sameCourseCodeSet } from './eligibleSwapGroups.service.js';
 import { normalizeCourseCode } from '../models/Course.js';
-import { doubleSwitchCandidate, fingerprint } from './doubleSwitchSchedules.js';
+import {
+  doubleSwitchCandidate,
+  fingerprint,
+  hasConsistentSeatCounts,
+} from './doubleSwitchSchedules.js';
 
 export function wantsAssignment(from, to) {
   return (
@@ -73,9 +77,15 @@ export function matchDoubleSwitchCandidates(candidates, inDirectMatch) {
           for (const third of atDestination(second, thirdGroup)) {
             if (String(third.participant.request) <= firstId || !wantsAssignment(third, first))
               continue;
-            const participants = [first, second, third].map((candidate) => candidate.participant);
+            const cycle = [first, second, third];
+            if (!hasConsistentSeatCounts(cycle)) continue;
+            const participants = cycle.map((candidate) => candidate.participant);
             const cycleKey = fingerprint(
-              participants.map((member) => [String(member.request), member.fingerprint]),
+              participants.map((member) => [
+                String(member.request),
+                member.scheduleVersion,
+                String(member.original.template),
+              ]),
             );
             cycles.set(cycleKey, { cycleKey, participants });
           }

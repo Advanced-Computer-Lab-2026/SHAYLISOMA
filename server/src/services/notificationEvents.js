@@ -3,6 +3,26 @@
 export const notificationEvents = Object.freeze({
   SWAP_OPENED: { audience: 'NORMAL', title: 'Schedule swap open' },
   SWAP_COMPLETED: { audience: 'NORMAL', title: 'Schedule swap completed' },
+  DOUBLE_SWITCH_AVAILABLE: {
+    audience: 'NORMAL',
+    title: 'Double Switch available',
+    message: 'Compare your proposed schedule and respond in Schedule swaps.',
+  },
+  DOUBLE_SWITCH_COMPLETED: {
+    audience: 'NORMAL',
+    title: 'Double Switch completed',
+    message: 'All three students accepted. Your new timetable is in My schedule.',
+  },
+  DOUBLE_SWITCH_CANCELLED: {
+    audience: 'NORMAL',
+    title: 'Double Switch closed',
+    message: 'The proposal closed. Check Double Switch history for its status.',
+  },
+  DOUBLE_SWITCH_EXPIRED: {
+    audience: 'NORMAL',
+    title: 'Double Switch expired',
+    message: 'The confirmation deadline passed. Your schedule is unchanged by this proposal.',
+  },
   SCHEDULE_REVIEW_READY: { audience: 'ADVISING', title: 'Schedule ready for review' },
   SLOT_CHANGE_APPROVED: { audience: 'ADVISING', title: 'Slot-change request approved' },
   SLOT_CHANGE_REJECTED: { audience: 'ADVISING', title: 'Slot-change request rejected' },
