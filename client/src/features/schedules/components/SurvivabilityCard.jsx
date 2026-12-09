@@ -56,7 +56,8 @@ function TermTimeline({ weeks }) {
         >
           <Box>
             <Typography variant="body2" sx={{ fontWeight: 600 }}>
-              Week {week.week}
+              {/* days before teaching starts are not "Week 0" (the term may begin earlier) */}
+              {week.week < 1 ? 'Before teaching' : `Week ${week.week}`}
             </Typography>
             <Typography variant="mono" component="p" sx={{ color: 'text.secondary' }}>
               from {shortDate(week.startsOn)}

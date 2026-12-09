@@ -200,3 +200,20 @@ test('an empty schedule is complete and scores 100', () => {
   assert.equal(result.score, 100);
   assert.equal(result.complete, true);
 });
+
+test('days before teaching starts are never called "Week 0"', () => {
+  // The term starts a week before teaching: every midterm below falls in that first week
+  const early = {
+    startDate: new Date('2026-10-10T00:00:00+03:00'),
+    teachingStartDate: term.startDate,
+  };
+  const days = ['2026-10-10', '2026-10-11', '2026-10-12', '2026-10-13', '2026-10-14'];
+  const result = scoreSchedule(
+    early,
+    days.map((date, index) => course(`C ${index + 1}`, [date], [FINAL_DAYS[index]])),
+  );
+  assert.equal(result.weeks[0].week, 0);
+  const [heavy] = hardWeeks(result);
+  assert.match(heavy.text, /^The time before teaching starts is a hard week/);
+  assert.ok(result.reasons.every((reason) => !reason.text.includes('Week 0')));
+});

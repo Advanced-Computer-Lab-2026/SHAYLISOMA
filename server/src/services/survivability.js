@@ -55,6 +55,8 @@ const day = (date) => dayjs.utc(`${date}T00:00:00Z`);
 const longDate = (date) => day(date).format('ddd D MMM');
 const overlaps = (a, b) =>
   a.startTime && b.startTime && a.startTime < b.endTime && b.startTime < a.endTime;
+// A timeline may start on the term's first day, before teaching does: those days are not "Week 0"
+const weekName = (week) => (week < 1 ? 'The time before teaching starts' : `Week ${week}`);
 const names = (events) => events.map((event) => `${event.code} ${assessmentName(event.type)}`);
 
 // One day's exams grouped into sittings: an exam joins every exam its time overlaps, directly or
@@ -202,7 +204,7 @@ export function scoreSchedule(term, courses) {
       kind: 'HEAVY_WEEK',
       severity: 2,
       week: entry.week,
-      text: `Week ${entry.week} is a hard week, more than ${EXAMS_PER_WEEK} exams' worth: ${names(entry.events).join(', ')}`,
+      text: `${weekName(entry.week)} is a hard week, more than ${EXAMS_PER_WEEK} exams' worth: ${names(entry.events).join(', ')}`,
     });
   }
 
