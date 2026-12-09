@@ -71,10 +71,7 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggle }) {
   const unread = useUnreadCount();
   const items = getNavigation(user);
   const preloadKey = items.map((item) => item.path).join('|');
-  useEffect(
-    () => preloadRoleChunks(preloadKey ? preloadKey.split('|') : []),
-    [preloadKey],
-  );
+  useEffect(() => preloadRoleChunks(preloadKey ? preloadKey.split('|') : []), [preloadKey]);
   const activePath = items.reduce(
     (best, item) =>
       isActivePath(pathname, item.path) && item.path.length > best.length ? item.path : best,
@@ -91,8 +88,12 @@ export default function Sidebar({ onNavigate, collapsed = false, onToggle }) {
           component={RouterLink}
           to={item.path}
           onClick={onNavigate}
-          onMouseEnter={() => preloadRoute(item.path, { withData: true })}
-          onFocus={() => preloadRoute(item.path, { withData: true })}
+          onMouseEnter={() => {
+            if (!active) preloadRoute(item.path, { withData: true });
+          }}
+          onFocus={() => {
+            if (!active) preloadRoute(item.path, { withData: true });
+          }}
           aria-current={active ? 'page' : undefined}
           aria-label={collapsed ? item.label : undefined}
           sx={{
