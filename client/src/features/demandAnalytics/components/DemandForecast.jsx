@@ -17,22 +17,23 @@ import { Panel } from '../../../components/layout/surfaces';
 import { labelFor } from '../../../constants/labels';
 import { useFetch } from '../../../hooks/useFetch';
 import { demandAnalyticsApi } from '../api';
+import { matchesCourse } from '../demandMetrics';
 
 const termLabel = ({ season, academicYear }) => `${labelFor(season)} ${academicYear}`;
 const pageSize = 12;
 
-export default function DemandForecast({ filters }) {
+export default function DemandForecast({ filters, query }) {
   const [term, setTerm] = useState('');
-  const [page, setPage] = useState(1);
+  const [pagination, setPagination] = useState({ query, page: 1 });
   const { data, loading, error, reload } = useFetch(
     () => demandAnalyticsApi.forecast({ ...filters, term: term || undefined }),
     [filters, term],
   );
-  const rows = data?.rows ?? [];
+  const rows = (data?.rows ?? []).filter(({ course }) => matchesCourse(course, query));
   const pages = Math.ceil(rows.length / pageSize);
-  const current = Math.min(page, pages || 1);
+  const current = pagination.query === query ? Math.min(pagination.page, pages || 1) : 1;
   return (
-    <Panel>
+    <Panel className="demand-results">
       <Box
         sx={{
           display: 'flex',
@@ -55,7 +56,7 @@ export default function DemandForecast({ filters }) {
           slotProps={{ inputLabel: { shrink: true }, select: { displayEmpty: true } }}
           onChange={(event) => {
             setTerm(event.target.value);
-            setPage(1);
+            setPagination({ query, page: 1 });
           }}
         >
           <MenuItem value="">All future terms</MenuItem>
@@ -79,8 +80,13 @@ export default function DemandForecast({ filters }) {
         !error &&
         (rows.length ? (
           <>
-            <TableContainer>
-              <Table size="small" aria-label="Future course demand forecast" sx={{ minWidth: 650 }}>
+            <TableContainer className="demand-scroll" key={`${current}:${query}`}>
+              <Table
+                stickyHeader
+                size="small"
+                aria-label="Future course demand forecast"
+                sx={{ minWidth: 650 }}
+              >
                 <TableHead>
                   <TableRow>
                     {[
@@ -116,7 +122,7 @@ export default function DemandForecast({ filters }) {
                 aria-label="Forecast pages"
                 count={pages}
                 page={current}
-                onChange={(_event, value) => setPage(value)}
+                onChange={(_event, page) => setPagination({ query, page })}
                 sx={{ mt: 1 }}
               />
             )}

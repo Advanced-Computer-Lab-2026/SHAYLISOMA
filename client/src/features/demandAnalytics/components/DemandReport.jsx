@@ -11,7 +11,6 @@ import TableContainer from '@mui/material/TableContainer';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import TableSortLabel from '@mui/material/TableSortLabel';
-import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import EmptyState from '../../../components/common/EmptyState';
 import ErrorState from '../../../components/common/ErrorState';
@@ -36,14 +35,14 @@ const columns = [
   ['shortage', 'Shortage'],
 ];
 
-export default function DemandReport({ filters, onSelect }) {
-  const [search, setSearch] = useState('');
+export default function DemandReport({ filters, search, onSelect }) {
   const [sort, setSort] = useState('course');
   const [direction, setDirection] = useState('asc');
-  const [page, setPage] = useState(1);
+  const [pagination, setPagination] = useState({ search, page: 1 });
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState(null);
   const debounced = useDebounce(search, 250);
+  const page = pagination.search === debounced ? pagination.page : 1;
   const criteria = useMemo(
     () => reportCriteria(filters, debounced, sort, direction),
     [filters, debounced, sort, direction],
@@ -56,7 +55,7 @@ export default function DemandReport({ filters, onSelect }) {
   function orderBy(key) {
     setDirection(key === sort && direction === 'asc' ? 'desc' : 'asc');
     setSort(key);
-    setPage(1);
+    setPagination({ search: debounced, page: 1 });
   }
 
   async function exportCurrent() {
@@ -72,21 +71,11 @@ export default function DemandReport({ filters, onSelect }) {
   }
 
   return (
-    <Panel>
+    <Panel className="demand-results">
       <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, alignItems: 'center', mb: 1.25 }}>
         <Typography component="h2" variant="h5" sx={{ flex: '1 1 200px' }}>
           Detailed analytics
         </Typography>
-        <TextField
-          label="Find course"
-          type="search"
-          size="small"
-          value={search}
-          onChange={(event) => {
-            setSearch(event.target.value);
-            setPage(1);
-          }}
-        />
         <Button
           variant="outlined"
           startIcon={<DownloadRounded />}
@@ -107,8 +96,17 @@ export default function DemandReport({ filters, onSelect }) {
         !error &&
         (data?.length ? (
           <>
-            <TableContainer>
-              <Table size="small" aria-label="Detailed demand analytics" sx={{ minWidth: 970 }}>
+            <TableContainer className="demand-scroll" key={page}>
+              <Table
+                stickyHeader
+                size="small"
+                aria-label="Detailed demand analytics"
+                sx={{
+                  minWidth: 970,
+                  tableLayout: 'fixed',
+                  '& th, & td': { px: 1 },
+                }}
+              >
                 <TableHead>
                   <TableRow>
                     {columns.map(([key, label], i) => (
@@ -116,17 +114,21 @@ export default function DemandReport({ filters, onSelect }) {
                         key={key}
                         align={i < 2 ? 'left' : 'right'}
                         sortDirection={sort === key ? direction : false}
+                        sx={{ width: i === 0 ? '15%' : i === 1 ? '10%' : '7%' }}
                       >
                         <TableSortLabel
                           active={sort === key}
                           direction={sort === key ? direction : 'asc'}
+                          hideSortIcon
                           onClick={() => orderBy(key)}
                         >
                           {label}
                         </TableSortLabel>
                       </TableCell>
                     ))}
-                    <TableCell>Recommended action</TableCell>
+                    <TableCell sx={{ width: '26%', fontWeight: 600, color: 'text.primary' }}>
+                      Recommended action
+                    </TableCell>
                   </TableRow>
                 </TableHead>
                 <TableBody>
@@ -149,7 +151,9 @@ export default function DemandReport({ filters, onSelect }) {
                           {formatMetric(row.metrics[key], key)}
                         </TableCell>
                       ))}
-                      <TableCell>{row.recommendations[0]?.action ?? '—'}</TableCell>
+                      <TableCell sx={{ overflowWrap: 'anywhere' }}>
+                        {row.recommendations[0]?.action ?? '—'}
+                      </TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
@@ -160,7 +164,7 @@ export default function DemandReport({ filters, onSelect }) {
                 aria-label="Report pages"
                 page={meta.page}
                 count={Math.ceil(meta.total / meta.limit)}
-                onChange={(_event, value) => setPage(value)}
+                onChange={(_event, value) => setPagination({ search: debounced, page: value })}
                 sx={{ mt: 1 }}
               />
             )}

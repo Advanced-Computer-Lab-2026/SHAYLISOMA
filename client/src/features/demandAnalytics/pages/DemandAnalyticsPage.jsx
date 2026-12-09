@@ -1,11 +1,7 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import InsightsRounded from '@mui/icons-material/InsightsRounded';
-import RefreshRounded from '@mui/icons-material/RefreshRounded';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
-import MenuItem from '@mui/material/MenuItem';
 import Pagination from '@mui/material/Pagination';
-import TextField from '@mui/material/TextField';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import EmptyState from '../../../components/common/EmptyState';
@@ -13,8 +9,6 @@ import ErrorState from '../../../components/common/ErrorState';
 import LoadingState from '../../../components/common/LoadingState';
 import PageLayout from '../../../components/layout/PageLayout';
 import { Panel, PillTabs } from '../../../components/layout/surfaces';
-import { MAJORS, SLOT_TYPES } from '../../../constants/enums';
-import { labelFor } from '../../../constants/labels';
 import { useFetch } from '../../../hooks/useFetch';
 import { demandAnalyticsApi } from '../api';
 import CourseDemandMatrix from '../components/CourseDemandMatrix';
@@ -23,7 +17,8 @@ import TeachingTimes from '../components/TeachingTimes';
 import DemandRecommendations from '../components/DemandRecommendations';
 import DemandForecast from '../components/DemandForecast';
 import DemandReport from '../components/DemandReport';
-import { formatMetric, modes, rankOfferings } from '../demandMetrics';
+import DemandToolbar from '../components/DemandToolbar';
+import { formatMetric, matchesCourse, modes, rankOfferings } from '../demandMetrics';
 
 const pageSize = 15;
 const views = [
@@ -64,6 +59,7 @@ const kpis = [
 
 export default function DemandAnalyticsPage() {
   const [filters, setFilters] = useState({});
+  const [search, setSearch] = useState('');
   const [mode, setMode] = useState('pressure');
   const [view, setView] = useState('overview');
   const [refresh, setRefresh] = useState(0);
@@ -73,49 +69,31 @@ export default function DemandAnalyticsPage() {
     () => demandAnalyticsApi.dashboard(filters),
     [filters],
   );
+  useEffect(() => {
+    function refreshOnReturn() {
+      if (document.visibilityState === 'visible') {
+        setRefresh((value) => value + 1);
+        reload();
+      }
+    }
+
+    document.addEventListener('visibilitychange', refreshOnReturn);
+    return () => document.removeEventListener('visibilitychange', refreshOnReturn);
+  }, [reload]);
+
   const advancedFilters = useMemo(
     () => ({ ...filters, term: data?.term?._id }),
     [filters, data?.term?._id],
   );
   const analyticsKey = JSON.stringify([advancedFilters, refresh]);
-  const rows = rankOfferings(data?.rows ?? [], mode);
+  const query = search.trim().toLowerCase();
+  const matchingRows = (data?.rows ?? []).filter(({ course }) => matchesCourse(course, query));
+  const rows = rankOfferings(matchingRows, mode);
   const pageCount = Math.ceil(rows.length / pageSize);
   const currentPage = Math.min(page, pageCount || 1);
-  const fields = [
-    [
-      'term',
-      'Academic term',
-      (data?.terms ?? []).map((term) => ({
-        value: term._id,
-        label: `${labelFor(term.season)} ${term.academicYear}`,
-      })),
-    ],
-    ['major', 'Major', Object.values(MAJORS).map((value) => ({ value, label: labelFor(value) }))],
-    [
-      'semester',
-      'Semester',
-      Array.from({ length: 10 }, (_, i) => ({ value: String(i + 1), label: `Semester ${i + 1}` })),
-    ],
-    [
-      'course',
-      'Course',
-      (data?.courses ?? []).map((course) => ({
-        value: course._id,
-        label: `${course.code} · ${course.name}`,
-      })),
-    ],
-    [
-      'component',
-      'Component',
-      Object.values(SLOT_TYPES).map((value) => ({ value, label: labelFor(value) })),
-    ],
-  ];
+  const fillHeatmap = view === 'overview' && rows.length >= 6;
 
-  function changeFilter(key, value) {
-    const next = { ...filters };
-    if (value) next[key] = value;
-    else delete next[key];
-    if (key === 'term') delete next.course;
+  function changeFilters(next) {
     setFilters(next);
     setPage(1);
   }
@@ -126,63 +104,43 @@ export default function DemandAnalyticsPage() {
       subtitle="Course Demand & Capacity Intelligence"
       breadcrumbs={[{ label: 'Home', to: '/' }, { label: 'Demand Analytics' }]}
       showSearch={false}
-      actions={
-        <Button
-          startIcon={<RefreshRounded />}
-          onClick={() => {
-            reload();
-            setRefresh((value) => value + 1);
-          }}
-          disabled={loading}
-        >
-          Refresh data
-        </Button>
-      }
     >
       {error && <ErrorState error={error} onRetry={reload} />}
-      {data && (
-        <Panel sx={{ display: 'grid', gap: 1.25 }}>
-          <Box
-            sx={{
-              display: 'grid',
-              gridTemplateColumns: {
-                xs: '1fr',
-                sm: 'repeat(2, minmax(0, 1fr))',
-                lg: 'repeat(5, minmax(0, 1fr))',
-              },
-              gap: 1,
-            }}
-          >
-            {fields.map(([key, label, options]) => (
-              <TextField
-                key={key}
-                select
-                fullWidth
-                size="small"
-                label={label}
-                value={filters[key] ?? (key === 'term' ? (data.term?._id ?? '') : '')}
-                onChange={(event) => changeFilter(key, event.target.value)}
-                disabled={loading || !options.length}
-                slotProps={{ inputLabel: { shrink: true }, select: { displayEmpty: true } }}
-              >
-                {key !== 'term' && <MenuItem value="">All</MenuItem>}
-                {options.map(({ value, label: text }) => (
-                  <MenuItem key={value} value={value}>
-                    {text}
-                  </MenuItem>
-                ))}
-              </TextField>
-            ))}
-          </Box>
-          <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-            Major and semester filter eligible offerings and recorded demand. Seat totals show the
-            full offering capacity and reservations.
-          </Typography>
-        </Panel>
-      )}
+      <DemandToolbar
+        filters={filters}
+        terms={data?.terms ?? []}
+        onFilter={changeFilters}
+        showSearch
+        search={search}
+        onSearch={(value) => {
+          setSearch(value);
+          setPage(1);
+        }}
+        resultCount={data && !loading && !error ? rows.length : undefined}
+      />
       {loading && <LoadingState variant="table" />}
       {data && !loading && !error && (
-        <Box sx={{ display: 'grid', gap: 1.5 }}>
+        <Box
+          className={view !== 'overview' ? 'table-fill' : undefined}
+          sx={{
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 1.5,
+            '& > .demand-results': {
+              display: 'flex',
+              flexDirection: 'column',
+              flex: { md: '1 1 0' },
+              minHeight: { md: 240 },
+              '& > :not(.demand-scroll)': { flexShrink: 0 },
+              '& > .demand-scroll': {
+                minHeight: 0,
+                overflow: 'auto',
+                flex: { md: '1 1 0' },
+                maxHeight: { xs: '50dvh', md: 'none' },
+              },
+            },
+          }}
+        >
           {data.summary && (
             <Box
               sx={{
@@ -197,11 +155,14 @@ export default function DemandAnalyticsPage() {
             >
               {kpis.map(([key, label, description]) => (
                 <Tooltip key={key} title={description}>
-                  <Panel sx={{ p: 1.5 }} tabIndex={0}>
-                    <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+                  <Panel sx={{ px: 1.5, py: 1 }} tabIndex={0}>
+                    <Typography
+                      variant="caption"
+                      sx={{ display: 'block', color: 'text.secondary', lineHeight: 1.3 }}
+                    >
                       {label}
                     </Typography>
-                    <Typography variant="h5" sx={{ mt: 0.5, fontVariantNumeric: 'tabular-nums' }}>
+                    <Typography variant="h5" sx={{ mt: 0.25, fontVariantNumeric: 'tabular-nums' }}>
                       {formatMetric(data.summary[key], key)}
                     </Typography>
                   </Panel>
@@ -219,18 +180,36 @@ export default function DemandAnalyticsPage() {
             <DemandRecommendations
               key={analyticsKey}
               filters={advancedFilters}
+              term={data.term}
+              query={query}
+              matchingOfferings={matchingRows}
               onSelect={setSelected}
             />
           )}
           {data.term && view === 'teaching' && (
-            <TeachingTimes key={analyticsKey} filters={advancedFilters} />
+            <TeachingTimes key={analyticsKey} filters={advancedFilters} query={query} />
           )}
-          {view === 'forecast' && <DemandForecast key={analyticsKey} filters={advancedFilters} />}
+          {view === 'forecast' && (
+            <DemandForecast key={analyticsKey} filters={advancedFilters} query={query} />
+          )}
           {data.term && view === 'report' && (
-            <DemandReport key={analyticsKey} filters={advancedFilters} onSelect={setSelected} />
+            <DemandReport
+              key={analyticsKey}
+              filters={advancedFilters}
+              search={search.trim()}
+              onSelect={setSelected}
+            />
           )}
           {view === 'overview' && (
-            <Panel>
+            <Panel
+              className={fillHeatmap ? 'table-fill' : undefined}
+              sx={{
+                display: 'flex',
+                flexDirection: 'column',
+                ...(fillHeatmap && { flex: { md: '1 1 0' }, minHeight: { md: 240 } }),
+                '& > :not(.course-matrix-scroll)': { flexShrink: 0 },
+              }}
+            >
               <Box
                 sx={{
                   display: 'flex',
@@ -265,6 +244,8 @@ export default function DemandAnalyticsPage() {
               </Typography>
               {rows.length ? (
                 <CourseDemandMatrix
+                  key={currentPage}
+                  fill={fillHeatmap}
                   rows={rows.slice((currentPage - 1) * pageSize, currentPage * pageSize)}
                   mode={mode}
                   component={filters.component}

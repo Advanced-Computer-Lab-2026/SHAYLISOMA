@@ -32,10 +32,28 @@ export function metricBand(cell, metric) {
   return bands[0];
 }
 
+export function teachingSlotTone(groups) {
+  let tone = groups.length ? 'green' : 'gray';
+  for (const { assignedCount = 0, capacity } of groups) {
+    if (assignedCount > capacity) return 'red';
+    if (
+      capacity > 0 &&
+      metricBand({ occupancy: (assignedCount / capacity) * 100 }, 'occupancy').tone === 'orange'
+    ) {
+      tone = 'orange';
+    }
+  }
+  return tone;
+}
+
 export function rankOfferings(rows, mode) {
   const scored = rows.map((row) => ({
     row,
     score: Math.max(-1, ...Object.values(row.components).map((cell) => cell[mode] ?? -1)),
   }));
   return scored.sort((a, b) => b.score - a.score).map(({ row }) => row);
+}
+
+export function matchesCourse(course, query) {
+  return !query || `${course.code} ${course.name}`.toLowerCase().includes(query);
 }

@@ -17,7 +17,7 @@ function bandStyle(band) {
   return { bgcolor: band.soft ? 'action.hover' : tone.bg, color: tone.fg };
 }
 
-export default function CourseDemandMatrix({ rows, mode, component, onSelect }) {
+export default function CourseDemandMatrix({ rows, mode, component, onSelect, fill }) {
   const columns = component ? [component] : Object.values(SLOT_TYPES);
   const legend =
     mode === 'shortage'
@@ -44,9 +44,18 @@ export default function CourseDemandMatrix({ rows, mode, component, onSelect }) 
           </Typography>
         ))}
       </Box>
-      <TableContainer>
+      <TableContainer
+        className="course-matrix-scroll"
+        sx={{
+          minHeight: 0,
+          overflow: 'auto',
+          maxHeight: { xs: '50dvh', md: fill ? 'none' : '50dvh' },
+          flex: fill ? { md: '1 1 0' } : undefined,
+        }}
+      >
         <Table
           size="small"
+          stickyHeader
           aria-label="Course demand by component"
           sx={{ minWidth: 450, tableLayout: 'fixed' }}
         >
