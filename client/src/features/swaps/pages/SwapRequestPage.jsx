@@ -7,7 +7,7 @@ import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import ButtonBase from '@mui/material/ButtonBase';
 import Typography from '@mui/material/Typography';
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import ConfirmDialog from '../../../components/common/ConfirmDialog';
 import ErrorState from '../../../components/common/ErrorState';
 import LoadingState from '../../../components/common/LoadingState';
@@ -19,12 +19,12 @@ import { SWAP_STATUSES } from '../../../constants/enums';
 import { labelFor } from '../../../constants/labels';
 import { useFetch } from '../../../hooks/useFetch';
 import { useToast } from '../../../hooks/useToast';
-import { tones } from '../../../theme/tokens';
 import { formatDateTime } from '../../../utils/format';
 import { registrationApi } from '../../registration/api';
 import { welcomeApi } from '../../welcome/api';
 import { swapApi } from '../api';
 import ActiveSwapComparison from '../components/ActiveSwapComparison';
+import DoubleSwitches from '../components/DoubleSwitches';
 import GroupComparison from '../components/GroupComparison';
 import RequestSwapComparison from '../components/RequestSwapComparison';
 import { cohortLabel, groupTitle, sessionSummary, sharedGroupNumbers } from '../swapGroups';
@@ -182,11 +182,14 @@ export default function SwapRequestPage() {
   const deadline = keyDates.data?.swapDeadline ?? openRequest?.term?.swapDeadline ?? null;
   const swapOpen = deadline ? new Date() < new Date(deadline) : true; // the server decides anyway
 
-  const refresh = () => {
-    mineFetch.reload();
-    groupsFetch.reload();
-    offersFetch.reload();
-  };
+  const { reload: reloadMine } = mineFetch;
+  const { reload: reloadGroups } = groupsFetch;
+  const { reload: reloadOffers } = offersFetch;
+  const refresh = useCallback(() => {
+    reloadMine();
+    reloadGroups();
+    reloadOffers();
+  }, [reloadMine, reloadGroups, reloadOffers]);
 
   async function submit() {
     if (openRequest) {
@@ -541,27 +544,7 @@ export default function SwapRequestPage() {
 
           {/* 2 · swaps you can take now (REQ-36, REQ-37). Requesters stay anonymous */}
           <Panel sx={{ p: { xs: 2, sm: '20px 24px' } }} aria-labelledby="available-swaps-title">
-            <SectionHeading
-              end={
-                offers.length ? (
-                  <Box
-                    component="span"
-                    sx={{
-                      display: 'inline-block',
-                      px: 1,
-                      py: 0.25,
-                      borderRadius: 4,
-                      bgcolor: tones.green.bg,
-                      color: 'success.main',
-                      fontWeight: 600,
-                    }}
-                  >
-                    {offers.length} available
-                  </Box>
-                ) : undefined
-              }
-              description="Students in other groups who want your group. Taking one trades your whole tutorial schedule with theirs straight away."
-            >
+            <SectionHeading>
               <Box
                 component="span"
                 id="available-swaps-title"
@@ -582,105 +565,111 @@ export default function SwapRequestPage() {
                 Available swaps
               </Box>
             </SectionHeading>
-            {offersFetch.loading && !offersFetch.data ? (
-              <LoadingState variant="details" rows={2} />
-            ) : offersFetch.error ? (
-              <ErrorState error={offersFetch.error} onRetry={offersFetch.reload} />
-            ) : !offers.length ? (
-              <Typography variant="body2" sx={{ color: 'text.secondary', py: 0.5 }}>
-                {!swapOpen
-                  ? 'Swaps are closed for this term.'
-                  : 'Nobody is asking for your group right now. New requests appear here as soon as they are posted.'}
+            <DoubleSwitches directCount={offers.length} onScheduleChanged={refresh}>
+              <Typography variant="body2" sx={{ color: 'text.secondary', mb: 1.5 }}>
+                Students in other groups who want your group. Taking one trades your whole tutorial
+                schedule with theirs straight away.
               </Typography>
-            ) : (
-              <Box component="ul" sx={{ listStyle: 'none', m: 0, p: 0 }}>
-                {offers.map((request) => {
-                  const their = request.requesterSchedule;
-                  const open = comparingOffer === request._id;
-                  return (
-                    <Box
-                      component="li"
-                      key={request._id}
-                      sx={{
-                        display: 'grid',
-                        gridTemplateAreas: {
-                          xs: '"info" "changes" "actions" "comparison"',
-                          md: '"info actions" "changes changes" "comparison comparison"',
-                          lg: '"info changes actions" "comparison comparison comparison"',
-                        },
-                        gridTemplateColumns: {
-                          xs: 'minmax(0, 1fr)',
-                          md: 'minmax(0, 1fr) auto',
-                          lg: 'minmax(0, 1fr) auto auto',
-                        },
-                        alignItems: 'center',
-                        rowGap: 1,
-                        columnGap: 2,
-                        py: 1.25,
-                        borderTop: rowRule,
-                      }}
-                    >
-                      <Box sx={{ display: 'contents' }}>
-                        <Box sx={{ gridArea: 'info', minWidth: 0 }}>
-                          <Typography
-                            sx={{ fontSize: 16, fontWeight: 600, overflowWrap: 'anywhere' }}
-                          >
-                            A student in {groupTitle(their)} wants your group
-                          </Typography>
-                          <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-                            {[
-                              cohortLabel(their),
-                              sessionSummary(their),
-                              termLabel(offersFetch.data?.term),
-                            ]
-                              .filter(Boolean)
-                              .join(' · ')}
-                          </Typography>
-                        </Box>
-                        <Box
-                          sx={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            flexWrap: 'wrap',
-                            gap: 1,
-                            gridArea: 'actions',
-                            justifySelf: { xs: 'start', md: 'end' },
-                          }}
-                        >
-                          <Button
-                            size="small"
-                            aria-expanded={open}
-                            onClick={() => setComparingOffer(open ? null : request._id)}
-                          >
-                            {open ? 'Hide changes' : 'Show changes'}
-                          </Button>
-                          <Button
-                            size="small"
-                            variant="contained"
-                            disabled={Boolean(completing)}
-                            loading={completing === request._id}
-                            onClick={() => setSwapWith(request)}
+              {offersFetch.loading && !offersFetch.data ? (
+                <LoadingState variant="details" rows={2} />
+              ) : offersFetch.error ? (
+                <ErrorState error={offersFetch.error} onRetry={offersFetch.reload} />
+              ) : !offers.length ? (
+                <Typography variant="body2" sx={{ color: 'text.secondary', py: 0.5 }}>
+                  {!swapOpen
+                    ? 'Swaps are closed for this term.'
+                    : 'Nobody is asking for your group right now. New requests appear here as soon as they are posted.'}
+                </Typography>
+              ) : (
+                <Box component="ul" sx={{ listStyle: 'none', m: 0, p: 0 }}>
+                  {offers.map((request) => {
+                    const their = request.requesterSchedule;
+                    const open = comparingOffer === request._id;
+                    return (
+                      <Box
+                        component="li"
+                        key={request._id}
+                        sx={{
+                          display: 'grid',
+                          gridTemplateAreas: {
+                            xs: '"info" "changes" "actions" "comparison"',
+                            md: '"info actions" "changes changes" "comparison comparison"',
+                            lg: '"info changes actions" "comparison comparison comparison"',
+                          },
+                          gridTemplateColumns: {
+                            xs: 'minmax(0, 1fr)',
+                            md: 'minmax(0, 1fr) auto',
+                            lg: 'minmax(0, 1fr) auto auto',
+                          },
+                          alignItems: 'center',
+                          rowGap: 1,
+                          columnGap: 2,
+                          py: 1.25,
+                          borderTop: rowRule,
+                        }}
+                      >
+                        <Box sx={{ display: 'contents' }}>
+                          <Box sx={{ gridArea: 'info', minWidth: 0 }}>
+                            <Typography
+                              sx={{ fontSize: 16, fontWeight: 600, overflowWrap: 'anywhere' }}
+                            >
+                              A student in {groupTitle(their)} wants your group
+                            </Typography>
+                            <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+                              {[
+                                cohortLabel(their),
+                                sessionSummary(their),
+                                termLabel(offersFetch.data?.term),
+                              ]
+                                .filter(Boolean)
+                                .join(' · ')}
+                            </Typography>
+                          </Box>
+                          <Box
                             sx={{
-                              bgcolor: 'ember.700',
-                              color: 'common.white',
-                              '&:hover': { bgcolor: 'ember.700' },
+                              display: 'flex',
+                              alignItems: 'center',
+                              flexWrap: 'wrap',
+                              gap: 1,
+                              gridArea: 'actions',
+                              justifySelf: { xs: 'start', md: 'end' },
                             }}
                           >
-                            Swap into {groupTitle(their)}
-                          </Button>
+                            <Button
+                              size="small"
+                              aria-expanded={open}
+                              onClick={() => setComparingOffer(open ? null : request._id)}
+                            >
+                              {open ? 'Hide changes' : 'Show changes'}
+                            </Button>
+                            <Button
+                              size="small"
+                              variant="contained"
+                              disabled={Boolean(completing)}
+                              loading={completing === request._id}
+                              onClick={() => setSwapWith(request)}
+                              sx={{
+                                bgcolor: 'ember.700',
+                                color: 'common.white',
+                                '&:hover': { bgcolor: 'ember.700' },
+                              }}
+                            >
+                              Swap into {groupTitle(their)}
+                            </Button>
+                          </Box>
                         </Box>
+                        {open && current && <GroupComparison current={current} desired={their} />}
                       </Box>
-                      {open && current && <GroupComparison current={current} desired={their} />}
-                    </Box>
-                  );
-                })}
-              </Box>
-            )}
-            {completionError && completing === null && (
-              <Typography role="alert" variant="body2" sx={{ color: 'error.main', mt: 1 }}>
-                {completionError}
-              </Typography>
-            )}
+                    );
+                  })}
+                </Box>
+              )}
+              {completionError && completing === null && (
+                <Typography role="alert" variant="body2" sx={{ color: 'error.main', mt: 1 }}>
+                  {completionError}
+                </Typography>
+              )}
+            </DoubleSwitches>
           </Panel>
 
           {/* 3 · every request and how it ended (REQ-38) */}
