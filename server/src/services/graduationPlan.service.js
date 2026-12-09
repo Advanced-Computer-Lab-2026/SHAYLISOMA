@@ -1,5 +1,13 @@
+import { GraduationDelegationConsent } from '../models/GraduationDelegationConsent.js';
 import { publishNotificationEvent } from './notificationPublisher.service.js';
 import mongoose from 'mongoose';
+import { AdvisorCaseDelegation } from '../models/AdvisorCaseDelegation.js';
+import {
+  activeDelegationFilter,
+  findCaseGrant,
+  closeCaseGrant,
+} from './advisorDelegationAccess.service.js';
+import { withAllocationFence } from './advisorAllocationFence.service.js';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc.js';
 import timezone from 'dayjs/plugin/timezone.js';
@@ -271,13 +279,19 @@ export async function listPlanAdvisors(viewer) {
 
 // REQ-110: response-only display data leaves Batch 1's raw IDs and mutation helper intact.
 export async function getPlanDetails(id, viewer) {
-  const plan = await GraduationPlan.findOne({ _id: id, ...planVisibility(viewer) }).lean();
+  const owned = await GraduationPlan.findOne({ _id: id, ...planVisibility(viewer) }).lean();
+  const delegated =
+    !owned && viewer.role === 'ADVISOR' ? await readDelegatedDraft(id, viewer, 'VIEW') : null;
+  const plan = owned ?? delegated?.draft;
+  if (delegated) plan.reviews = [];
   if (!plan) throw new AppError(404, 'Graduation plan not found');
   // REQ-114: earlier rejected submissions remain staff-only, even after later acceptance.
   if (viewer.role === 'STUDENT')
     plan.reviews = plan.reviews.slice(-1).filter((review) => review.decision === 'APPROVED');
   const studentDetails = await User.findById(plan.student)
-    .select('fullName email studentProfile.studentId')
+    .select(
+      delegated ? 'fullName studentProfile.studentId' : 'fullName email studentProfile.studentId',
+    )
     .lean();
   const advisorDetails = await User.findById(plan.advisor).select('fullName email').lean();
   const snapshots = [plan, ...plan.reviews];
@@ -296,15 +310,74 @@ export async function getPlanDetails(id, viewer) {
     .select('course status responseNote decidedAt')
     .populate('course', 'code name')
     .lean();
-  return { ...plan, studentDetails, advisorDetails, courseDetails, termDetails, exitExamDetails };
+  return {
+    ...plan,
+    studentDetails,
+    advisorDetails,
+    courseDetails,
+    termDetails,
+    exitExamDetails,
+    delegated: Boolean(delegated),
+  };
 }
-export async function getPlan(id, viewer, session = null) {
+async function readDelegatedDraft(id, viewer, action, session = null) {
+  const grant = await findCaseGrant(viewer, id, action, session, 'GRADUATION_DRAFT');
+  if (!grant) return null;
+  const draft = await GraduationPlan.findOne({
+    _id: id,
+    advisor: grant.originalAdvisor,
+    student: grant.student,
+    status: 'DRAFT',
+    exitExamRequest: null,
+  })
+    .session(session)
+    .lean();
+  return draft ? { grant, draft } : null;
+}
+
+export async function delegatedPlanOptions(id, viewer) {
+  assertAdvisor(viewer);
+  const result = await readDelegatedDraft(id, viewer, 'VIEW');
+  if (!result) throw new AppError(404, 'Graduation plan not found');
+  const ctx = await context(result.draft.student, viewer);
+  return {
+    ...ctx,
+    student: {
+      _id: ctx.student._id,
+      fullName: ctx.student.fullName,
+      studentProfile: { major: ctx.student.studentProfile.major },
+    },
+    requiredCodes: curriculumCodes(ctx.student.studentProfile.major),
+    electiveSlots: 4,
+    exitRequests: [],
+  };
+}
+
+async function recordDelegatedDraftChange(plan, viewer, action, revision, session) {
+  if (!plan.grantId) return;
+  const at = new Date();
+  const updated = await AdvisorCaseDelegation.updateOne(
+    { ...activeDelegationFilter(at), _id: plan.grantId, recipient: viewer._id, actions: action },
+    {
+      $inc: { revision: 1 },
+      $push: {
+        history: { status: 'ACTIVE', actor: viewer._id, at, outcome: action + ':' + revision },
+      },
+    },
+    { session },
+  );
+  if (!updated.matchedCount) throw new AppError(409, 'Draft coverage expired or was revoked.');
+}
+
+export async function getPlan(id, viewer, session = null, action = null) {
   assertAdvisor(viewer);
   const plan = await GraduationPlan.findOne({ _id: id, advisor: viewer._id })
     .session(session)
     .lean();
-  if (!plan) throw new AppError(404, 'Graduation plan not found');
-  return plan;
+  if (plan) return plan;
+  const delegated = action ? await readDelegatedDraft(id, viewer, action, session) : null;
+  if (!delegated) throw new AppError(404, 'Graduation plan not found');
+  return { ...delegated.draft, grantId: delegated.grant._id };
 }
 // REQ-103 (Product Manager): "only one active graduation plan" per student. A draft, a submitted
 // and an accepted plan are all active (a rejected plan is returned as a draft, so it still is);
@@ -338,37 +411,79 @@ export function assertDraft(plan, version) {
 }
 
 export async function savePlan(id, input, viewer) {
-  const plan = await getPlan(id, viewer);
-  assertDraft(plan, input.version);
-  const ctx = await context(plan.student, viewer);
-  assertReferences(ctx, input);
-  if (input.exitExamRequest) await exitCourse(ctx, { ...plan, ...input }, null);
-  const { version, ...content } = input;
-  const updated = await GraduationPlan.findOneAndUpdate(
-    { _id: id, advisor: viewer._id, status: 'DRAFT', version },
-    { $set: content, $inc: { version: 1 } },
-    { returnDocument: 'after', runValidators: true },
-  );
-  if (!updated) throw new AppError(409, 'This plan changed; reload before trying again');
-  return updated;
+  return withAllocationFence(async (session) => {
+    const plan = await getPlan(id, viewer, session, 'EDIT_DRAFT');
+    assertDraft(plan, input.version);
+    const ctx = await context(plan.student, viewer, session);
+    assertReferences(ctx, input);
+    if (input.exitExamRequest) {
+      if (
+        plan.grantId ||
+        (await AdvisorCaseDelegation.exists({
+          ...activeDelegationFilter(),
+          source: id,
+          kind: 'GRADUATION_DRAFT',
+        }).session(session))
+      )
+        throw new AppError(403, 'Exit exams are outside temporary draft coverage.');
+      await exitCourse(ctx, { ...plan, ...input }, session);
+    }
+    const { version, preserveCoverageConsent, ...content } = input;
+    if (
+      preserveCoverageConsent &&
+      !plan.grantId &&
+      (await GraduationDelegationConsent.exists({
+        _id: id,
+        author: plan.advisor,
+        draftVersion: version,
+        withdrawnAt: null,
+        consumedAt: null,
+        expiresAt: { $gt: new Date() },
+      }).session(session))
+    ) {
+      throw new AppError(
+        409,
+        'Withdraw pending coverage permission before saving changes to this draft.',
+      );
+    }
+    const updated = await GraduationPlan.findOneAndUpdate(
+      { _id: id, advisor: plan.advisor, status: 'DRAFT', version },
+      { $set: content, $inc: { version: 1 } },
+      { returnDocument: 'after', runValidators: true, session },
+    );
+    if (!updated) throw new AppError(409, 'This plan changed; reload before trying again');
+    await recordDelegatedDraftChange(plan, viewer, 'EDIT_DRAFT', updated.version, session);
+    return updated;
+  });
 }
 export async function deletePlan(id, version, viewer) {
-  const plan = await getPlan(id, viewer);
-  assertDraft(plan, version);
-  await context(plan.student, viewer);
-  const deleted = await GraduationPlan.deleteOne({
-    _id: id,
-    advisor: viewer._id,
-    status: 'DRAFT',
-    version,
+  return withAllocationFence(async (session) => {
+    const plan = await getPlan(id, viewer, session);
+    assertDraft(plan, version);
+    await context(plan.student, viewer, session);
+    if (
+      await AdvisorCaseDelegation.exists({
+        ...activeDelegationFilter(),
+        source: id,
+        kind: 'GRADUATION_DRAFT',
+      }).session(session)
+    ) {
+      throw new AppError(409, 'Withdraw active draft coverage before deleting this draft.');
+    }
+    const deleted = await GraduationPlan.deleteOne({
+      _id: id,
+      advisor: viewer._id,
+      status: 'DRAFT',
+      version,
+    }).session(session);
+    if (!deleted.deletedCount)
+      throw new AppError(409, 'This plan changed; reload before trying again');
+    return { _id: id };
   });
-  if (!deleted.deletedCount)
-    throw new AppError(409, 'This plan changed; reload before trying again');
-  return { _id: id };
 }
 
 // REQ-107/113: submission and acceptance use the same academic rules.
-async function validateSubmission(plan, viewer, session) {
+export async function validateSubmission(plan, viewer, session) {
   const ctx = await context(plan.student, viewer, session);
   assertTerms(ctx, plan.terms);
   const chronological = [...ctx.terms].sort(
@@ -396,13 +511,13 @@ async function validateSubmission(plan, viewer, session) {
 // REQ-107: immutable submission snapshot and notifications commit together.
 export async function submitPlan(id, version, viewer) {
   assertAdvisor(viewer);
-  return mongoose.connection.transaction(async (session) => {
-    const plan = await getPlan(id, viewer, session);
+  return withAllocationFence(async (session) => {
+    const plan = await getPlan(id, viewer, session, 'SUBMIT_DRAFT');
     assertDraft(plan, version);
     const ctx = await validateSubmission(plan, viewer, session);
     const submittedAt = new Date();
     const updated = await GraduationPlan.findOneAndUpdate(
-      { _id: id, advisor: viewer._id, status: 'DRAFT', version },
+      { _id: id, advisor: plan.advisor, status: 'DRAFT', version },
       {
         $set: { status: 'SUBMITTED', submittedAt },
         $inc: { version: 1 },
@@ -419,6 +534,8 @@ export async function submitPlan(id, version, viewer) {
       { returnDocument: 'after', session, runValidators: true },
     );
     if (!updated) throw new AppError(409, 'This plan changed; reload before trying again');
+    await recordDelegatedDraftChange(plan, viewer, 'SUBMIT_DRAFT', updated.version, session);
+    await closeCaseGrant(id, viewer._id, 'SUBMITTED', session, 'GRADUATION_DRAFT');
     await notifyCoordinators(
       'Graduation plan submitted',
       `A graduation plan for ${ctx.student.fullName} awaits review.`,

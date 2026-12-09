@@ -228,8 +228,17 @@ function CheckRow({ ok, children, value, action, compact = false }) {
   );
 }
 
+function isExternalVersionConflict(error) {
+  return (
+    error.status === 409 && /updated by someone else|reload it|stale version/i.test(error.message)
+  );
+}
+
 export default function ScheduleBuilder({
   studentId,
+  api = schedulesApi,
+  coverage = false,
+  onCoverageSent,
   data,
   mandatoryCourses = [],
   validation,
@@ -239,6 +248,11 @@ export default function ScheduleBuilder({
   onChanged,
   onLocal,
   onSynced,
+  onSaveStatus,
+  saveControlRef,
+  reconnectingRef,
+  reconnecting,
+  onConnectionFailure,
   bachelorEligibility = null, // REQ-59/60
 }) {
   const toast = useToast();
@@ -313,11 +327,16 @@ export default function ScheduleBuilder({
   const waiting = useRef(0); // saves not answered yet
   const round = useRef(0); // moves on when a save fails: saves queued behind it are dropped
   const latestVersion = useRef(version);
+  const acknowledged = useRef(data);
+  const failed = useRef(null);
+  const deferred = useRef(null);
+  const mounted = useRef(true);
   const touched = useRef(new Set()); // courses whose seat counts changed in this burst
   const [saving, setSaving] = useState(false);
   useEffect(() => {
-    if (waiting.current === 0) {
+    if (waiting.current === 0 && !failed.current && !deferred.current) {
       draft.current = data;
+      acknowledged.current = data;
       latestVersion.current = version;
     }
   }, [data, version]);
@@ -327,32 +346,36 @@ export default function ScheduleBuilder({
   // below from the draft on screen, so they never wait for the server.
   const [groupCache, setGroupCache] = useState({});
   const asked = useRef(new Set());
+  const groupRequests = useRef(new Map());
+  const groupRefresh = useRef(null);
   const loadGroups = useCallback(
     (courseId) => {
+      if (reconnectingRef.current || groupRequests.current.has(courseId)) return;
       const mine = round.current;
       // after the saves already on their way, so the answer includes them
-      queue.current
+      const request = queue.current
         // a save in front of it failed: the course may not be in the draft after all
-        .then(() =>
-          mine === round.current ? schedulesApi.advisingCourseSlots(studentId, courseId) : null,
-        )
+        .then(() => (mine === round.current ? api.advisingCourseSlots(studentId, courseId) : null))
         .then((response) => {
           if (response && mine === round.current)
             setGroupCache((cache) => ({ ...cache, [courseId]: response.data }));
           else asked.current.delete(courseId);
         })
-        .catch(() => asked.current.delete(courseId));
+        .catch((error) => {
+          onConnectionFailure(error);
+          asked.current.delete(courseId);
+        })
+        .finally(() => groupRequests.current.delete(courseId));
+      groupRequests.current.set(courseId, request);
     },
-    [studentId],
+    [api, studentId, onConnectionFailure, reconnectingRef],
   );
-  const courseIds = items.map((item) => String(item.course._id)).join(',');
+  const activeCoursePending = Boolean(activeItem?.saving);
   useEffect(() => {
-    for (const courseId of courseIds ? courseIds.split(',') : []) {
-      if (asked.current.has(courseId)) continue;
-      asked.current.add(courseId);
-      loadGroups(courseId);
-    }
-  }, [courseIds, loadGroups]);
+    if (reconnecting || !activeId || activeCoursePending || asked.current.has(activeId)) return;
+    asked.current.add(activeId);
+    loadGroups(activeId);
+  }, [activeId, activeCoursePending, loadGroups, reconnecting]);
 
   const assigned = activeItem?.slots.find((slot) => slot?.type === activeType) ?? null;
   const cachedGroups = groupCache[activeId]?.components?.find(
@@ -487,67 +510,200 @@ export default function ScheduleBuilder({
   // Small steps (add, place, move, remove) show their result on the page itself, so they stay
   // quiet and never block the next click. `change` is what the draft becomes; `request` saves it
   // (it gets the draft version the server last answered with). Errors always show.
-  function save(courseId, change, request) {
-    const next = change(draft.current);
-    draft.current = next;
-    onLocal?.(next);
-    touched.current.add(String(courseId));
-    waiting.current += 1;
-    setSaving(true);
-    const mine = round.current;
-    queue.current = queue.current.then(async () => {
-      try {
-        if (mine !== round.current) return; // an earlier save failed: the page was reset
-        const response = await request(latestVersion.current);
-        let fresh = response?.data;
-        if (fresh?.schedule) latestVersion.current = fresh.schedule.version;
-        // More clicks are still being saved: keep what is on screen until the last one answers
-        if (waiting.current > 1) return;
-        // Most saves answer with the whole draft. The draft save (must-take courses) answers
-        // without the course details, so the draft is read once after it
-        const whole = (fresh?.schedule?.items ?? []).every((item) => item.course?.code);
-        if (fresh?.schedule && whole) onSynced?.(fresh);
-        else fresh = await onChanged();
-        if (fresh?.schedule) {
-          draft.current = fresh;
+  const notifySave = useCallback(
+    (status) => {
+      setSaving(status !== 'saved');
+      onSaveStatus(status);
+    },
+    [onSaveStatus],
+  );
+
+  const enqueue = useCallback(
+    (job) => {
+      waiting.current += 1;
+      notifySave('saving');
+      queue.current = queue.current.then(async () => {
+        try {
+          if (!mounted.current) return;
+          if (failed.current) {
+            failed.current.jobs.push(job);
+            return;
+          }
+          if (reconnectingRef.current) {
+            failed.current = { conflict: false, jobs: [job] };
+            draft.current = acknowledged.current;
+            onLocal(draft.current);
+            return;
+          }
+          const baseVersion = latestVersion.current;
+          const response = await job.request(baseVersion, acknowledged.current);
+          if (!mounted.current) return;
+          let fresh = response?.data;
+          const whole =
+            fresh?.schedule && (fresh.schedule.items ?? []).every((item) => item.course?.code);
+          if (!whole) fresh = await onChanged();
+          if (!fresh?.schedule) {
+            throw Error('The saved schedule could not be confirmed. Reload the draft.');
+          }
+          // An external edit can land after our commit and before the server reads the response.
+          if (fresh.schedule.version !== baseVersion + 1) {
+            throw Object.assign(
+              new Error('The advising schedule was updated by someone else. Reload the draft.'),
+              { status: 409 },
+            );
+          }
           latestVersion.current = fresh.schedule.version;
-        }
-        const inDraftNow = new Set(
-          (fresh?.schedule?.items ?? []).map((item) => String(item.course?._id ?? item.course)),
-        );
-        for (const id of touched.current) if (inDraftNow.has(id)) loadGroups(id);
-        touched.current = new Set();
-      } catch (requestError) {
-        // An outdated draft or a seat someone just took: show what the server has now
-        round.current += 1;
-        toast.error(requestError.message);
-        const fresh = await onChanged();
-        if (fresh?.schedule) {
+          acknowledged.current = fresh;
+          touched.current.add(String(job.courseId));
+          if (waiting.current > 1 || deferred.current) return;
           draft.current = fresh;
-          latestVersion.current = fresh.schedule.version;
+          onSynced(fresh);
+          const inDraft = new Set(fresh.schedule.items.map((item) => String(item.course?._id)));
+          clearTimeout(groupRefresh.current);
+          groupRefresh.current = setTimeout(() => {
+            for (const id of touched.current) {
+              asked.current.delete(id);
+              if (id === activeId && inDraft.has(id)) loadGroups(id);
+            }
+            touched.current.clear();
+          }, 650);
+        } catch (error) {
+          if (!mounted.current) return;
+          onConnectionFailure(error);
+          const conflict = isExternalVersionConflict(error);
+          round.current += 1;
+          failed.current = { conflict, jobs: [job] };
+          clearTimeout(deferred.current?.timer);
+          draft.current = acknowledged.current;
+          onLocal(draft.current);
+          clearTimeout(groupRefresh.current);
+          touched.current.clear();
+          toast.error(error.message);
+          if (coverage && [401, 403, 404].includes(error.status)) {
+            setGroupCache({});
+            await onChanged();
+          } else if (
+            draft.current.schedule.items.some(
+              (item) => String(item.course._id) === String(job.courseId),
+            )
+          ) {
+            loadGroups(String(job.courseId));
+          }
+        } finally {
+          waiting.current -= 1;
+          if (mounted.current && waiting.current === 0) {
+            notifySave(
+              failed.current
+                ? failed.current.conflict
+                  ? 'conflict'
+                  : 'failed'
+                : deferred.current
+                  ? 'unsaved'
+                  : 'saved',
+            );
+          }
         }
-        asked.current = new Set();
-        touched.current = new Set();
-        setGroupCache({});
-      } finally {
-        waiting.current -= 1;
-        if (waiting.current === 0) setSaving(false);
-      }
-    });
+      });
+    },
+    [
+      coverage,
+      activeId,
+      loadGroups,
+      notifySave,
+      onChanged,
+      onLocal,
+      onSynced,
+      toast,
+      reconnectingRef,
+      onConnectionFailure,
+    ],
+  );
+
+  const flush = useCallback(() => {
+    if (deferred.current) {
+      const { timer, jobs } = deferred.current;
+      clearTimeout(timer);
+      deferred.current = null;
+      for (const job of jobs) enqueue(job);
+    }
+    return queue.current;
+  }, [enqueue]);
+
+  function save(courseId, change, request, debounce = false) {
+    if (failed.current || busy || reconnectingRef.current) return;
+    if (!debounce) flush();
+    draft.current = change(draft.current);
+    onLocal(draft.current);
+    const job = { courseId, request };
+    if (debounce) {
+      clearTimeout(deferred.current?.timer);
+      deferred.current = {
+        jobs: [...(deferred.current?.jobs ?? []), job],
+        timer: setTimeout(flush, 900),
+      };
+      notifySave('unsaved');
+    } else {
+      enqueue(job);
+    }
   }
+
+  useEffect(() => {
+    saveControlRef.current = async (discard = false) => {
+      await queue.current;
+      if (reconnectingRef.current) return;
+      if (!failed.current) return flush();
+      const previous = failed.current;
+      const delayed = deferred.current?.jobs ?? [];
+      deferred.current = null;
+      if (previous.conflict || discard) {
+        const fresh = await onChanged();
+        if (!fresh?.schedule) return;
+        failed.current = null;
+        acknowledged.current = fresh;
+        draft.current = fresh;
+        latestVersion.current = fresh.schedule.version;
+        onSynced(fresh);
+        notifySave('saved');
+        return;
+      }
+      failed.current = null;
+      for (const job of [...previous.jobs, ...delayed]) enqueue(job);
+      return queue.current;
+    };
+    return () => {
+      saveControlRef.current = null;
+    };
+  }, [enqueue, flush, notifySave, onChanged, onSynced, saveControlRef, reconnectingRef]);
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      clearTimeout(deferred.current?.timer);
+      clearTimeout(groupRefresh.current);
+    };
+  }, []);
 
   // The big steps (send, process, reopen) wait for their answer and confirm with a toast
   async function run(action, success) {
     setBusy(true);
     try {
-      await queue.current; // after any small save still on its way
+      await flush();
+      if (failed.current || reconnectingRef.current) return false;
+      clearTimeout(groupRefresh.current);
       const response = await action(latestVersion.current);
       if (success) toast.success(response.message ?? success);
-      await onChanged();
+      api.invalidateEligible();
+      if (!coverage || dialog !== 'ready') await onChanged();
+      else onCoverageSent();
       return true;
     } catch (requestError) {
       toast.error(requestError.message);
-      await onChanged();
+      if (onConnectionFailure(requestError)) return false;
+      if (isExternalVersionConflict(requestError)) {
+        failed.current = { conflict: true, jobs: [] };
+        notifySave('conflict');
+      } else await onChanged();
       return false;
     } finally {
       setBusy(false);
@@ -569,7 +725,7 @@ export default function ScheduleBuilder({
             { _id: group._id, type, groupNumber: group.groupNumber, meetings: group.meetings },
           ],
         })),
-      (v) => schedulesApi.assignAdvisingSlot(studentId, courseId, type, group._id, v),
+      (v) => api.assignAdvisingSlot(studentId, courseId, type, group._id, v),
     );
   };
   // REQ-78
@@ -583,7 +739,7 @@ export default function ScheduleBuilder({
           ...item,
           slots: item.slots.filter((slot) => slot?.type !== type),
         })),
-      (v) => schedulesApi.removeAdvisingSlot(studentId, courseId, type, v),
+      (v) => api.removeAdvisingSlot(studentId, courseId, type, v),
     );
   };
   // REQ-71
@@ -591,65 +747,61 @@ export default function ScheduleBuilder({
     save(
       course._id,
       (current) => withCourse(current, course),
-      (v) => schedulesApi.addAdvisingCourse(studentId, course._id, v),
+      (v) => api.addAdvisingCourse(studentId, course._id, v),
     );
   // REQ-72
   const removeCourse = (course) =>
     save(
       course._id,
       (current) => withItem(current, course._id, () => null),
-      (v) => schedulesApi.removeAdvisingCourse(studentId, course._id, v),
+      (v) => api.removeAdvisingCourse(studentId, course._id, v),
     );
 
   // REQ-63: a must-take course joins the draft through the draft save (the add-course action is
   // for the other courses), keeping every group already placed
   const addMustTake = (course) => {
-    const current = (draft.current?.schedule?.items ?? []).filter((item) => item.course);
-    const body = {
-      slotIds: current.flatMap((item) => item.slots.map((slot) => String(slot._id))),
-      courseIds: [
-        ...current.map((item) => String(item.course._id)).filter((id) => mandatoryIds.has(id)),
-        String(course._id),
-      ],
-      bachelorProject: schedule?.bachelorProject?.season
-        ? { season: schedule.bachelorProject.season }
-        : null,
-    };
     save(
       course._id,
       (shown) => withCourse(shown, course),
-      (v) =>
-        schedulesApi.saveAdvising(studentId, {
-          ...body,
-          ...(v !== undefined ? { version: v } : {}),
-        }),
+      (version, current) => {
+        const items = current.schedule.items;
+        return api.saveAdvising(studentId, {
+          slotIds: items.flatMap((item) => item.slots.map((slot) => String(slot._id))),
+          courseIds: [
+            ...items.map((item) => String(item.course._id)).filter((id) => mandatoryIds.has(id)),
+            String(course._id),
+          ],
+          version,
+        });
+      },
+      true,
     );
   };
 
-  // REQ-60: the project's season is saved straight away through the draft save, like a
-  // must-take course (the save keeps every course already in the draft, REQ-74)
+  // REQ-60: preserve the latest acknowledged courses and groups in a draft-only save.
   const bachelorSeason = schedule?.bachelorProject?.season ?? '';
   const bachelorCounts = companionCounts(items.map((item) => item.course));
-  const setBachelorSeason = (season) => {
-    const done = season
-      ? `Bachelor project set for ${labelFor(season)}`
-      : 'Bachelor project removed';
-    // `current`: the draft version after any small save still on its way
-    return run(async (current) => {
-      const response = await schedulesApi.saveAdvising(studentId, {
-        slotIds: items.flatMap((item) => item.slots.map((slot) => String(slot._id))),
-        courseIds: items
-          .map((item) => String(item.course._id))
-          .filter((id) => mandatoryIds.has(id)),
-        bachelorProject: season ? { season } : null,
-        ...(current !== undefined ? { version: current } : {}),
-      });
-      // The draft save always answers "Advising schedule saved"; say what actually changed
-      return { ...response, message: done };
-    }, done);
-  };
+  const setBachelorSeason = (season) =>
+    save(
+      null,
+      (shown) => ({
+        ...shown,
+        schedule: { ...shown.schedule, bachelorProject: season ? { season } : null },
+      }),
+      (version, current) =>
+        api.saveAdvising(studentId, {
+          slotIds: current.schedule.items.flatMap((item) =>
+            item.slots.map((slot) => String(slot._id)),
+          ),
+          courseIds: current.schedule.items
+            .map((item) => String(item.course._id))
+            .filter((id) => mandatoryIds.has(id)),
+          bachelorProject: season ? { season } : null,
+          version,
+        }),
+      true,
+    );
 
-  // REQ-80–82
   async function act(request, success) {
     await run(request, success);
     // closed either way: a refusal is explained by its message and by the Check card
@@ -1078,6 +1230,7 @@ export default function ScheduleBuilder({
           fullWidth
           variant="outlined"
           startIcon={addBlockedReason ? undefined : <AddRounded />}
+          disabled={reconnecting}
           onClick={() => setAdding(true)}
         >
           {addBlockedReason ? 'View eligible courses' : 'Add eligible courses'}
@@ -1685,12 +1838,12 @@ export default function ScheduleBuilder({
                 </Button>
               </>
             )}
-            {!processed && PROCESSABLE.includes(status) && !requestPending && (
+            {!coverage && !processed && PROCESSABLE.includes(status) && !requestPending && (
               <Button variant="contained" disabled={busy} onClick={() => setDialog('process')}>
                 Process schedule
               </Button>
             )}
-            {!processed && waitingFor && (
+            {!coverage && !processed && waitingFor && (
               <>
                 <Typography variant="body2" sx={{ color: 'text.secondary' }}>
                   {WAITING_FOR[status]
@@ -1708,7 +1861,7 @@ export default function ScheduleBuilder({
                 )}
               </>
             )}
-            {processed && (
+            {!coverage && processed && (
               <Button variant="outlined" disabled={busy} onClick={() => setDialog('reopen')}>
                 Reopen schedule
               </Button>
@@ -1717,7 +1870,7 @@ export default function ScheduleBuilder({
         </Panel>
 
         {/* REQ-60: next to the checks, so the companion limits are seen while building */}
-        {(bachelorEligibility || bachelorSeason) && (
+        {!coverage && (bachelorEligibility || bachelorSeason) && (
           <Box component="details">
             <Box component="summary" sx={disclosureSummary}>
               Bachelor project{bachelorSeason ? ' · ' + labelFor(bachelorSeason) : ''}
@@ -1764,6 +1917,8 @@ export default function ScheduleBuilder({
           Close or Esc closes it */}
       {adding && (
         <EligibleCoursesCard
+          api={api}
+          onConnectionFailure={onConnectionFailure}
           studentId={studentId}
           studentName={data?.student?.fullName}
           remainingHours={remainingHours}
@@ -1794,9 +1949,7 @@ export default function ScheduleBuilder({
         message="The student will see it read-only and can request slot changes before it is processed. You can't edit it while it is with them."
         confirmLabel="Mark ready"
         loading={busy}
-        onConfirm={() =>
-          act((v) => schedulesApi.markAdvisingReady(studentId, v), 'Sent to the student')
-        }
+        onConfirm={() => act((v) => api.markAdvisingReady(studentId, v), 'Sent to the student')}
         onClose={() => setDialog(null)}
       />
       <ConfirmDialog
@@ -1805,9 +1958,7 @@ export default function ScheduleBuilder({
         message="This finalises the schedule. The student can download it and can no longer request slot changes."
         confirmLabel="Process"
         loading={busy}
-        onConfirm={() =>
-          act((v) => schedulesApi.processAdvising(studentId, v), 'Schedule processed')
-        }
+        onConfirm={() => act((v) => api.processAdvising(studentId, v), 'Schedule processed')}
         onClose={() => setDialog(null)}
       />
       <FormDialog
@@ -1818,7 +1969,7 @@ export default function ScheduleBuilder({
         loading={busy}
         onSubmit={() => {
           if (!reason.trim()) return;
-          act((v) => schedulesApi.reopenAdvising(studentId, v, reason.trim()), 'Schedule reopened');
+          act((v) => api.reopenAdvising(studentId, v, reason.trim()), 'Schedule reopened');
         }}
         onClose={() => setDialog(null)}
       >

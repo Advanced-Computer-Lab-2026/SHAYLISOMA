@@ -261,7 +261,15 @@ test(
       const guide = readFileSync('docs/testing/SPRINT2-EVALUATION-SEED.md', 'utf8');
       let tiles = 0;
       for (const role of roles) {
-        for (const group of Object.values(role).filter(Array.isArray)) {
+        for (const [section, group] of Object.entries(role).filter(([, value]) =>
+          Array.isArray(value),
+        )) {
+          // Delegator demo identities are installed by their own transactional fixture command.
+          // Keep the Sprint 2 seed assertions scoped to accounts created by that seed.
+          if (section === 'delegatorTests') {
+            assert.ok(group.every(({ email }) => /^delegator\.eval\./.test(email)));
+            continue;
+          }
           for (const row of group) {
             tiles += 1;
             assert.ok(guide.includes(row.email), 'Missing from evaluation guide: ' + row.email);

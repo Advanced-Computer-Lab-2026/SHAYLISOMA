@@ -46,7 +46,7 @@ export function remainingSeats(slotIds, slotsById) {
 
 // REQ-28–30: a stable major → semester → group order, so groups are easy to find and
 // paging never repeats or skips a row.
-export async function listTemplates(query) {
+export async function listTemplates(query, { includeSeatCounts = true } = {}) {
   const { term, major, semester } = query;
   const filter = {
     ...(term && { term }),
@@ -54,12 +54,19 @@ export async function listTemplates(query) {
     ...(semester && { semester }),
   };
   const { page, limit, skip } = parsePagination(query);
+  const templatesQuery = ScheduleTemplate.find(filter)
+    .sort({ major: 1, semester: 1, groupNumber: 1, tutorialNumber: 1, createdAt: -1, _id: 1 })
+    .skip(skip)
+    .limit(limit)
+    .populate({ path: 'term', select: 'season academicYear isCurrent' });
+  if (!includeSeatCounts) {
+    const templates = await templatesQuery
+      .select('term major semester groupNumber tutorialNumber isPublished')
+      .lean();
+    return { data: templates };
+  }
   const [templates, total] = await Promise.all([
-    ScheduleTemplate.find(filter)
-      .sort({ major: 1, semester: 1, groupNumber: 1, tutorialNumber: 1, createdAt: -1, _id: 1 })
-      .skip(skip)
-      .limit(limit)
-      .populate({ path: 'term', select: 'season academicYear isCurrent' }),
+    templatesQuery,
     ScheduleTemplate.countDocuments(filter),
   ]);
   const slots = await Slot.find({ _id: { $in: templates.flatMap((t) => t.slots) } }).select(
@@ -106,7 +113,10 @@ async function saveTemplate(id, { version, ...input } = {}, publication) {
       const existing = id ? await ScheduleTemplate.findById(id).session(session) : null;
       if (id && !existing) throw new AppError(404, 'Schedule template not found');
       if (existing && version !== undefined && version !== existing.__v)
-        throw new AppError(409, 'Someone else changed this group since you opened it. Reload it and try again');
+        throw new AppError(
+          409,
+          'Someone else changed this group since you opened it. Reload it and try again',
+        );
       const next = { ...(existing?.toObject() ?? { isPublished: false }), ...input };
       // Keep the identity of groups referenced by processed schedules stable.
       if (

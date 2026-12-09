@@ -7,6 +7,7 @@
 //   except emails to EMAIL_REAL_RECIPIENTS (comma-separated real inboxes), which go to them directly.
 // • Check the setup any time: `npm run email:test -- you@example.com` (README → Email).
 import nodemailer from 'nodemailer';
+import { isDelegatorEvaluationEmail } from './delegatorEvaluationIdentity.js';
 import { env } from '../config/env.js';
 
 const smtpConfigured = Boolean(env.SMTP_HOST);
@@ -75,6 +76,7 @@ export async function checkEmailSetup() {
 }
 
 export async function sendEmail({ to, subject, html, text }) {
+  if (isDelegatorEvaluationEmail(to)) return { delivered: false, recipient: to };
   const redirected = Boolean(env.EMAIL_OVERRIDE_TO) && !realRecipients.has(to.toLowerCase());
   const recipient = redirected ? env.EMAIL_OVERRIDE_TO : to;
   const finalSubject = redirected ? `[to: ${to}] ${subject}` : subject;
