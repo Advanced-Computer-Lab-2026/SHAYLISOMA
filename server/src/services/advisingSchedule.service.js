@@ -16,6 +16,7 @@ import {
 } from '../constants/enums.js';
 import { creditHourAllowance } from '../constants/rules.js';
 import { AppError } from '../utils/AppError.js';
+import { EnrollmentCapacityError, observeCapacityFailure } from './enrollmentDemand.service.js';
 import { scheduleItems, validateScheduleSlots } from './scheduleValidation.js';
 import { mandatoryCandidates } from './transcript.service.js';
 import { withScheduleCoverageWrite } from './schedulePreparationCoverage.service.js';
@@ -640,57 +641,83 @@ export async function createAdvisingDraft(studentId, viewer) {
 export async function saveAdvisingSchedule(studentId, viewer, input) {
   assertStaffViewer(viewer);
 
-  return withScheduleCoverageWrite(
-    studentId,
-    viewer,
-    'EDIT_PREPARATION',
-    async (session, { term, schedule: existingSchedule }) => {
-      const student = await getAdvisingStudent(studentId, session);
-      if (
-        viewer.scheduleGrantId &&
-        input.bachelorProject !== undefined &&
-        (input.bachelorProject?.season ?? null) !==
-          (existingSchedule?.bachelorProject?.season ?? null)
-      ) {
-        throw new AppError(
-          403,
-          'Bachelor Project changes are outside temporary schedule coverage.',
-        );
-      }
+  try {
+    return await withScheduleCoverageWrite(studentId, viewer, 'EDIT_PREPARATION', saveDraft);
+  } catch (error) {
+    // The allocation transaction has already aborted, including any seats it briefly held.
+    if (error instanceof EnrollmentCapacityError && error.demandContext) {
+      await observeCapacityFailure({ ...error.demandContext, slots: error.slots });
+    }
+    throw error;
+  }
 
-      // REQ-62/74: saving continues an open draft; creating one is its own step
-      if (!existingSchedule) {
-        throw new AppError(409, 'Create the draft schedule first, then save your changes to it');
-      }
-
-      if (existingSchedule.source !== SCHEDULE_SOURCES.ADVISING) {
-        throw new AppError(409, 'The existing schedule is not an advising schedule');
-      }
-
-      if (existingSchedule?.processedAt) {
-        throw new AppError(
-          409,
-          'This advising schedule has already been processed and cannot be edited',
-        );
-      }
-
-      const lock = editLock(student, term, existingSchedule);
-      if (lock) throw new AppError(409, lock);
-
-      if (input.version !== existingSchedule.version) {
-        throw new AppError(
-          409,
-          'The advising schedule was updated by someone else. Reload it before saving again',
-        );
-      }
-
-      const slots = await getSelectedSlots(input.slotIds, term._id);
-
-      const heldSlotIds = new Set(
-        (existingSchedule?.items ?? []).flatMap((item) => item.slots.map(String)),
+  async function saveDraft(session, { term, schedule: existingSchedule }) {
+    const student = await getAdvisingStudent(studentId, session);
+    if (
+      viewer.scheduleGrantId &&
+      input.bachelorProject !== undefined &&
+      (input.bachelorProject?.season ?? null) !==
+        (existingSchedule?.bachelorProject?.season ?? null)
+    ) {
+      throw new AppError(
+        403,
+        'Bachelor Project changes are outside temporary schedule coverage.',
       );
-      validateCapacity(slots, heldSlotIds);
+    }
 
+    // REQ-62/74: saving continues an open draft; creating one is its own step
+    if (!existingSchedule) {
+      throw new AppError(409, 'Create the draft schedule first, then save your changes to it');
+    }
+
+    if (existingSchedule.source !== SCHEDULE_SOURCES.ADVISING) {
+      throw new AppError(409, 'The existing schedule is not an advising schedule');
+    }
+
+    if (existingSchedule?.processedAt) {
+      throw new AppError(
+        409,
+        'This advising schedule has already been processed and cannot be edited',
+      );
+    }
+
+    const lock = editLock(student, term, existingSchedule);
+    if (lock) throw new AppError(409, lock);
+
+    if (input.version !== existingSchedule.version) {
+      throw new AppError(
+        409,
+        'The advising schedule was updated by someone else. Reload it before saving again',
+      );
+    }
+
+    const slots = await getSelectedSlots(input.slotIds, term._id);
+
+    const heldSlotIds = new Set(
+      (existingSchedule?.items ?? []).flatMap((item) => item.slots.map(String)),
+    );
+    const fullSlots = slots.filter(
+      (slot) => !heldSlotIds.has(String(slot._id)) && slot.assignedCount >= slot.capacity,
+    );
+    const firstFull = fullSlots[0];
+    const capacityError = firstFull && capacityFailure(firstFull, fullSlots);
+
+    function capacityFailure(slot, failedSlots) {
+      return new EnrollmentCapacityError(
+        `${slot.course.code} ${slot.type.toLowerCase()} group ${slot.groupNumber} is full`,
+        failedSlots,
+      );
+    }
+
+    const demandContext = {
+      heldSlotIds,
+      student: student._id,
+      term: term._id,
+      source: SCHEDULE_SOURCES.ADVISING,
+      version: existingSchedule.version,
+    };
+
+    try {
       // REQ-74: complete: false, a course may hold only some of its lecture/tutorial/lab groups
       validateScheduleSlots(slots, { term: term._id, complete: false });
       validateAdvisingEligibility(student, slots, await mandatoryCourseIds(student._id));
@@ -765,8 +792,10 @@ export async function saveAdvisingSchedule(studentId, viewer, input) {
         student,
         selectedCourses,
         mandatoryIds,
-        await activeExtraHours(student._id, term._id),
+        await activeExtraHours(student._id, term._id, session),
       );
+
+      if (capacityError) throw Object.assign(capacityError, { demandContext });
 
       const items = scheduleItems(slots);
       for (const course of selectedCourses) {
@@ -788,10 +817,7 @@ export async function saveAdvisingSchedule(studentId, viewer, input) {
             { session },
           );
           if (!taken) {
-            throw new AppError(
-              409,
-              `${slot.course.code} ${slot.type.toLowerCase()} group ${slot.groupNumber} is full`,
-            );
+            throw Object.assign(capacityFailure(slot, [slot]), { demandContext });
           }
         }
         if (removed.length) {
@@ -848,8 +874,12 @@ export async function saveAdvisingSchedule(studentId, viewer, input) {
         totalCreditHours: creditHours.selected,
         creditHours,
       };
-    },
-  );
+    } catch (error) {
+      // Keep the original capacity-first response without observing invalid drafts.
+      if (error.hasErrorLabel?.('TransientTransactionError')) throw error;
+      throw capacityError || error;
+    }
+  }
 }
 const meetingsOverlap = (a, b) =>
   a.some((m) =>

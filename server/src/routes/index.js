@@ -40,6 +40,8 @@ import homeRoutes from './home.routes.js';
 import peerBridgeRoutes from '../features/peerBridge/peerBridge.routes.js';
 import advisorWorkloadRoutes from './advisorWorkload.routes.js';
 
+import demandAnalyticsRoutes from './demandAnalytics.routes.js';
+
 const router = Router();
 
 router.get('/health', (_req, res) => {
@@ -88,5 +90,7 @@ router.use('/extra-hours-financial-records', financialRecordRoutes); // REQ-97, 
 router.use('/home', homeRoutes);
 router.use(peerBridgeRoutes); // PeerBridge Sprint 3
 router.use('/advisor-workload', advisorWorkloadRoutes);
+
+router.use('/demand-analytics', demandAnalyticsRoutes);
 
 export default router;

@@ -82,6 +82,71 @@ test(
     }
     const count = (collection, filter = {}) => db.collection(collection).countDocuments(filter);
     const byEmail = (email) => users.findOne({ email });
+    async function assertSeedInventory() {
+      const terms = db.collection('academicterms');
+      const current = await terms.findOne({ isCurrent: true });
+      assert.ok(current);
+      const forecastCourse = await db.collection('courses').findOne({ code: 'CSEN 9807' });
+      assert.ok(forecastCourse);
+      const futureOffering = await db.collection('courseofferings').findOne({
+        course: forecastCourse._id,
+        term: { $ne: current._id },
+      });
+      assert.ok(futureOffering);
+      const future = await terms.findOne({ _id: futureOffering.term, isCurrent: false });
+      assert.ok(future);
+      const advisor = await byEmail('advisor1.demo@guc.edu.eg');
+      const coordinator = await byEmail('coordinator.demo@guc.edu.eg');
+      assert.ok(advisor && coordinator);
+      const { buildDemandDemo } = await import('./data/demandAnalytics.js');
+      const demand = buildDemandDemo({
+        term: current,
+        future,
+        advisor: advisor._id,
+        coordinator: coordinator._id,
+        passwordHash: 'inventory-only',
+        now: new Date(),
+      });
+      for (const [collection, records, demandCount, legacyCount] of [
+        ['users', demand.students, 414, 98],
+        ['courses', demand.courses, 10, 81],
+        ['courseofferings', demand.offerings, 12, 164],
+        ['slots', demand.slots, 23, 1784],
+      ]) {
+        const ids = records.map(({ _id }) => _id);
+        assert.equal(ids.length, demandCount, `${collection}: Demand manifest size`);
+        assert.equal(
+          await count(collection, { _id: { $in: ids } }),
+          demandCount,
+          `${collection}: Demand fixtures`,
+        );
+        assert.equal(
+          await count(collection, { _id: { $nin: ids } }),
+          legacyCount,
+          `${collection}: legacy fixtures`,
+        );
+      }
+      for (const [collection, records] of [
+        ['studentschedules', demand.schedules],
+        ['enrollmentdemands', demand.observations],
+        ['schedulingpreferences', demand.preferences],
+        ['graduationplans', demand.plans],
+      ]) {
+        const stored = await db
+          .collection(collection)
+          .find({ _id: { $in: records.map(({ _id }) => _id) } })
+          .toArray();
+        const owners = new Map(stored.map(({ _id, student }) => [String(_id), String(student)]));
+        assert.equal(stored.length, records.length, `${collection}: Demand fixtures`);
+        for (const { _id, student } of records) {
+          assert.equal(
+            owners.get(String(_id)),
+            String(student),
+            `${collection}: fixture owner ${_id}`,
+          );
+        }
+      }
+    }
 
     // 1. Fresh database, synthetic teammate configuration (SMTP off).
     const first = await seed();
@@ -91,10 +156,7 @@ test(
       first.stdout,
       /Sprint 2 evaluation students — 67 records, original 12-student layout/,
     );
-    assert.equal(await count('users'), 98);
-    assert.equal(await count('courses'), 81);
-    assert.equal(await count('courseofferings'), 164);
-    assert.equal(await count('slots'), 1784);
+    await assertSeedInventory();
     assert.equal(await count('users', { email: /^sprint2\./ }), 12);
     assert.equal(await count('users', { email: /^p5\.fixture\.920[1-9]@student/ }), 9);
     assert.equal(await count('users', { email: /^p10\.fixture\./ }), 17);
@@ -405,7 +467,7 @@ test(
     const ownerLena = await users.findOne({ 'studentProfile.studentId': '99-8119' });
     assert.equal(ownerLena.email, ownerEmail);
     assert.equal(await count('courseresults', { student: ownerLena._id }), 55);
-    assert.equal(await count('users'), 98);
+    await assertSeedInventory();
 
     // 5. A teammate with SMTP but no override would email the synthetic address: Lena is not
     //    created, and the seed says so with exit code 2 instead of passing silently.

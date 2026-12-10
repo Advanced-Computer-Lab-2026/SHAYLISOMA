@@ -5,6 +5,7 @@ import { Slot } from '../models/Slot.js';
 import { User } from '../models/User.js';
 import { ROLES, STUDENT_TYPES, SCHEDULE_SOURCES } from '../constants/enums.js';
 import { AppError } from '../utils/AppError.js';
+import { EnrollmentCapacityError, observeCapacityFailure } from './enrollmentDemand.service.js';
 import { loadTemplateSlots, lockSlotSources } from './scheduleTemplate.service.js';
 import { scheduleItems } from './scheduleValidation.js';
 import { recomputeWorkflowStatus } from './workflow.service.js';
@@ -12,6 +13,7 @@ import { publishNotificationEvent } from './notificationPublisher.service.js';
 
 // REQ-30: all seat moves, the processed record and workflow status commit together.
 export async function assignTemplate({ studentId, templateId }) {
+  let demandContext;
   try {
     return await StudentSchedule.db.transaction(async (session) => {
       const student = await User.findOne({ _id: studentId, role: ROLES.STUDENT }).session(session);
@@ -67,11 +69,18 @@ export async function assignTemplate({ studentId, templateId }) {
         );
         if (!seat) {
           const full = await Slot.findById(id).populate('course', 'code').session(session);
-          throw new AppError(
-            409,
+          demandContext = {
+            heldSlotIds: previousIds,
+            student: studentId,
+            term: term._id,
+            source: SCHEDULE_SOURCES.TEMPLATE,
+            version: existing?.version ?? 0,
+          };
+          throw new EnrollmentCapacityError(
             full
               ? `${full.course?.code ?? 'A course'} ${full.type.toLowerCase()} group ${full.groupNumber} is full. Choose another group`
               : 'This group has a full slot. Choose another group',
+            slots.filter((slot) => String(slot._id) === id),
           );
         }
       }
@@ -110,6 +119,9 @@ export async function assignTemplate({ studentId, templateId }) {
       };
     });
   } catch (error) {
+    if (error instanceof EnrollmentCapacityError) {
+      await observeCapacityFailure({ ...demandContext, slots: error.slots });
+    }
     if (error.code === 11000)
       throw new AppError(409, 'The student’s schedule changed. Reload and try again');
     throw error;
