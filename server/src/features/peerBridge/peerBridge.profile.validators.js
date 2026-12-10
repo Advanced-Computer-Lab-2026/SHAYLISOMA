@@ -20,7 +20,7 @@ export const tutorProfileSchema = z
           z.strictObject({
             day: z.enum(Object.values(DAYS)),
             startTime: time,
-            duration: z.union([z.literal(30), z.literal(60)]),
+            duration: z.union([z.literal(30), z.literal(60), z.literal(90)]),
           }),
           z.strictObject({
             day: z.enum(Object.values(DAYS)),

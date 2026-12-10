@@ -39,7 +39,7 @@ export const NAVIGATION = {
     { label: 'Course offerings', path: '/course-offerings', icon: ViewModuleRounded }, // Person 6
     { label: 'Student schedules', path: '/student-schedules', icon: CalendarViewWeekRounded }, // REQ-31
     { label: 'Schedule history', path: '/schedule-history', icon: HistoryEduRounded }, // REQ-123–126
-    { label: 'Tutoring reports', path: '/tutoring-reports', icon: SchoolRounded }, // REQ-26
+    { label: 'Tutoring reports', path: '/tutoring-reports', icon: MenuBookRounded }, // REQ-26
   ],
   [ROLES.COORDINATOR]: [
     { label: 'Extra-hours history', path: '/extra-hours-history', icon: HistoryEduRounded }, // REQ-95

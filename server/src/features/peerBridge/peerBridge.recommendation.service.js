@@ -291,8 +291,8 @@ export async function assertValidBookingSlot(
   const starts = new Date(startsAt);
   if (!Number.isFinite(starts.getTime()) || starts <= new Date())
     throw new AppError(400, 'Choose a future tutoring slot');
-  if (![30, 60].includes(Number(duration)))
-    throw new AppError(400, 'Duration must be 30 or 60 minutes');
+  if (![30, 60, 90].includes(Number(duration)))
+    throw new AppError(400, 'Duration must be 30, 60, or 90 minutes');
   const recommendations = await recommendCourses(studentId);
   if (!recommendations.some((course) => String(course._id) === String(courseId)))
     throw new AppError(400, 'This course is not currently recommended for you');

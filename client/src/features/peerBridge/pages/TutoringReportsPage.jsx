@@ -2,6 +2,7 @@ import { useState } from 'react';
 import DownloadRounded from '@mui/icons-material/DownloadRounded';
 import Button from '@mui/material/Button';
 import Box from '@mui/material/Box';
+import Chip from '@mui/material/Chip';
 import MenuItem from '@mui/material/MenuItem';
 import Stack from '@mui/material/Stack';
 import Table from '@mui/material/Table';
@@ -10,8 +11,8 @@ import TableContainer from '@mui/material/TableContainer';
 import TableCell from '@mui/material/TableCell';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
-import Tab from '@mui/material/Tab';
-import Tabs from '@mui/material/Tabs';
+import ToggleButton from '@mui/material/ToggleButton';
+import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import EmptyState from '../../../components/common/EmptyState';
@@ -196,6 +197,13 @@ function StatusMetric({ label, count, percentage, color }) {
 }
 
 function CourseTable({ rows }) {
+  const headerStyles = {
+    Requests: { bgcolor: '#FFF0D5', color: '#815416', border: '1px solid #F1D39C' },
+    Accepted: { bgcolor: '#E3ECFF', color: '#385A94', border: '1px solid #BFCFF1' },
+    Completed: { bgcolor: '#DDF3E4', color: '#27643C', border: '1px solid #A8D8B5' },
+    Cancelled: { bgcolor: '#FCE2E2', color: '#9A3540', border: '1px solid #F0B5BA' },
+    'Completion rate': { bgcolor: '#ECEEF2', color: '#535966', border: '1px solid #D4D8E0' },
+  };
   return (
     <TableContainer sx={{ maxWidth: '100%', overflowX: 'auto' }}>
       <Table size="small" sx={{ minWidth: 620 }} aria-label="Tutoring participation by course">
@@ -203,8 +211,16 @@ function CourseTable({ rows }) {
           <TableRow>
             {['Course', 'Requests', 'Accepted', 'Completed', 'Cancelled', 'Completion rate'].map(
               (label) => (
-                <TableCell key={label} align={label === 'Course' ? 'left' : 'right'}>
-                  {label}
+                <TableCell key={label} align={label === 'Course' ? 'left' : 'center'}>
+                  {headerStyles[label] ? (
+                    <Chip
+                      size="small"
+                      label={label}
+                      sx={{ ...headerStyles[label], borderRadius: 999, fontWeight: 700 }}
+                    />
+                  ) : (
+                    label
+                  )}
                 </TableCell>
               ),
             )}
@@ -217,11 +233,11 @@ function CourseTable({ rows }) {
                 <TableCell sx={{ whiteSpace: 'normal', minWidth: 150 }}>
                   {row.course?.code} · {row.course?.name}
                 </TableCell>
-                <TableCell align="right">{row.requests}</TableCell>
-                <TableCell align="right">{row.accepted}</TableCell>
-                <TableCell align="right">{row.completed}</TableCell>
-                <TableCell align="right">{row.cancelled}</TableCell>
-                <TableCell align="right">
+                <TableCell align="center">{row.requests}</TableCell>
+                <TableCell align="center">{row.accepted}</TableCell>
+                <TableCell align="center">{row.completed}</TableCell>
+                <TableCell align="center">{row.cancelled}</TableCell>
+                <TableCell align="center">
                   {row.requests ? ((row.completed / row.requests) * 100).toFixed(1) : '0.0'}%
                 </TableCell>
               </TableRow>
@@ -238,6 +254,28 @@ function CourseTable({ rows }) {
 }
 
 function TutorTable({ rows }) {
+  const metricHeaderStyles = {
+    'Sessions completed': {
+      bgcolor: '#DDF3E4',
+      color: '#27643C',
+      border: '1px solid #A8D8B5',
+    },
+    'Hours tutored': {
+      bgcolor: '#FFF4CC',
+      color: '#785B12',
+      border: '1px solid #EAD98A',
+    },
+    'Average rating': {
+      bgcolor: '#EFE8FF',
+      color: '#634BA5',
+      border: '1px solid #D8CCFA',
+    },
+    'Students helped': {
+      bgcolor: '#ECEEF2',
+      color: '#535966',
+      border: '1px solid #D4D8E0',
+    },
+  };
   return (
     <TableContainer sx={{ maxWidth: '100%', overflowX: 'auto' }}>
       <Table size="small" sx={{ minWidth: 560 }} aria-label="Tutor contributions">
@@ -250,8 +288,20 @@ function TutorTable({ rows }) {
               'Average rating',
               'Students helped',
             ].map((label) => (
-              <TableCell key={label} align={label === 'Tutor' ? 'left' : 'right'}>
-                {label}
+              <TableCell key={label} align={label === 'Tutor' ? 'left' : 'center'}>
+                {metricHeaderStyles[label] ? (
+                  <Chip
+                    size="small"
+                    label={label}
+                    sx={{
+                      ...metricHeaderStyles[label],
+                      borderRadius: 999,
+                      fontWeight: 700,
+                    }}
+                  />
+                ) : (
+                  label
+                )}
               </TableCell>
             ))}
           </TableRow>
@@ -261,14 +311,14 @@ function TutorTable({ rows }) {
             rows.map((row) => (
               <TableRow key={row.tutor?._id ?? 'unknown'}>
                 <TableCell>{row.tutor?.fullName ?? 'Unknown tutor'}</TableCell>
-                <TableCell align="right">{row.sessionsCompleted}</TableCell>
-                <TableCell align="right">{Number(row.hoursTutored).toFixed(1)}</TableCell>
-                <TableCell align="right">
+                <TableCell align="center">{row.sessionsCompleted}</TableCell>
+                <TableCell align="center">{Number(row.hoursTutored).toFixed(1)}</TableCell>
+                <TableCell align="center">
                   {row.averageRating === null || row.averageRating === undefined
                     ? 'No ratings'
                     : `${row.averageRating.toFixed(1)} / 5`}
                 </TableCell>
-                <TableCell align="right">{row.studentsHelped}</TableCell>
+                <TableCell align="center">{row.studentsHelped}</TableCell>
               </TableRow>
             ))
           ) : (
@@ -505,27 +555,48 @@ export default function TutoringReportsPage() {
               >
                 Participation Details
               </Typography>
-              <Tabs
+              <ToggleButtonGroup
+                exclusive
                 value={tab}
-                onChange={(_event, value) => setTab(value)}
+                onChange={(_event, value) => value && setTab(value)}
                 aria-label="Participation detail views"
-                sx={{ minHeight: 42, mb: 1.5 }}
+                sx={{
+                  mb: 1.5,
+                  gap: 1,
+                  '& .MuiToggleButtonGroup-grouped': {
+                    border: '1px solid rgba(132, 105, 203, 0.35) !important',
+                    borderRadius: '999px !important',
+                    px: 2,
+                    py: 0.75,
+                    color: '#5B4A83',
+                    bgcolor: 'rgba(238, 231, 251, 0.62)',
+                    textTransform: 'none',
+                    '&:hover': { bgcolor: 'rgba(225, 214, 247, 0.82)' },
+                    '&.Mui-selected': {
+                      color: '#FFFFFF',
+                      bgcolor: '#8665D3',
+                      borderColor: '#7453C0 !important',
+                      '&:hover': { bgcolor: '#7655C0' },
+                    },
+                    '&.Mui-focusVisible': { outline: '2px solid #7453C0', outlineOffset: 2 },
+                  },
+                }}
               >
-                <Tab
+                <ToggleButton
                   value="course"
-                  label="By Course"
                   id="participation-tab-course"
                   aria-controls="participation-panel-course"
-                  sx={{ minHeight: 42, textTransform: 'none' }}
-                />
-                <Tab
+                >
+                  By Course
+                </ToggleButton>
+                <ToggleButton
                   value="tutor"
-                  label="By Tutor"
                   id="participation-tab-tutor"
                   aria-controls="participation-panel-tutor"
-                  sx={{ minHeight: 42, textTransform: 'none' }}
-                />
-              </Tabs>
+                >
+                  By Tutor
+                </ToggleButton>
+              </ToggleButtonGroup>
               <Box
                 role="tabpanel"
                 id={`participation-panel-${tab}`}

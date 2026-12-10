@@ -8,6 +8,8 @@ import {
   transitionSession,
 } from './peerBridge.session.domain.js';
 import { createSessionSchema, rescheduleSessionSchema } from './peerBridge.session.validators.js';
+import { tutorProfileSchema } from './peerBridge.profile.validators.js';
+import { matchQuerySchema } from './peerBridge.recommendation.validators.js';
 import { transactionsUnavailable } from './peerBridge.session.service.js';
 import { PeerBridgeFeedback } from './models/PeerBridgeFeedback.js';
 
@@ -78,6 +80,7 @@ test('session request validators accept valid mode data and reject unsupported d
     meetingLink: 'https://meet.example.test/session',
   };
   assert.equal(createSessionSchema.safeParse(valid).success, true);
+  assert.equal(createSessionSchema.safeParse({ ...valid, duration: 90 }).success, true);
   assert.equal(createSessionSchema.safeParse({ ...valid, duration: 45 }).success, false);
   assert.equal(createSessionSchema.safeParse({ ...valid, meetingLink: '' }).success, false);
   assert.equal(
@@ -91,6 +94,10 @@ test('session request validators accept valid mode data and reject unsupported d
   );
   assert.equal(
     rescheduleSessionSchema.safeParse({ startsAtOptions: [valid.startsAt], duration: 30 }).success,
+    true,
+  );
+  assert.equal(
+    rescheduleSessionSchema.safeParse({ startsAtOptions: [valid.startsAt], duration: 90 }).success,
     true,
   );
   assert.equal(
@@ -108,6 +115,18 @@ test('session request validators accept valid mode data and reject unsupported d
     }).success,
     false,
   );
+});
+
+test('90-minute tutor availability and matching duration are accepted', () => {
+  const courseId = '0123456789abcdef01234567';
+  assert.equal(
+    tutorProfileSchema.safeParse({
+      preferredCourses: [courseId],
+      availability: [{ day: 'SAT', startTime: '09:00', duration: 90 }],
+    }).success,
+    true,
+  );
+  assert.equal(matchQuerySchema.safeParse({ courseId, duration: 90 }).success, true);
 });
 
 test('standalone Mongo transaction errors select the PeerBridge reservation fallback', () => {

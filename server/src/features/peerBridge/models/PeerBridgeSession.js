@@ -17,7 +17,7 @@ const sessionSchema = new Schema(
     course: { type: Schema.Types.ObjectId, ref: 'Course', required: true },
     startsAt: { type: Date, required: true },
     endsAt: { type: Date, required: true },
-    duration: { type: Number, enum: [30, 60], required: true },
+    duration: { type: Number, enum: [30, 60, 90], required: true },
     mode: { type: String, enum: ['ONLINE', 'IN_PERSON'], required: true },
     note: { type: String, trim: true, maxlength: 1000, default: '' },
     location: { type: String, trim: true, maxlength: 300, default: '' },

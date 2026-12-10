@@ -349,6 +349,7 @@ export default function FindTutorPage() {
                         >
                           <ToggleButton value={30}>30 minutes</ToggleButton>
                           <ToggleButton value={60}>60 minutes</ToggleButton>
+                          <ToggleButton value={90}>90 minutes</ToggleButton>
                         </ToggleButtonGroup>
                       </Stack>
                       {matchLoading ? (

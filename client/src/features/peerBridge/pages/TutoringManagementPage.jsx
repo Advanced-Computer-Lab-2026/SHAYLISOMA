@@ -78,11 +78,21 @@ function ReportTable({ headers, rows, renderRow, empty }) {
     );
   return (
     <TableContainer sx={{ maxHeight: 420, overflow: 'auto' }}>
-      <Table size="small" stickyHeader>
+              <Table size="small" stickyHeader>
         <TableHead>
           <TableRow>
             {headers.map((header) => (
-              <TableCell key={header}>{header}</TableCell>
+                      <TableCell
+                        key={header}
+                        sx={{
+                          bgcolor: 'rgba(222, 231, 250, 0.92)',
+                          color: '#45516B',
+                          fontWeight: 700,
+                          borderBottomColor: 'rgba(108, 125, 166, 0.22)',
+                        }}
+                      >
+                        {header}
+                      </TableCell>
             ))}
           </TableRow>
         </TableHead>
@@ -255,7 +265,17 @@ export default function TutoringManagementPage() {
                           'Completed periods',
                           'Courses meeting criteria',
                         ].map((header) => (
-                          <TableCell key={header}>{header}</TableCell>
+                          <TableCell
+                            key={header}
+                            sx={{
+                              bgcolor: 'rgba(222, 231, 250, 0.72)',
+                              color: '#45516B',
+                              fontWeight: 700,
+                              borderBottomColor: 'rgba(108, 125, 166, 0.22)',
+                            }}
+                          >
+                            {header}
+                          </TableCell>
                         ))}
                       </TableRow>
                     </TableHead>
@@ -427,15 +447,22 @@ export default function TutoringManagementPage() {
                           disableGutters
                           elevation={0}
                           sx={{
-                            bgcolor: 'transparent',
-                            borderTop: '1px solid rgba(120,130,170,.16)',
+                            bgcolor: 'rgba(215, 196, 240, 0.82)',
+                            borderTop: '1px solid rgba(120, 94, 164, .22)',
                             '&:before': { display: 'none' },
                           }}
                         >
-                          <AccordionSummary expandIcon={<ExpandMoreRounded />}>
+                          <AccordionSummary
+                            expandIcon={<ExpandMoreRounded />}
+                            sx={{
+                              bgcolor: 'rgba(215, 196, 240, 0.82)',
+                              borderRadius: 2,
+                              '&:hover': { bgcolor: 'rgba(204, 180, 235, 0.92)' },
+                            }}
+                          >
                             <Typography variant="subtitle2">Sessions by Status</Typography>
                           </AccordionSummary>
-                          <AccordionDetails sx={{ pt: 0 }}>
+                          <AccordionDetails sx={{ pt: 0, bgcolor: 'rgba(255, 255, 255, 0.92)' }}>
                             <ReportTable
                               headers={['Status', 'Sessions']}
                               rows={report.byStatus}
@@ -475,16 +502,23 @@ export default function TutoringManagementPage() {
                           disableGutters
                           elevation={0}
                           sx={{
-                            bgcolor: 'transparent',
-                            borderTop: '1px solid rgba(120,130,170,.16)',
-                            borderBottom: '1px solid rgba(120,130,170,.16)',
+                            bgcolor: 'rgba(215, 196, 240, 0.82)',
+                            borderTop: '1px solid rgba(120, 94, 164, .22)',
+                            borderBottom: '1px solid rgba(120, 94, 164, .22)',
                             '&:before': { display: 'none' },
                           }}
                         >
-                          <AccordionSummary expandIcon={<ExpandMoreRounded />}>
+                          <AccordionSummary
+                            expandIcon={<ExpandMoreRounded />}
+                            sx={{
+                              bgcolor: 'rgba(215, 196, 240, 0.82)',
+                              borderRadius: 2,
+                              '&:hover': { bgcolor: 'rgba(204, 180, 235, 0.92)' },
+                            }}
+                          >
                             <Typography variant="subtitle2">Participation by Course</Typography>
                           </AccordionSummary>
-                          <AccordionDetails sx={{ pt: 0 }}>
+                          <AccordionDetails sx={{ pt: 0, bgcolor: 'rgba(255, 255, 255, 0.92)' }}>
                             <ReportTable
                               headers={['Course', 'Requests', 'Completed', 'Cancelled']}
                               rows={report.byCourse}

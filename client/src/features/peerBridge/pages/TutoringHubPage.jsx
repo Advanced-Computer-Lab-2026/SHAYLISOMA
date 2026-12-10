@@ -44,11 +44,12 @@ import SessionFeedback from './SessionFeedback';
 const DAYS = ['SAT', 'SUN', 'MON', 'TUE', 'WED', 'THU'];
 const blankWindow = () => ({ day: 'SAT', startTime: '09:00', duration: 30 });
 const toEditableWindow = (window) => {
-  if (window.duration === 30 || window.duration === 60) return window;
+  if ([30, 60, 90].includes(window.duration)) return window;
   const [startHour, startMinute] = window.startTime.split(':').map(Number);
   const [endHour, endMinute] = window.endTime.split(':').map(Number);
   const span = endHour * 60 + endMinute - (startHour * 60 + startMinute);
-  return { day: window.day, startTime: window.startTime, duration: span >= 60 ? 60 : 30 };
+  const duration = span >= 90 ? 90 : span >= 60 ? 60 : 30;
+  return { day: window.day, startTime: window.startTime, duration };
 };
 const now = () => Date.now();
 const SESSION_STATUS_STYLES = {
@@ -608,6 +609,7 @@ export default function TutoringHubPage() {
                               >
                                 <MenuItem value={30}>30 minutes</MenuItem>
                                 <MenuItem value={60}>60 minutes</MenuItem>
+                                <MenuItem value={90}>90 minutes</MenuItem>
                               </TextField>
                               <Button
                                 aria-label={`Remove availability window ${index + 1}`}

@@ -19,7 +19,7 @@ participation reports; Admins can review the same global reports.
 - `GET /api/tutor-eligibility`, `GET /api/tutor-eligibility/me`
 - `GET/PATCH /api/tutoring-settings`
 - `GET/PUT/DELETE /api/tutor-profiles/me`
-- `GET /api/tutoring-recommendations`, `GET /api/tutor-matches?courseId=...&duration=30|60`
+- `GET /api/tutoring-recommendations`, `GET /api/tutor-matches?courseId=...&duration=30|60|90`
 - `GET /api/tutoring-sessions/me`, `GET /api/tutoring-sessions/tutor/me`,
   `POST /api/tutoring-sessions`, `PATCH /api/tutoring-sessions/:sessionId/reschedule`,
   `PATCH /api/tutoring-sessions/:sessionId/cancel`, `PATCH /api/tutoring-sessions/:sessionId/accept`,

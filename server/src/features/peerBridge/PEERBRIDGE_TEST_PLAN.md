@@ -64,7 +64,8 @@ Not Eligible 1 -> `403`; `GET` as Advising Student 1 -> `403`.
    note and suggested tutor from the seeded recommendation.
 2. Select a recommended course and 30-minute duration. Confirm ranked tutors show score and four
    components; slots respect weekly windows, both academic timetables, current bookings, eligibility,
-   and capacity. Try 60 minutes and confirm slot duration. A non-recommended course should not match.
+   and capacity. Try 60- and 90-minute sessions and confirm each returned slot has the chosen
+   duration. A non-recommended course should not match.
 3. Request a free ONLINE slot with a meeting URL and note. Make another request IN_PERSON with a
    location. Confirm both appear on **My tutoring sessions** as PENDING and the slots are no longer
    offered. Reschedule one request to a different valid slot; it returns to PENDING. Cancel the other

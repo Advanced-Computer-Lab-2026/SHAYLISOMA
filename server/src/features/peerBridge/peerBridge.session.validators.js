@@ -10,7 +10,7 @@ export const createSessionSchema = z
     startsAt: z.coerce.date(),
     duration: z.coerce
       .number()
-      .refine((value) => [30, 60].includes(value), 'Duration must be 30 or 60 minutes'),
+      .refine((value) => [30, 60, 90].includes(value), 'Duration must be 30, 60, or 90 minutes'),
     mode: z.enum(['ONLINE', 'IN_PERSON']),
     note,
     location: z.string().trim().max(300).optional().default(''),
@@ -35,7 +35,7 @@ export const rescheduleSessionSchema = z.object({
   startsAtOptions: z.array(z.coerce.date()).min(1).max(5),
   duration: z.coerce
     .number()
-    .refine((value) => [30, 60].includes(value), 'Duration must be 30 or 60 minutes'),
+    .refine((value) => [30, 60, 90].includes(value), 'Duration must be 30, 60, or 90 minutes'),
 });
 
 export const acceptRescheduleSchema = z.object({ startsAt: z.coerce.date() });

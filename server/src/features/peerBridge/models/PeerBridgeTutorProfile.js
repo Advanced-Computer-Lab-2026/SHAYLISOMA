@@ -9,7 +9,7 @@ const availabilityWindowSchema = new Schema(
     day: { type: String, enum: values(DAYS), required: true },
     startTime: { type: String, required: true, match: /^([01]\d|2[0-3]):[0-5]\d$/ },
     endTime: { type: String, match: /^([01]\d|2[0-3]):[0-5]\d$/ },
-    duration: { type: Number, enum: [30, 60] },
+    duration: { type: Number, enum: [30, 60, 90] },
   },
   noId,
 );
