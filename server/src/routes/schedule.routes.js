@@ -10,7 +10,7 @@ const router = Router();
 router.use(requireAuth);
 // REQ-31
 router.get('/mine', requireRole(ROLES.STUDENT), controller.mine);
-// Sprint 3 · Survivability score of the student's own schedule
+// REQ-31 · Sprint 3: survivability score of the student's own schedule
 router.get('/mine/survivability', requireRole(ROLES.STUDENT), controller.mySurvivability);
 router.get(
   '/students',
@@ -24,6 +24,14 @@ router.get(
   requireAdvisingMember,
   validate(idParamsSchema, 'params'),
   controller.get,
+);
+// REQ-31 · Sprint 3: read-only score for the staff schedule view.
+router.get(
+  '/students/:id/survivability',
+  requireRole(ROLES.ADVISOR, ROLES.COORDINATOR, ROLES.ADMIN),
+  requireAdvisingMember,
+  validate(idParamsSchema, 'params'),
+  controller.studentSurvivability,
 );
 // REQ-30
 router.post(

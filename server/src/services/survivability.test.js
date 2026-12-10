@@ -44,6 +44,17 @@ test('two exams at the same time cap the score and name the pair', () => {
   assert.match(result.reasons[0].text, /CSEN 501 midterm and CSEN 301 midterm/);
 });
 
+test('tentative assessments are flagged and reasons identify exact course ids', () => {
+  const first = course('CSEN 101', ['2026-12-05'], ['2027-01-30']);
+  const second = course('CSEN 1010', ['2026-12-05'], ['2027-02-08']);
+  const unrelated = course('DMET 301', ['2026-12-08'], ['2027-02-13']);
+  second.assessments[0].isTentative = true;
+  const result = scoreSchedule(term, [first, second, unrelated]);
+  assert.equal(result.hasTentative, true);
+  assert.deepEqual(result.reasons[0].courseIds, [first._id, second._id]);
+  assert.equal(scoreSchedule(term, [first, unrelated]).hasTentative, false);
+});
+
 test('two separate clashes on one day are two clashes, and their sittings are a same-day pair', () => {
   const result = scoreSchedule(term, [
     course('CSEN 401', ['2026-12-05', '09:00', '11:00'], ['2027-01-30']),

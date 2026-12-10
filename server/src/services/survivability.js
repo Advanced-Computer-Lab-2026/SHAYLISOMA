@@ -58,6 +58,7 @@ const overlaps = (a, b) =>
 // A timeline may start on the term's first day, before teaching does: those days are not "Week 0"
 const weekName = (week) => (week < 1 ? 'The time before teaching starts' : `Week ${week}`);
 const names = (events) => events.map((event) => `${event.code} ${assessmentName(event.type)}`);
+const courseIdsFor = (events) => [...new Set(events.map((event) => event.courseId))];
 
 // One day's exams grouped into sittings: an exam joins every exam its time overlaps, directly or
 // through another exam (09:00–11:00, 10:00–12:00 and 11:30–13:00 are one sitting).
@@ -117,6 +118,7 @@ export function scoreSchedule(term, courses) {
         .filter((entry) => entry.type !== ANNOUNCEMENT)
         .map((entry) => ({
           courseId: course._id,
+          assessmentId: entry._id,
           code: course.code,
           type: entry.type,
           title: entry.title,
@@ -152,6 +154,7 @@ export function scoreSchedule(term, courses) {
         kind: 'SAME_TIME',
         severity: 3,
         week: list[0].week,
+        courseIds: courseIdsFor(sitting),
         text: `${clashText(sitting)} on ${longDate(date)}`,
       });
     }
@@ -162,6 +165,7 @@ export function scoreSchedule(term, courses) {
         kind: 'SAME_DAY',
         severity: 3,
         week: list[0].week,
+        courseIds: courseIdsFor(list),
         text: `${list.length} exams on ${longDate(date)}: ${names(list).join(', ')}`,
       });
     }
@@ -177,6 +181,7 @@ export function scoreSchedule(term, courses) {
       kind: 'NO_REST',
       severity: 1,
       week: examsByDay.get(date)[0].week,
+      courseIds: courseIdsFor([...examsByDay.get(examDays[index - 1]), ...examsByDay.get(date)]),
       text: `No day between ${names(examsByDay.get(examDays[index - 1])).join(', ')} (${longDate(examDays[index - 1])}) and ${names(examsByDay.get(date)).join(', ')} (${longDate(date)})`,
     });
   });
@@ -204,6 +209,7 @@ export function scoreSchedule(term, courses) {
       kind: 'HEAVY_WEEK',
       severity: 2,
       week: entry.week,
+      courseIds: courseIdsFor(entry.events),
       text: `${weekName(entry.week)} is a hard week, more than ${EXAMS_PER_WEEK} exams' worth: ${names(entry.events).join(', ')}`,
     });
   }
@@ -227,6 +233,7 @@ export function scoreSchedule(term, courses) {
     score,
     band: blocked ? BANDS.NOT_POSSIBLE : bandFor(score),
     complete: missing.length === 0,
+    hasTentative: events.some((event) => event.isTentative),
     missing,
     blocked,
     parts,

@@ -108,7 +108,7 @@ router.delete(
 );
 // REQ-79: every validation issue in the draft
 router.get('/:id/validation', validate(advisingScheduleStudentParams, 'params'), controller.validation);
-// Sprint 3 · Survivability score of the draft; ?add=id,id asks "what if these were added"
+// REQ-58 / REQ-70 · Sprint 3: score the draft and each eligible course under consideration.
 router.get(
   '/:id/survivability',
   validate(advisingScheduleStudentParams, 'params'),
