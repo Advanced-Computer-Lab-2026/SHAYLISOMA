@@ -1,4 +1,6 @@
 import { useRef, useState } from 'react';
+import dayjs from 'dayjs';
+import customParseFormat from 'dayjs/plugin/customParseFormat';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
@@ -12,6 +14,10 @@ import DeleteRounded from '@mui/icons-material/DeleteRounded';
 import AddRounded from '@mui/icons-material/AddRounded';
 import FormDialog from '../../../components/common/FormDialog';
 import { barTitleSx } from '../../../components/layout/surfaceTokens';
+import TimelineEditor from './TimelineEditor';
+
+dayjs.extend(customParseFormat);
+const CLOCK_TIME = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
 
 const MAJORS = ['CS', 'DMET'];
 const SEMESTERS = Array.from({ length: 10 }, (_, i) => i + 1);
@@ -27,7 +33,7 @@ const slotName = (type, groupNumber) =>
 // Error keys this form shows next to an input (the server uses the same paths, e.g.
 // "slots.0.meetings.1.endTime"); anything else is listed above the form so it is never lost
 const SHOWN_INLINE =
-  /^(course|term|instructors(\.\d+)?|eligibleGroups\.\d+\.(major|semester)|slots\.\d+\.(type|groupNumber|capacity|meetings)(\.\d+\.(day|startTime|endTime|room))?)$/;
+  /^(course|term|instructors(\.\d+)?|eligibleGroups\.\d+\.(major|semester)|assessments\.\d+\.(type|title|date|startTime|endTime|weight)|slots\.\d+\.(type|groupNumber|capacity|meetings)(\.\d+\.(day|startTime|endTime|room))?)$/;
 
 const isWholeNumber = (value) => value !== '' && Number.isInteger(Number(value));
 
@@ -75,6 +81,35 @@ function validate(formData, { isEditing, existingSlots }) {
       if (!m.room?.trim()) errors[`${path}.room`] = 'Enter a room'; // every group records its room (REQ-22)
     });
   });
+  formData.assessments.forEach((assessment, i) => {
+    const path = `assessments.${i}`;
+    if (!assessment.type) errors[`${path}.type`] = 'Select what this is';
+    if (!assessment.title.trim()) errors[`${path}.title`] = 'Enter a title';
+    if (!dayjs(assessment.date, 'YYYY-MM-DD', true).isValid())
+      errors[`${path}.date`] = 'Enter a valid date in YYYY-MM-DD format';
+    if (['MIDTERM', 'FINAL'].includes(assessment.type)) {
+      if (!assessment.startTime) errors[`${path}.startTime`] = 'An exam needs a start time';
+      if (!assessment.endTime) errors[`${path}.endTime`] = 'An exam needs an end time';
+    } else if (Boolean(assessment.startTime) !== Boolean(assessment.endTime)) {
+      errors[`${path}.${assessment.startTime ? 'endTime' : 'startTime'}`] =
+        'Enter both times, or neither';
+    }
+    for (const field of ['startTime', 'endTime']) {
+      if (assessment[field] && !CLOCK_TIME.test(assessment[field]))
+        errors[`${path}.${field}`] = 'Enter a 24-hour time in HH:mm format';
+    }
+    if (
+      CLOCK_TIME.test(assessment.startTime) &&
+      CLOCK_TIME.test(assessment.endTime) &&
+      assessment.endTime <= assessment.startTime
+    )
+      errors[`${path}.endTime`] = 'End time must be later than start time';
+    if (
+      assessment.weight !== '' &&
+      (Number(assessment.weight) < 0 || Number(assessment.weight) > 100)
+    )
+      errors[`${path}.weight`] = 'Weight must be between 0 and 100';
+  });
   return errors;
 }
 
@@ -96,8 +131,10 @@ export default function OfferingForm({
   loading = false,
   courses = [],
   terms = [],
+  focusTimeline = false,
 }) {
-  const isEditing = !!initialData;
+  const [original] = useState(initialData);
+  const isEditing = !!original;
   const contentRef = useRef(null);
 
   // Initial state defaults
@@ -108,6 +145,7 @@ export default function OfferingForm({
     eligibleGroups: [], // [{ major: '', semester: '' }]
     isPublished: false,
     slots: [], // [{ type: 'LECTURE', groupNumber: '1', capacity: '30', meetings: [] }]
+    assessments: [],
   };
 
   // Initialize state using a lazy initializer to avoid useEffect sync setState
@@ -118,6 +156,12 @@ export default function OfferingForm({
         ...initialData,
         instructors: initialData.instructors?.join(', ') || '',
         eligibleGroups: toGroups(initialData.eligibleGroups),
+        assessments: (initialData.assessments ?? []).map((assessment) => ({
+          ...assessment,
+          startTime: assessment.startTime ?? '',
+          endTime: assessment.endTime ?? '',
+          weight: assessment.weight ?? '',
+        })),
         slots: [], // REQ-25: only NEW slots; existing ones are edited from the details page
       };
     }
@@ -147,7 +191,7 @@ export default function OfferingForm({
       const invalid = contentRef.current?.querySelector(
         '[aria-invalid="true"], [data-error="true"]',
       );
-      invalid?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      invalid?.scrollIntoView({ block: 'center' });
       if (invalid?.matches('input')) invalid.focus({ preventScroll: true });
     });
 
@@ -248,7 +292,7 @@ export default function OfferingForm({
   };
 
   const handleSubmit = async () => {
-    const errors = validate(formData, { isEditing, existingSlots: initialData?.slots ?? [] });
+    const errors = validate(formData, { isEditing, existingSlots: original?.slots ?? [] });
     if (Object.keys(errors).length) {
       setFieldErrors(errors);
       revealFirstError();
@@ -270,6 +314,12 @@ export default function OfferingForm({
         groupNumber: Number(slot.groupNumber),
         capacity: Number(slot.capacity),
       })),
+      assessments: formData.assessments.map((assessment) => ({
+        ...assessment,
+        startTime: assessment.startTime || null,
+        endTime: assessment.endTime || null,
+        weight: assessment.weight === '' ? null : Number(assessment.weight),
+      })),
     };
 
     // If editing, we only send changed fields to the backend (partial PATCH)
@@ -277,10 +327,11 @@ export default function OfferingForm({
     if (isEditing) {
       finalPayload = {};
       const initial = {
-        ...initialData,
-        eligibleGroups: fromGroups(toGroups(initialData.eligibleGroups)),
+        ...original,
+        assessments: original.assessments ?? [],
+        eligibleGroups: fromGroups(toGroups(original.eligibleGroups)),
       };
-      ['instructors', 'eligibleGroups', 'isPublished'].forEach((key) => {
+      ['instructors', 'eligibleGroups', 'isPublished', 'assessments'].forEach((key) => {
         if (JSON.stringify(payload[key]) !== JSON.stringify(initial[key])) {
           finalPayload[key] = payload[key];
         }
@@ -292,13 +343,8 @@ export default function OfferingForm({
       }
     }
 
-    if (isEditing && Object.keys(finalPayload).length === 0) {
-      onClose();
-      return;
-    }
-
     try {
-      await onSubmit(finalPayload);
+      await onSubmit(finalPayload, finalPayload.assessments && original?.updatedAt);
       onClose();
     } catch (error) {
       // The parent shows the server's message as a toast; its field errors go next to the inputs
@@ -375,6 +421,17 @@ export default function OfferingForm({
           error={!!error('instructors')}
           helperText={error('instructors')}
           placeholder="Dr. Smith, Prof. Jones"
+        />
+
+        <TimelineEditor
+          assessments={formData.assessments}
+          onChange={(assessments, path) => {
+            setFormData((prev) => ({ ...prev, assessments }));
+            if (path) clearErrorsUnder(path);
+            else clearErrorsUnder('assessments');
+          }}
+          autoFocus={focusTimeline}
+          error={error}
         />
 
         <Box>

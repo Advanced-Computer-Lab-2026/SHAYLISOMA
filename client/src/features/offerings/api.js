@@ -15,7 +15,10 @@ export const offeringsApi = {
   },
   getById: (id) => http.get(`/course-offerings/${id}`),
   create: (data) => http.post('/course-offerings', data),
-  update: (id, data) => http.patch(`/course-offerings/${id}`, data),
+  update: (id, data, updatedAt) =>
+    http.patch(`/course-offerings/${id}`, data, {
+      headers: updatedAt ? { 'If-Match': `"${updatedAt}"` } : undefined,
+    }),
   updateSlot: (slotId, data) => http.patch(`/course-offerings/slots/${slotId}`, data),
   deleteOffering: (id) => http.delete(`/course-offerings/${id}`),
   deleteSlot: (slotId) => http.delete(`/course-offerings/slots/${slotId}`),

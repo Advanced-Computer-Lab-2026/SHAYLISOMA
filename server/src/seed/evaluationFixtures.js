@@ -20,6 +20,7 @@ import { SwapRequest } from '../models/SwapRequest.js';
 import { SlotChangeRequest } from '../models/SlotChangeRequest.js';
 import { ExtraHoursRequest } from '../models/ExtraHoursRequest.js';
 import { validateScheduleSlots } from '../services/scheduleValidation.js';
+import { buildCourseTimeline } from './data/courseTimelines.js';
 
 const marker = 'Sprint 2 evaluation fixture';
 const objectId = (key) =>
@@ -99,14 +100,17 @@ export function makeBatch(
     recommendedSemester: 5,
     offeringSeasons: [term.season],
   });
-  const offering = (key, subject, semester) =>
-    add(CourseOffering, key, {
+  const offering = (key, subject, semester) => {
+    const eligibleGroups = [{ major: subject.majors[0], semester: 5 }];
+    return add(CourseOffering, key, {
       course: subject._id,
       term: semester._id,
       instructors: [marker],
-      eligibleGroups: [{ major: 'CS', semester: 5 }],
+      eligibleGroups,
       isPublished: true,
+      assessments: buildCourseTimeline(subject, semester, eligibleGroups),
     });
+  };
   const current = offering('current', course, term);
   const historicalCourse = add(Course, 'previous-only-course', {
     code: 'EVAL 953',
@@ -135,7 +139,6 @@ export function makeBatch(
   const differentOffering = legacy
     ? offering('different-cohort-offering', differentCourse, term)
     : null;
-  if (differentOffering) differentOffering.eligibleGroups = [{ major: 'DMET', semester: 5 }];
   const seminar = offering('seminar', blocker, term);
   const slot = (key, offer, type, groupNumber, startTime, endTime, capacity, assignedCount = 0) =>
     add(Slot, key, {

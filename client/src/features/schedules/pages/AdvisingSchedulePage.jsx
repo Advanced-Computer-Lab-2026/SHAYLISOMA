@@ -426,6 +426,11 @@ function ScheduleEditor({ coverage }) {
             </Button>
           )}
           {saveActions}
+          {hasDraft && (
+            <Button component="a" href="#draft-survivability" sx={{ display: { lg: 'none' } }}>
+              View survivability
+            </Button>
+          )}
         </>
       }
     >

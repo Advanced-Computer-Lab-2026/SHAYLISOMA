@@ -15,7 +15,9 @@ export async function get(req, res) {
 }
 
 export async function update(req, res) {
-  const offering = await courseOfferingService.updateOffering(req.params.id, req.body);
+  const offering = await courseOfferingService.updateOffering(req.params.id, req.body, {
+    ifMatch: req.get('If-Match'),
+  });
   res.json({ data: offering, message: 'Course offering updated' });
 }
 

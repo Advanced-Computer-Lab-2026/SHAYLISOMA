@@ -20,6 +20,7 @@ import { studentFixturesSeeder } from './studentFixtureInstall.js';
 import { evaluationAdvisorsSeeder } from './data/evaluationAdvisors.js';
 import { doubleSwitchSeeder } from './data/doubleSwitch.js';
 import { demandAnalyticsSeeder } from './data/demandAnalytics.js';
+import { courseTimelinesSeeder } from './data/courseTimelines.js';
 
 export const seeders = [
   usersSeeder, // Person 1 — staff accounts + demo students
@@ -41,4 +42,5 @@ export const seeders = [
   evaluationAdvisorsSeeder, // Synthetic evaluation advisor with no students (REQ-11–15)
   doubleSwitchSeeder, // Add the three-way cycle after the existing direct-swap scenarios.
   demandAnalyticsSeeder,
+  courseTimelinesSeeder, // Backfill assessment timelines after all published demo offerings exist.
 ];

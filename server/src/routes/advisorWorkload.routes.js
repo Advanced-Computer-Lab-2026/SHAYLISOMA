@@ -47,7 +47,7 @@ const previewQuery = z.strictObject({ caseId: z.string().regex(/^[a-f0-9]{64}$/)
 router.use(requireAuth);
 
 const coveragePaths = {
-  GET: /^\/(?:access|summary|options|eligible-courses|validation|courses\/[a-f\d]{24}\/slots)?$/i,
+  GET: /^\/(?:access|summary|options|eligible-courses|validation|survivability|courses\/[a-f\d]{24}\/slots)?$/i,
   POST: /^\/(?:courses|ready)?$/,
   PUT: /^\/(?:courses\/[a-f\d]{24}\/slots\/(?:LECTURE|TUTORIAL|LAB))?$/i,
   DELETE: /^\/courses\/[a-f\d]{24}(?:\/slots\/(?:LECTURE|TUTORIAL|LAB))?$/i,

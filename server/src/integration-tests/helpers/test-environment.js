@@ -51,12 +51,13 @@ export async function startTestEnvironment(t, { empty = false } = {}) {
   await once(server, 'listening');
   const baseUrl = `http://127.0.0.1:${server.address().port}`;
   const cookies = new Map();
-  async function request(path, actor, method = 'GET', body) {
+  async function request(path, actor, method = 'GET', body, headers) {
     const actorId = actor && String(actor._id);
     if (actor && !cookies.has(actorId)) cookies.set(actorId, `token=${signToken(actor)}`);
     const response = await fetch(`${baseUrl}/api${path}`, {
       method,
       headers: {
+        ...headers,
         ...(actor && { cookie: cookies.get(actorId) }),
         ...(body !== undefined && { 'content-type': 'application/json' }),
       },
@@ -144,6 +145,23 @@ export async function startTestEnvironment(t, { empty = false } = {}) {
         instructors: ['Test instructor'],
         eligibleGroups: [{ major: 'CS', semester: 3 }],
         isPublished: true,
+        // Sprint 3: an offering is published with its midterm and final
+        assessments: [
+          {
+            type: 'MIDTERM',
+            title: 'Midterm',
+            date: '2026-11-10',
+            startTime: '09:00',
+            endTime: '11:00',
+          },
+          {
+            type: 'FINAL',
+            title: 'Final',
+            date: '2027-01-20',
+            startTime: '09:00',
+            endTime: '12:00',
+          },
+        ],
         slots,
       }),
       201,

@@ -16,6 +16,7 @@ import {
   draftSlotParams,
   reopenBody,
   versionBody,
+  survivabilityQuery,
   versionQuery,
 } from '../validators/advisingScheduleActions.validators.js';
 const router = Router();
@@ -104,6 +105,13 @@ router.get(
   '/:id/validation',
   validate(advisingScheduleStudentParams, 'params'),
   controller.validation,
+);
+// REQ-58 / REQ-70 · Sprint 3: score the draft and each eligible course under consideration.
+router.get(
+  '/:id/survivability',
+  validate(advisingScheduleStudentParams, 'params'),
+  validate(survivabilityQuery, 'query'),
+  controller.survivability,
 );
 // REQ-80: Ready for Student Review
 router.post(
