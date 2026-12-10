@@ -45,11 +45,7 @@ const kpis = [
     'Seat utilization',
     'Reserved seats divided by capacity across the displayed components.',
   ],
-  [
-    'highDemand',
-    'High-demand offerings',
-    'Offerings with recorded unmet demand and at least 90% pressure or a seat shortage.',
-  ],
+  ['highDemand', 'High-demand offerings', 'Offerings with demand pressure above 100%.'],
   [
     'requestedSeats',
     'Additional seats needed',
@@ -182,7 +178,6 @@ export default function DemandAnalyticsPage() {
               filters={advancedFilters}
               term={data.term}
               query={query}
-              matchingOfferings={matchingRows}
               onSelect={setSelected}
             />
           )}

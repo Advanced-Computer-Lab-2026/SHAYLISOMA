@@ -38,8 +38,47 @@ test('recommendations prioritize verified shortage and review low groups without
   assert.equal(recommendations(25)[0].additionalSeats, 4);
   assert.equal(recommendations(19)[0].kind, 'pressure');
   assert.equal(recommendations(4)[0].kind, 'consolidate');
+  assert.equal(recommendations(4)[0].priority, 'Low');
+  assert.equal(recommendations(4)[0].mergeStatus, 'Feasible');
+  assert.equal(recommendations(12)[0].priority, 'Medium');
+  assert.equal(recommendations(21)[0].priority, 'Medium');
+  assert.equal(recommendations(22)[0].priority, 'High');
+  assert.equal(recommendations(null)[0].priority, 'Unavailable');
+  assert.equal(recommendations(4, new Set(['a', 'b']))[0].mergeStatus, 'Blocked');
   assert.equal(recommendations(null)[0].kind, 'review');
   assert.equal(recommendations(4, new Set(['a', 'b']))[0].kind, 'review');
+});
+
+test('near-empty tutorials can carry a Low priority and a valid merge', () => {
+  const tutorials = [
+    { ...source, capacity: 30, assignedCount: 1 },
+    { ...target, capacity: 30, assignedCount: 0, meetings: [] },
+  ];
+  const metrics = calculateComponentMetrics(tutorials, 0);
+  const [item] = recommendationsForComponent({ metrics }, tutorials, links);
+  assert.equal(item.priority, 'Low');
+  assert.equal(item.mergeStatus, 'Feasible');
+  assert.equal(item.source, 'b');
+  const result = simulateCapacityChange(tutorials, 0, {
+    operation: 'consolidate',
+    group: item.source,
+    target: item.target,
+  });
+  assert.equal(result.projected.capacity, 30);
+  assert.equal(result.projected.assigned, 1);
+});
+
+test('overbooked capacity reviews use the demand pressure band', () => {
+  const overbooked = [{ ...source, capacity: 24, assignedCount: 27 }];
+  for (const [unmet, priority] of [
+    [0, 'High'],
+    [null, 'Unavailable'],
+  ]) {
+    const metrics = calculateComponentMetrics(overbooked, unmet);
+    const [item] = recommendationsForComponent({ metrics }, overbooked, links);
+    assert.equal(item.kind, 'overbooked');
+    assert.equal(item.priority, priority);
+  }
 });
 
 test('consolidation rejects timetable mismatches, reserved seats, missing demand, and dependent templates', () => {

@@ -1,3 +1,4 @@
+import { capacityBand } from '../../../shared/demandPressure.js';
 import { AcademicTerm } from '../models/AcademicTerm.js';
 import { CourseOffering } from '../models/CourseOffering.js';
 import { EnrollmentDemand } from '../models/EnrollmentDemand.js';
@@ -100,10 +101,7 @@ export function summarizeDemand(offerings, slots, demand, { component, hasCovera
     }
     const cells = Object.values(components);
     if (!cells.length) continue;
-    if (
-      cells.some(({ unmet, pressure, shortage }) => unmet > 0 && (pressure >= 90 || shortage > 0))
-    )
-      highDemand++;
+    if (cells.some(({ pressure }) => capacityBand(pressure).priority === 'High')) highDemand++;
     if (cells.some(({ shortage }) => shortage > 0)) shortageCourses++;
     rows.push({
       _id,

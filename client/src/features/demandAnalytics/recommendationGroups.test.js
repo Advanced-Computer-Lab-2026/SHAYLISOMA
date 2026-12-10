@@ -1,32 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { groupRecommendationResults, groupRecommendations } from './recommendationGroups.js';
+import { groupRecommendations } from './recommendationGroups.js';
 
 const winter = { _id: 'winter' };
 const spring = { _id: 'spring' };
 const course = { _id: 'course', code: 'CSEN 9801', name: 'Applied Machine Learning' };
-
-test('the same overbooked offering appears with or without a matching search', () => {
-  const software = { _id: 'software', code: 'CSEN 9808', name: 'Software Architecture' };
-  const offerings = [
-    { _id: 'offering', course: software, components: { LECTURE: { assigned: 3, capacity: 2 } } },
-  ];
-  const all = groupRecommendationResults([], offerings, '', winter);
-  assert.equal(all[0].items[0].evidence, '3/2 seats reserved');
-  assert.deepEqual(groupRecommendationResults([], offerings, 'software', winter), all);
-  assert.deepEqual(groupRecommendationResults([], offerings, 'csen 9801', winter), []);
-  const existing = {
-    offering: 'offering',
-    course: software,
-    component: 'LECTURE',
-    kind: 'expand',
-    priority: 'High',
-  };
-  assert.deepEqual(
-    groupRecommendationResults([existing], offerings, '', winter).flatMap(({ items }) => items),
-    [existing],
-  );
-});
 
 test('groups components without changing their preview inputs, values, or priority', () => {
   const items = ['LECTURE', 'TUTORIAL', 'LAB'].map((component, i) => ({

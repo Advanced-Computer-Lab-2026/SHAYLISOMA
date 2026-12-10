@@ -22,19 +22,19 @@ import { labelFor } from '../../../constants/labels';
 import { useFetch } from '../../../hooks/useFetch';
 import { radius, tones } from '../../../theme/tokens';
 import { demandAnalyticsApi } from '../api';
-import { formatMetric, matchesCourse, teachingSlotTone } from '../demandMetrics';
+import {
+  bands,
+  formatMetric,
+  matchesCourse,
+  metricBand,
+  peakGroupOccupancy,
+} from '../demandMetrics';
 
 const modes = [
   { value: 'utilization', label: 'Scheduled utilization' },
   { value: 'preferences', label: 'Student preferences' },
 ];
 const slotLabels = ['1st slot', '2nd slot', '3rd slot', '4th slot', '5th slot'];
-const utilizationLegend = [
-  ['All groups below 70%', 'green'],
-  ['Highest group 70–100%', 'orange'],
-  ['At least one overbooked group', 'red'],
-  ['— nothing scheduled', 'gray'],
-];
 const timeLabel = ({ startTime, endTime }) => `${startTime}–${endTime}`;
 
 function filterWindow(cell, query) {
@@ -83,14 +83,14 @@ export default function TeachingTimes({ filters, query }) {
       <Typography variant="body2" sx={{ color: 'text.secondary', my: 1 }}>
         {showPreferences
           ? `${preferences.respondents} respondents. Each cell counts students who independently preferred that day and an overlapping time. These are general preferences and do not use course or component filters.`
-          : 'Each percentage shows total reserved seats ÷ total scheduled seats for that slot (Cairo time). The cell color reflects the highest individual group occupancy. Select a cell to see its groups.'}
+          : 'Overall occupancy is total reserved seats divided by total scheduled seats. Peak group occupancy is the highest individual group occupancy and determines the cell color. Times are shown in Cairo time.'}
       </Typography>
       {!showPreferences && (
         <Box
           aria-label="Utilization legend"
           sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75, mb: 1 }}
         >
-          {utilizationLegend.map(([label, tone]) => (
+          {bands.map(({ label, tone }) => (
             <Typography
               key={label}
               variant="caption"
@@ -143,7 +143,8 @@ export default function TeachingTimes({ filters, query }) {
                   </TableCell>
                   {windows.map((window, windowIndex) => {
                     const cell = filterWindow(utilization[windowIndex][dayIndex], query);
-                    const tone = tones[teachingSlotTone(cell.groups)];
+                    const peak = peakGroupOccupancy(cell.groups);
+                    const tone = tones[metricBand({ occupancy: peak }, 'occupancy').tone];
                     const value = formatMetric(cell.occupancy, 'occupancy');
                     const sx = {
                       minHeight: 44,
@@ -159,14 +160,17 @@ export default function TeachingTimes({ filters, query }) {
                       <TableCell key={window.index} align="center" sx={{ p: 0.375 }}>
                         {cell.groups.length ? (
                           <ButtonBase
-                            aria-label={`${labelFor(day)} ${timeLabel(window)}, ${value}`}
+                            aria-label={`${labelFor(day)} ${timeLabel(window)}, overall occupancy ${value}, peak group occupancy ${formatMetric(peak, 'occupancy')}`}
                             sx={{
                               ...sx,
                               '&.Mui-focusVisible': { outline: '2px solid', outlineOffset: -2 },
                             }}
                             onClick={() => setSelected({ window, cell })}
                           >
-                            {value}
+                            <span>{value} overall</span>
+                            <Typography component="span" variant="caption">
+                              {formatMetric(peak, 'occupancy')} peak
+                            </Typography>
                           </ButtonBase>
                         ) : (
                           <Box aria-label="Nothing scheduled" sx={sx}>

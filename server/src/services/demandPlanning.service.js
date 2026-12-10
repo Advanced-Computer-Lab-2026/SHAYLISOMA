@@ -180,6 +180,7 @@ export function buildForecast({
           {
             term,
             course: { _id: course._id, code: course.code, name: course.name },
+            offering: offering?._id,
             component: type,
             projected: students.size,
             plannedCapacity,

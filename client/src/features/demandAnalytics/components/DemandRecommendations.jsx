@@ -23,15 +23,17 @@ import { labelFor } from '../../../constants/labels';
 import { useFetch } from '../../../hooks/useFetch';
 import { glass, radius, tones } from '../../../theme/tokens';
 import { demandAnalyticsApi } from '../api';
-import { formatMetric } from '../demandMetrics';
-import { groupRecommendationResults } from '../recommendationGroups';
+import { bands, formatMetric } from '../demandMetrics';
+import { groupRecommendations } from '../recommendationGroups';
 
-const priorityTone = { High: tones.red, Medium: tones.orange, Low: tones.gray };
+const priorityTone = Object.fromEntries(bands.map(({ priority, tone }) => [priority, tones[tone]]));
 const pageSize = 8;
 const expansionColumns = [
   ['capacity', 'Capacity'],
   ['assigned', 'Reserved'],
   ['unmet', 'Unmet demand'],
+  ['occupancy', 'Seat occupancy'],
+  ['pressure', 'Demand pressure'],
 ];
 
 function PreviewButton({ item, onSelect }) {
@@ -48,33 +50,19 @@ function PreviewButton({ item, onSelect }) {
   );
 }
 
-function ExpansionRow({ item, cohort, showAction, onSelect }) {
-  const { data, loading, error, reload } = useFetch(
-    () => demandAnalyticsApi.component(item.offering, item.component, cohort),
-    [item.offering, item.component, cohort.major, cohort.semester],
-  );
+function ExpansionRow({ item, showAction, onSelect }) {
   return (
-    <TableRow title={data && !loading && !error ? item.evidence : undefined}>
+    <TableRow>
       <TableCell component="th" scope="row">
         {labelFor(item.component)}
       </TableCell>
-      {data && !loading && !error ? (
-        expansionColumns.map(([key]) => (
-          <TableCell key={key} align="right">
-            {formatMetric(data.metrics[key], key)}
-          </TableCell>
-        ))
-      ) : (
-        <TableCell colSpan={expansionColumns.length}>
-          {item.evidence}
-          {error && (
-            <Button size="small" onClick={reload}>
-              Retry details
-            </Button>
-          )}
+      {expansionColumns.map(([key]) => (
+        <TableCell key={key} align="right">
+          {formatMetric(item.metrics[key], key)}
         </TableCell>
-      )}
+      ))}
       <TableCell align="right">{formatMetric(item.additionalSeats, 'shortage')}</TableCell>
+      <TableCell>{item.mergeStatus}</TableCell>
       <TableCell align="right">
         {showAction && (
           <Typography variant="body2" sx={{ mb: 0.5 }}>
@@ -87,11 +75,12 @@ function ExpansionRow({ item, cohort, showAction, onSelect }) {
   );
 }
 
-function RecommendationDetails({ items, cohort, onSelect }) {
+function RecommendationDetails({ items, onSelect }) {
   const first = items[0];
   const commonAction = items.every(({ action }) => action === first.action) ? first.action : null;
   const expansion = first.kind === 'expand';
   const forecast = first.kind === 'forecast';
+  const capacity = Boolean(first.metrics);
   const canPreview = items.some(({ offering }) => offering);
 
   return (
@@ -120,6 +109,17 @@ function RecommendationDetails({ items, cohort, onSelect }) {
                     Additional seats needed
                   </TableCell>
                 )}
+                {capacity && !expansion && (
+                  <>
+                    <TableCell scope="col" align="right">
+                      Seat occupancy
+                    </TableCell>
+                    <TableCell scope="col" align="right">
+                      Demand pressure
+                    </TableCell>
+                  </>
+                )}
+                {capacity && <TableCell scope="col">Merge feasibility</TableCell>}
                 {(canPreview || !commonAction) && (
                   <TableCell scope="col" align="right">
                     Action
@@ -134,7 +134,6 @@ function RecommendationDetails({ items, cohort, onSelect }) {
                   <ExpansionRow
                     key={key}
                     item={item}
-                    cohort={cohort}
                     showAction={!commonAction}
                     onSelect={onSelect}
                   />
@@ -148,6 +147,17 @@ function RecommendationDetails({ items, cohort, onSelect }) {
                       <TableCell align="right">
                         {formatMetric(item.additionalSeats, 'shortage')}
                       </TableCell>
+                    )}
+                    {capacity && (
+                      <>
+                        <TableCell align="right">
+                          {formatMetric(item.metrics.occupancy, 'occupancy')}
+                        </TableCell>
+                        <TableCell align="right">
+                          {formatMetric(item.metrics.pressure, 'pressure')}
+                        </TableCell>
+                        <TableCell>{item.mergeStatus}</TableCell>
+                      </>
                     )}
                     {(canPreview || !commonAction) && (
                       <TableCell align="right">
@@ -166,6 +176,11 @@ function RecommendationDetails({ items, cohort, onSelect }) {
           </Table>
         </TableContainer>
       )}
+      {first.priorityReason && (
+        <Typography variant="body2" sx={{ mt: 1, color: 'text.secondary' }}>
+          {first.priorityReason}
+        </Typography>
+      )}
       {commonAction && (
         <Typography variant="body2" sx={{ mt: 1, color: 'text.secondary' }}>
           {commonAction}
@@ -175,13 +190,7 @@ function RecommendationDetails({ items, cohort, onSelect }) {
   );
 }
 
-export default function DemandRecommendations({
-  filters,
-  term,
-  query,
-  matchingOfferings,
-  onSelect,
-}) {
+export default function DemandRecommendations({ filters, term, query, onSelect }) {
   const [pagination, setPagination] = useState({ query, page: 1 });
   const { data, loading, error, reload } = useFetch(
     () => demandAnalyticsApi.recommendations(filters),
@@ -189,18 +198,18 @@ export default function DemandRecommendations({
   );
   if (loading) return <LoadingState variant="table" />;
   if (error) return <ErrorState error={error} onRetry={reload} />;
-  const groups = groupRecommendationResults(data ?? [], matchingOfferings, query, term);
+  const groups = groupRecommendations(data ?? [], query, term);
   const pages = Math.ceil(groups.length / pageSize);
   const current = pagination.query === query ? Math.min(pagination.page, pages || 1) : 1;
-  const cohort = { major: filters.major, semester: filters.semester };
   return (
     <Panel className="demand-results">
       <Typography component="h2" variant="h5">
         Priorities and recommendations
       </Typography>
       <Typography variant="body2" sx={{ color: 'text.secondary', mt: 0.5, mb: 1.5 }}>
-        Review capacity against verified needs, teaching-time preferences, and future accepted
-        plans.
+        Capacity priority uses demand pressure: below 70% is Low, 70% to 100% is Medium, and above
+        100% is High. Unavailable means there is insufficient data. Merge feasibility is checked
+        separately.
       </Typography>
       {!groups.length && <EmptyState title="No recommendations match these filters" />}
       <Box
@@ -212,7 +221,7 @@ export default function DemandRecommendations({
       >
         {groups.slice((current - 1) * pageSize, current * pageSize).map((group, index) => {
           const first = group.items[0];
-          const tone = priorityTone[first.priority] ?? tones.red;
+          const tone = priorityTone[first.priority] ?? tones.gray;
           const title = first.course
             ? `${first.course.code} · ${first.course.name}`
             : `${labelFor(first.day)} · ${first.startTime}–${first.endTime}`;
@@ -244,7 +253,7 @@ export default function DemandRecommendations({
                 <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.25 }}>
                   <Chip
                     size="small"
-                    label={first.priority ?? 'High'}
+                    label={first.priority}
                     sx={{ bgcolor: tone.bg, color: tone.fg }}
                   />
                   <Box sx={{ minWidth: 0 }}>
@@ -269,7 +278,7 @@ export default function DemandRecommendations({
                 </Box>
               </AccordionSummary>
               <AccordionDetails sx={{ borderTop: rowRule }}>
-                <RecommendationDetails items={group.items} cohort={cohort} onSelect={onSelect} />
+                <RecommendationDetails items={group.items} onSelect={onSelect} />
               </AccordionDetails>
             </Accordion>
           );

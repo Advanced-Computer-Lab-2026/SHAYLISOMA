@@ -27,11 +27,16 @@ const metrics = [
   ['shortage', 'Seat shortage'],
 ];
 
-function PreviewSnapshot({ data, component }) {
+function PreviewSnapshot({ data, component, isForecast }) {
   const { assigned, capacity, available, unmet, pressure, shortage } = data.metrics;
   const overview = [
     ['Seats taken', `${assigned} / ${capacity}`, `${available} free`],
-    ['Students blocked', formatMetric(unmet), null, unmet > 0],
+    [
+      isForecast ? 'Students still to seat' : 'Students blocked',
+      formatMetric(unmet),
+      null,
+      unmet > 0,
+    ],
     ['Demand pressure', formatMetric(pressure, 'pressure'), null, pressure > 100],
     ['Seats short', formatMetric(shortage), null, shortage > 0],
   ];
@@ -97,8 +102,9 @@ function PreviewSnapshot({ data, component }) {
         </Box>
       ))}
       <Typography variant="caption" sx={{ display: 'block', mt: 1.25, color: 'text.secondary' }}>
-        Reservations can include advising drafts. Blocked students have recorded assignment attempts
-        that failed because all groups for this component were full.
+        {isForecast
+          ? 'Students still to seat are counted from accepted plans, excluding those with a reservation.'
+          : 'Reservations can include advising drafts. Blocked students have recorded assignment attempts that failed because all groups for this component were full.'}
       </Typography>
     </Box>
   );
@@ -112,9 +118,11 @@ export default function DemandComponentDialog({
   suggestion,
   onClose,
 }) {
+  const isForecast = suggestion?.kind === 'forecast';
+  const demand = isForecast ? 'forecast' : undefined;
   const { data, loading, error, reload } = useFetch(
-    () => demandAnalyticsApi.component(offering, component, cohort),
-    [offering, component, cohort.major, cohort.semester],
+    () => demandAnalyticsApi.component(offering, component, { ...cohort, demand }),
+    [offering, component, cohort.major, cohort.semester, demand],
   );
   if (suggestion) {
     return (
@@ -128,7 +136,7 @@ export default function DemandComponentDialog({
               <Typography id="demand-preview-title" component="h2" variant="h5">
                 {course.name} · {labelFor(component)}
               </Typography>
-              {data?.metrics.unmet > 0 && (
+              {!isForecast && data?.metrics.unmet > 0 && (
                 <Chip
                   size="small"
                   label={`${data.metrics.unmet} ${data.metrics.unmet === 1 ? 'student' : 'students'} blocked`}
@@ -159,7 +167,7 @@ export default function DemandComponentDialog({
                 gridTemplateColumns: { xs: '1fr', md: 'minmax(0, 36fr) minmax(0, 64fr)' },
               }}
             >
-              <PreviewSnapshot data={data} component={component} />
+              <PreviewSnapshot data={data} component={component} isForecast={isForecast} />
               <Box sx={{ minWidth: 0, p: 2.5 }}>
                 <CapacityScenario
                   offering={offering}

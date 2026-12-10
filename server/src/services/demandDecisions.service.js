@@ -1,3 +1,4 @@
+import { capacityBand } from '../../../shared/demandPressure.js';
 import { ScheduleTemplate } from '../models/ScheduleTemplate.js';
 import { AppError } from '../utils/AppError.js';
 import {
@@ -51,64 +52,83 @@ export function canConsolidate(groups, source, target, unmet, templateSlots) {
   );
 }
 
-export function recommendationsForComponent(row, groups, templateSlots) {
-  const { metrics } = row;
-  if (metrics.shortage > 0 && metrics.unmet > 0) {
+export function recommendationsForComponent({ metrics }, groups, templateSlots) {
+  const { assigned: reserved, capacity, unmet, shortage, pressure } = metrics;
+  const priority = capacityBand(pressure).priority;
+  let merge;
+  for (const source of [...groups].sort((a, b) => assigned(a) - assigned(b) || byNumber(a, b))) {
+    const target = groups.find((group) =>
+      canConsolidate(groups, source, group, unmet, templateSlots),
+    );
+    if (target) {
+      merge = { source: String(source._id), target: String(target._id) };
+      break;
+    }
+  }
+
+  const mergeStatus =
+    groups.length < 2 || !Number.isFinite(unmet) ? 'Unavailable' : merge ? 'Feasible' : 'Blocked';
+  const result = { priority, metrics, mergeStatus, ...merge };
+
+  if (shortage > 0 && unmet > 0) {
     return [
       {
-        priority: 'High',
+        ...result,
         kind: 'expand',
         title: 'Add seats for verified demand',
-        additionalSeats: metrics.shortage,
-        evidence: `${metrics.assigned} reserved + ${metrics.unmet} verified unmet · ${metrics.capacity} planned seats`,
-        action: groups.length
-          ? 'Compare increasing group capacity with opening an additional group. Confirm room and instructor availability.'
-          : 'Plan an additional group. Confirm room and instructor availability.',
+        additionalSeats: shortage,
+        evidence: `${reserved} reserved + ${unmet} verified unmet of ${capacity} planned seats`,
+        action:
+          'Compare adding seats or opening a group. Confirm room and instructor availability.',
       },
     ];
   }
-  if (metrics.unmet > 0 && metrics.pressure >= 90) {
+  if (reserved > capacity) {
     return [
       {
-        priority: 'Medium',
+        ...result,
+        kind: 'overbooked',
+        title: 'Review reserved seats',
+        evidence: `${reserved}/${capacity} seats reserved`,
+      },
+    ];
+  }
+  if (merge) {
+    return [
+      {
+        ...result,
+        kind: 'consolidate',
+        title: 'Review potential consolidation',
+        evidence: `${reserved}/${capacity} seats reserved, ${unmet} verified unmet`,
+        action:
+          'Preview the merge and confirm room, staffing, and dependent schedules before planning any change.',
+      },
+    ];
+  }
+  if (unmet > 0 && priority === 'Medium') {
+    return [
+      {
+        ...result,
         kind: 'pressure',
-        title: 'Review high demand pressure',
-        evidence: `${metrics.unmet} verified unmet · ${metrics.available} available seats`,
+        title: 'Review demand pressure',
+        evidence: `${unmet} verified unmet, ${metrics.available} of ${capacity} seats available`,
         action: 'Check whether existing seats can serve the students before increasing capacity.',
       },
     ];
   }
-  const low = groups
-    .filter((group) => group.capacity > 0 && assigned(group) / group.capacity < 0.5)
-    .sort((a, b) => assigned(a) - assigned(b) || byNumber(a, b));
-  if (!low.length) return [];
-  for (const source of low) {
-    const target = groups.find((group) =>
-      canConsolidate(groups, source, group, metrics.unmet, templateSlots),
-    );
-    if (target) {
-      return [
-        {
-          priority: 'Medium',
-          kind: 'consolidate',
-          title: 'Review potential consolidation',
-          source: String(source._id),
-          target: String(target._id),
-          evidence: `Group ${source.groupNumber}: ${assigned(source)}/${source.capacity} · Group ${target.groupNumber}: ${assigned(target)}/${target.capacity} · ${metrics.unmet} verified unmet`,
-          action:
-            'Preview the merge and confirm room, staffing, and dependent schedules before planning any change.',
-        },
-      ];
-    }
-  }
+  const underused = groups.filter(
+    (group) =>
+      group.capacity > 0 &&
+      capacityBand((assigned(group) / group.capacity) * 100).priority === 'Low',
+  );
+  if (!underused.length) return [];
   return [
     {
-      priority: 'Low',
+      ...result,
       kind: 'review',
       title: 'Review underutilized groups',
-      evidence: `${low.length} of ${groups.length} groups below 50% reserved occupancy`,
-      action:
-        'Review timetable and resource allocation. Low occupancy alone does not establish room to consolidate.',
+      evidence: `${underused.length} of ${groups.length} groups below 70% occupancy`,
+      action: 'Review timetable and resource allocation.',
     },
   ];
 }
@@ -153,8 +173,27 @@ export function simulateCapacityChange(groups, unmet, scenario, templateSlots = 
   };
 }
 
+export async function getCapacityComponent(params, filters) {
+  if (filters.demand !== 'forecast') return getDemandComponent(params, filters);
+  const details = await getDemandComponent(params, {});
+
+  const { term, course, groups } = details;
+  const { rows } = await getDemandForecast({
+    ...filters,
+    term: String(term._id),
+    course: String(course._id),
+    component: params.component,
+  });
+  const row = rows.find(({ offering }) => sameId(offering, params.offering));
+  if (!row) throw new AppError(404, 'Accepted-plan demand is unavailable for this component');
+  return {
+    ...details,
+    metrics: calculateComponentMetrics(groups, row.projected - row.alreadyReserved),
+  };
+}
+
 export async function previewDemandCapacity(params, filters, scenario) {
-  const { groups, metrics, term } = await getDemandComponent(params, filters);
+  const { groups, metrics, term } = await getCapacityComponent(params, filters);
   const linked =
     scenario.operation === 'consolidate' ? await getTemplateSlots(term._id, groups) : new Set();
   return simulateCapacityChange(groups, metrics.unmet, scenario, linked);
@@ -181,7 +220,7 @@ async function loadReportRows(filters) {
   );
 }
 
-const priority = { High: 0, Medium: 1, Low: 2 };
+const priority = { High: 0, Medium: 1, Low: 2, Unavailable: 3 };
 
 export function filterReport(rows, { search, sort = 'course', direction = 'asc' }) {
   const query = search?.toLowerCase();
@@ -233,6 +272,7 @@ export async function getDemandRecommendations(filters) {
     recommendations.push({
       priority: 'Low',
       kind: 'time',
+      priorityReason: 'Low priority because this is a teaching-time preference.',
       title: 'Review the most preferred time window',
       day: Object.values(DAYS)[j],
       startTime,
@@ -248,12 +288,19 @@ export async function getDemandRecommendations(filters) {
     recommendations.push({
       priority: row.shortage > 0 ? 'High' : 'Medium',
       kind: 'forecast',
+      priorityReason:
+        row.shortage > 0
+          ? 'High priority because accepted plans exceed planned seats.'
+          : 'Medium priority because future capacity is still unplanned.',
       title: 'Prepare future capacity',
       term: row.term,
+      offering: row.offering,
       course: row.course,
       component: row.component,
       evidence: `${row.projected} students in accepted plans · ${row.plannedCapacity ?? 'capacity not yet planned'}`,
-      action: 'Review future offerings and confirm rooms and staffing before scheduling groups.',
+      action: row.offering
+        ? 'Confirm rooms and staffing before scheduling groups.'
+        : 'Create a course offering to preview capacity for this term.',
       additionalSeats: row.shortage ?? undefined,
     });
   }

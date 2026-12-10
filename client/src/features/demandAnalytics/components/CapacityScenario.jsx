@@ -16,7 +16,7 @@ import Typography from '@mui/material/Typography';
 import { labelFor } from '../../../constants/labels';
 import { glass, radius, tones } from '../../../theme/tokens';
 import { demandAnalyticsApi } from '../api';
-import { formatMetric } from '../demandMetrics';
+import { formatMetric, metricBand } from '../demandMetrics';
 
 const measures = [
   ['capacity', 'Total seats'],
@@ -34,7 +34,7 @@ const scenarioNames = {
   consolidate: 'Merge groups',
 };
 
-function ComparisonCards({ result }) {
+function ComparisonCards({ result, isForecast }) {
   const { current, projected } = result;
   const resolvesShortage = current.shortage > 0 && projected.shortage === 0;
   const order = ['shortage', 'pressure', 'capacity', 'occupancy', 'assigned', 'available', 'unmet'];
@@ -42,20 +42,26 @@ function ComparisonCards({ result }) {
     <Box aria-live="polite" sx={{ mt: 1.5 }}>
       {resolvesShortage && (
         <Alert severity="success" sx={{ mb: 1 }}>
-          This change covers the recorded shortage. With current reservations, projected occupancy
-          is {formatMetric(projected.occupancy, 'occupancy')}.
+          This change covers the {isForecast ? 'forecast' : 'recorded'} shortage. With current
+          reservations, projected occupancy is {formatMetric(projected.occupancy, 'occupancy')}.
         </Alert>
       )}
       <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 1 }}>
         {order.map((key) => {
-          const label = measures.find(([metric]) => metric === key)[1];
-          const improved = (key === 'shortage' || key === 'pressure') && resolvesShortage;
+          const label =
+            key === 'unmet' && isForecast
+              ? 'Accepted-plan demand still to seat'
+              : measures.find(([metric]) => metric === key)[1];
+          const tone =
+            key === 'pressure' || key === 'occupancy' || key === 'shortage'
+              ? tones[metricBand(projected, key).tone]
+              : undefined;
           return (
             <Box
               key={key}
               sx={{
                 ...glass.tile,
-                ...(improved && { background: tones.green.bg, color: tones.green.fg }),
+                ...(tone && { background: tone.bg, color: tone.fg }),
                 borderRadius: `${radius.control}px`,
                 p: 1.25,
               }}
@@ -85,6 +91,7 @@ function ComparisonCards({ result }) {
 }
 
 export default function CapacityScenario({ offering, component, cohort, groups, suggestion }) {
+  const isForecast = suggestion?.kind === 'forecast';
   const componentLabel = labelFor(component);
   const noun = componentLabel.toLowerCase();
   const operations = [
@@ -128,11 +135,19 @@ export default function CapacityScenario({ offering, component, cohort, groups, 
     setResult(null);
     setLoading(true);
     try {
-      const { data } = await demandAnalyticsApi.preview(offering, component, cohort, {
-        operation,
-        ...(operation !== 'add' && { group }),
-        ...(consolidated ? { target } : { capacity: Number(capacity) }),
-      });
+      const { data } = await demandAnalyticsApi.preview(
+        offering,
+        component,
+        {
+          ...cohort,
+          demand: isForecast ? 'forecast' : undefined,
+        },
+        {
+          operation,
+          ...(operation !== 'add' && { group }),
+          ...(consolidated ? { target } : { capacity: Number(capacity) }),
+        },
+      );
       setResult(data);
     } catch (err) {
       setError(err.message);
@@ -320,7 +335,7 @@ export default function CapacityScenario({ offering, component, cohort, groups, 
           )}
           {result &&
             (suggestion ? (
-              <ComparisonCards result={result} />
+              <ComparisonCards result={result} isForecast={isForecast} />
             ) : (
               <Table size="small" aria-label="Capacity simulation results" sx={{ mt: 1 }}>
                 <TableHead>

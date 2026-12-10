@@ -46,47 +46,50 @@ export const DEMAND_DEMO_COURSES = [
     legacyName: 'Seat shortages across components',
     name: 'Applied Machine Learning',
     groups: [
-      group(LECTURE, 1, 2, 2),
-      group(TUTORIAL, 1, 2, 2, DAYS.TUE),
-      group(LAB, 1, 1, 1, DAYS.WED),
+      group(LECTURE, 1, 60, 60),
+      group(TUTORIAL, 1, 28, 28, DAYS.TUE),
+      group(LAB, 1, 24, 24, DAYS.WED),
+      group(LAB, 2, 24, 24, DAYS.WED),
     ],
-    unmet: { [LECTURE]: 3, [TUTORIAL]: 3, [LAB]: 3 },
+    unmet: { [LECTURE]: 12, [TUTORIAL]: 12, [LAB]: 12 },
   },
   {
     code: 'CSEN 9802',
     legacyCode: 'DANA 9102',
     legacyName: 'Full lecture with no recorded queue',
     name: 'Cloud Computing Foundations',
-    groups: [group(LECTURE, 1, 3, 3, DAYS.SUN)],
+    groups: [group(LECTURE, 1, 32, 32, DAYS.SUN)],
   },
   {
     code: 'CSEN 9803',
     legacyCode: 'DANA 9103',
     legacyName: 'Consolidation candidate',
     name: 'Data Structures Workshop',
-    groups: [group(TUTORIAL, 1, 8, 1, DAYS.SAT, 2), group(TUTORIAL, 2, 10, 2, DAYS.SAT, 2)],
+    groups: [group(TUTORIAL, 1, 20, 11, DAYS.SAT, 2), group(TUTORIAL, 2, 54, 36, DAYS.SAT, 2)],
+    unmet: { [TUTORIAL]: 6 },
   },
   {
     code: 'CSEN 9804',
     legacyCode: 'DANA 9104',
     legacyName: 'Low use with different meeting times',
     name: 'Embedded Systems Laboratory',
-    groups: [group(LAB, 1, 8, 1, DAYS.THU, 5), group(LAB, 2, 8, 1, DAYS.THU, 4)],
+    groups: [group(LAB, 1, 24, 3, DAYS.THU, 5), group(LAB, 2, 24, 4, DAYS.THU, 4)],
+    unmet: { [LAB]: 2 },
   },
   {
     code: 'CSEN 9805',
     legacyCode: 'DANA 9105',
     legacyName: 'High pressure with seats remaining',
     name: 'Applied Data Engineering',
-    groups: [group(LECTURE, 1, 10, 9, DAYS.MON, 3)],
-    unmet: { [LECTURE]: 1 },
+    groups: [group(LECTURE, 1, 32, 29, DAYS.MON, 3)],
+    unmet: { [LECTURE]: 3 },
   },
   {
     code: 'CSEN 9806',
     legacyCode: 'DANA 9106',
     legacyName: 'Zero-capacity lab',
     name: 'Computer Vision Laboratory',
-    groups: [group(LAB, 1, 0, 0, DAYS.WED, 4)],
+    groups: [group(LAB, 1, 24, 24, DAYS.WED, 4)],
     unmet: { [LAB]: 1 },
   },
   {
@@ -94,14 +97,14 @@ export const DEMAND_DEMO_COURSES = [
     legacyCode: 'DANA 9107',
     legacyName: 'Forecast with sufficient planned capacity',
     name: 'Distributed Systems Design',
-    groups: [group(LECTURE, 1, 7, 0, DAYS.THU, 3)],
+    groups: [group(LECTURE, 1, 48, 0, DAYS.THU, 3)],
   },
   {
     code: 'CSEN 9808',
     legacyCode: 'DANA 9108',
     legacyName: 'Overbooked teaching period',
     name: 'Software Architecture',
-    groups: [group(LECTURE, 1, 2, 3, DAYS.THU, 2)],
+    groups: [group(LECTURE, 1, 24, 27, DAYS.THU, 2)],
   },
 ];
 
@@ -166,7 +169,10 @@ export function buildDemandDemo({ term, future, advisor, coordinator, passwordHa
     preferences: [],
     plans: [],
   };
-  const waiting = Array.from({ length: 3 }, (_, i) =>
+  const waitingCount = Math.max(
+    ...DEMAND_DEMO_COURSES.flatMap(({ unmet }) => Object.values(unmet ?? {})),
+  );
+  const waiting = Array.from({ length: waitingCount }, (_, i) =>
     demoStudent(`waiting.${i + 1}`, STUDENT_TYPES.NORMAL, passwordHash, term._id),
   );
   fixtures.students.push(...waiting);
@@ -228,12 +234,21 @@ export function buildDemandDemo({ term, future, advisor, coordinator, passwordHa
     const offering = offeringFor(course, future);
     fixtures.offerings.push(offering);
     fixtures.slots.push(
-      slotFor(offering, group(LECTURE, 1, course.code === 'CSEN 9801' ? 1 : 6, 0)),
+      slotFor(offering, group(LECTURE, 1, course.code === 'CSEN 9801' ? 48 : 60, 0)),
     );
-    if (course.labHours) fixtures.slots.push(slotFor(offering, group(LAB, 1, 1, 0, DAYS.WED)));
+    if (course.labHours) {
+      fixtures.slots.push(
+        slotFor(offering, group(LAB, 1, 24, 0, DAYS.WED)),
+        slotFor(offering, group(LAB, 2, 24, 0, DAYS.WED)),
+        slotFor(offering, group(TUTORIAL, 1, 28, 0, DAYS.TUE)),
+        slotFor(offering, group(TUTORIAL, 2, 28, 0, DAYS.TUE)),
+      );
+    }
   }
-  const items = futureCourses.map((course) => ({ course: course._id, term: future._id }));
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < 54; i++) {
+    const items = futureCourses
+      .filter(({ code }) => code === 'CSEN 9801' || i < 30)
+      .map(({ _id }) => ({ course: _id, term: future._id }));
     const student = demoStudent(
       `forecast.${i + 1}`,
       STUDENT_TYPES.ADVISING,
@@ -274,8 +289,14 @@ export function buildDemandDemo({ term, future, advisor, coordinator, passwordHa
     [DAYS.THU, null],
     [null, morning],
   ];
+  // Keep the original preference respondents when adding new reserved demo seats.
+  const preferenceStudents = fixtures.students.filter(({ email }) =>
+    /\.reserved\.(?:9101\.(?:lecture\.1\.[12]|tutorial\.1\.[12]|lab\.1\.1)|9102\.lecture\.1\.1)@/.test(
+      email,
+    ),
+  );
   for (const [index, [day, window]] of preferenceExamples.entries()) {
-    const student = fixtures.students[waiting.length + index];
+    const student = preferenceStudents[index];
     const items = [
       ...(day ? [{ kind: PREFERENCE_KINDS.PREFERRED_DAY, value: day, priority: 1 }] : []),
       ...(window
@@ -290,6 +311,80 @@ export function buildDemandDemo({ term, future, advisor, coordinator, passwordHa
     });
   }
   return fixtures;
+}
+
+const previousGroupSizes = {
+  current: {
+    'CSEN 9801': [
+      [LECTURE, 1, 2, [2]],
+      [TUTORIAL, 1, 2, [2]],
+      [LAB, 1, 1, [1]],
+      [LAB, 2, 1, [1]],
+    ],
+    'CSEN 9802': [[LECTURE, 1, 3, [3]]],
+    'CSEN 9803': [
+      [TUTORIAL, 1, 1, [8, 18]],
+      [TUTORIAL, 1, 11, [26]],
+      [TUTORIAL, 2, 2, [10, 24]],
+      [TUTORIAL, 2, 13, [32]],
+    ],
+    'CSEN 9804': [
+      [LAB, 1, 1, [4, 8]],
+      [LAB, 2, 1, [4, 8]],
+    ],
+    'CSEN 9805': [[LECTURE, 1, 9, [10]]],
+    'CSEN 9806': [[LAB, 1, 0, [0]]],
+    'CSEN 9807': [[LECTURE, 1, 0, [7]]],
+    'CSEN 9808': [[LECTURE, 1, 3, [2]]],
+  },
+  future: {
+    'CSEN 9801': [
+      [LECTURE, 1, 0, [1]],
+      [LAB, 1, 0, [1]],
+      [LAB, 2, 0, [1]],
+    ],
+    'CSEN 9807': [[LECTURE, 1, 0, [6]]],
+  },
+};
+
+async function upgradeDemoGroupSizes(fixtures, currentTerm, session) {
+  const existing = await Slot.find({ _id: { $in: fixtures.slots.map(({ _id }) => _id) } })
+    .select('capacity assignedCount')
+    .session(session)
+    .lean();
+  const byId = new Map(existing.map((slot) => [String(slot._id), slot]));
+  const codes = new Map(fixtures.courses.map(({ _id, code }) => [String(_id), code]));
+  const scheduleSlotIds = new Set();
+  const updates = [];
+  for (const slot of fixtures.slots) {
+    const key = String(slot._id);
+    const old = byId.get(key);
+    if (!old || (old.capacity === slot.capacity && old.assignedCount === slot.assignedCount)) {
+      scheduleSlotIds.add(key);
+      continue;
+    }
+    const sizes =
+      previousGroupSizes[String(slot.term) === String(currentTerm) ? 'current' : 'future'];
+    const previous = sizes[codes.get(String(slot.course))]?.find(
+      ([type, number, assignedCount, capacities]) =>
+        slot.type === type &&
+        slot.groupNumber === number &&
+        old.assignedCount === assignedCount &&
+        capacities.includes(old.capacity),
+    );
+    if (!previous) continue;
+    updates.push({
+      updateOne: {
+        filter: { _id: slot._id, capacity: old.capacity, assignedCount: old.assignedCount },
+        update: { $set: { capacity: slot.capacity, assignedCount: slot.assignedCount } },
+      },
+    });
+    scheduleSlotIds.add(key);
+  }
+  if (updates.length) await Slot.bulkWrite(updates, { session });
+  return fixtures.schedules.filter(({ items }) =>
+    items.every(({ slots }) => slots.every((slot) => scheduleSlotIds.has(String(slot)))),
+  );
 }
 
 // Only insert deterministic fixture IDs. A duplicate natural key on an unrelated record aborts
@@ -373,13 +468,15 @@ export async function installDemandDemo({ password, now = new Date() }) {
       })),
       { session },
     );
+    // Resize known fixtures and backfill their reservations in the same transaction.
+    const schedules = await upgradeDemoGroupSizes(fixtures, term._id, session);
     if (newTerm) await insertFixtures(AcademicTerm, [newTerm], session, now);
     for (const [Model, records] of [
       [Course, fixtures.courses],
       [User, fixtures.students],
       [CourseOffering, fixtures.offerings],
       [Slot, fixtures.slots],
-      [StudentSchedule, fixtures.schedules],
+      [StudentSchedule, schedules],
       [EnrollmentDemand, fixtures.observations],
       [SchedulingPreference, fixtures.preferences],
       [GraduationPlan, fixtures.plans],

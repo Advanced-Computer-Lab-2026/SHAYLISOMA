@@ -19,28 +19,3 @@ export function groupRecommendations(items, query, term) {
   }
   return [...groups.values()];
 }
-
-export function groupRecommendationResults(items, offerings, query, term) {
-  const recommendations = groupRecommendations(items, query, term);
-  const recommended = new Set(
-    recommendations.flatMap(({ items }) =>
-      items.map(({ offering, component }) => `${offering}:${component}`),
-    ),
-  );
-  const overbooked = offerings.flatMap(({ _id: offering, course, components }) =>
-    Object.entries(components)
-      .filter(
-        ([component, metrics]) =>
-          metrics.assigned > metrics.capacity && !recommended.has(`${offering}:${component}`),
-      )
-      .map(([component, metrics]) => ({
-        offering,
-        course,
-        component,
-        kind: 'overbooked',
-        title: 'Review reserved seats',
-        evidence: `${metrics.assigned}/${metrics.capacity} seats reserved`,
-      })),
-  );
-  return [...groupRecommendations(overbooked, query, term), ...recommendations];
-}

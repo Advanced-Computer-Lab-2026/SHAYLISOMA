@@ -1,24 +1,26 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { formatMetric, metricBand, rankOfferings, teachingSlotTone } from './demandMetrics.js';
+import { formatMetric, metricBand, rankOfferings, peakGroupOccupancy } from './demandMetrics.js';
 
 test('heatmap colors distinguish thresholds, measured zero and unavailable values', () => {
   for (const [value, band] of [
-    [69.9, 'low'],
-    [70, 'rising'],
-    [90, 'tight'],
-    [100, 'tight'],
-    [101, 'over'],
-    [null, 'unknown'],
+    [69.9, 'Low'],
+    [70, 'Medium'],
+    [90, 'Medium'],
+    [100, 'Medium'],
+    [100.1, 'High'],
+    [null, 'Unavailable'],
   ]) {
-    assert.equal(metricBand({ pressure: value }, 'pressure').value, band);
+    assert.equal(metricBand({ pressure: value }, 'pressure').priority, band);
   }
-  assert.equal(metricBand({ shortage: 0 }, 'shortage').value, 'low');
-  assert.equal(metricBand({ shortage: 1 }, 'shortage').value, 'over');
-  assert.equal(metricBand(undefined, 'occupancy').value, 'unknown');
+  assert.equal(metricBand({ shortage: 0 }, 'shortage').label, 'No shortage');
+  assert.equal(metricBand({ shortage: 1 }, 'shortage').label, 'Shortage');
+  assert.equal(metricBand(undefined, 'occupancy').priority, 'Unavailable');
   assert.equal(formatMetric(null, 'pressure'), '—');
   assert.equal(formatMetric(0, 'shortage'), '0');
   assert.equal(formatMetric(100, 'pressure'), '100%');
+  assert.equal(formatMetric(69.99, 'pressure'), '<70%');
+  assert.equal(formatMetric(100.01, 'occupancy'), '>100%');
 });
 
 test('matrix sorts by the largest measured component, ahead of missing data', () => {
@@ -35,6 +37,8 @@ test('matrix sorts by the largest measured component, ahead of missing data', ()
 });
 
 test('scheduled utilization flags the highest group even with low overall occupancy', () => {
+  const teachingSlotTone = (groups) =>
+    metricBand({ occupancy: peakGroupOccupancy(groups) }, 'occupancy').tone;
   const emptyGroups = [{ assignedCount: 0, capacity: 500 }];
   const dataEngineering = { assignedCount: 9, capacity: 10 };
   const softwareArchitecture = { assignedCount: 3, capacity: 2 };
@@ -44,6 +48,6 @@ test('scheduled utilization flags the highest group even with low overall occupa
   assert.equal(teachingSlotTone([{ assignedCount: 7, capacity: 10 }]), 'orange');
   assert.equal(teachingSlotTone([{ assignedCount: 10, capacity: 10 }]), 'orange');
   assert.equal(teachingSlotTone([{ assignedCount: 6, capacity: 10 }]), 'green');
-  assert.equal(teachingSlotTone([{ assignedCount: 0, capacity: 0 }]), 'green');
+  assert.equal(teachingSlotTone([{ assignedCount: 0, capacity: 0 }]), 'gray');
   assert.equal(teachingSlotTone([]), 'gray');
 });

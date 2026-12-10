@@ -1,15 +1,16 @@
+import { CAPACITY_BANDS, capacityBand } from '../../../../shared/demandPressure.js';
+
 export const modes = [
   { value: 'occupancy', label: 'Seat occupancy' },
   { value: 'pressure', label: 'Demand pressure' },
   { value: 'shortage', label: 'Seat shortage' },
 ];
 
-export const bands = [
-  { value: 'low', label: 'Below 70%', tone: 'green' },
-  { value: 'rising', label: '70% to below 90%', tone: 'orange', soft: true },
-  { value: 'tight', label: '90% to 100%', tone: 'orange' },
-  { value: 'over', label: 'Above 100%', tone: 'red' },
-  { value: 'unknown', label: 'Unavailable', tone: 'gray' },
+export const bands = CAPACITY_BANDS;
+export const shortageBands = [
+  { ...bands[0], label: 'No shortage' },
+  { ...bands[2], label: 'Shortage' },
+  bands[3],
 ];
 
 const whole = new Intl.NumberFormat();
@@ -17,33 +18,25 @@ const ratio = new Intl.NumberFormat(undefined, { style: 'percent', maximumFracti
 
 export function formatMetric(value, metric) {
   if (!Number.isFinite(value)) return '—';
-  return metric === 'occupancy' || metric === 'pressure'
-    ? ratio.format(value / 100)
-    : whole.format(value);
+  if (metric !== 'occupancy' && metric !== 'pressure') return whole.format(value);
+  const rounded = Math.round(value * 10) / 10;
+  // Keep the displayed value in the same band when rounding crosses a boundary.
+  if (value < 70 && rounded === 70) return '<70%';
+  if (value > 100 && rounded === 100) return '>100%';
+  return ratio.format(value / 100);
 }
 
 export function metricBand(cell, metric) {
   const value = cell?.[metric];
-  if (!Number.isFinite(value)) return bands[4];
-  if (metric === 'shortage') return value > 0 ? bands[3] : bands[0];
-  if (value > 100) return bands[3];
-  if (value >= 90) return bands[2];
-  if (value >= 70) return bands[1];
-  return bands[0];
+  if (metric === 'shortage' && Number.isFinite(value)) return shortageBands[Number(value > 0)];
+  return capacityBand(value);
 }
 
-export function teachingSlotTone(groups) {
-  let tone = groups.length ? 'green' : 'gray';
-  for (const { assignedCount = 0, capacity } of groups) {
-    if (assignedCount > capacity) return 'red';
-    if (
-      capacity > 0 &&
-      metricBand({ occupancy: (assignedCount / capacity) * 100 }, 'occupancy').tone === 'orange'
-    ) {
-      tone = 'orange';
-    }
-  }
-  return tone;
+export function peakGroupOccupancy(groups) {
+  const percentages = groups
+    .filter(({ capacity }) => capacity > 0)
+    .map(({ assignedCount = 0, capacity }) => (assignedCount / capacity) * 100);
+  return percentages.length ? Math.max(...percentages) : null;
 }
 
 export function rankOfferings(rows, mode) {

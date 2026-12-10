@@ -15,7 +15,11 @@ export const dashboardQuery = z.strictObject({
   semester,
   component: z.enum(values(SLOT_TYPES)).optional(),
 });
-export const componentQuery = z.strictObject({ major, semester });
+export const componentQuery = z.strictObject({
+  major,
+  semester,
+  demand: z.literal('forecast').optional(),
+});
 export const componentParams = z.strictObject({
   offering: objectId,
   component: z.enum(values(SLOT_TYPES)),

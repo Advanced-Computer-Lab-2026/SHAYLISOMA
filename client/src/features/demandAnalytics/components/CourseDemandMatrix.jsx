@@ -10,19 +10,16 @@ import Typography from '@mui/material/Typography';
 import { SLOT_TYPES } from '../../../constants/enums';
 import { labelFor } from '../../../constants/labels';
 import { radius, tones } from '../../../theme/tokens';
-import { bands, formatMetric, metricBand } from '../demandMetrics';
+import { bands, formatMetric, metricBand, shortageBands } from '../demandMetrics';
 
 function bandStyle(band) {
   const tone = tones[band.tone];
-  return { bgcolor: band.soft ? 'action.hover' : tone.bg, color: tone.fg };
+  return { bgcolor: tone.bg, color: tone.fg };
 }
 
 export default function CourseDemandMatrix({ rows, mode, component, onSelect, fill }) {
   const columns = component ? [component] : Object.values(SLOT_TYPES);
-  const legend =
-    mode === 'shortage'
-      ? [{ ...bands[0], label: 'No shortage' }, { ...bands[3], label: 'Shortage' }, bands[4]]
-      : bands;
+  const legend = mode === 'shortage' ? shortageBands : bands;
   return (
     <>
       <Box
@@ -31,7 +28,7 @@ export default function CourseDemandMatrix({ rows, mode, component, onSelect, fi
       >
         {legend.map((band) => (
           <Typography
-            key={band.value}
+            key={band.label}
             variant="caption"
             sx={{
               ...bandStyle(band),

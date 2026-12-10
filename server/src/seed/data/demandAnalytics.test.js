@@ -72,58 +72,107 @@ test('fixture data exercises the real analytics and all capacity preview operati
   const demand = activeComponentDemand(observations, fixtures.schedules, slots, term, now);
   const { rows, summary } = summarizeDemand(offerings, slots, demand, { hasCoverage: true });
   const cases = new Map(rows.map((row) => [row.course.code, row]));
-  assert.equal(summary.uniqueStudents, 3);
+  assert.equal(summary.uniqueStudents, 12);
   assert.deepEqual(
     Object.values(cases.get('CSEN 9801').components).map(({ shortage }) => shortage),
-    [3, 3, 3],
+    [12, 12, 12],
+  );
+  const highLabs = slots.filter(
+    (slot) => String(slot.offering) === String(cases.get('CSEN 9801')._id) && slot.type === 'LAB',
+  );
+  assert.equal(highLabs.length, 2);
+  const high = cases.get('CSEN 9801').components.LAB;
+  assert.deepEqual([high.capacity, high.assigned, high.unmet, high.shortage], [48, 48, 12, 12]);
+  assert.equal(
+    recommendationsForComponent({ metrics: high }, highLabs, new Set())[0].priority,
+    'High',
+  );
+  const labWindow = buildTeachingUtilization(highLabs, offerings)
+    .flat()
+    .find(({ groups }) => groups.length);
+  assert.equal(labWindow.capacity, cases.get('CSEN 9801').components.LAB.capacity);
+  assert.equal(labWindow.assigned, cases.get('CSEN 9801').components.LAB.assigned);
+  assert.throws(
+    () =>
+      simulateCapacityChange(highLabs, 12, {
+        operation: 'consolidate',
+        group: String(highLabs[0]._id),
+        target: String(highLabs[1]._id),
+      }),
+    { status: 409 },
   );
   assert.equal(cases.get('CSEN 9802').components.LECTURE.pressure, 100);
   assert.equal(cases.get('CSEN 9802').components.LECTURE.shortage, 0);
   assert.equal(cases.get('CSEN 9805').components.LECTURE.pressure, 100);
-  assert.equal(cases.get('CSEN 9805').components.LECTURE.available, 1);
-  assert.equal(cases.get('CSEN 9806').components.LAB.pressure, null);
+  assert.equal(cases.get('CSEN 9805').components.LECTURE.available, 3);
+  assert.equal(cases.get('CSEN 9806').components.LAB.capacity, 24);
   assert.equal(cases.get('CSEN 9806').components.LAB.shortage, 1);
-  assert.equal(cases.get('CSEN 9808').components.LECTURE.occupancy, 150);
+  assert.equal(cases.get('CSEN 9808').components.LECTURE.occupancy, 112.5);
 
   const groupsFor = (code) =>
     slots.filter((slot) => String(slot.offering) === String(cases.get(code)._id));
   const groups = groupsFor('CSEN 9803');
   const group = String(groups[0]._id);
   const target = String(groups[1]._id);
+  const medium = cases.get('CSEN 9803').components.TUTORIAL;
+  const low = cases.get('CSEN 9804').components.LAB;
+  assert.deepEqual([medium.capacity, medium.assigned, medium.unmet], [74, 47, 6]);
+  assert.deepEqual([low.capacity, low.assigned, low.unmet], [48, 7, 2]);
+  assert.ok(medium.occupancy > low.occupancy);
+  assert.ok(medium.pressure >= 70 && medium.pressure <= 100);
+  assert.ok(low.pressure < 70);
   assert.equal(
-    recommendationsForComponent(
-      { metrics: cases.get('CSEN 9803').components.TUTORIAL },
-      groups,
-      new Set(),
-    )[0].kind,
-    'consolidate',
+    recommendationsForComponent({ metrics: medium }, groups, new Set())[0].priority,
+    'Medium',
   );
+  const lowGroups = groupsFor('CSEN 9804');
+  for (const [componentGroups, metrics] of [
+    [groups, medium],
+    [lowGroups, low],
+  ]) {
+    const windows = buildTeachingUtilization(componentGroups, offerings).flat();
+    assert.equal(
+      windows.reduce((sum, cell) => sum + cell.capacity, 0),
+      metrics.capacity,
+    );
+    assert.equal(
+      windows.reduce((sum, cell) => sum + cell.assigned, 0),
+      metrics.assigned,
+    );
+  }
   assert.equal(
-    recommendationsForComponent(
-      { metrics: cases.get('CSEN 9804').components.LAB },
-      groupsFor('CSEN 9804'),
-      new Set(),
-    )[0].kind,
-    'review',
+    recommendationsForComponent({ metrics: low }, lowGroups, new Set())[0].priority,
+    'Low',
   );
+  const lowMerge = {
+    operation: 'consolidate',
+    group: String(lowGroups[0]._id),
+    target: String(lowGroups[1]._id),
+  };
+  assert.throws(() => simulateCapacityChange(lowGroups, low.unmet, lowMerge), { status: 409 });
+  const sameTime = [lowGroups[0], { ...lowGroups[1], meetings: lowGroups[0].meetings }];
+  assert.equal(simulateCapacityChange(sameTime, low.unmet, lowMerge).projected.shortage, 0);
+  const merged = simulateCapacityChange(groups, medium.unmet, {
+    operation: 'consolidate',
+    group,
+    target,
+  });
+  assert.equal(merged.projected.capacity, 54);
+  assert.equal(merged.projected.available, 7);
+  assert.equal(merged.projected.shortage, 0);
   assert.equal(
-    simulateCapacityChange(groups, 0, { operation: 'consolidate', group, target }).projected
+    simulateCapacityChange(groups, 0, { operation: 'reduce', group, capacity: 16 }).projected
       .capacity,
-    10,
+    70,
   );
   assert.equal(
-    simulateCapacityChange(groups, 0, { operation: 'reduce', group, capacity: 4 }).projected
+    simulateCapacityChange(groups, 0, { operation: 'increase', group, capacity: 36 }).projected
       .capacity,
-    14,
+    90,
   );
   assert.equal(
-    simulateCapacityChange(groups, 0, { operation: 'increase', group, capacity: 12 }).projected
-      .capacity,
-    22,
-  );
-  assert.equal(
-    simulateCapacityChange(groups, 0, { operation: 'add', capacity: 5 }).projected.capacity,
-    23,
+    simulateCapacityChange(groups, 0, { operation: 'add', capacity: 24 }).projected.capacity,
+    98,
   );
   assert.throws(() =>
     simulateCapacityChange(groups, 0, { operation: 'reduce', group, capacity: 0 }),
@@ -132,7 +181,7 @@ test('fixture data exercises the real analytics and all capacity preview operati
   const occupied = buildTeachingUtilization(groupsFor('CSEN 9808'), offerings)
     .flat()
     .find(({ groups: entries }) => entries.length);
-  assert.equal(occupied.occupancy, 150);
+  assert.equal(occupied.occupancy, 112.5);
   const preferences = buildStudentPreferences(
     fixtures.preferences.map((entry) => ({
       ...entry,
@@ -156,6 +205,23 @@ test('fixture data exercises the real analytics and all capacity preview operati
     results: [],
     plans: fixtures.plans.map((plan) => ({ ...plan, student: students.get(String(plan.student)) })),
   });
+  const labForecast = forecast.find(
+    ({ course, component }) => course.code === 'CSEN 9801' && component === 'LAB',
+  );
+  const futureLabs = fixtures.slots.filter(
+    ({ offering, type }) => String(offering) === String(labForecast.offering) && type === 'LAB',
+  );
+  assert.equal(futureLabs.length, 2);
+  const preview = simulateCapacityChange(
+    futureLabs,
+    labForecast.projected - labForecast.alreadyReserved,
+    {
+      operation: 'add',
+      capacity: labForecast.shortage,
+    },
+  );
+  assert.equal(preview.current.shortage, 6);
+  assert.equal(preview.projected.shortage, 0);
   assert.deepEqual(
     forecast.map(({ course, component, projected, plannedCapacity, shortage }) => [
       course.code,
@@ -165,10 +231,10 @@ test('fixture data exercises the real analytics and all capacity preview operati
       shortage,
     ]),
     [
-      ['CSEN 9801', 'LAB', 3, 1, 2],
-      ['CSEN 9801', 'LECTURE', 3, 1, 2],
-      ['CSEN 9801', 'TUTORIAL', 3, null, null],
-      ['CSEN 9807', 'LECTURE', 3, 6, 0],
+      ['CSEN 9801', 'LAB', 54, 48, 6],
+      ['CSEN 9801', 'LECTURE', 54, 48, 6],
+      ['CSEN 9801', 'TUTORIAL', 54, 56, 0],
+      ['CSEN 9807', 'LECTURE', 30, 60, 0],
     ],
   );
 });
