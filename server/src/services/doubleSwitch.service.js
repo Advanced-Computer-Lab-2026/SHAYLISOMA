@@ -108,23 +108,47 @@ function checkProposal(proposal, context, now = new Date()) {
   return { cycle };
 }
 
-async function queueNewProposals(context) {
-  const { term, candidates, direct } = context;
+async function queueNewProposals({ term, candidates, direct }, occupied) {
   if (!beforeDoubleSwitchDeadline(term, new Date())) return;
-  const cycles = matchDoubleSwitchCandidates(candidates, direct);
-  if (!cycles.length) return;
+  const available = candidates.filter(
+    (candidate) => !occupied.has(String(candidate.participant.student)) && !direct.has(candidate),
+  );
+  if (available.length < 3) return;
 
   await DoubleSwitchProposal.init();
-  const existing = new Set(
-    await DoubleSwitchProposal.distinct('cycleKey', {
-      cycleKey: { $in: cycles.map(({ cycleKey }) => cycleKey) },
-    }),
-  );
+  const previousKeys = new Set();
+  const history = DoubleSwitchProposal.find({
+    term: term._id,
+    'participants.student': { $in: available.map(({ participant }) => participant.student) },
+    'participants.request': { $in: available.map(({ participant }) => participant.request) },
+  })
+    .select('cycleKey')
+    .lean()
+    .cursor();
+  for await (const { cycleKey } of history) previousKeys.add(cycleKey);
+
+  const cycles = matchDoubleSwitchCandidates(available, direct, previousKeys);
   for (const cycle of cycles) {
-    if (existing.has(cycle.cycleKey)) continue;
+    const students = cycle.participants.map(({ student }) => student);
+    const requests = cycle.participants.map(({ request }) => request);
     try {
       await DoubleSwitchProposal.db.transaction(async (session) => {
         if (!beforeDoubleSwitchDeadline(term, new Date())) return;
+        const existing = await DoubleSwitchProposal.exists({
+          $or: [
+            { cycleKey: cycle.cycleKey },
+            { status: STATUS.PENDING, 'participants.student': { $in: students } },
+          ],
+        }).session(session);
+        if (existing) return;
+        // One open request per student is unique in MongoDB. Writing those records makes
+        // different cycles sharing a student conflict and retry the occupancy check.
+        const locked = await SwapRequest.updateMany(
+          { _id: { $in: requests }, status: SWAP_STATUSES.OPEN, term: term._id },
+          { $inc: { __v: 1 } },
+          { session, timestamps: false },
+        );
+        if (locked.matchedCount !== 3) return;
         const [proposal] = await DoubleSwitchProposal.create(
           [
             {
@@ -146,11 +170,17 @@ async function queueNewProposals(context) {
 
 export async function scanDoubleSwitches() {
   const context = await loadContext();
+  const occupied = new Set();
   const proposals = DoubleSwitchProposal.find({ status: STATUS.PENDING })
     .sort({ expiresAt: 1 })
     .cursor({ batchSize: 50 });
-  for await (const proposal of proposals) await reconcileProposal(proposal, context);
-  await queueNewProposals(context);
+  for await (const proposal of proposals) {
+    const current = await reconcileProposal(proposal, context);
+    if (current.status === STATUS.PENDING) {
+      for (const { student } of current.participants) occupied.add(String(student));
+    }
+  }
+  await queueNewProposals(context, occupied);
 }
 
 function forViewer(proposal, viewerId) {
@@ -206,9 +236,12 @@ function findOwnedProposal(viewer, id, session = null) {
 
 async function reconcileProposal(proposal, context) {
   if (proposal.status !== STATUS.PENDING) return proposal;
-  const { status, reason } = checkProposal(proposal, context);
-  if (!status) return proposal;
+  if (!checkProposal(proposal, context).status) return proposal;
   return DoubleSwitchProposal.db.transaction(async (session) => {
+    // Another worker may publish using requests opened after this scan loaded its candidates.
+    // Confirm a suspected closure against a fresh snapshot before changing a pending offer.
+    const { status, reason } = checkProposal(proposal, await loadContext(session));
+    if (!status) return proposal;
     const updated = await DoubleSwitchProposal.findOneAndUpdate(
       { _id: proposal._id, status: STATUS.PENDING },
       { $set: { status, reason } },

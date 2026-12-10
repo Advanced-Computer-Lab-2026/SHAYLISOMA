@@ -137,6 +137,7 @@ export function doubleSwitchCandidate({ request, student, schedule }, term, now)
   const original = displayAssignment(schedule);
   return {
     schedule,
+    requestedAt: request.createdAt,
     slots,
     slotIds,
     template: String(schedule.template._id),

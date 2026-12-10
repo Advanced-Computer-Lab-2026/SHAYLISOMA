@@ -79,10 +79,17 @@ test('two-way, four-way, one-way and self-matching requests never make a cycle',
     assert.deepEqual(match(entries), []);
 });
 
-test('an alternate destination can make a different proposal without duplicates', () => {
+test('oldest compatible requests win across alternate destinations, independent of input order', () => {
   const entries = [entry(1, [2, 4, 4]), entry(2, [3]), entry(3, [1]), entry(4, [3])];
+  for (const [index, record] of entries.entries()) {
+    record.request.createdAt = new Date(now.getTime() - index * 1000);
+  }
   const cycles = match(entries);
-  assert.equal(cycles.length, 2);
+  assert.equal(cycles.length, 1);
+  assert.deepEqual(
+    cycles[0].participants.map(({ request }) => request),
+    ['request-1', 'request-4', 'request-3'],
+  );
   assert.deepEqual(
     cycles.map(({ cycleKey }) => cycleKey),
     match(entries.reverse()).map(({ cycleKey }) => cycleKey),

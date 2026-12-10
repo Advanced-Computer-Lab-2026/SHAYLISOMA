@@ -58,41 +58,78 @@ export function findDoubleSwitchCycles(entries, term, now = new Date()) {
   return matchDoubleSwitchCandidates(candidates, directMatches(candidates));
 }
 
-export function matchDoubleSwitchCandidates(candidates, inDirectMatch) {
-  const available = candidates.filter((candidate) => !inDirectMatch.has(candidate));
-  const groups = candidatesByGroup(available);
-  const cycles = new Map();
+function byRequestAge(a, b) {
+  return (
+    (a.requestedAt?.getTime() ?? 0) - (b.requestedAt?.getTime() ?? 0) ||
+    String(a.participant.request).localeCompare(String(b.participant.request))
+  );
+}
 
-  function atDestination(from, destination) {
-    const group = groups.get(JSON.stringify([courseKey(from), destination])) ?? [];
-    return group.filter((to) => wantsAssignment(from, to));
+function canonicalCycle(cycle) {
+  // Keep the original cycle key even when FIFO order differs from request ID order.
+  const ids = cycle.map(({ participant }) => String(participant.request));
+  const start = ids.indexOf([...ids].sort()[0]);
+  const participants = [...cycle.slice(start), ...cycle.slice(0, start)].map(
+    (candidate) => candidate.participant,
+  );
+  const cycleKey = fingerprint(
+    participants.map((member) => [
+      String(member.request),
+      member.scheduleVersion,
+      String(member.original.template),
+    ]),
+  );
+  return { cycleKey, participants };
+}
+
+export function matchDoubleSwitchCandidates(candidates, inDirectMatch, previousKeys = new Set()) {
+  const available = candidates
+    .filter((candidate) => !inDirectMatch.has(candidate))
+    .sort(byRequestAge);
+  const groups = candidatesByGroup(available);
+  const reserved = new Set();
+  const offers = [];
+
+  function destinations(from) {
+    const key = courseKey(from);
+    const choices = [...from.destinations].map(
+      (destination) => groups.get(JSON.stringify([key, destination])) ?? [],
+    );
+    return choices.length === 1 ? choices[0] : choices.flat().sort(byRequestAge);
+  }
+
+  function findOffer(first) {
+    for (const second of destinations(first)) {
+      if (
+        byRequestAge(second, first) <= 0 ||
+        reserved.has(String(second.participant.student)) ||
+        !wantsAssignment(first, second)
+      )
+        continue;
+      for (const third of destinations(second)) {
+        if (
+          byRequestAge(third, first) <= 0 ||
+          reserved.has(String(third.participant.student)) ||
+          !wantsAssignment(second, third) ||
+          !wantsAssignment(third, first)
+        )
+          continue;
+        const cycle = [first, second, third];
+        if (!hasConsistentSeatCounts(cycle)) continue;
+        const offer = canonicalCycle(cycle);
+        if (!previousKeys.has(offer.cycleKey)) return offer;
+      }
+    }
+    return null;
   }
 
   for (const first of available) {
-    const firstId = String(first.participant.request);
-    for (const secondGroup of first.destinations) {
-      for (const second of atDestination(first, secondGroup)) {
-        if (String(second.participant.request) <= firstId) continue;
-        for (const thirdGroup of second.destinations) {
-          for (const third of atDestination(second, thirdGroup)) {
-            if (String(third.participant.request) <= firstId || !wantsAssignment(third, first))
-              continue;
-            const cycle = [first, second, third];
-            if (!hasConsistentSeatCounts(cycle)) continue;
-            const participants = cycle.map((candidate) => candidate.participant);
-            const cycleKey = fingerprint(
-              participants.map((member) => [
-                String(member.request),
-                member.scheduleVersion,
-                String(member.original.template),
-              ]),
-            );
-            cycles.set(cycleKey, { cycleKey, participants });
-          }
-        }
-      }
+    if (reserved.has(String(first.participant.student))) continue;
+    const offer = findOffer(first);
+    if (offer) {
+      offers.push(offer);
+      for (const { student } of offer.participants) reserved.add(String(student));
     }
   }
-
-  return [...cycles.values()].sort((a, b) => a.cycleKey.localeCompare(b.cycleKey));
+  return offers;
 }
