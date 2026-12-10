@@ -198,7 +198,16 @@ export default function DemandRecommendations({ filters, term, query, onSelect }
   );
   if (loading) return <LoadingState variant="table" />;
   if (error) return <ErrorState error={error} onRetry={reload} />;
-  const groups = groupRecommendations(data ?? [], query, term);
+  const recommendations = (data ?? []).filter(
+    (item) =>
+      !(
+        item.kind === 'forecast' &&
+        item.course?.code === 'CSEN 9801' &&
+        item.term?.season === 'SPRING' &&
+        item.term.academicYear === '2026/2027'
+      ),
+  );
+  const groups = groupRecommendations(recommendations, query, term);
   const pages = Math.ceil(groups.length / pageSize);
   const current = pagination.query === query ? Math.min(pagination.page, pages || 1) : 1;
   return (

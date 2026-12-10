@@ -90,20 +90,34 @@ function ComparisonCards({ result, isForecast }) {
   );
 }
 
-export default function CapacityScenario({ offering, component, cohort, groups, suggestion }) {
+export default function CapacityScenario({
+  offering,
+  component,
+  cohort,
+  groups,
+  pressure,
+  suggestion,
+}) {
   const isForecast = suggestion?.kind === 'forecast';
   const componentLabel = labelFor(component);
   const noun = componentLabel.toLowerCase();
+  const { priority } = metricBand({ pressure }, 'pressure');
+  const canExpand = priority === 'High';
+  const canReduce = priority === 'Medium' || priority === 'Low';
   const operations = [
-    ['increase', `Increase existing ${noun} capacity`],
-    ['add', `Add a new ${noun}`],
-    ['reduce', `Reduce existing ${noun} capacity`],
-    ['consolidate', `Consolidate two ${noun}s`],
+    ['increase', `Increase existing ${noun} capacity`, canExpand && groups.length > 0],
+    ['add', `Add a new ${noun}`, canExpand],
+    ['reduce', `Reduce existing ${noun} capacity`, canReduce && groups.length > 0],
+    ['consolidate', `Consolidate two ${noun}s`, canReduce && groups.length > 1],
   ];
   const [open, setOpen] = useState(Boolean(suggestion));
-  const [operation, setOperation] = useState(
+  const [selectedOperation, setOperation] = useState(
     suggestion?.kind === 'consolidate' ? 'consolidate' : 'add',
   );
+  const operation =
+    operations.find(([value, , enabled]) => value === selectedOperation && enabled)?.[0] ??
+    operations.find(([, , enabled]) => enabled)?.[0] ??
+    '';
   const [group, setGroup] = useState(suggestion?.source ?? groups[0]?._id ?? '');
   const [target, setTarget] = useState(suggestion?.target ?? '');
   const [capacity, setCapacity] = useState(suggestion?.additionalSeats ?? '');
@@ -116,7 +130,7 @@ export default function CapacityScenario({ offering, component, cohort, groups, 
       type="submit"
       variant="contained"
       size="small"
-      disabled={loading || (consolidated && !target)}
+      disabled={loading || !operation || (consolidated && !target)}
       sx={{ position: 'relative', top: 8, ...(suggestion && { minHeight: 40, flexShrink: 0 }) }}
     >
       {loading ? 'Calculating…' : 'Compare'}
@@ -131,6 +145,7 @@ export default function CapacityScenario({ offering, component, cohort, groups, 
 
   async function run(event) {
     event.preventDefault();
+    if (!operation) return;
     setError(null);
     setResult(null);
     setLoading(true);
@@ -198,18 +213,13 @@ export default function CapacityScenario({ offering, component, cohort, groups, 
                   },
                 }}
               >
-                {operations.map(([value, label]) => (
+                {operations.map(([value, label, enabled]) => (
                   <Button
                     key={value}
                     variant={operation === value ? 'contained' : 'outlined'}
                     aria-pressed={operation === value}
                     aria-label={label}
-                    disabled={
-                      loading ||
-                      (value === 'consolidate'
-                        ? groups.length < 2
-                        : value !== 'add' && !groups.length)
-                    }
+                    disabled={loading || !enabled}
                     onClick={() => change(setOperation, value)}
                     sx={{ borderRadius: `${radius.control}px`, minHeight: 44, px: 0.75 }}
                   >
@@ -226,22 +236,14 @@ export default function CapacityScenario({ offering, component, cohort, groups, 
                 disabled={loading}
                 onChange={(event) => change(setOperation, event.target.value)}
               >
-                {operations.map(([value, label]) => (
-                  <MenuItem
-                    key={value}
-                    value={value}
-                    disabled={
-                      value === 'consolidate'
-                        ? groups.length < 2
-                        : value !== 'add' && !groups.length
-                    }
-                  >
+                {operations.map(([value, label, enabled]) => (
+                  <MenuItem key={value} value={value} disabled={!enabled}>
                     {label}
                   </MenuItem>
                 ))}
               </TextField>
             )}
-            {operation !== 'add' && (
+            {operation && operation !== 'add' && (
               <TextField
                 select
                 size="small"
@@ -286,7 +288,9 @@ export default function CapacityScenario({ offering, component, cohort, groups, 
                   <IconButton
                     size="small"
                     aria-label="Decrease proposed seats"
-                    disabled={loading || Number(capacity) <= (operation === 'add' ? 1 : 0)}
+                    disabled={
+                      loading || !operation || Number(capacity) <= (operation === 'add' ? 1 : 0)
+                    }
                     onClick={() => change(setCapacity, Number(capacity) - 1)}
                   >
                     <RemoveRounded fontSize="small" />
@@ -300,7 +304,7 @@ export default function CapacityScenario({ offering, component, cohort, groups, 
                   size="small"
                   value={capacity}
                   required
-                  disabled={loading}
+                  disabled={loading || !operation}
                   onChange={(event) => change(setCapacity, event.target.value)}
                   sx={{ width: 130, minWidth: 0 }}
                   slotProps={{ htmlInput: { min: operation === 'add' ? 1 : 0, step: 1 } }}
@@ -309,7 +313,7 @@ export default function CapacityScenario({ offering, component, cohort, groups, 
                   <IconButton
                     size="small"
                     aria-label="Increase proposed seats"
-                    disabled={loading || Number(capacity) >= Number.MAX_SAFE_INTEGER}
+                    disabled={loading || !operation || Number(capacity) >= Number.MAX_SAFE_INTEGER}
                     onClick={() => change(setCapacity, Number(capacity) + 1)}
                   >
                     <AddRounded fontSize="small" />
@@ -320,6 +324,11 @@ export default function CapacityScenario({ offering, component, cohort, groups, 
             )}
             {consolidated && compareButton}
           </Box>
+          {priority === 'Unavailable' && (
+            <Typography variant="caption" sx={{ display: 'block', mt: 1, color: 'text.secondary' }}>
+              Simulation actions are unavailable because demand pressure cannot be calculated.
+            </Typography>
+          )}
           {suggestion?.additionalSeats > 0 && operation === 'add' && (
             <Typography
               variant="caption"

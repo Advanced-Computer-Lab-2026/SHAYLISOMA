@@ -111,6 +111,28 @@ test('fixture data exercises the real analytics and all capacity preview operati
 
   const groupsFor = (code) =>
     slots.filter((slot) => String(slot.offering) === String(cases.get(code)._id));
+  for (const [code, component, priority, mergeStatus] of [
+    ['CSEN 9809', 'LAB', 'Low', 'Feasible'],
+    ['CSEN 9810', 'TUTORIAL', 'Medium', 'Blocked'],
+  ]) {
+    const componentGroups = groupsFor(code);
+    const metrics = cases.get(code).components[component];
+    const [recommendation] = recommendationsForComponent({ metrics }, componentGroups, new Set());
+    assert.equal(recommendation.priority, priority);
+    assert.equal(recommendation.mergeStatus, mergeStatus);
+    const [source, target] = componentGroups;
+    const preview = () =>
+      simulateCapacityChange(componentGroups, metrics.unmet, {
+        operation: 'consolidate',
+        group: String(source._id),
+        target: String(target._id),
+      });
+    if (mergeStatus === 'Feasible') {
+      assert.equal(preview().projected.shortage, 0);
+    } else {
+      assert.throws(preview, { status: 409 });
+    }
+  }
   const groups = groupsFor('CSEN 9803');
   const group = String(groups[0]._id);
   const target = String(groups[1]._id);

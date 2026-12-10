@@ -106,6 +106,20 @@ export const DEMAND_DEMO_COURSES = [
     name: 'Software Architecture',
     groups: [group(LECTURE, 1, 24, 27, DAYS.THU, 2)],
   },
+  {
+    code: 'CSEN 9809',
+    legacyCode: 'DANA 9109',
+    legacyName: 'Low demand with a feasible merge',
+    name: 'Network Programming Laboratory',
+    groups: [group(LAB, 1, 20, 3, DAYS.TUE, 3), group(LAB, 2, 20, 5, DAYS.TUE, 3)],
+  },
+  {
+    code: 'CSEN 9810',
+    legacyCode: 'DANA 9110',
+    legacyName: 'Medium demand with a capacity-blocked merge',
+    name: 'Database Systems Workshop',
+    groups: [group(TUTORIAL, 1, 20, 13, DAYS.WED, 2), group(TUTORIAL, 2, 30, 25, DAYS.WED, 2)],
+  },
 ];
 
 const id = (...parts) =>

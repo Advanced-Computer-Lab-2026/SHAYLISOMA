@@ -174,6 +174,7 @@ export default function DemandComponentDialog({
                   component={component}
                   cohort={cohort}
                   groups={data.groups}
+                  pressure={data.metrics.pressure}
                   suggestion={suggestion}
                 />
               </Box>
@@ -231,6 +232,7 @@ export default function DemandComponentDialog({
               component={component}
               cohort={cohort}
               groups={data.groups}
+              pressure={data.metrics.pressure}
               suggestion={suggestion}
             />
             <Typography component="h3" variant="h6" sx={{ mt: 2 }}>
