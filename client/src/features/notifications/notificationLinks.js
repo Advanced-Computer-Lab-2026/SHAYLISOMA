@@ -16,6 +16,8 @@ const DETAIL_PAGES = {
 /** "Go to Wallet": the page a notification link opens, named like the sidebar names it. */
 export function linkLabel(link) {
   const [path, query = ''] = link.split('?');
+  if (path === '/swaps' && new URLSearchParams(query).has('proposal'))
+    return 'Double Switch proposal';
   if (EXTRA_PAGES[path]) return EXTRA_PAGES[path];
   // "/students?selected=<id>" opens one student's panel
   if (new URLSearchParams(query).has('selected')) return 'Student details';

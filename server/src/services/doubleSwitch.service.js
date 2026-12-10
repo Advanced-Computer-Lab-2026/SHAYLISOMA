@@ -194,6 +194,8 @@ function forViewer(proposal, viewerId) {
     reason: proposal.reason,
     expiresAt: proposal.expiresAt,
     completedAt: proposal.completedAt,
+    closedAt:
+      proposal.status === STATUS.PENDING ? null : (proposal.completedAt ?? proposal.updatedAt),
     acceptedCount: members.filter(({ acceptedAt }) => acceptedAt).length,
     acceptedByViewer: Boolean(oriented[0].acceptedAt),
     participants: oriented.map((member, index) => ({

@@ -117,6 +117,7 @@ test(
     assert.equal(finished.status, 'COMPLETED');
     assert.equal(finished.acceptedCount, 3);
     assert.ok(finished.completedAt);
+    assert.equal(finished.closedAt, finished.completedAt);
     for (const student of students) {
       assert.equal(
         (await User.findById(student._id)).studentProfile.workflowStatus,
@@ -156,7 +157,9 @@ test(
       expectStatus(await e.respond(e.proposal, e.students[1], 'decline'), 200).status,
       'DECLINED',
     );
-    assert.equal((await e.list())[0].status, 'DECLINED');
+    const [closed] = await e.list();
+    assert.equal(closed.status, 'DECLINED');
+    assert.ok(Number.isFinite(Date.parse(closed.closedAt)));
     assert.equal(await DoubleSwitchProposal.countDocuments(), 1);
     assert.equal(await SwapRequest.countDocuments({ status: 'OPEN' }), 3);
     assert.deepEqual(await e.schedules(), before);
@@ -418,8 +421,9 @@ test(
       available.map(({ user }) => String(user)).sort(),
       e.students.map(({ _id }) => String(_id)).sort(),
     );
+    const [discovered] = await e.list();
     for (const notification of available) {
-      assert.equal(notification.link, '/swaps?switch=double');
+      assert.equal(notification.link, `/swaps?switch=double&proposal=${discovered._id}`);
       for (const student of e.students) assert.ok(!notification.message.includes(student.fullName));
     }
     assert.equal(

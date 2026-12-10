@@ -150,7 +150,7 @@ export default function RequestSwapComparison({
   const rows = compareGroups(current, desired);
   const page = sameGroup ? Math.min(position.page, Math.max(rows.length, 1)) : 1;
   const course = rows[page - 1];
-  const currentTitle = groupTitle(current, { withTutorial: true });
+  const currentTitle = groupTitle(current);
   const fromLabel = proposalStatus && proposalStatus !== 'PENDING' ? 'Original' : 'Current';
   const toLabel =
     proposalStatus === 'COMPLETED'
@@ -158,7 +158,7 @@ export default function RequestSwapComparison({
       : proposalStatus
         ? 'Proposed'
         : chosen
-          ? 'New'
+          ? 'Selected'
           : 'Preview';
 
   return (
@@ -188,7 +188,7 @@ export default function RequestSwapComparison({
         <ArrowForwardRounded aria-hidden sx={{ display: { xs: 'none', sm: 'block' } }} />
         <Box sx={{ overflowWrap: 'anywhere' }}>
           <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-            {toLabel} schedule{!proposalStatus && !chosen && ' � not selected'}
+            {toLabel} schedule{!proposalStatus && !chosen && ' · not selected'}
           </Typography>
           <Typography variant="h5" sx={{ color: 'ember.700' }}>
             {desiredTitle}

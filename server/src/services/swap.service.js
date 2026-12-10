@@ -1,5 +1,6 @@
 import { publishNotificationEvent } from './notificationPublisher.service.js';
 import { AcademicTerm } from '../models/AcademicTerm.js';
+import { ScheduleTemplate } from '../models/ScheduleTemplate.js';
 import { StudentSchedule } from '../models/StudentSchedule.js';
 import { SwapRequest } from '../models/SwapRequest.js';
 import { User } from '../models/User.js';
@@ -157,9 +158,26 @@ function snapshotFromSchedule(schedule) {
   };
 }
 
-function snapshotForResponse(group) {
+// REQ-35/36/38: snapshots keep template IDs. Session group numbers can differ from the tutorial.
+async function tutorialNumbersForRequests(requests) {
+  const ids = new Set();
+  for (const request of requests) {
+    for (const group of [request.requesterSchedule, ...request.desiredGroups]) {
+      ids.add(String(group.template));
+    }
+  }
+  if (!ids.size) return new Map();
+  const templates = await ScheduleTemplate.find(
+    { _id: { $in: [...ids] } },
+    'tutorialNumber',
+  ).lean();
+  return new Map(templates.map((template) => [String(template._id), template.tutorialNumber ?? 1]));
+}
+
+function snapshotForResponse(group, tutorialNumber) {
   return {
     ...group,
+    tutorialNumber,
     items: group.items.map((item) => ({
       course: { _id: item.course, code: item.code, name: item.name },
       slots: item.slots.map((slot) => ({
@@ -176,6 +194,7 @@ function snapshotForResponse(group) {
 export function eligibleSwapGroupForResponse(group) {
   return {
     groupNumber: group.groupNumber,
+    tutorialNumber: group.tutorialNumber,
     major: group.major,
     semester: group.semester,
     items: group.items.map((item) => ({
@@ -290,7 +309,7 @@ export async function listEligibleSwapRequests(viewer) {
   const requesterIds = requests.map((request) => request.requester);
   const schedules = requesterIds.length
     ? await StudentSchedule.find({ student: { $in: requesterIds }, term: term._id })
-        .populate('template', 'groupNumber major semester')
+        .populate('template', 'groupNumber tutorialNumber major semester')
         .populate('items.course', 'code name')
         .populate({
           path: 'items.slots',
@@ -299,16 +318,24 @@ export async function listEligibleSwapRequests(viewer) {
         })
     : [];
   const byStudent = new Map(schedules.map((schedule) => [String(schedule.student), schedule]));
-  const eligible = [];
-  for (const request of requests) {
+  const eligible = requests.filter((request) =>
+    isSwapRequestEligible(
+      viewer._id,
+      viewerSchedule,
+      request,
+      byStudent.get(String(request.requester)),
+      term._id,
+    ),
+  );
+  const tutorials = await tutorialNumbersForRequests(eligible);
+  const rows = eligible.map((request) => {
     const schedule = byStudent.get(String(request.requester));
-    if (!isSwapRequestEligible(viewer._id, viewerSchedule, request, schedule, term._id)) continue;
-
-    eligible.push({
+    return {
       _id: String(request._id),
       status: SWAP_STATUSES.OPEN,
       requesterSchedule: eligibleSwapGroupForResponse({
         groupNumber: schedule.template.groupNumber,
+        tutorialNumber: schedule.template.tutorialNumber ?? 1,
         major: schedule.template.major,
         semester: schedule.template.semester,
         items: schedule.items.map((item) => ({
@@ -319,6 +346,7 @@ export async function listEligibleSwapRequests(viewer) {
       desiredGroups: request.desiredGroups.map((group) =>
         eligibleSwapGroupForResponse({
           groupNumber: group.groupNumber,
+          tutorialNumber: tutorials.get(String(group.template)) ?? null,
           major: group.major,
           semester: group.semester,
           items: group.items.map((item) => ({
@@ -327,10 +355,10 @@ export async function listEligibleSwapRequests(viewer) {
           })),
         }),
       ),
-    });
-  }
+    };
+  });
 
-  return { term: { season: term.season, academicYear: term.academicYear }, requests: eligible };
+  return { term: { season: term.season, academicYear: term.academicYear }, requests: rows };
 }
 
 function scheduleSlotIds(schedule) {
@@ -533,13 +561,15 @@ async function liveScheduleForRead(viewer) {
   return { term, schedule };
 }
 
-function requestForResponse(request, now) {
+function requestForResponse(request, now, tutorials) {
   const row = request.toObject ? request.toObject() : request;
+  const groupForResponse = (group) =>
+    snapshotForResponse(group, tutorials.get(String(group.template)) ?? null);
   return {
     ...row,
     status: requestStatusForRead(row, now),
-    requesterSchedule: snapshotForResponse(row.requesterSchedule),
-    desiredGroups: row.desiredGroups.map(snapshotForResponse),
+    requesterSchedule: groupForResponse(row.requesterSchedule),
+    desiredGroups: row.desiredGroups.map(groupForResponse),
   };
 }
 
@@ -627,16 +657,19 @@ export async function listMySwapRequests(viewer, now = new Date()) {
       .populate('term', 'season academicYear swapDeadline')
       .sort({ createdAt: -1 }),
   ]);
+  const tutorials = await tutorialNumbersForRequests(requests);
   return {
     currentSchedule: current
       ? {
           term: { season: current.term.season, academicYear: current.term.academicYear },
           scheduleVersion: current.schedule.version,
-          tutorialNumber: current.schedule.template.tutorialNumber ?? 1,
-          ...snapshotForResponse(snapshotFromSchedule(current.schedule)),
+          ...snapshotForResponse(
+            snapshotFromSchedule(current.schedule),
+            current.schedule.template.tutorialNumber ?? 1,
+          ),
         }
       : null,
-    requests: requests.map((request) => requestForResponse(request, now)),
+    requests: requests.map((request) => requestForResponse(request, now, tutorials)),
   };
 }
 

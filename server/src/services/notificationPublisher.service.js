@@ -19,7 +19,7 @@ const eventSchema = z
 const STUDENT_LINKS = Object.freeze({
   SWAP_OPENED: '/swaps',
   SWAP_COMPLETED: '/swaps',
-  DOUBLE_SWITCH_AVAILABLE: '/swaps?switch=double',
+  DOUBLE_SWITCH_AVAILABLE: (id) => `/swaps?switch=double&proposal=${id}`,
   DOUBLE_SWITCH_COMPLETED: '/my-schedule',
   DOUBLE_SWITCH_CANCELLED: '/swaps?switch=double',
   DOUBLE_SWITCH_EXPIRED: '/swaps?switch=double',

@@ -1,3 +1,10 @@
+import ArrowForwardRounded from '@mui/icons-material/ArrowForwardRounded';
+import CheckCircleOutlineRounded from '@mui/icons-material/CheckCircleOutlineRounded';
+import ExpandMoreRounded from '@mui/icons-material/ExpandMoreRounded';
+import LastPageRounded from '@mui/icons-material/LastPageRounded';
+import PauseCircleOutlineRounded from '@mui/icons-material/PauseCircleOutlineRounded';
+import SwapHorizRounded from '@mui/icons-material/SwapHorizRounded';
+import useMediaQuery from '@mui/material/useMediaQuery';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import LinearProgress from '@mui/material/LinearProgress';
@@ -5,7 +12,7 @@ import Tab from '@mui/material/Tab';
 import Tabs from '@mui/material/Tabs';
 import Typography from '@mui/material/Typography';
 import { useEffect, useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import ConfirmDialog from '../../../components/common/ConfirmDialog';
 import ErrorState from '../../../components/common/ErrorState';
 import LoadingState from '../../../components/common/LoadingState';
@@ -13,6 +20,8 @@ import StatusChip from '../../../components/common/StatusChip';
 import { rowRule } from '../../../components/layout/surfaceTokens';
 import { useFetch } from '../../../hooks/useFetch';
 import { useToast } from '../../../hooks/useToast';
+import { MotionBox, duration, ease } from '../../../motion';
+import { glass, radius, tones } from '../../../theme/tokens';
 import { formatDateTime } from '../../../utils/format';
 import { doubleSwitchApi } from '../doubleSwitchApi';
 import { groupTitle } from '../swapGroups';
@@ -34,7 +43,7 @@ const STATUS_DETAIL = {
   DIRECT_MATCH: 'A suitable direct switch became available.',
 };
 
-const scheduleLabel = (group) => groupTitle(group, { withTutorial: true });
+const scheduleLabel = groupTitle;
 
 function Comparison({ proposalId, status }) {
   const { data, error, loading, reload } = useFetch(
@@ -104,6 +113,24 @@ function ExchangeTable({ participants, status }) {
   );
 }
 
+function Assignment({ label, group, color }) {
+  return (
+    <Box sx={{ minWidth: 0 }}>
+      <Typography component="p" variant="caption" sx={{ color: 'text.secondary' }}>
+        {label}
+      </Typography>
+      <Typography component="p" variant="h5" sx={{ color, lineHeight: 1.2, mt: 0.25 }}>
+        Group {group.groupNumber}
+      </Typography>
+      {Number.isInteger(group.tutorialNumber) && (
+        <Typography component="p" variant="body2">
+          Tutorial {group.tutorialNumber}
+        </Typography>
+      )}
+    </Box>
+  );
+}
+
 function Proposal({ proposal, busy, compareOpen, onCompare, onRespond }) {
   const { _id, status, reason, participants, acceptedCount, acceptedByViewer, expiresAt } =
     proposal;
@@ -111,30 +138,118 @@ function Proposal({ proposal, busy, compareOpen, onCompare, onRespond }) {
   const pending = status === 'PENDING';
   const processing = pending && acceptedCount === total;
   const statusDetail = STATUS_DETAIL[status] ?? STATUS_DETAIL[reason];
+  const completed = status === 'COMPLETED';
+  const closed = !pending && !completed;
+  const tone = completed ? tones.green : pending ? tones.blue : tones.orange;
+  const OutcomeIcon = completed
+    ? CheckCircleOutlineRounded
+    : pending
+      ? SwapHorizRounded
+      : PauseCircleOutlineRounded;
+  const RouteIcon = closed ? LastPageRounded : ArrowForwardRounded;
+  const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
   return (
     <Box
       component="article"
+      id={`double-proposal-${_id}`}
+      tabIndex={-1}
       aria-labelledby={`double-title-${_id}`}
-      sx={{ py: 1.5, borderBottom: rowRule }}
+      sx={{
+        ...glass.tile,
+        borderRadius: `${radius.tile}px`,
+        borderInlineStart: '3px solid',
+        borderInlineStartColor: tone.solid,
+        my: 1.25,
+        p: { xs: 1.5, sm: 2 },
+        scrollMarginBlockStart: 16,
+      }}
     >
-      <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1, mb: 1 }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
+        <OutcomeIcon aria-hidden sx={{ color: tone.fg, fontSize: 24 }} />
         <Typography id={`double-title-${_id}`} component="h3" variant="h6">
-          Double Switch
+          {completed
+            ? 'Your timetable changed'
+            : pending
+              ? 'Review your proposed move'
+              : 'You kept your timetable'}
         </Typography>
         <StatusChip
           status={status}
           label={processing ? 'Processing' : STATUS_LABEL[status]}
           size="small"
         />
+        {!pending && proposal.closedAt && (
+          <Typography
+            component="p"
+            variant="caption"
+            sx={{ color: 'text.secondary', ml: { sm: 'auto' } }}
+          >
+            <time dateTime={proposal.closedAt}>{formatDateTime(proposal.closedAt)} Cairo time</time>
+          </Typography>
+        )}
       </Box>
-
-      <Typography variant="body1" sx={{ fontWeight: 600, mb: 1 }}>
-        {status === 'COMPLETED' ? 'Your exchange' : 'Your proposed move'}
-        {' · '}
-        {scheduleLabel(participants[0].current)} → {scheduleLabel(participants[0].final)}
-      </Typography>
-      <ExchangeTable participants={participants} status={status} />
-
+      <Box
+        sx={{
+          bgcolor: tone.bg,
+          borderRadius: `${radius.control}px`,
+          display: 'grid',
+          gridTemplateColumns: 'minmax(0, 1fr) minmax(28px, .7fr) minmax(0, 1fr)',
+          alignItems: 'center',
+          columnGap: { xs: 0.5, sm: 2 },
+          px: { xs: 1, sm: 2 },
+          py: 1.5,
+          my: 1.5,
+        }}
+      >
+        <Assignment
+          label={closed ? 'Retained' : pending ? 'Current' : 'Original'}
+          group={participants[0].current}
+          color={closed ? tone.fg : 'text.primary'}
+        />
+        <Box
+          aria-hidden="true"
+          sx={{ position: 'relative', display: 'grid', placeItems: 'center', color: tone.fg }}
+        >
+          <MotionBox
+            initial={reducedMotion ? false : { scaleX: 0 }}
+            whileInView={reducedMotion ? undefined : { scaleX: 1 }}
+            viewport={{ once: true }}
+            transition={{ duration: duration.draw, ease: ease.grow }}
+            sx={{
+              position: 'absolute',
+              width: '100%',
+              transformOrigin: 'left',
+              borderTop: '2px solid',
+              borderTopStyle: closed ? 'dashed' : 'solid',
+              opacity: 0.55,
+            }}
+          />
+          <MotionBox
+            initial={reducedMotion ? false : { x: -14 }}
+            whileInView={reducedMotion ? undefined : { x: 0 }}
+            viewport={{ once: true }}
+            transition={{ duration: duration.pop, ease: ease.standard }}
+            sx={{
+              position: 'relative',
+              display: 'grid',
+              placeItems: 'center',
+              borderRadius: '50%',
+              width: { xs: 26, sm: 34 },
+              height: { xs: 26, sm: 34 },
+              bgcolor: 'background.paper',
+              border: '1px solid',
+              borderColor: tone.fg,
+            }}
+          >
+            <RouteIcon fontSize="small" />
+          </MotionBox>
+        </Box>
+        <Assignment
+          label={completed ? 'Assigned' : 'Proposed'}
+          group={participants[0].final}
+          color={closed ? 'text.secondary' : tone.fg}
+        />
+      </Box>
       <Box sx={{ my: 1, maxWidth: 360 }}>
         <Typography
           id={`double-status-${_id}`}
@@ -145,15 +260,16 @@ function Proposal({ proposal, busy, compareOpen, onCompare, onRespond }) {
         >
           {acceptedCount} of {total} accepted
         </Typography>
-        <LinearProgress
-          aria-label="Double Switch confirmations"
-          variant="determinate"
-          value={(acceptedCount / total) * 100}
-          color={status === 'COMPLETED' ? 'success' : 'secondary'}
-          sx={{ borderRadius: 1, my: 0.75 }}
-        />
+        {pending && (
+          <LinearProgress
+            aria-label="Double Switch confirmations"
+            variant="determinate"
+            value={(acceptedCount / total) * 100}
+            color="secondary"
+            sx={{ borderRadius: 1, my: 0.75 }}
+          />
+        )}
       </Box>
-
       {pending && (
         <Typography variant="body2" sx={{ color: 'text.secondary' }}>
           {processing
@@ -170,12 +286,48 @@ function Proposal({ proposal, busy, compareOpen, onCompare, onRespond }) {
         </Typography>
       )}
 
+      <Box
+        component="details"
+        key={pending ? 'pending' : 'history'}
+        open={pending}
+        sx={{
+          my: 1,
+          borderTop: rowRule,
+          '&[open] .participant-caret': { transform: 'rotate(180deg)' },
+        }}
+      >
+        <Box
+          component="summary"
+          sx={{
+            display: 'flex',
+            gap: 0.5,
+            alignItems: 'center',
+            width: 'fit-content',
+            py: 1,
+            cursor: 'pointer',
+            color: 'text.secondary',
+            typography: 'body2',
+            fontWeight: 600,
+            '&::-webkit-details-marker': { display: 'none' },
+          }}
+        >
+          Participant assignments{' '}
+          <ExpandMoreRounded aria-hidden className="participant-caret" fontSize="small" />
+        </Box>
+        <ExchangeTable participants={participants} status={status} />
+      </Box>
       <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75, mt: 1 }}>
         <Button size="small" aria-expanded={compareOpen} onClick={onCompare}>
           {compareOpen ? 'Hide comparison' : 'Compare schedules'}
         </Button>
         {status === 'COMPLETED' && (
-          <Button size="small" component={Link} to="/my-schedule">
+          <Button
+            size="small"
+            variant="outlined"
+            component={Link}
+            to="/my-schedule"
+            endIcon={<ArrowForwardRounded />}
+          >
             View my schedule
           </Button>
         )}
@@ -206,6 +358,9 @@ function Proposal({ proposal, busy, compareOpen, onCompare, onRespond }) {
 // DS-02–DS-06: keep the existing direct-switch content mounted when its tab is hidden.
 export default function DoubleSwitches({ directCount, onScheduleChanged, children }) {
   const [params, setParams] = useSearchParams();
+  const { key: navigationKey } = useLocation();
+  const focusedNavigation = useRef(null);
+  const linkedId = params.get('proposal');
   const tab = params.get('switch') === 'double' ? 'double' : 'direct';
   const { data, loading, error, reload } = useFetch(doubleSwitchApi.list);
   const wasPending = useRef(new Set());
@@ -248,6 +403,19 @@ export default function DoubleSwitches({ directCount, onScheduleChanged, childre
   );
   const pending = proposals.filter(({ status }) => status === 'PENDING');
   const history = proposals.filter(({ status }) => status !== 'PENDING');
+  const linkedProposal = linkedId && proposals.find(({ _id }) => _id === linkedId);
+  useEffect(() => {
+    if (tab !== 'double' || !data || !linkedId || focusedNavigation.current === navigationKey)
+      return;
+    const target = document.getElementById(
+      linkedProposal ? `double-proposal-${linkedId}` : 'double-missing-proposal',
+    );
+    if (!target) return;
+    focusedNavigation.current = navigationKey;
+    target.focus({ preventScroll: true });
+    target.scrollIntoView({ block: 'start' });
+  }, [tab, data, linkedId, linkedProposal, navigationKey]);
+
   const selected = pending.find(({ _id }) => _id === decision?.id);
   const canRespond = Boolean(
     selected && (decision.action === 'decline' || !selected.acceptedByViewer),
@@ -268,6 +436,7 @@ export default function DoubleSwitches({ directCount, onScheduleChanged, childre
 
   function selectTab(_event, value) {
     const next = new URLSearchParams(params);
+    next.delete('proposal');
     if (value === 'double') next.set('switch', 'double');
     else next.delete('switch');
     setParams(next, { replace: true });
@@ -317,7 +486,27 @@ export default function DoubleSwitches({ directCount, onScheduleChanged, childre
         onChange={selectTab}
         aria-label="Available schedule switches"
         variant="fullWidth"
-        sx={{ mb: 1, borderBottom: rowRule, '& .MuiTab-root': { minWidth: 0, px: 0.5 } }}
+        sx={{
+          mb: 2,
+          p: 0.5,
+          minHeight: 40,
+          borderRadius: `${radius.control}px`,
+          bgcolor: 'action.hover',
+          '& .MuiTabs-indicator': { display: 'none' },
+          '& .MuiTab-root': {
+            minWidth: 0,
+            minHeight: 36,
+            py: 0.75,
+            px: 0.5,
+            borderRadius: `${radius.nav}px`,
+            color: 'text.secondary',
+          },
+          '& .MuiTab-root.Mui-selected': {
+            bgcolor: 'background.paper',
+            color: 'accent.700',
+            fontWeight: 600,
+          },
+        }}
       >
         <Tab
           id="direct-switch-tab"
@@ -348,16 +537,28 @@ export default function DoubleSwitches({ directCount, onScheduleChanged, childre
       >
         {loading && !data && !error && <LoadingState variant="details" rows={2} />}
         {error && <ErrorState error={error} onRetry={reload} />}
-        {data && !pending.length && (
-          <Typography variant="body2" sx={{ color: 'text.secondary', py: 0.75 }}>
-            No pending Double Switch. Every minute we check open requests for three students who can
-            each move to a group they requested.
+        {data && linkedId && !linkedProposal && (
+          <Typography id="double-missing-proposal" role="status" tabIndex={-1} sx={{ mb: 1 }}>
+            This proposal is unavailable. Your other Double Switch requests are listed here.
           </Typography>
+        )}
+        {data && !pending.length && (
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, py: 1 }}>
+            <SwapHorizRounded aria-hidden sx={{ color: 'accent.700' }} />
+            <Box>
+              <Typography variant="h6" component="p">
+                No pending proposals
+              </Typography>
+              <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+                We check open requests every minute for a three-student match.
+              </Typography>
+            </Box>
+          </Box>
         )}
         {pending.map(renderProposal)}
         {history.length > 0 && (
           <Box sx={{ mt: 2 }}>
-            <Typography component="h3" variant="h6">
+            <Typography component="h2" variant="h5" sx={{ pt: 2, borderTop: rowRule }}>
               Double Switch history
             </Typography>
             {history.map(renderProposal)}
