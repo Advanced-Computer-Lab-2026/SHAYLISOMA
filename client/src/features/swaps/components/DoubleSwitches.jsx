@@ -1,7 +1,6 @@
 import ArrowForwardRounded from '@mui/icons-material/ArrowForwardRounded';
 import CheckCircleOutlineRounded from '@mui/icons-material/CheckCircleOutlineRounded';
 import ExpandMoreRounded from '@mui/icons-material/ExpandMoreRounded';
-import LastPageRounded from '@mui/icons-material/LastPageRounded';
 import PauseCircleOutlineRounded from '@mui/icons-material/PauseCircleOutlineRounded';
 import SwapHorizRounded from '@mui/icons-material/SwapHorizRounded';
 import useMediaQuery from '@mui/material/useMediaQuery';
@@ -146,7 +145,6 @@ function Proposal({ proposal, busy, compareOpen, onCompare, onRespond }) {
     : pending
       ? SwapHorizRounded
       : PauseCircleOutlineRounded;
-  const RouteIcon = closed ? LastPageRounded : ArrowForwardRounded;
   const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
   return (
     <Box
@@ -190,12 +188,13 @@ function Proposal({ proposal, busy, compareOpen, onCompare, onRespond }) {
       </Box>
       <Box
         sx={{
-          bgcolor: tone.bg,
+          backgroundImage: `linear-gradient(100deg, ${tone.bg} 0%, transparent 90%)`,
           borderRadius: `${radius.control}px`,
           display: 'grid',
-          gridTemplateColumns: 'minmax(0, 1fr) minmax(28px, .7fr) minmax(0, 1fr)',
+          gridTemplateColumns: 'minmax(0, auto) clamp(48px, 8vw, 88px) minmax(0, auto)',
+          justifyContent: 'start',
           alignItems: 'center',
-          columnGap: { xs: 0.5, sm: 2 },
+          columnGap: { xs: 1.5, sm: 3 },
           px: { xs: 1, sm: 2 },
           py: 1.5,
           my: 1.5,
@@ -206,44 +205,31 @@ function Proposal({ proposal, busy, compareOpen, onCompare, onRespond }) {
           group={participants[0].current}
           color={closed ? tone.fg : 'text.primary'}
         />
-        <Box
+        <MotionBox
           aria-hidden="true"
-          sx={{ position: 'relative', display: 'grid', placeItems: 'center', color: tone.fg }}
+          initial={reducedMotion ? false : { clipPath: 'inset(0 100% 0 0)' }}
+          whileInView={reducedMotion ? undefined : { clipPath: 'inset(0 0% 0 0)' }}
+          viewport={{ once: true }}
+          transition={{ duration: duration.draw, ease: ease.grow }}
+          sx={{ color: tone.fg, lineHeight: 0 }}
         >
-          <MotionBox
-            initial={reducedMotion ? false : { scaleX: 0 }}
-            whileInView={reducedMotion ? undefined : { scaleX: 1 }}
-            viewport={{ once: true }}
-            transition={{ duration: duration.draw, ease: ease.grow }}
-            sx={{
-              position: 'absolute',
-              width: '100%',
-              transformOrigin: 'left',
-              borderTop: '2px solid',
-              borderTopStyle: closed ? 'dashed' : 'solid',
-              opacity: 0.55,
-            }}
-          />
-          <MotionBox
-            initial={reducedMotion ? false : { x: -14 }}
-            whileInView={reducedMotion ? undefined : { x: 0 }}
-            viewport={{ once: true }}
-            transition={{ duration: duration.pop, ease: ease.standard }}
-            sx={{
-              position: 'relative',
-              display: 'grid',
-              placeItems: 'center',
-              borderRadius: '50%',
-              width: { xs: 26, sm: 34 },
-              height: { xs: 26, sm: 34 },
-              bgcolor: 'background.paper',
-              border: '1px solid',
-              borderColor: tone.fg,
-            }}
-          >
-            <RouteIcon fontSize="small" />
-          </MotionBox>
-        </Box>
+          <svg viewBox="0 0 88 28" width="100%" fill="none" focusable="false">
+            <g stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              {closed ? (
+                <>
+                  <path d="M3 21h21c8 0 12-3 17-8" />
+                  <path d="M42 20l6-12" />
+                  <path d="M55 8h28" strokeDasharray="1 5" opacity=".4" />
+                </>
+              ) : (
+                <>
+                  <path d="M3 21h21c9 0 13-3 20-8 5-4 9-5 17-5h22" />
+                  <path d="m77 2 6 6-6 6" />
+                </>
+              )}
+            </g>
+          </svg>
+        </MotionBox>
         <Assignment
           label={completed ? 'Assigned' : 'Proposed'}
           group={participants[0].final}
