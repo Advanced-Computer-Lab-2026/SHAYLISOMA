@@ -1,12 +1,11 @@
 ﻿import ArrowForwardRounded from '@mui/icons-material/ArrowForwardRounded';
-import CalendarTodayRounded from '@mui/icons-material/CalendarTodayRounded';
 import InfoOutlined from '@mui/icons-material/InfoOutlined';
 import LayersOutlined from '@mui/icons-material/LayersOutlined';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import { rowRule } from '../../../components/layout/surfaceTokens';
 import { labelFor } from '../../../constants/labels';
-import MiniWeek from '../../schedules/components/MiniWeek';
+import SwapWeeks from './SwapWeeks';
 import { changeCount, compareGroups, groupTitle, sessionCount } from '../swapGroups';
 
 const fields = ['Session', 'Group', 'Day', 'Time', 'Room'];
@@ -22,18 +21,21 @@ const meetingGrid = {
   overflowWrap: 'anywhere',
 };
 
-function SessionLines({ slot }) {
-  if (!slot) return <Box sx={{ py: 0.25 }}>—</Box>;
+function SessionLines({ slots = [] }) {
+  const meetings = slots
+    .filter(Boolean)
+    .flatMap((slot) =>
+      (slot.meetings?.length ? slot.meetings : [null]).map((meeting) => ({ slot, meeting })),
+    );
+  if (!meetings.length) return <Box sx={{ py: 0.25 }}>—</Box>;
 
-  // A slot can meet more than once. Each line uses the same fields as the compact comparison.
-  const meetings = slot.meetings?.length ? slot.meetings : [null];
-  return meetings.map((meeting, index) => (
+  return meetings.map(({ slot, meeting }, index) => (
     <Box key={index} sx={{ ...meetingGrid, py: 0.25 }}>
       <Box component="span" sx={{ fontWeight: 600 }}>
         {labelFor(slot.type)}
       </Box>
       <span>{slot.groupNumber}</span>
-      <span>{meeting ? labelFor(meeting.day).slice(0, 3) : '—'}</span>
+      <span>{meeting ? labelFor(meeting.day) : '—'}</span>
       <span>{meeting ? `${meeting.startTime}–${meeting.endTime}` : '—'}</span>
       <span>{meeting?.room || '—'}</span>
     </Box>
@@ -60,8 +62,8 @@ function byCourse(group) {
 }
 
 /**
- * REQ-36: an available offer's comparison. Use the existing comparison rows for course order,
- * session order and changed status, and show each meeting field in its own visual column.
+ * REQ-36: compare all current and destination meetings using the existing course order
+ * and change counts.
  */
 export default function GroupComparison({ current, desired, currentLabel = 'Now', desiredLabel }) {
   const rows = compareGroups(current, desired);
@@ -91,7 +93,7 @@ export default function GroupComparison({ current, desired, currentLabel = 'Now'
           ) : (
             <>
               <Box component="strong" sx={{ color: 'text.primary' }}>
-                {changed} of {total} sessions change.
+                {changed} of {total} course components change.
               </Box>
               <Box component="span" sx={{ display: 'block' }}>
                 Courses stay the same.
@@ -117,7 +119,6 @@ export default function GroupComparison({ current, desired, currentLabel = 'Now'
             gap: 1,
             mb: 1.25,
             minHeight: 28,
-            pr: '126px',
           }}
         >
           <LayersOutlined fontSize="small" sx={{ color: 'ember.700' }} />
@@ -206,12 +207,12 @@ export default function GroupComparison({ current, desired, currentLabel = 'Now'
                   >
                     Your current schedule
                   </Typography>
-                  {row.sessions.map((session) => (
+                  {row.sessions.map(({ type }) => (
                     <SessionLines
-                      key={session.type}
-                      slot={currentCourses
+                      key={type}
+                      slots={currentCourses
                         .get(row.code)
-                        ?.slots?.find((slot) => slot?.type === session.type)}
+                        ?.slots?.filter((slot) => slot?.type === type)}
                     />
                   ))}
                 </Box>
@@ -225,78 +226,25 @@ export default function GroupComparison({ current, desired, currentLabel = 'Now'
                   >
                     Their schedule
                   </Typography>
-                  {row.sessions.map((session) =>
-                    session.changed ? (
-                      <Box key={session.type} sx={{ position: 'relative' }}>
-                        <SessionLines
-                          slot={desiredCourses
-                            .get(row.code)
-                            ?.slots?.find((slot) => slot?.type === session.type)}
-                        />
-                        <Box
-                          component="span"
-                          sx={{
-                            position: 'absolute',
-                            inset: 0,
-                            width: 1,
-                            height: 1,
-                            overflow: 'hidden',
-                            clipPath: 'inset(50%)',
-                          }}
-                        >
-                          (changes)
-                        </Box>
-                      </Box>
-                    ) : (
-                      <Box key={session.type} sx={{ py: 0.25, color: 'text.secondary' }}>
-                        {labelFor(session.type)} · Same
-                      </Box>
-                    ),
-                  )}
+                  {row.sessions.map(({ type }) => (
+                    <SessionLines
+                      key={type}
+                      slots={desiredCourses
+                        .get(row.code)
+                        ?.slots?.filter((slot) => slot?.type === type)}
+                    />
+                  ))}
                 </Box>
               </tr>
             ))}
           </tbody>
         </Box>
-        <Box component="details" sx={{ mt: 1 }}>
-          <Box
-            component="summary"
-            sx={{
-              position: 'absolute',
-              right: 0,
-              top: 0.75,
-              cursor: 'pointer',
-              fontSize: 13,
-              fontWeight: 600,
-              py: 0.5,
-              px: 0.75,
-              borderRadius: 1,
-              bgcolor: 'action.hover',
-              '&:focus-visible': { outline: '2px solid', outlineColor: 'accent.500' },
-            }}
-          >
-            <CalendarTodayRounded sx={{ fontSize: 14, verticalAlign: 'text-bottom', mr: 0.5 }} />
-            Show both weeks
-          </Box>
-          <Box
-            sx={{
-              display: 'grid',
-              gap: 2,
-              gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' },
-              pb: 1,
-            }}
-          >
-            {[
-              [`${currentLabel} · ${groupTitle(current)}`, current],
-              [target, desired],
-            ].map(([label, group]) => (
-              <Box key={label} sx={{ minWidth: 0 }}>
-                <Typography sx={{ fontSize: 12.5, fontWeight: 600, mb: 0.75 }}>{label}</Typography>
-                <MiniWeek items={group?.items ?? []} />
-              </Box>
-            ))}
-          </Box>
-        </Box>
+        <SwapWeeks
+          current={current}
+          desired={desired}
+          currentLabel={`${currentLabel} · ${groupTitle(current)}`}
+          desiredLabel={target}
+        />
       </Box>
     </Box>
   );

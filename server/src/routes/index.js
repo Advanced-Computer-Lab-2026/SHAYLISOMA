@@ -25,6 +25,7 @@ import courseOfferingDuplicationRoutes from './courseOfferingDuplication.routes.
 import workflowDashboardRoutes from './workflowDashboard.routes.js';
 import scheduleActivityRoutes from './scheduleActivity.routes.js';
 import swapRoutes from './swap.routes.js';
+import doubleSwitchRoutes from './doubleSwitch.routes.js';
 import calendarConnectionRoutes from './calendarConnection.routes.js';
 import extraHoursRoutes from './extraHours.routes.js';
 import extraHoursReviewRoutes from './extraHoursReview.routes.js';
@@ -65,6 +66,7 @@ router.use('/course-offering-duplications', courseOfferingDuplicationRoutes); //
 router.use('/workflow-dashboard', workflowDashboardRoutes); // REQ-122
 router.use('/schedule-activities', scheduleActivityRoutes); // REQ-123–125
 router.use('/swaps', swapRoutes); // Person 2 — REQ-35–39
+router.use('/double-switches', doubleSwitchRoutes); // DS-02–DS-06
 router.use('/schedule-templates', scheduleTemplateRoutes); // Person 7 — REQ-28–30
 router.use('/schedules', scheduleRoutes); // Persons 7, 8 — REQ-30, REQ-31
 router.use('/preferences', schedulingPreferenceRoutes); // Person 10 REQ-57, REQ-58

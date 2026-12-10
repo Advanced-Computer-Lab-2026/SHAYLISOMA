@@ -1,9 +1,6 @@
-import { labelFor } from '../../constants/labels';
+import { labelFor } from '../../constants/labels.js';
 
 // REQ-35–39: how a whole-schedule group is named and compared, from the data the API returns.
-// Swap snapshots (my current schedule, a request's groups) store no tutorial number, so a label
-// never claims one it does not have: the group number, then the session groups its slots really
-// use (e.g. "Lecture 1 · Tutorial 2").
 
 const TYPES = ['LECTURE', 'TUTORIAL', 'LAB'];
 const shortDay = (day) => labelFor(day).slice(0, 3);
@@ -23,26 +20,40 @@ export function sessionSummary(group) {
     .join(' · ');
 }
 
-/**
- * "Group 92". A template's stored tutorial number is added only when it tells two options of the
- * same group apart (`withTutorial`), and only when the data has one.
- */
-export function groupTitle(group, { withTutorial = false } = {}) {
+/** Older snapshots can lack a tutorial number. Never infer it from a course's slot number. */
+export function groupTitle(group) {
   if (!group) return '—';
-  const tutorial =
-    withTutorial && group.tutorialNumber ? ` · Tutorial ${group.tutorialNumber}` : '';
+  const tutorial = group.tutorialNumber ? ` · Tutorial ${group.tutorialNumber}` : '';
   return `Group ${group.groupNumber}${tutorial}`;
 }
 
 export const cohortLabel = (group) =>
   group?.major && group?.semester ? `${group.major} · semester ${group.semester}` : '';
 
-/** The group numbers that appear more than once in a list (their options need the tutorial) */
-export function sharedGroupNumbers(groups) {
-  const counts = new Map();
-  for (const group of groups)
-    counts.set(group.groupNumber, (counts.get(group.groupNumber) ?? 0) + 1);
-  return new Set([...counts].filter(([, n]) => n > 1).map(([number]) => number));
+// REQ-35: each eligible tutorial has its own template ID, including tutorials in the same group.
+export function toggleDestination(ids, templateId) {
+  return ids.includes(templateId) ? ids.filter((id) => id !== templateId) : [...ids, templateId];
+}
+
+export function toggleDestinationPreview({ selectedIds, compareId }, id, defaultPreviewId) {
+  const wasSelected = selectedIds.includes(id);
+  const nextIds = toggleDestination(selectedIds, id);
+  if (!wasSelected) return { selectedIds: nextIds, compareId: id };
+  if (!nextIds.length) return { selectedIds: nextIds, compareId: null };
+  return {
+    selectedIds: nextIds,
+    compareId: (compareId ?? defaultPreviewId) === id ? nextIds.at(-1) : compareId,
+  };
+}
+
+/** Different cohorts may reuse a group and tutorial number in the same term. */
+export function destinationTitle(group, alternatives) {
+  const title = groupTitle(group);
+  const cohort = cohortLabel(group);
+  return cohort &&
+    alternatives.some((other) => groupTitle(other) === title && cohortLabel(other) !== cohort)
+    ? `${title} (${cohort})`
+    : title;
 }
 
 export const meetingText = (meeting) =>

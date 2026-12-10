@@ -18,6 +18,7 @@ import { person10FinancialScenariosSeeder } from './data/person10FinancialScenar
 import { graduationTermsSeeder } from './data/graduationTerms.js';
 import { studentFixturesSeeder } from './studentFixtureInstall.js';
 import { evaluationAdvisorsSeeder } from './data/evaluationAdvisors.js';
+import { doubleSwitchSeeder } from './data/doubleSwitch.js';
 import { demandAnalyticsSeeder } from './data/demandAnalytics.js';
 import { courseTimelinesSeeder } from './data/courseTimelines.js';
 
@@ -39,6 +40,7 @@ export const seeders = [
   ...(process.env.SKIP_GRADUATION_SEED === '1' ? [] : [graduationTermsSeeder]), // REQ-103–115 — Spring/Summer terms + exit exams
   studentFixturesSeeder, // Lena and Adam test students (docs/testing/LENA-ADAM-TEST-STUDENTS.md)
   evaluationAdvisorsSeeder, // Synthetic evaluation advisor with no students (REQ-11–15)
+  doubleSwitchSeeder, // Add the three-way cycle after the existing direct-swap scenarios.
   demandAnalyticsSeeder,
   courseTimelinesSeeder, // Backfill assessment timelines after all published demo offerings exist.
 ];

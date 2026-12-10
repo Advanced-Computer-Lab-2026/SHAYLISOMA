@@ -7,6 +7,7 @@ import {
 import { requestTypeFor, WORK_ITEM_TYPES } from '../constants/workflowDashboard.js';
 import { User } from '../models/User.js';
 import { paginate, searchFilter } from '../utils/query.js';
+import { expirePastDeadlineRequests } from './swap.service.js';
 
 const STUDENT_FIELDS = [
   'fullName',
@@ -79,8 +80,9 @@ function deriveAwaitingActions(student) {
   return [];
 }
 
-// REQ-122: workflow values remain sourced from User; no dashboard action writes statuses.
+// REQ-38/122: reconcile expiry before filtering and counting rows by their stored workflow.
 export async function getWorkflowDashboard(query) {
+  await expirePastDeadlineRequests();
   const filter = {
     role: ROLES.STUDENT,
     ...searchFilter(query.search, ['studentProfile.studentId', 'fullName', 'email']),

@@ -19,6 +19,10 @@ const eventSchema = z
 const STUDENT_LINKS = Object.freeze({
   SWAP_OPENED: '/swaps',
   SWAP_COMPLETED: '/swaps',
+  DOUBLE_SWITCH_AVAILABLE: (id) => `/swaps?switch=double&proposal=${id}`,
+  DOUBLE_SWITCH_COMPLETED: '/my-schedule',
+  DOUBLE_SWITCH_CANCELLED: '/swaps?switch=double',
+  DOUBLE_SWITCH_EXPIRED: '/swaps?switch=double',
   SCHEDULE_REVIEW_READY: '/my-schedule',
   SCHEDULE_PROCESSED: '/my-schedule',
   SCHEDULE_REOPENED: '/my-schedule',
@@ -101,9 +105,10 @@ export async function publishNotificationEvent(input, { session = null } = {}) {
         payload: {
           title: definition.title,
           message:
-            event.type === 'GRADUATION_PLAN_REJECTED'
+            definition.message ??
+            (event.type === 'GRADUATION_PLAN_REJECTED'
               ? 'The Coordinator returned your plan to your Advisor for revision.'
-              : `${definition.title} for ${student.fullName} (${student.studentProfile.studentId}).`,
+              : `${definition.title} for ${student.fullName} (${student.studentProfile.studentId}).`),
           link,
           studentId: String(student._id),
           ...(recipient.role === 'ADVISOR' && { expectedAdvisorId: String(recipient._id) }),

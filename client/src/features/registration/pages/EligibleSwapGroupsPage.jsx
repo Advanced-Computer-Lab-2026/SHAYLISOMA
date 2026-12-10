@@ -75,7 +75,11 @@ export default function EligibleSwapGroupsPage() {
       breadcrumbs={[{ label: 'Home', to: '/' }, { label: 'Eligible tutorials' }]}
       actions={
         // Looking is free; the swap itself is requested on the swaps page
-        <Button component={RouterLink} to="/swaps" variant="contained">
+        <Button
+          component={RouterLink}
+          to={selected ? `/swaps?tutorial=${encodeURIComponent(selected._id)}` : '/swaps'}
+          variant="contained"
+        >
           Go to schedule swaps
         </Button>
       }

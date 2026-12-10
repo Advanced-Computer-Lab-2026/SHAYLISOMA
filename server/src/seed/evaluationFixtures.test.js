@@ -82,6 +82,12 @@ test(
     }
     const count = (collection, filter = {}) => db.collection(collection).countDocuments(filter);
     const byEmail = (email) => users.findOne({ email });
+    const doubleSwitchCycle = [
+      ['nour', 1, 2, 2, 2],
+      ['ziad', 2, 2, 1, 3],
+      ['dina', 1, 3, 1, 2],
+    ];
+    const doubleSwitchEmail = (login) => `double.${login}.demo@student.guc.edu.eg`;
     async function assertSeedInventory() {
       const terms = db.collection('academicterms');
       const current = await terms.findOne({ isCurrent: true });
@@ -107,6 +113,11 @@ test(
         passwordHash: 'inventory-only',
         now: new Date(),
       });
+      const doubleSwitchUsers = await users
+        .find({ email: { $in: doubleSwitchCycle.map(([login]) => doubleSwitchEmail(login)) } })
+        .project({ _id: 1 })
+        .toArray();
+      assert.equal(doubleSwitchUsers.length, 3, 'users: Double Switch fixtures');
       for (const [collection, records, demandCount, legacyCount] of [
         ['users', demand.students, 414, 98],
         ['courses', demand.courses, 10, 81],
@@ -120,8 +131,10 @@ test(
           demandCount,
           `${collection}: Demand fixtures`,
         );
+        const extraIds =
+          collection === 'users' ? [...ids, ...doubleSwitchUsers.map(({ _id }) => _id)] : ids;
         assert.equal(
-          await count(collection, { _id: { $nin: ids } }),
+          await count(collection, { _id: { $nin: extraIds } }),
           legacyCount,
           `${collection}: legacy fixtures`,
         );
@@ -423,6 +436,23 @@ test(
     const reseededIncomplete = await byEmail('sprint2.incomplete.demo@student.guc.edu.eg');
     assert.equal(await count('studentschedules', { student: reseededIncomplete._id }), 1);
     assert.deepEqual(await counts(), firstCounts);
+
+    // With only the ordinary seed in place, the production scan discovers the three-way cycle.
+    const { scanDoubleSwitches, listDoubleSwitches } =
+      await import('../services/doubleSwitch.service.js');
+    assert.equal(await count('doubleswitchproposals'), 0);
+    await scanDoubleSwitches();
+    for (const [login, group, tutorial, nextGroup, nextTutorial] of doubleSwitchCycle) {
+      const student = await byEmail(doubleSwitchEmail(login));
+      const proposals = await listDoubleSwitches(student);
+      assert.equal(proposals.length, 1);
+      const [proposal] = proposals;
+      assert.equal(proposal.status, 'PENDING');
+      assert.equal(proposal.acceptedCount, 0);
+      const { current, final } = proposal.participants[0];
+      assert.deepEqual([current.groupNumber, current.tutorialNumber], [group, tutorial]);
+      assert.deepEqual([final.groupNumber, final.tutorialNumber], [nextGroup, nextTutorial]);
+    }
 
     // 3. Irreplaceable records block an unconfirmed reset and leave the database untouched.
     const lenaNow = await users.findOne({ 'studentProfile.studentId': '99-8119' });

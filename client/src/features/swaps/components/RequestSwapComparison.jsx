@@ -8,7 +8,7 @@ import { Panel } from '../../../components/layout/surfaces';
 import { rowRule } from '../../../components/layout/surfaceTokens';
 import { labelFor } from '../../../constants/labels';
 import { tones } from '../../../theme/tokens';
-import MiniWeek from '../../schedules/components/MiniWeek';
+import SwapWeeks from './SwapWeeks';
 import { changeCount, compareGroups, groupTitle, sessionCount } from '../swapGroups';
 
 const headings = ['Session', 'Day', 'Time', 'Room'];
@@ -46,9 +46,7 @@ function MeetingCells({ entry, type }) {
   );
 }
 
-function CourseMeetings({ course, current, desired, currentTitle, desiredTitle, chosen }) {
-  const fromTitle = `Current (${currentTitle})`;
-  const toTitle = `${chosen ? 'New' : 'Preview'} (${desiredTitle})`;
+function CourseMeetings({ course, current, desired, fromTitle, toTitle }) {
   return (
     <Box
       component="table"
@@ -71,7 +69,10 @@ function CourseMeetings({ course, current, desired, currentTitle, desiredTitle, 
         '& thead th[scope="col"]': { fontWeight: 500, color: 'text.secondary' },
         '& tbody tr': {
           display: { xs: 'grid', md: 'table-row' },
-          gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.25fr) minmax(0, .75fr)',
+          gridTemplateColumns: {
+            xs: 'repeat(2, minmax(0, 1fr))',
+            sm: 'minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.25fr) minmax(0, .75fr)',
+          },
           borderTop: rowRule,
         },
         '& .swap-side-label': {
@@ -136,14 +137,29 @@ function CourseMeetings({ course, current, desired, currentTitle, desiredTitle, 
   );
 }
 
-export default function RequestSwapComparison({ current, desired, desiredTitle, chosen }) {
+export default function RequestSwapComparison({
+  current,
+  desired,
+  desiredTitle,
+  chosen,
+  proposalStatus,
+}) {
   const [position, setPosition] = useState({ group: desired._id, page: 1 });
   const sameGroup = position.group === desired._id;
   if (!sameGroup) setPosition({ group: desired._id, page: 1 });
   const rows = compareGroups(current, desired);
   const page = sameGroup ? Math.min(position.page, Math.max(rows.length, 1)) : 1;
   const course = rows[page - 1];
-  const currentTitle = groupTitle(current, { withTutorial: true });
+  const currentTitle = groupTitle(current);
+  const fromLabel = proposalStatus && proposalStatus !== 'PENDING' ? 'Original' : 'Current';
+  const toLabel =
+    proposalStatus === 'COMPLETED'
+      ? 'Assigned'
+      : proposalStatus
+        ? 'Proposed'
+        : chosen
+          ? 'Selected'
+          : 'Preview';
 
   return (
     <Box sx={{ mt: 2, minWidth: 0 }}>
@@ -163,7 +179,7 @@ export default function RequestSwapComparison({ current, desired, desiredTitle, 
       >
         <Box>
           <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-            Current schedule
+            {fromLabel} schedule
           </Typography>
           <Typography variant="h5" sx={{ color: 'accent.700' }}>
             {currentTitle}
@@ -172,7 +188,7 @@ export default function RequestSwapComparison({ current, desired, desiredTitle, 
         <ArrowForwardRounded aria-hidden sx={{ display: { xs: 'none', sm: 'block' } }} />
         <Box sx={{ overflowWrap: 'anywhere' }}>
           <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-            {chosen ? 'New schedule' : 'Preview schedule · not selected'}
+            {toLabel} schedule{!proposalStatus && !chosen && ' · not selected'}
           </Typography>
           <Typography variant="h5" sx={{ color: 'ember.700' }}>
             {desiredTitle}
@@ -180,7 +196,7 @@ export default function RequestSwapComparison({ current, desired, desiredTitle, 
         </Box>
         <Box sx={{ borderLeft: { sm: rowRule }, pl: { sm: 1.5 } }}>
           <Typography variant="body2" sx={{ color: 'ember.700', fontWeight: 600 }}>
-            {changeCount(rows)} of {sessionCount(rows)} sessions change
+            {changeCount(rows)} of {sessionCount(rows)} course components change
           </Typography>
           {course && (
             <Box
@@ -261,9 +277,8 @@ export default function RequestSwapComparison({ current, desired, desiredTitle, 
               course={course}
               current={current}
               desired={desired}
-              currentTitle={currentTitle}
-              desiredTitle={desiredTitle}
-              chosen={chosen}
+              fromTitle={`${fromLabel} (${currentTitle})`}
+              toTitle={`${toLabel} (${desiredTitle})`}
             />
           </>
         ) : (
@@ -271,41 +286,12 @@ export default function RequestSwapComparison({ current, desired, desiredTitle, 
             No courses to compare.
           </Typography>
         )}
-        <Box component="details" sx={{ mt: 1, pt: 1, borderTop: rowRule }}>
-          <Box
-            component="summary"
-            sx={{
-              cursor: 'pointer',
-              color: 'accent.700',
-              fontSize: 13,
-              fontWeight: 600,
-              '&:focus-visible': { outline: '2px solid', outlineColor: 'accent.500' },
-            }}
-          >
-            Show both weeks
-          </Box>
-          <Box
-            sx={{
-              display: 'grid',
-              gap: 2,
-              mt: 1,
-              gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' },
-            }}
-          >
-            <Box sx={{ minWidth: 0 }}>
-              <Typography variant="body2" sx={{ mb: 0.5 }}>
-                Current · {currentTitle}
-              </Typography>
-              <MiniWeek items={current.items ?? []} />
-            </Box>
-            <Box sx={{ minWidth: 0 }}>
-              <Typography variant="body2" sx={{ mb: 0.5 }}>
-                {chosen ? 'New' : 'Preview'} · {desiredTitle}
-              </Typography>
-              <MiniWeek items={desired.items ?? []} />
-            </Box>
-          </Box>
-        </Box>
+        <SwapWeeks
+          current={current}
+          desired={desired}
+          currentLabel={`${fromLabel} · ${currentTitle}`}
+          desiredLabel={`${toLabel} · ${desiredTitle}`}
+        />
       </Panel>
     </Box>
   );

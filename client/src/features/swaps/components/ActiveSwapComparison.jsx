@@ -1,5 +1,4 @@
 import ArrowForwardRounded from '@mui/icons-material/ArrowForwardRounded';
-import CalendarTodayRounded from '@mui/icons-material/CalendarTodayRounded';
 import ExpandMoreRounded from '@mui/icons-material/ExpandMoreRounded';
 import MenuBookRounded from '@mui/icons-material/MenuBookRounded';
 import SwapHorizRounded from '@mui/icons-material/SwapHorizRounded';
@@ -7,8 +6,14 @@ import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import { rowRule } from '../../../components/layout/surfaceTokens';
 import { labelFor } from '../../../constants/labels';
-import MiniWeek from '../../schedules/components/MiniWeek';
-import { changeCount, compareGroups, groupTitle, sessionCount } from '../swapGroups';
+import SwapWeeks from './SwapWeeks';
+import {
+  changeCount,
+  compareGroups,
+  destinationTitle,
+  groupTitle,
+  sessionCount,
+} from '../swapGroups';
 
 const sessionColor = { LECTURE: 'accent.700', TUTORIAL: 'ember.700', LAB: 'success.main' };
 const columns = ['Session', 'Day', 'Time', 'Room'];
@@ -91,14 +96,14 @@ function ScheduleCell({ slots, replacement }) {
   );
 }
 
-function AllCourses({ current, desired, rows }) {
+function AllCourses({ current, desired, title, rows }) {
   const currentCourses = new Map((current.items ?? []).map((item) => [courseKey(item), item]));
   const desiredCourses = new Map((desired.items ?? []).map((item) => [courseKey(item), item]));
   return (
     <Box
       component="table"
       role="table"
-      aria-label={`Schedule comparison for ${groupTitle(desired)}`}
+      aria-label={`Schedule comparison for ${title}`}
       sx={{
         display: { xs: 'block', md: 'table' },
         width: '100%',
@@ -162,6 +167,7 @@ function AllCourses({ current, desired, rows }) {
 export default function ActiveSwapComparison({ current, desiredGroups }) {
   const comparisons = desiredGroups.map((desired) => ({
     desired,
+    title: destinationTitle(desired, desiredGroups),
     rows: compareGroups(current, desired),
   }));
   const currentCodes = new Set((current.items ?? []).map(courseKey));
@@ -189,7 +195,7 @@ export default function ActiveSwapComparison({ current, desiredGroups }) {
           See what would change
         </Typography>
         <Box component="span" sx={{ color: 'text.secondary', fontSize: 12.5, flex: '1 1 230px' }}>
-          {comparisons.map(({ desired, rows }) => {
+          {comparisons.map(({ desired, title, rows }) => {
             const desiredCodes = new Set((desired.items ?? []).map(courseKey));
             const sameCourses =
               currentCodes.size > 0 &&
@@ -197,8 +203,8 @@ export default function ActiveSwapComparison({ current, desiredGroups }) {
               [...currentCodes].every((code) => desiredCodes.has(code));
             return (
               <Box key={desired.template} component="span" sx={{ display: 'block' }}>
-                {comparisons.length > 1 ? `${groupTitle(desired)} · ` : ''}
-                {changeCount(rows)} of {sessionCount(rows)} sessions change.
+                {comparisons.length > 1 ? `${title} · ` : ''}
+                {changeCount(rows)} of {sessionCount(rows)} course components change.
                 {sameCourses && ' Courses stay the same.'}
               </Box>
             );
@@ -210,59 +216,26 @@ export default function ActiveSwapComparison({ current, desiredGroups }) {
           sx={{ ml: 'auto', color: 'ember.700' }}
         />
       </Box>
-      {comparisons.map(({ desired, rows }) => (
+      {comparisons.map(({ desired, title, rows }) => (
         <Box key={desired.template} sx={{ mt: 1.25 }}>
           {comparisons.length > 1 && (
             <Typography component="h3" variant="h6">
-              If you move to {groupTitle(desired)}
+              If you move to {title}
             </Typography>
           )}
           {rows.length > 0 ? (
-            <AllCourses current={current} desired={desired} rows={rows} />
+            <AllCourses current={current} desired={desired} title={title} rows={rows} />
           ) : (
             <Typography variant="body2" sx={{ color: 'text.secondary', py: 1 }}>
               No courses to compare.
             </Typography>
           )}
-          <Box component="details" sx={{ mt: 1, borderTop: rowRule, pt: 1 }}>
-            <Box
-              component="summary"
-              sx={{
-                cursor: 'pointer',
-                color: 'accent.700',
-                fontSize: 13,
-                fontWeight: 600,
-                '&:focus-visible': { outline: '2px solid', outlineColor: 'accent.500' },
-              }}
-            >
-              <CalendarTodayRounded
-                aria-hidden
-                sx={{ fontSize: 15, verticalAlign: 'text-bottom', mx: 0.5 }}
-              />
-              Show both weeks
-            </Box>
-            <Box
-              sx={{
-                display: 'grid',
-                gap: 2,
-                mt: 1,
-                gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' },
-              }}
-            >
-              <Box sx={{ minWidth: 0 }}>
-                <Typography variant="body2" sx={{ mb: 0.5 }}>
-                  Current · {groupTitle(current)}
-                </Typography>
-                <MiniWeek items={current.items ?? []} />
-              </Box>
-              <Box sx={{ minWidth: 0 }}>
-                <Typography variant="body2" sx={{ mb: 0.5 }}>
-                  New · {groupTitle(desired)}
-                </Typography>
-                <MiniWeek items={desired.items ?? []} />
-              </Box>
-            </Box>
-          </Box>
+          <SwapWeeks
+            current={current}
+            desired={desired}
+            currentLabel={`Current · ${groupTitle(current)}`}
+            desiredLabel={`New · ${title}`}
+          />
         </Box>
       ))}
     </Box>

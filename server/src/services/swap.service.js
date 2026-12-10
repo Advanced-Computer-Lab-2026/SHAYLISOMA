@@ -1,7 +1,9 @@
 import { publishNotificationEvent } from './notificationPublisher.service.js';
 import { AcademicTerm } from '../models/AcademicTerm.js';
+import { ScheduleTemplate } from '../models/ScheduleTemplate.js';
 import { StudentSchedule } from '../models/StudentSchedule.js';
 import { SwapRequest } from '../models/SwapRequest.js';
+import { User } from '../models/User.js';
 import { Slot } from '../models/Slot.js';
 import { SWAP_STATUSES, ROLES, STUDENT_TYPES, SCHEDULE_SOURCES } from '../constants/enums.js';
 import { AppError } from '../utils/AppError.js';
@@ -37,16 +39,36 @@ export function requestStatusForRead(request, now = new Date()) {
   return request.status;
 }
 
-async function expirePastDeadlineRequests({ bestEffort = false, now = new Date() } = {}) {
+export async function expirePastDeadlineRequests({ bestEffort = false, now = new Date() } = {}) {
   try {
-    const terms = await AcademicTerm.find({ swapDeadline: { $lte: now } })
-      .select('_id')
-      .lean();
+    const terms = await AcademicTerm.find({ swapDeadline: { $lte: now } }, '_id isCurrent').lean();
     if (!terms.length) return;
-    await SwapRequest.updateMany(
-      { term: { $in: terms.map(({ _id }) => _id) }, status: SWAP_STATUSES.OPEN },
-      { $set: { status: SWAP_STATUSES.EXPIRED } },
-    );
+    const overdue = { term: { $in: terms.map(({ _id }) => _id) }, status: SWAP_STATUSES.OPEN };
+    const requesters = await SwapRequest.distinct('requester', overdue);
+    // Older expiry runs could leave the profile open after the underlying request was closed.
+    if (terms.some((term) => term.isCurrent)) {
+      requesters.push(
+        ...(await User.distinct('_id', {
+          role: ROLES.STUDENT,
+          'studentProfile.studentType': STUDENT_TYPES.NORMAL,
+          'studentProfile.workflowStatus': 'SWAP_REQUEST_OPEN',
+        })),
+      );
+    }
+    for (const requester of new Set(requesters.map(String))) {
+      await SwapRequest.db.transaction(async (session) => {
+        const termIds = await AcademicTerm.distinct('_id', {
+          _id: overdue.term,
+          swapDeadline: { $lte: now },
+        }).session(session);
+        await SwapRequest.updateMany(
+          { requester, term: { $in: termIds }, status: SWAP_STATUSES.OPEN },
+          { $set: { status: SWAP_STATUSES.EXPIRED } },
+          { session },
+        );
+        await recomputeWorkflowStatus(requester, session);
+      });
+    }
   } catch (error) {
     if (!bestEffort) throw error;
   }
@@ -136,9 +158,26 @@ function snapshotFromSchedule(schedule) {
   };
 }
 
-function snapshotForResponse(group) {
+// REQ-35/36/38: snapshots keep template IDs. Session group numbers can differ from the tutorial.
+async function tutorialNumbersForRequests(requests) {
+  const ids = new Set();
+  for (const request of requests) {
+    for (const group of [request.requesterSchedule, ...request.desiredGroups]) {
+      ids.add(String(group.template));
+    }
+  }
+  if (!ids.size) return new Map();
+  const templates = await ScheduleTemplate.find(
+    { _id: { $in: [...ids] } },
+    'tutorialNumber',
+  ).lean();
+  return new Map(templates.map((template) => [String(template._id), template.tutorialNumber ?? 1]));
+}
+
+function snapshotForResponse(group, tutorialNumber) {
   return {
     ...group,
+    tutorialNumber,
     items: group.items.map((item) => ({
       course: { _id: item.course, code: item.code, name: item.name },
       slots: item.slots.map((slot) => ({
@@ -155,6 +194,7 @@ function snapshotForResponse(group) {
 export function eligibleSwapGroupForResponse(group) {
   return {
     groupNumber: group.groupNumber,
+    tutorialNumber: group.tutorialNumber,
     major: group.major,
     semester: group.semester,
     items: group.items.map((item) => ({
@@ -224,6 +264,7 @@ export function isSwapRequestEligible(
     String(request.term) !== String(termId) ||
     !isCompleteProcessedSchedule(viewerSchedule, termId) ||
     !isCompleteProcessedSchedule(requesterSchedule, termId) ||
+    request.scheduleVersion !== requesterSchedule.version ||
     !sameCourseCodeSet(scheduleCodes(viewerSchedule), scheduleCodes(requesterSchedule))
   )
     return false;
@@ -268,7 +309,7 @@ export async function listEligibleSwapRequests(viewer) {
   const requesterIds = requests.map((request) => request.requester);
   const schedules = requesterIds.length
     ? await StudentSchedule.find({ student: { $in: requesterIds }, term: term._id })
-        .populate('template', 'groupNumber major semester')
+        .populate('template', 'groupNumber tutorialNumber major semester')
         .populate('items.course', 'code name')
         .populate({
           path: 'items.slots',
@@ -277,16 +318,24 @@ export async function listEligibleSwapRequests(viewer) {
         })
     : [];
   const byStudent = new Map(schedules.map((schedule) => [String(schedule.student), schedule]));
-  const eligible = [];
-  for (const request of requests) {
+  const eligible = requests.filter((request) =>
+    isSwapRequestEligible(
+      viewer._id,
+      viewerSchedule,
+      request,
+      byStudent.get(String(request.requester)),
+      term._id,
+    ),
+  );
+  const tutorials = await tutorialNumbersForRequests(eligible);
+  const rows = eligible.map((request) => {
     const schedule = byStudent.get(String(request.requester));
-    if (!isSwapRequestEligible(viewer._id, viewerSchedule, request, schedule, term._id)) continue;
-
-    eligible.push({
+    return {
       _id: String(request._id),
       status: SWAP_STATUSES.OPEN,
       requesterSchedule: eligibleSwapGroupForResponse({
         groupNumber: schedule.template.groupNumber,
+        tutorialNumber: schedule.template.tutorialNumber ?? 1,
         major: schedule.template.major,
         semester: schedule.template.semester,
         items: schedule.items.map((item) => ({
@@ -297,6 +346,7 @@ export async function listEligibleSwapRequests(viewer) {
       desiredGroups: request.desiredGroups.map((group) =>
         eligibleSwapGroupForResponse({
           groupNumber: group.groupNumber,
+          tutorialNumber: tutorials.get(String(group.template)) ?? null,
           major: group.major,
           semester: group.semester,
           items: group.items.map((item) => ({
@@ -305,10 +355,10 @@ export async function listEligibleSwapRequests(viewer) {
           })),
         }),
       ),
-    });
-  }
+    };
+  });
 
-  return { term: { season: term.season, academicYear: term.academicYear }, requests: eligible };
+  return { term: { season: term.season, academicYear: term.academicYear }, requests: rows };
 }
 
 function scheduleSlotIds(schedule) {
@@ -461,19 +511,24 @@ export async function completeSwapRequest(viewer, requestId, now = null) {
           );
       }
 
-      await recomputeWorkflowStatus(viewer._id, session);
-      await recomputeWorkflowStatus(request.requester, session);
-      // REQ-117: each participant receives their own completion alert.
-      for (const studentId of [viewer._id, request.requester]) {
+      // REQ-35/37: accepting a different swap supersedes the taker's advertised assignment.
+      await SwapRequest.updateMany(
+        { requester: viewer._id, term: term._id, status: SWAP_STATUSES.OPEN },
+        { $set: { status: SWAP_STATUSES.WITHDRAWN } },
+        { session },
+      );
+      // REQ-117: each receipt identifies the exact schedule revision the participant received.
+      for (const { schedule } of scheduleUpdates) {
         await publishNotificationEvent(
           {
             type: 'SWAP_COMPLETED',
-            studentId: String(studentId),
-            resourceId: String(request._id),
-            transitionId: 'completed',
+            studentId: String(schedule.student),
+            resourceId: String(schedule._id),
+            transitionId: String(schedule.version + 1),
           },
           { session },
         );
+        await recomputeWorkflowStatus(schedule.student, session);
       }
       return { _id: request._id, status: SWAP_STATUSES.COMPLETED };
     });
@@ -506,13 +561,15 @@ async function liveScheduleForRead(viewer) {
   return { term, schedule };
 }
 
-function requestForResponse(request, now) {
+function requestForResponse(request, now, tutorials) {
   const row = request.toObject ? request.toObject() : request;
+  const groupForResponse = (group) =>
+    snapshotForResponse(group, tutorials.get(String(group.template)) ?? null);
   return {
     ...row,
     status: requestStatusForRead(row, now),
-    requesterSchedule: snapshotForResponse(row.requesterSchedule),
-    desiredGroups: row.desiredGroups.map(snapshotForResponse),
+    requesterSchedule: groupForResponse(row.requesterSchedule),
+    desiredGroups: row.desiredGroups.map(groupForResponse),
   };
 }
 
@@ -532,13 +589,30 @@ export async function submitSwapRequest(viewer, { desiredGroupIds }, now = new D
   if (selected.length !== wantedIds.size) {
     throw new AppError(400, 'Choose only eligible destination groups for your current schedule');
   }
-  if (await SwapRequest.exists({ requester: viewer._id, status: SWAP_STATUSES.OPEN })) {
-    throw new AppError(409, 'You already have an open schedule swap request');
-  }
-  ensureBeforeSwapDeadline(term);
-
   try {
     return await SwapRequest.db.transaction(async (session) => {
+      const liveTerm = await AcademicTerm.findOne({ _id: term._id, isCurrent: true }).session(
+        session,
+      );
+      ensureBeforeSwapDeadline(liveTerm);
+      if (
+        !(await StudentSchedule.exists({ _id: schedule._id, version: schedule.version }).session(
+          session,
+        ))
+      ) {
+        throw new AppError(409, 'Your schedule changed. Refresh the destination groups');
+      }
+      // Also recover an open request stranded by a swap or reassignment on an earlier release.
+      await SwapRequest.updateMany(
+        {
+          requester: viewer._id,
+          term: term._id,
+          status: SWAP_STATUSES.OPEN,
+          scheduleVersion: { $ne: schedule.version },
+        },
+        { $set: { status: SWAP_STATUSES.WITHDRAWN } },
+        { session },
+      );
       const [request] = await SwapRequest.create(
         [
           {
@@ -562,6 +636,7 @@ export async function submitSwapRequest(viewer, { desiredGroupIds }, now = new D
         },
         { session },
       );
+      await recomputeWorkflowStatus(viewer._id, session);
       return request;
     });
   } catch (error) {
@@ -582,16 +657,19 @@ export async function listMySwapRequests(viewer, now = new Date()) {
       .populate('term', 'season academicYear swapDeadline')
       .sort({ createdAt: -1 }),
   ]);
+  const tutorials = await tutorialNumbersForRequests(requests);
   return {
     currentSchedule: current
       ? {
           term: { season: current.term.season, academicYear: current.term.academicYear },
           scheduleVersion: current.schedule.version,
-          tutorialNumber: current.schedule.template.tutorialNumber ?? 1,
-          ...snapshotForResponse(snapshotFromSchedule(current.schedule)),
+          ...snapshotForResponse(
+            snapshotFromSchedule(current.schedule),
+            current.schedule.template.tutorialNumber ?? 1,
+          ),
         }
       : null,
-    requests: requests.map((request) => requestForResponse(request, now)),
+    requests: requests.map((request) => requestForResponse(request, now, tutorials)),
   };
 }
 
@@ -613,11 +691,14 @@ export async function withdrawSwapRequest(viewer, requestId, now = new Date()) {
     throw new AppError(409, 'Only an open swap request can be withdrawn');
   }
   ensureBeforeSwapDeadline(term);
-  const updated = await SwapRequest.findOneAndUpdate(
-    { _id: request._id, requester: viewer._id, term: term._id, status: SWAP_STATUSES.OPEN },
-    { $set: { status: SWAP_STATUSES.WITHDRAWN } },
-    { returnDocument: 'after', runValidators: true },
-  );
-  if (!updated) throw new AppError(409, 'This swap request is no longer open');
-  return updated;
+  return SwapRequest.db.transaction(async (session) => {
+    const updated = await SwapRequest.findOneAndUpdate(
+      { _id: request._id, requester: viewer._id, term: term._id, status: SWAP_STATUSES.OPEN },
+      { $set: { status: SWAP_STATUSES.WITHDRAWN } },
+      { returnDocument: 'after', runValidators: true, session },
+    );
+    if (!updated) throw new AppError(409, 'This swap request is no longer open');
+    await recomputeWorkflowStatus(viewer._id, session);
+    return updated;
+  });
 }
