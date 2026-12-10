@@ -3,7 +3,9 @@ import http from '../../api/http';
 export const schedulesApi = {
   mine: () => http.get('/schedules/mine'),
   // Sprint 3 · Survivability score of the student's own schedule
-  mySurvivability: () => http.get('/schedules/mine/survivability'),
+  mySurvivability: () => http.get('/schedules/mine/survivability', { cache: false }),
+  studentSurvivability: (id) =>
+    http.get(`/schedules/students/${id}/survivability`, { cache: false }),
   get: (id) => http.get(`/schedules/students/${id}`),
   students: (query) =>
     http.get('/schedules/students', {

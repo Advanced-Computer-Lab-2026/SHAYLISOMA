@@ -1789,7 +1789,6 @@ export default function ScheduleBuilder({
             setScoring(true);
             setScoreAttempt((attempt) => attempt + 1);
           }}
-          whose={firstName}
           compact
         />
 

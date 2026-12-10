@@ -1,7 +1,4 @@
-// Sprint 3 · Survivability score. How hard this schedule's term will be, read from the course
-// timelines: exam clashes, exams on one day, no rest between exams, heavy weeks. Shown to the
-// Advisor while the draft is built and to the student on their schedule. It is guidance: it
-// never blocks anything, and it always says why.
+// REQ-31 / REQ-58 · Sprint 3: show the term workload and the assessments behind the score.
 import CloseRounded from '@mui/icons-material/CloseRounded';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
@@ -12,44 +9,50 @@ import IconButton from '@mui/material/IconButton';
 import Skeleton from '@mui/material/Skeleton';
 import Typography from '@mui/material/Typography';
 import dayjs from 'dayjs';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import ErrorState from '../../../components/common/ErrorState';
 import StatusChip from '../../../components/common/StatusChip';
-import { Panel, Progress } from '../../../components/layout/surfaces';
+import { Panel } from '../../../components/layout/surfaces';
 import { labelFor } from '../../../constants/labels';
+import { AnimatedNumber } from '../../../motion';
 
-// The band in words, on the status tone that carries the same meaning everywhere (§7.4)
 const BANDS = {
-  COMFORTABLE: { label: 'Comfortable', tone: 'COMPLETED' },
-  MANAGEABLE: { label: 'Manageable', tone: 'IN_PROGRESS' },
-  TOUGH: { label: 'Tough', tone: 'PENDING' },
-  VERY_TOUGH: { label: 'Very tough', tone: 'REJECTED' },
-  NOT_POSSIBLE: { label: 'Not possible as is', tone: 'REJECTED' },
+  COMFORTABLE: ['Comfortable', 'COMPLETED'],
+  MANAGEABLE: ['Manageable', 'IN_PROGRESS'],
+  TOUGH: ['Tough', 'PENDING'],
+  VERY_TOUGH: ['Very tough', 'REJECTED'],
+  NOT_POSSIBLE: ['Exam clash', 'REJECTED'],
 };
 const PARTS = [
   ['examDays', 'Exams on separate days'],
   ['rest', 'A day between exams'],
   ['weeks', 'Weekly load'],
 ];
-const shortDate = (date) => dayjs(date).format('ddd D MMM');
+const visuallyHidden = {
+  position: 'absolute',
+  width: '1px',
+  height: '1px',
+  overflow: 'hidden',
+  clipPath: 'inset(50%)',
+  whiteSpace: 'nowrap',
+};
+const READY_SUMMARY = 'No exam clashes, back-to-back exam days or hard weeks.';
+const dateLabel = (date) => dayjs(date).format('D MMM YYYY');
 
 function TermTimeline({ weeks }) {
-  if (!weeks.length)
-    return (
-      <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-        No assessments on record for these courses yet.
-      </Typography>
-    );
+  if (!weeks.length) {
+    return <Typography variant="body2">No dated assessments are available yet.</Typography>;
+  }
   return (
     <Box component="ol" sx={{ listStyle: 'none', m: 0, p: 0 }}>
-      {weeks.map((week) => (
+      {weeks.map(({ week, startsOn, heavy, events }) => (
         <Box
           component="li"
-          key={week.week}
+          key={week}
           sx={{
             display: 'grid',
-            gridTemplateColumns: { xs: '1fr', sm: '132px minmax(0, 1fr)' },
-            gap: { xs: 0.5, sm: 2 },
+            gridTemplateColumns: { xs: '1fr', sm: '140px minmax(0, 1fr)' },
+            gap: 1,
             py: 1.25,
             borderTop: '1px solid',
             borderColor: 'divider',
@@ -57,35 +60,41 @@ function TermTimeline({ weeks }) {
         >
           <Box>
             <Typography variant="body2" sx={{ fontWeight: 600 }}>
-              {/* days before teaching starts are not "Week 0" (the term may begin earlier) */}
-              {week.week < 1 ? 'Before teaching' : `Week ${week.week}`}
+              {week < 1 ? 'Before teaching' : `Week ${week}`}
             </Typography>
             <Typography variant="mono" component="p" sx={{ color: 'text.secondary' }}>
-              from {shortDate(week.startsOn)}
+              {dateLabel(startsOn)}
             </Typography>
-            {week.heavy && <StatusChip status="PENDING" label="Heavy week" size="small" />}
+            {heavy && <StatusChip status="PENDING" label="Heavy week" />}
           </Box>
           <Box component="ul" sx={{ listStyle: 'none', m: 0, p: 0 }}>
-            {week.events.map((event) => (
+            {events.map((event, index) => (
               <Box
                 component="li"
-                key={`${event.courseId}-${event.type}-${event.date}-${event.title}`}
-                sx={{ display: 'flex', flexWrap: 'wrap', columnGap: 1.5, py: 0.25 }}
+                key={event.assessmentId ? `${event.courseId}-${event.assessmentId}` : index}
+                sx={{
+                  display: 'grid',
+                  gridTemplateColumns: { xs: '1fr', sm: '112px minmax(0, 1fr)' },
+                  columnGap: 1,
+                  py: 0.5,
+                }}
               >
-                <Typography variant="mono" sx={{ minWidth: 96, color: 'text.secondary' }}>
-                  {shortDate(event.date)}
-                </Typography>
-                <Typography variant="body2" sx={{ flex: 1, minWidth: 160 }}>
-                  <Box component="span" sx={{ fontWeight: 600 }}>
-                    {event.code}
-                  </Box>{' '}
-                  {event.title}
-                  {event.isTentative ? ' (tentative)' : ''}
-                </Typography>
                 <Typography variant="mono" sx={{ color: 'text.secondary' }}>
-                  {labelFor(event.type)}
-                  {event.startTime ? ` · ${event.startTime}–${event.endTime}` : ''}
+                  {dateLabel(event.date)}
                 </Typography>
+                <Box sx={{ minWidth: 0 }}>
+                  <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>
+                    <Box component="span" sx={{ fontWeight: 600 }}>
+                      {event.code}
+                    </Box>{' '}
+                    {event.title}
+                  </Typography>
+                  <Typography variant="mono" component="p" sx={{ color: 'text.secondary' }}>
+                    {labelFor(event.type)}
+                    {event.startTime ? ` · ${event.startTime}–${event.endTime}` : ''}
+                    {event.isTentative ? ' · Tentative' : ''}
+                  </Typography>
+                </Box>
               </Box>
             ))}
           </Box>
@@ -95,225 +104,135 @@ function TermTimeline({ weeks }) {
   );
 }
 
-// The three parts of the score, each with its bar
-function Parts({ parts }) {
-  return (
-    <Box component="dl" sx={{ m: 0, display: 'grid', gap: 1 }}>
-      {PARTS.map(([key, label]) => (
-        <Box key={key}>
-          <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 1 }}>
-            <Typography component="dt" variant="body2" sx={{ color: 'text.secondary' }}>
-              {label}
-            </Typography>
-            <Typography component="dd" variant="mono" sx={{ m: 0 }}>
-              {parts[key]}%
-            </Typography>
-          </Box>
-          <Progress value={parts[key] / 100} sx={{ height: 5, mt: 0.5 }} />
-        </Box>
-      ))}
-    </Box>
-  );
-}
-
-// Why the score is what it is. `limit` shows the first few with a "show all" switch.
-function Reasons({ reasons, limit }) {
-  const [showAll, setShowAll] = useState(false);
-  if (!reasons.length)
-    return (
-      <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-        No exam clashes, no back-to-back exam days and no hard weeks.
-      </Typography>
-    );
-  const shown = limit && !showAll ? reasons.slice(0, limit) : reasons;
-  return (
-    <>
-      <Box component="ul" sx={{ m: 0, pl: 2.25, display: 'grid', gap: 0.5 }}>
-        {shown.map((reason) => (
-          <Typography
-            component="li"
-            variant="body2"
-            key={reason.text}
-            sx={{
-              color: reason.kind === 'SAME_TIME' ? 'error.main' : 'text.primary',
-              fontWeight: reason.kind === 'SAME_TIME' ? 600 : 400,
-            }}
-          >
-            {reason.text}
-          </Typography>
-        ))}
-      </Box>
-      {limit && reasons.length > limit && (
-        <Button
-          size="small"
-          variant="text"
-          onClick={() => setShowAll((value) => !value)}
-          sx={{ mt: 0.5 }}
-        >
-          {showAll ? 'Show fewer' : `Show all ${reasons.length} reasons`}
-        </Button>
-      )}
-    </>
-  );
-}
-
-function Score({ result, size }) {
-  if (!result.complete)
-    return (
-      <Typography variant="body2">
-        No midterm or final on record for {result.missing.map((course) => course.code).join(', ')}.
-        The score appears once their timelines are added.
-      </Typography>
-    );
-  return (
-    <Typography
-      component="p"
-      sx={{ fontSize: size, fontWeight: 600, lineHeight: 1, letterSpacing: '-0.03em' }}
-    >
-      {result.score}
-      <Typography component="span" variant="body2" sx={{ color: 'text.secondary' }}>
-        {' '}
-        of 100
-      </Typography>
-    </Typography>
-  );
-}
-
-/**
- * `result` is the API's survivability answer (null while it has never loaded).
- * `whose` names the student for staff ("Reem's term"); leave it out on the student's own page.
- * `compact` is the short form for the schedule builder's side column: the score, its band and
- * the main reason, with the breakdown and the term timeline one click away. It keeps the whole
- * builder on one screen.
- */
 export default function SurvivabilityCard({
   result,
   loading = false,
-  error = null,
+  error,
   onRetry,
-  whose,
   compact = false,
-  sx,
 }) {
   const [detailsOpen, setDetailsOpen] = useState(false);
+  const titleId = useId();
 
-  if (!result && error && !loading)
+  if (!result && error && !loading) {
     return (
-      <Panel aria-label="Survivability score" sx={sx}>
+      <Panel aria-label="Survivability score">
         <ErrorState
-          title="We couldn't load the survivability score"
+          title="Couldn’t load the survivability score"
           error={error}
           onRetry={onRetry}
           sx={{ py: 2 }}
         />
       </Panel>
     );
-  if (!result)
+  }
+  if (!result) {
     return loading ? (
-      <Panel aria-busy="true" aria-label="Survivability score" sx={sx}>
+      <Panel aria-busy="true" aria-label="Survivability score">
         <Skeleton width={180} />
         <Skeleton width="60%" />
       </Panel>
     ) : null;
+  }
 
-  const band = BANDS[result.band] ?? BANDS.MANAGEABLE;
   const empty = result.counts.courses === 0;
-  const chip = empty ? null : result.complete ? (
-    <StatusChip status={band.tone} label={band.label} size="small" />
-  ) : (
-    <StatusChip status="NOT_STARTED" label="Not enough data" size="small" />
-  );
-  const summary = `${whose ? `${whose}’s term` : 'Your term'}: ${result.counts.exams} exams in ${result.counts.courses} ${result.counts.courses === 1 ? 'course' : 'courses'}. A guide, not a rule.`;
-  const emptyText = 'Add courses to see how the term’s exams and deadlines line up.';
+  const [band, tone] = BANDS[result.band] ?? ['Score available', 'IN_PROGRESS'];
   const [topReason] = result.reasons;
+  const canInspect = !empty && (result.complete || result.weeks.length > 0);
+  const summary = empty
+    ? compact
+      ? 'Add courses to see the term’s exam and deadline workload.'
+      : 'A score appears when the schedule includes courses.'
+    : result.complete
+      ? (topReason?.text ?? READY_SUMMARY)
+      : `Missing a midterm or final for ${result.missing.map(({ code }) => code).join(', ')}.`;
 
   return (
-    <Panel aria-label="Survivability score" sx={{ p: { xs: 1.75, sm: 2.25 }, ...sx }}>
+    <Panel
+      aria-label="Survivability score"
+      aria-busy={loading}
+      sx={{ p: { xs: 1.75, sm: 2.25 }, minWidth: 0 }}
+    >
       <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1 }}>
         <Typography variant="h6" component="h2">
           Survivability
         </Typography>
-        {compact ? <Box sx={{ ml: 'auto' }}>{chip}</Box> : chip}
-        {!compact && (
-          <Button
+        {!empty && (
+          <StatusChip
+            status={result.complete ? tone : 'NOT_STARTED'}
+            label={result.complete ? band : 'Score incomplete'}
             size="small"
-            variant="text"
-            onClick={() => setDetailsOpen(true)}
-            disabled={!result.weeks.length}
-            sx={{ ml: 'auto' }}
-          >
-            View term timeline
-          </Button>
+          />
         )}
       </Box>
-
-      {/* the last score stays, but never passes as current when its refresh failed */}
-      {error && !loading && (
-        <Box role="alert" sx={{ mt: 0.75, display: 'flex', alignItems: 'center', gap: 1 }}>
-          <Typography variant="body2" sx={{ color: 'error.main' }}>
-            This score may be out of date.
+      {(loading || error) && (
+        <Box
+          role={error && !loading ? 'alert' : 'status'}
+          sx={{ mt: 1, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1 }}
+        >
+          <Typography
+            variant="body2"
+            sx={{ color: error && !loading ? 'error.main' : 'text.secondary' }}
+          >
+            {loading ? 'Updating score…' : 'This score may be out of date.'}
           </Typography>
-          {onRetry && (
-            <Button size="small" variant="text" onClick={onRetry}>
+          {error && !loading && onRetry && (
+            <Button size="small" onClick={onRetry}>
               Try again
             </Button>
           )}
         </Box>
       )}
 
-      {empty ? (
-        <Typography variant="body2" sx={{ mt: 1, color: 'text.secondary' }}>
-          {emptyText}
-        </Typography>
-      ) : compact ? (
-        <>
-          <Box sx={{ mt: 1, display: 'flex', alignItems: 'flex-end', gap: 1 }}>
-            <Box sx={{ flex: 1, minWidth: 0 }}>
-              <Score result={result} size={30} />
-            </Box>
-            <Button size="small" variant="outlined" onClick={() => setDetailsOpen(true)}>
-              Details
-            </Button>
-          </Box>
-          {/* the one reason that matters most; the rest are in Details */}
+      <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1, mt: 1 }}>
+        {!empty && result.complete && (
           <Typography
-            variant="body2"
-            title={topReason?.text}
-            sx={{
-              mt: 0.75,
-              color: topReason?.kind === 'SAME_TIME' ? 'error.main' : 'text.secondary',
-              display: '-webkit-box',
-              WebkitBoxOrient: 'vertical',
-              WebkitLineClamp: 2,
-              overflow: 'hidden',
-            }}
+            component="p"
+            sx={{ fontSize: compact ? 28 : 36, fontWeight: 600, m: 0, lineHeight: 1 }}
           >
-            {topReason
-              ? `${topReason.text}${result.reasons.length > 1 ? ` (+${result.reasons.length - 1} more)` : ''}`
-              : 'No exam clashes, no back-to-back exam days and no hard weeks.'}
+            <Box component="span" sx={visuallyHidden}>
+              {result.score} out of 100
+            </Box>
+            <Box component="span" aria-hidden="true">
+              <AnimatedNumber value={result.score} />
+              <Typography component="span" variant="body2" sx={{ color: 'text.secondary' }}>
+                {' '}
+                / 100
+              </Typography>
+            </Box>
           </Typography>
-        </>
-      ) : (
-        <Box
-          sx={{
-            mt: 1.5,
-            display: 'grid',
-            gap: { xs: 2, md: 3 },
-            alignItems: 'start',
-            gridTemplateColumns: { xs: '1fr', md: '200px minmax(0, 1fr) minmax(0, 1.4fr)' },
-          }}
-        >
-          <Box>
-            <Score result={result} size={40} />
-            <Typography variant="body2" sx={{ mt: 0.75, color: 'text.secondary' }}>
-              {summary}
-            </Typography>
-          </Box>
-          <Parts parts={result.parts} />
-          <Box>
-            <Reasons reasons={result.reasons} limit={3} />
-          </Box>
-        </Box>
+        )}
+        {canInspect && (
+          <Button
+            size="small"
+            variant="outlined"
+            onClick={() => setDetailsOpen(true)}
+            sx={{ ml: 'auto' }}
+          >
+            View score details
+          </Button>
+        )}
+      </Box>
+      <Typography
+        variant="body2"
+        sx={{
+          mt: 1,
+          overflowWrap: 'anywhere',
+          color:
+            topReason?.kind === 'SAME_TIME' && result.complete ? 'error.main' : 'text.secondary',
+        }}
+      >
+        {summary}
+      </Typography>
+      {!result.complete && topReason && (
+        <Typography variant="body2" sx={{ mt: 0.5, overflowWrap: 'anywhere' }}>
+          Known issue · {topReason.text}
+        </Typography>
+      )}
+      {result.hasTentative && (
+        <Typography variant="body2" sx={{ mt: 0.5, color: 'text.secondary' }}>
+          Includes tentative dates.
+        </Typography>
       )}
 
       <Dialog
@@ -321,49 +240,62 @@ export default function SurvivabilityCard({
         onClose={() => setDetailsOpen(false)}
         fullWidth
         maxWidth="md"
-        aria-labelledby="survivability-details-title"
+        aria-labelledby={titleId}
       >
-        <DialogTitle
-          id="survivability-details-title"
-          sx={{ display: 'flex', alignItems: 'center', gap: 1 }}
-        >
-          {compact ? 'Survivability' : 'Term timeline'}
-          {compact && chip}
+        <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+          <Box component="span" id={titleId}>
+            Survivability details
+          </Box>
           <IconButton onClick={() => setDetailsOpen(false)} aria-label="Close" sx={{ ml: 'auto' }}>
             <CloseRounded />
           </IconButton>
         </DialogTitle>
-        <DialogContent>
-          {/* the compact card keeps its breakdown here */}
-          {compact && !empty && (
-            <Box
-              sx={{
-                display: 'grid',
-                gap: 3,
-                alignItems: 'start',
-                mb: 2.5,
-                gridTemplateColumns: { xs: '1fr', md: '200px minmax(0, 1fr) minmax(0, 1.4fr)' },
-              }}
-            >
-              <Box>
-                <Score result={result} size={40} />
-                <Typography variant="body2" sx={{ mt: 0.75, color: 'text.secondary' }}>
-                  {summary}
-                </Typography>
-              </Box>
-              <Parts parts={result.parts} />
-              <Box>
-                <Reasons reasons={result.reasons} />
-              </Box>
-            </Box>
-          )}
-          {compact && (
-            <Typography variant="h6" component="h3" sx={{ mb: 0.5 }}>
-              Term timeline
+        <DialogContent dividers>
+          {!empty && result.complete && (
+            <Typography variant="body1" sx={{ mb: 1 }}>
+              {result.score} out of 100 · {band}
             </Typography>
           )}
           <Typography variant="body2" sx={{ color: 'text.secondary', mb: 1 }}>
-            Every quiz, deadline, midterm and final of these courses, week by week.
+            {result.counts.exams} {result.counts.exams === 1 ? 'exam' : 'exams'} across{' '}
+            {result.counts.courses} {result.counts.courses === 1 ? 'course' : 'courses'}. The score
+            guides planning.
+            {result.hasTentative ? ' Tentative dates can change the score.' : ''}
+          </Typography>
+          {result.complete ? (
+            <Box component="dl" sx={{ m: 0, mb: 2, display: 'grid', gap: 0.5 }}>
+              {PARTS.map(([key, label]) => (
+                <Box key={key} sx={{ display: 'flex', justifyContent: 'space-between', gap: 1 }}>
+                  <Typography component="dt" variant="body2">
+                    {label}
+                  </Typography>
+                  <Typography component="dd" variant="mono" sx={{ m: 0 }}>
+                    {result.parts[key]}%
+                  </Typography>
+                </Box>
+              ))}
+            </Box>
+          ) : (
+            <Typography variant="body2" sx={{ mb: 1 }}>
+              {summary}
+            </Typography>
+          )}
+          {result.reasons.length > 0 && (
+            <Box component="ul" sx={{ pl: 2.25, overflowWrap: 'anywhere' }}>
+              {result.reasons.map((reason) => (
+                <Typography
+                  key={reason.text}
+                  component="li"
+                  variant="body2"
+                  sx={{ color: reason.kind === 'SAME_TIME' ? 'error.main' : 'text.primary' }}
+                >
+                  {reason.text}
+                </Typography>
+              ))}
+            </Box>
+          )}
+          <Typography variant="h6" component="h3" sx={{ mt: 2, mb: 1 }}>
+            Term timeline
           </Typography>
           <TermTimeline weeks={result.weeks} />
         </DialogContent>
