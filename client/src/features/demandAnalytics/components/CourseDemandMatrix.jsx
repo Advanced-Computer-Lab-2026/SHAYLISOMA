@@ -17,7 +17,7 @@ function bandStyle(band) {
   return { bgcolor: tone.bg, color: tone.fg };
 }
 
-export default function CourseDemandMatrix({ rows, mode, component, onSelect, fill }) {
+export default function CourseDemandMatrix({ rows, mode, component, onSelect, tableRef }) {
   const columns = component ? [component] : Object.values(SLOT_TYPES);
   const legend = mode === 'shortage' ? shortageBands : bands;
   return (
@@ -41,28 +41,19 @@ export default function CourseDemandMatrix({ rows, mode, component, onSelect, fi
           </Typography>
         ))}
       </Box>
-      <TableContainer
-        className="course-matrix-scroll"
-        sx={{
-          minHeight: 0,
-          overflow: 'auto',
-          maxHeight: { xs: '50dvh', md: fill ? 'none' : '50dvh' },
-          flex: fill ? { md: '1 1 0' } : undefined,
-        }}
-      >
+      <TableContainer ref={tableRef} sx={{ flex: '1 1 0', minHeight: 0, overflowY: 'hidden' }}>
         <Table
           size="small"
-          stickyHeader
           aria-label="Course demand by component"
           sx={{ minWidth: 450, tableLayout: 'fixed' }}
         >
           <TableHead>
-            <TableRow>
-              <TableCell sx={{ width: columns.length === 1 ? '66%' : '40%' }}>
-                Course offering
+            <TableRow sx={{ height: 36, '& > th': { py: 0 } }}>
+              <TableCell scope="col" sx={{ width: columns.length === 1 ? '66%' : '40%' }}>
+                Course
               </TableCell>
               {columns.map((type) => (
-                <TableCell key={type} align="center">
+                <TableCell key={type} scope="col" align="center" sx={{ px: 0.5 }}>
                   {labelFor(type)}
                 </TableCell>
               ))}
@@ -70,9 +61,14 @@ export default function CourseDemandMatrix({ rows, mode, component, onSelect, fi
           </TableHead>
           <TableBody>
             {rows.map((row) => (
-              <TableRow hover key={row._id}>
+              <TableRow hover key={row._id} sx={{ height: 52, '& > *': { py: 0 } }}>
                 <TableCell component="th" scope="row">
-                  <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                  <Typography
+                    variant="body2"
+                    noWrap
+                    title={row.course.name}
+                    sx={{ fontWeight: 600 }}
+                  >
                     {row.course.name}
                   </Typography>
                   <Typography variant="mono" sx={{ color: 'text.secondary' }}>
@@ -104,15 +100,14 @@ export default function CourseDemandMatrix({ rows, mode, component, onSelect, fi
                           >
                             {formatMetric(cell[mode], mode)}
                           </Typography>
-                          <Typography variant="caption">
-                            {!Number.isFinite(cell[mode])
-                              ? 'Unavailable'
-                              : mode === 'occupancy'
-                                ? `${cell.assigned} / ${cell.capacity} seats`
-                                : mode === 'shortage'
-                                  ? 'seats needed'
-                                  : `${cell.unmet} recorded unmet`}
-                          </Typography>
+                          {mode === 'occupancy' && Number.isFinite(cell.occupancy) && (
+                            <Typography variant="caption">
+                              {cell.assigned} / {cell.capacity} seats
+                            </Typography>
+                          )}
+                          {mode === 'pressure' && cell.unmet > 0 && (
+                            <Typography variant="caption">{cell.unmet} unmet</Typography>
+                          )}
                         </ButtonBase>
                       ) : (
                         <Typography variant="caption" sx={{ color: 'text.secondary' }}>

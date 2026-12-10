@@ -122,7 +122,12 @@ export function summarizeDemand(offerings, slots, demand, { component, hasCovera
   };
 }
 
-export async function loadDemandContext(term, filters, offeringId, { includeDemand = true } = {}) {
+export async function loadDemandContext(
+  term,
+  filters,
+  offeringId,
+  { includeDemand = true, includeAllDemand = false } = {},
+) {
   const eligible = {};
   if (filters.major) eligible.major = filters.major;
   if (filters.semester) eligible.semester = filters.semester;
@@ -153,17 +158,22 @@ export async function loadDemandContext(term, filters, offeringId, { includeDema
           .lean()
       : [],
   ]);
-  const matchingObservations = observations.filter(({ student, source }) => {
+  const eligibleObservations = observations.filter(({ student, source }) => {
     const profile = student?.studentProfile;
     const expectedType =
       source === SCHEDULE_SOURCES.ADVISING ? STUDENT_TYPES.ADVISING : STUDENT_TYPES.NORMAL;
-    return (
-      profile?.studentType === expectedType &&
-      (!filters.major || profile.major === filters.major) &&
-      (!filters.semester || profile.currentSemester === filters.semester)
-    );
+    return profile?.studentType === expectedType;
   });
-  const studentIds = [...new Set(matchingObservations.map(({ student }) => String(student._id)))];
+  const hasCohort = Boolean(filters.major || filters.semester);
+  const matchingObservations = hasCohort
+    ? eligibleObservations.filter(
+        ({ student: { studentProfile } }) =>
+          (!filters.major || studentProfile.major === filters.major) &&
+          (!filters.semester || studentProfile.currentSemester === filters.semester),
+      )
+    : eligibleObservations;
+  const observationsToLoad = includeAllDemand ? eligibleObservations : matchingObservations;
+  const studentIds = [...new Set(observationsToLoad.map(({ student }) => String(student._id)))];
   const schedules = studentIds.length
     ? await StudentSchedule.find({
         term: term._id,
@@ -172,8 +182,13 @@ export async function loadDemandContext(term, filters, offeringId, { includeDema
         .select('student source version processedAt items.slots')
         .lean()
     : [];
-  const demand = activeComponentDemand(matchingObservations, schedules, slots, term, new Date());
-  return { offerings, slots, demand };
+  const now = new Date();
+  const demand = activeComponentDemand(matchingObservations, schedules, slots, term, now);
+  const allDemand =
+    includeAllDemand && hasCohort
+      ? activeComponentDemand(eligibleObservations, schedules, slots, term, now)
+      : demand;
+  return { offerings, slots, demand, allDemand };
 }
 
 export async function getDemandDashboard(filters) {

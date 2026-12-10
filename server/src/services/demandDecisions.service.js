@@ -52,22 +52,38 @@ export function canConsolidate(groups, source, target, unmet, templateSlots) {
   );
 }
 
-export function recommendationsForComponent({ metrics }, groups, templateSlots) {
+export function recommendationsForComponent(
+  { metrics, consolidationDemand = metrics.unmet },
+  groups,
+  templateSlots,
+) {
   const { assigned: reserved, capacity, unmet, shortage, pressure } = metrics;
   const priority = capacityBand(pressure).priority;
   let merge;
   for (const source of [...groups].sort((a, b) => assigned(a) - assigned(b) || byNumber(a, b))) {
     const target = groups.find((group) =>
-      canConsolidate(groups, source, group, unmet, templateSlots),
+      canConsolidate(groups, source, group, consolidationDemand, templateSlots),
     );
     if (target) {
-      merge = { source: String(source._id), target: String(target._id) };
+      merge = {
+        source: String(source._id),
+        target: String(target._id),
+        seatsAfterDemand:
+          metrics.available -
+          Math.max(0, source.capacity - assigned(source)) -
+          assigned(source) -
+          consolidationDemand,
+      };
       break;
     }
   }
 
   const mergeStatus =
-    groups.length < 2 || !Number.isFinite(unmet) ? 'Unavailable' : merge ? 'Feasible' : 'Blocked';
+    groups.length < 2 || !Number.isFinite(consolidationDemand)
+      ? 'Unavailable'
+      : merge
+        ? 'Feasible'
+        : 'Blocked';
   const result = { priority, metrics, mergeStatus, ...merge };
 
   if (shortage > 0 && unmet > 0) {
@@ -193,7 +209,10 @@ export async function getCapacityComponent(params, filters) {
 }
 
 export async function previewDemandCapacity(params, filters, scenario) {
-  const { groups, metrics, term } = await getCapacityComponent(params, filters);
+  const { groups, metrics, term } = await getCapacityComponent(
+    params,
+    scenario.operation === 'consolidate' ? { demand: filters.demand } : filters,
+  );
   const linked =
     scenario.operation === 'consolidate' ? await getTemplateSlots(term._id, groups) : new Set();
   return simulateCapacityChange(groups, metrics.unmet, scenario, linked);
@@ -201,7 +220,14 @@ export async function previewDemandCapacity(params, filters, scenario) {
 
 async function loadReportRows(filters) {
   const term = await requireAnalyticsTerm(filters.term);
-  const { offerings, slots, demand } = await loadDemandContext(term, filters);
+  const { offerings, slots, demand, allDemand } = await loadDemandContext(
+    term,
+    filters,
+    undefined,
+    {
+      includeAllDemand: true,
+    },
+  );
   const { rows } = summarizeDemand(offerings, slots, demand, {
     component: filters.component,
     hasCoverage: term.isCurrent,
@@ -210,11 +236,17 @@ async function loadReportRows(filters) {
   const templateSlots = await getTemplateSlots(term._id, slots);
   return rows.flatMap((row) =>
     Object.entries(row.components).map(([component, metrics]) => {
+      const key = `${row._id}:${component}`;
       const entry = { offering: row._id, course: row.course, component, metrics };
+      const consolidationDemand = metrics.unmet === null ? null : (allDemand.get(key)?.size ?? 0);
       const groups = (groupsByComponent.get(`${row._id}:${component}`) ?? []).sort(byNumber);
       return {
         ...entry,
-        recommendations: recommendationsForComponent(entry, groups, templateSlots),
+        recommendations: recommendationsForComponent(
+          { ...entry, consolidationDemand },
+          groups,
+          templateSlots,
+        ),
       };
     }),
   );

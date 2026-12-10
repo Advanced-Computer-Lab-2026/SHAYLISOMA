@@ -20,6 +20,7 @@ const enumOptions = (entries) =>
 export default function DemandToolbar({
   filters,
   terms,
+  showTerm = true,
   onFilter,
   showSearch,
   search,
@@ -29,15 +30,19 @@ export default function DemandToolbar({
   const [anchor, setAnchor] = useState(null);
   const [draft, setDraft] = useState({});
   const panelId = useId();
-  const activeCount = Object.keys(filters).length;
+  const activeCount = Object.keys(filters).filter((key) => showTerm || key !== 'term').length;
   const defaultTerm = terms.find(({ isCurrent }) => isCurrent) ?? terms[0];
   const fields = [
-    {
-      name: 'term',
-      label: 'Academic term',
-      emptyLabel: defaultTerm ? `Default · ${termLabel(defaultTerm)}` : 'Default term',
-      options: terms.map((term) => ({ value: term._id, label: termLabel(term) })),
-    },
+    ...(showTerm
+      ? [
+          {
+            name: 'term',
+            label: 'Academic term',
+            emptyLabel: defaultTerm ? `Default · ${termLabel(defaultTerm)}` : 'Default term',
+            options: terms.map((term) => ({ value: term._id, label: termLabel(term) })),
+          },
+        ]
+      : []),
     { name: 'major', label: 'Major', options: enumOptions(MAJORS) },
     {
       name: 'semester',
@@ -51,7 +56,13 @@ export default function DemandToolbar({
   ];
 
   function apply(next) {
-    onFilter(Object.fromEntries(Object.entries(next).filter(([, value]) => value)));
+    onFilter(
+      Object.fromEntries(
+        Object.entries({ ...next, ...(!showTerm && { term: filters.term }) }).filter(
+          ([, value]) => value,
+        ),
+      ),
+    );
     setAnchor(null);
   }
 
@@ -101,7 +112,11 @@ export default function DemandToolbar({
             id: panelId,
             role: 'dialog',
             'aria-labelledby': `${panelId}-title`,
-            sx: { mt: 1, p: 2, width: 320, maxWidth: 'calc(100vw - 32px)' },
+            sx: {
+              mt: 0.5,
+              width: 'calc(280px * var(--ui-zoom, 1))',
+              maxWidth: 'calc(100vw - 24px)',
+            },
           },
         }}
       >
@@ -111,9 +126,15 @@ export default function DemandToolbar({
             event.preventDefault();
             apply(draft);
           }}
-          sx={{ display: 'grid', gap: 1.5 }}
+          sx={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+            gap: 1,
+            p: 1.5,
+            zoom: 'var(--ui-zoom, 1)',
+          }}
         >
-          <Typography id={`${panelId}-title`} variant="h6">
+          <Typography id={`${panelId}-title`} variant="h6" sx={{ gridColumn: '1 / -1' }}>
             Filter offerings
           </Typography>
           {fields.map(({ name, label, emptyLabel, options }) => (
@@ -121,6 +142,7 @@ export default function DemandToolbar({
               key={name}
               select
               size="small"
+              sx={{ gridColumn: name === 'term' || name === 'component' ? '1 / -1' : undefined }}
               label={label}
               value={draft[name] ?? ''}
               disabled={!options.length}
@@ -135,11 +157,9 @@ export default function DemandToolbar({
               ))}
             </TextField>
           ))}
-          <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-            Major and semester filter eligible offerings and recorded demand. Seat totals show the
-            full offering capacity and reservations.
-          </Typography>
-          <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 1 }}>
+          <Box
+            sx={{ gridColumn: '1 / -1', display: 'flex', justifyContent: 'space-between', gap: 1 }}
+          >
             <Button size="small" color="inherit" onClick={() => apply({})}>
               Clear filters
             </Button>

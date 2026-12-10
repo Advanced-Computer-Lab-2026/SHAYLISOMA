@@ -59,6 +59,7 @@ test('near-empty tutorials can carry a Low priority and a valid merge', () => {
   assert.equal(item.priority, 'Low');
   assert.equal(item.mergeStatus, 'Feasible');
   assert.equal(item.source, 'b');
+  assert.equal(item.seatsAfterDemand, 29);
   const result = simulateCapacityChange(tutorials, 0, {
     operation: 'consolidate',
     group: item.source,
@@ -66,6 +67,16 @@ test('near-empty tutorials can carry a Low priority and a valid merge', () => {
   });
   assert.equal(result.projected.capacity, 30);
   assert.equal(result.projected.assigned, 1);
+});
+
+test('consolidation uses demand from all cohorts when assessing spare seats', () => {
+  const [item] = recommendationsForComponent(
+    { metrics: calculateComponentMetrics(groups, 4), consolidationDemand: 12 },
+    groups,
+    links,
+  );
+  assert.equal(item.mergeStatus, 'Blocked');
+  assert.equal(item.kind, 'review');
 });
 
 test('overbooked capacity reviews use the demand pressure band', () => {

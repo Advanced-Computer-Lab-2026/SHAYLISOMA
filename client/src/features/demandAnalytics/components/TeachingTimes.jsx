@@ -65,7 +65,7 @@ export default function TeachingTimes({ filters, query }) {
   const showPreferences = mode === 'preferences';
   const maxPreference = Math.max(0, ...preferences.cells.flat());
   return (
-    <Panel className="demand-results">
+    <Panel sx={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
       <Box
         sx={{
           display: 'flex',
@@ -82,8 +82,8 @@ export default function TeachingTimes({ filters, query }) {
       </Box>
       <Typography variant="body2" sx={{ color: 'text.secondary', my: 1 }}>
         {showPreferences
-          ? `${preferences.respondents} respondents. Each cell counts students who independently preferred that day and an overlapping time. These are general preferences and do not use course or component filters.`
-          : 'Overall occupancy is total reserved seats divided by total scheduled seats. Peak group occupancy is the highest individual group occupancy and determines the cell color. Times are shown in Cairo time.'}
+          ? `${preferences.respondents} respondents · Darker cells show more students`
+          : 'Overall occupancy first · Peak group occupancy sets the color · Cairo time'}
       </Typography>
       {!showPreferences && (
         <Box
@@ -106,19 +106,16 @@ export default function TeachingTimes({ filters, query }) {
           ))}
         </Box>
       )}
-      {showPreferences && (
-        <Typography variant="caption" sx={{ display: 'block', mb: 1, color: 'text.secondary' }}>
-          Darker blue indicates more students. Marginal totals include students who supplied only a
-          day or only a time.
-        </Typography>
-      )}
       {!showPreferences ? (
-        <TableContainer className="demand-scroll">
+        <TableContainer sx={{ flex: '1 1 0', minHeight: 0, containerType: 'size' }}>
           <Table
             size="small"
-            stickyHeader
             aria-label="Weekly teaching-time seat utilization"
-            sx={{ minWidth: 620, tableLayout: 'fixed', '& th, & td': { borderBottom: 0 } }}
+            sx={{
+              minWidth: 600,
+              tableLayout: 'fixed',
+              '& th, & td': { borderBottom: 0, py: 0.25 },
+            }}
           >
             <TableHead>
               <TableRow>
@@ -136,22 +133,24 @@ export default function TeachingTimes({ filters, query }) {
               </TableRow>
             </TableHead>
             <TableBody>
-              {days.map((day, dayIndex) => (
+              {days.map((day, index) => (
                 <TableRow key={day}>
                   <TableCell component="th" scope="row" sx={{ px: 1, fontWeight: 600 }}>
                     {labelFor(day)}
                   </TableCell>
                   {windows.map((window, windowIndex) => {
-                    const cell = filterWindow(utilization[windowIndex][dayIndex], query);
+                    const cell = filterWindow(utilization[windowIndex][index], query);
                     const peak = peakGroupOccupancy(cell.groups);
                     const tone = tones[metricBand({ occupancy: peak }, 'occupancy').tone];
                     const value = formatMetric(cell.occupancy, 'occupancy');
                     const sx = {
-                      minHeight: 44,
+                      height: 'clamp(32px, calc((100cqh - 56px) / 6 - 6px), 88px)',
                       width: '100%',
                       borderRadius: `${radius.control}px`,
-                      display: 'grid',
-                      placeItems: 'center',
+                      display: 'flex',
+                      justifyContent: 'center',
+                      alignItems: 'center',
+                      gap: 0.5,
                       bgcolor: tone.bg,
                       color: tone.fg,
                       fontWeight: 600,
@@ -167,9 +166,9 @@ export default function TeachingTimes({ filters, query }) {
                             }}
                             onClick={() => setSelected({ window, cell })}
                           >
-                            <span>{value} overall</span>
+                            <span>{value}</span>
                             <Typography component="span" variant="caption">
-                              {formatMetric(peak, 'occupancy')} peak
+                              · {formatMetric(peak, 'occupancy')} peak
                             </Typography>
                           </ButtonBase>
                         ) : (
@@ -188,12 +187,11 @@ export default function TeachingTimes({ filters, query }) {
       ) : !preferences.respondents ? (
         <EmptyState title="No preferences match this term and cohort" />
       ) : (
-        <TableContainer className="demand-scroll">
+        <TableContainer sx={{ flex: '1 1 0', minHeight: 0, containerType: 'size' }}>
           <Table
             size="small"
-            stickyHeader
             aria-label="Student time preferences"
-            sx={{ minWidth: 560 }}
+            sx={{ minWidth: 570, '& th, & td': { py: 0.25 } }}
           >
             <TableHead>
               <TableRow>
@@ -208,19 +206,25 @@ export default function TeachingTimes({ filters, query }) {
                     </Typography>
                   </TableCell>
                 ))}
-                <TableCell align="right">Day only or combined</TableCell>
+                <TableCell
+                  scope="col"
+                  align="right"
+                  title="Includes students who specified a day only"
+                >
+                  Day total
+                </TableCell>
               </TableRow>
             </TableHead>
             <TableBody>
-              {days.map((day, dayIndex) => (
+              {days.map((day, index) => (
                 <TableRow key={day}>
                   <TableCell component="th" scope="row" sx={{ whiteSpace: 'nowrap' }}>
                     {labelFor(day)}
                   </TableCell>
                   {windows.map((window, windowIndex) => {
-                    const count = preferences.cells[windowIndex][dayIndex];
+                    const count = preferences.cells[windowIndex][index];
                     const style = {
-                      minHeight: 36,
+                      height: 'clamp(30px, calc((100cqh - 86px) / 6 - 5px), 88px)',
                       width: '100%',
                       px: 0.5,
                       borderRadius: `${radius.control}px`,
@@ -243,12 +247,16 @@ export default function TeachingTimes({ filters, query }) {
                       </TableCell>
                     );
                   })}
-                  <TableCell align="right">{preferences.dayTotals[dayIndex]}</TableCell>
+                  <TableCell align="right">{preferences.dayTotals[index]}</TableCell>
                 </TableRow>
               ))}
               <TableRow>
-                <TableCell component="th" scope="row">
-                  Time only or combined
+                <TableCell
+                  component="th"
+                  scope="row"
+                  title="Includes students who specified a time only"
+                >
+                  Time total
                 </TableCell>
                 {windows.map((window, i) => (
                   <TableCell key={window.index} align="center">
@@ -260,11 +268,6 @@ export default function TeachingTimes({ filters, query }) {
             </TableBody>
           </Table>
         </TableContainer>
-      )}
-      {!showPreferences && (
-        <Typography variant="caption" sx={{ color: 'text.secondary', mt: 1 }}>
-          Groups that span multiple slots count in each slot they overlap.
-        </Typography>
       )}
       {selected && (
         <Dialog
@@ -279,7 +282,9 @@ export default function TeachingTimes({ filters, query }) {
           </DialogTitle>
           <DialogContent dividers>
             <Typography sx={{ mb: 1 }}>
-              {selected.cell.assigned} reserved / {selected.cell.capacity} scheduled seats
+              {selected.cell.assigned} reserved / {selected.cell.capacity} scheduled seats ·{' '}
+              {formatMetric(selected.cell.occupancy, 'occupancy')} overall ·{' '}
+              {formatMetric(peakGroupOccupancy(selected.cell.groups), 'occupancy')} peak
             </Typography>
             {selected.cell.groups.map((group) => (
               <Box key={group._id} sx={{ borderTop: rowRule, py: 1 }}>

@@ -1,10 +1,7 @@
 import { useState } from 'react';
-import AddRounded from '@mui/icons-material/AddRounded';
-import RemoveRounded from '@mui/icons-material/RemoveRounded';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
-import IconButton from '@mui/material/IconButton';
 import MenuItem from '@mui/material/MenuItem';
 import Table from '@mui/material/Table';
 import TableBody from '@mui/material/TableBody';
@@ -14,7 +11,7 @@ import TableRow from '@mui/material/TableRow';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { labelFor } from '../../../constants/labels';
-import { glass, radius, tones } from '../../../theme/tokens';
+import { glass, radius } from '../../../theme/tokens';
 import { demandAnalyticsApi } from '../api';
 import { formatMetric, metricBand } from '../demandMetrics';
 
@@ -27,64 +24,81 @@ const measures = [
   ['pressure', 'Demand pressure'],
   ['shortage', 'Remaining shortage'],
 ];
-const scenarioNames = {
-  add: 'Add a group',
-  increase: 'Increase seats',
-  reduce: 'Reduce seats',
-  consolidate: 'Merge groups',
-};
+const seatCount = (count) => `${formatMetric(count)} ${count === 1 ? 'seat' : 'seats'}`;
 
-function ComparisonCards({ result, isForecast }) {
+function groupAvailability(group) {
+  if (!group) return undefined;
+  const reserved = group.assignedCount ?? 0;
+  const openSeats = group.capacity - reserved;
+  return openSeats >= 0
+    ? `${reserved} of ${group.capacity} reserved · ${seatCount(openSeats)} open`
+    : `${reserved} of ${group.capacity} reserved · ${seatCount(-openSeats)} over capacity`;
+}
+
+function Impact({ result, action, isForecast }) {
   const { current, projected } = result;
-  const resolvesShortage = current.shortage > 0 && projected.shortage === 0;
-  const order = ['shortage', 'pressure', 'capacity', 'occupancy', 'assigned', 'available', 'unmet'];
+  const spare = projected.unmet === null ? null : projected.available - projected.unmet;
   return (
-    <Box aria-live="polite" sx={{ mt: 1.5 }}>
-      {resolvesShortage && (
-        <Alert severity="success" sx={{ mb: 1 }}>
-          This change covers the {isForecast ? 'forecast' : 'recorded'} shortage. With current
-          reservations, projected occupancy is {formatMetric(projected.occupancy, 'occupancy')}.
-        </Alert>
-      )}
-      <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 1 }}>
-        {order.map((key) => {
-          const label =
-            key === 'unmet' && isForecast
-              ? 'Accepted-plan demand still to seat'
-              : measures.find(([metric]) => metric === key)[1];
-          const tone =
-            key === 'pressure' || key === 'occupancy' || key === 'shortage'
-              ? tones[metricBand(projected, key).tone]
-              : undefined;
-          return (
-            <Box
-              key={key}
-              sx={{
-                ...glass.tile,
-                ...(tone && { background: tone.bg, color: tone.fg }),
-                borderRadius: `${radius.control}px`,
-                p: 1.25,
-              }}
-            >
-              <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-                {label}
+    <Box aria-live="polite" sx={{ mt: 2 }}>
+      <Box sx={{ ...glass.tile, borderRadius: `${radius.control}px`, p: 1.5 }}>
+        <Typography component="h4" variant="h6">
+          {isForecast ? 'Forecast shortage' : 'Recorded shortage'}
+        </Typography>
+        <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 1, my: 1 }}>
+          <Box>
+            <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+              Current
+            </Typography>
+            <Typography variant="h6">
+              {current.shortage === null ? 'Unavailable' : seatCount(current.shortage)}
+            </Typography>
+          </Box>
+          <Box>
+            <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+              After change
+            </Typography>
+            <Typography variant="h6">
+              {projected.shortage === null ? 'Unavailable' : seatCount(projected.shortage)}
+            </Typography>
+            {projected.shortage === 0 && spare !== null && spare >= 0 && (
+              <Typography variant="body2">
+                {seatCount(spare)} to spare after {isForecast ? 'forecast' : 'recorded'} demand
               </Typography>
-              <Typography
-                variant="h6"
-                aria-label={`Current ${formatMetric(current[key], key)}, simulated ${formatMetric(projected[key], key)}`}
-              >
-                <Box
-                  component="span"
-                  sx={{ color: 'text.secondary', textDecoration: 'line-through' }}
-                >
-                  {formatMetric(current[key], key)}
-                </Box>
-                {' → '}
-                {formatMetric(projected[key], key)}
-              </Typography>
-            </Box>
-          );
-        })}
+            )}
+          </Box>
+        </Box>
+        <Typography variant="body2">{action}</Typography>
+      </Box>
+      <Box component="details" sx={{ mt: 1.5 }}>
+        <Typography component="summary" variant="body2" sx={{ cursor: 'pointer' }}>
+          Capacity breakdown
+        </Typography>
+        <Table size="small" aria-label="Capacity simulation breakdown">
+          <TableHead>
+            <TableRow>
+              <TableCell scope="col">Measure</TableCell>
+              <TableCell scope="col" align="right">
+                Current
+              </TableCell>
+              <TableCell scope="col" align="right">
+                After change
+              </TableCell>
+            </TableRow>
+          </TableHead>
+          <TableBody>
+            {measures
+              .filter(([key]) => key !== 'shortage')
+              .map(([key, label]) => (
+                <TableRow key={key}>
+                  <TableCell component="th" scope="row">
+                    {isForecast && key === 'unmet' ? 'Accepted-plan demand still to seat' : label}
+                  </TableCell>
+                  <TableCell align="right">{formatMetric(current[key], key)}</TableCell>
+                  <TableCell align="right">{formatMetric(projected[key], key)}</TableCell>
+                </TableRow>
+              ))}
+          </TableBody>
+        </Table>
       </Box>
     </Box>
   );
@@ -102,40 +116,50 @@ export default function CapacityScenario({
   const componentLabel = labelFor(component);
   const noun = componentLabel.toLowerCase();
   const { priority } = metricBand({ pressure }, 'pressure');
-  const canExpand = priority === 'High';
+  const canExpand = priority === 'High' || suggestion?.additionalSeats > 0;
   const canReduce = priority === 'Medium' || priority === 'Low';
   const operations = [
-    ['increase', `Increase existing ${noun} capacity`, canExpand && groups.length > 0],
-    ['add', `Add a new ${noun}`, canExpand],
-    ['reduce', `Reduce existing ${noun} capacity`, canReduce && groups.length > 0],
-    ['consolidate', `Consolidate two ${noun}s`, canReduce && groups.length > 1],
-  ];
+    ['increase', `Expand an existing ${noun}`, canExpand && groups.length > 0],
+    ['add', `Open a new ${noun} group`, canExpand],
+    ['consolidate', `Merge two ${noun} groups`, canReduce && groups.length > 1],
+    ['reduce', `Reduce seats in a ${noun}`, canReduce && groups.length > 0],
+  ].filter(([, , enabled]) => enabled);
   const [open, setOpen] = useState(Boolean(suggestion));
   const [selectedOperation, setOperation] = useState(
-    suggestion?.kind === 'consolidate' ? 'consolidate' : 'add',
+    suggestion?.kind === 'consolidate' ? 'consolidate' : 'increase',
   );
-  const operation =
-    operations.find(([value, , enabled]) => value === selectedOperation && enabled)?.[0] ??
-    operations.find(([, , enabled]) => enabled)?.[0] ??
-    '';
+  const operation = operations.some(([value]) => value === selectedOperation)
+    ? selectedOperation
+    : operations[0]?.[0];
   const [group, setGroup] = useState(suggestion?.source ?? groups[0]?._id ?? '');
   const [target, setTarget] = useState(suggestion?.target ?? '');
-  const [capacity, setCapacity] = useState(suggestion?.additionalSeats ?? '');
+  const [seats, setSeats] = useState('');
   const [result, setResult] = useState(null);
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(false);
-  const consolidated = operation === 'consolidate';
-  const compareButton = (
-    <Button
-      type="submit"
-      variant="contained"
-      size="small"
-      disabled={loading || !operation || (consolidated && !target)}
-      sx={{ position: 'relative', top: 8, ...(suggestion && { minHeight: 40, flexShrink: 0 }) }}
-    >
-      {loading ? 'Calculating…' : 'Compare'}
-    </Button>
-  );
+  const sourceGroup = groups.find(({ _id }) => _id === group);
+  const targetGroup = groups.find(({ _id }) => _id === target);
+  const isMerge = operation === 'consolidate';
+  const isIncrease = operation === 'increase';
+  const isAdd = operation === 'add';
+  const capacity = isIncrease ? (sourceGroup?.capacity ?? 0) + Number(seats) : Number(seats);
+  const shortage = suggestion?.additionalSeats;
+  const groupName = (entry) => `${componentLabel} ${entry.groupNumber}`;
+  const sourceName = sourceGroup && groupName(sourceGroup);
+  const targetName = targetGroup && groupName(targetGroup);
+  const isSuggestedMerge =
+    isMerge &&
+    suggestion?.kind === 'consolidate' &&
+    group === suggestion.source &&
+    target === suggestion.target;
+  const canPreview =
+    operation &&
+    (isAdd || sourceGroup) &&
+    (isMerge
+      ? targetGroup
+      : seats !== '' &&
+        Number.isSafeInteger(capacity) &&
+        (isAdd || isIncrease ? Number(seats) > 0 : capacity >= 0));
 
   function change(setter, value) {
     setter(value);
@@ -145,7 +169,7 @@ export default function CapacityScenario({
 
   async function run(event) {
     event.preventDefault();
-    if (!operation) return;
+    if (!canPreview || loading) return;
     setError(null);
     setResult(null);
     setLoading(true);
@@ -153,17 +177,15 @@ export default function CapacityScenario({
       const { data } = await demandAnalyticsApi.preview(
         offering,
         component,
-        {
-          ...cohort,
-          demand: isForecast ? 'forecast' : undefined,
-        },
-        {
-          operation,
-          ...(operation !== 'add' && { group }),
-          ...(consolidated ? { target } : { capacity: Number(capacity) }),
-        },
+        { ...cohort, demand: isForecast ? 'forecast' : undefined },
+        { operation, ...(!isAdd && { group }), ...(isMerge ? { target } : { capacity }) },
       );
-      setResult(data);
+      const action = isAdd
+        ? `Adds one ${noun} group with ${seatCount(capacity)}. Confirm a room and instructor.`
+        : isMerge
+          ? `Moves reservations from ${sourceName} to ${targetName} and frees one ${noun} group. Confirm room and staffing before scheduling the merge.`
+          : `${sourceName} changes from ${seatCount(sourceGroup.capacity)} to ${seatCount(capacity)}.${isIncrease ? ' Confirm room capacity.' : ''}`;
+      setResult({ ...data, action });
     } catch (err) {
       setError(err.message);
     } finally {
@@ -180,161 +202,141 @@ export default function CapacityScenario({
       )}
       {open && (
         <>
-          {suggestion ? (
-            <Typography component="h3" variant="overline" sx={{ mb: 0.75 }}>
-              Try a change{' '}
-              <Box component="span" sx={{ color: 'text.secondary', textTransform: 'none' }}>
-                · Preview only
-              </Box>
-            </Typography>
-          ) : (
-            <Typography variant="body2" sx={{ color: 'text.secondary', my: 1 }}>
-              Read-only comparison. Current reservations and verified demand stay fixed in the
-              simulation. Confirm room and staffing limits before making changes.
+          <Typography component="h3" variant="h6">
+            {shortage > 0
+              ? 'Review seat shortage'
+              : suggestion?.kind === 'consolidate'
+                ? 'Review unused capacity'
+                : 'Preview a capacity change'}
+          </Typography>
+          {shortage > 0 && (
+            <Typography variant="body2" sx={{ color: 'text.secondary', mt: 0.5 }}>
+              {formatMetric(shortage)} more {shortage === 1 ? 'seat' : 'seats'} needed
             </Typography>
           )}
-          <Box
-            component="form"
-            onSubmit={run}
-            sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1 }}
-          >
-            {suggestion ? (
-              <Box
-                role="group"
-                aria-label="Capacity scenario"
-                sx={{
-                  width: '100%',
-                  display: 'grid',
-                  gap: 0.75,
-                  mb: 0.75,
-                  gridTemplateColumns: {
-                    xs: 'repeat(2, minmax(0, 1fr))',
-                    sm: 'repeat(4, minmax(0, 1fr))',
-                  },
-                }}
-              >
-                {operations.map(([value, label, enabled]) => (
-                  <Button
-                    key={value}
-                    variant={operation === value ? 'contained' : 'outlined'}
-                    aria-pressed={operation === value}
-                    aria-label={label}
-                    disabled={loading || !enabled}
-                    onClick={() => change(setOperation, value)}
-                    sx={{ borderRadius: `${radius.control}px`, minHeight: 44, px: 0.75 }}
-                  >
-                    {scenarioNames[value]}
-                  </Button>
-                ))}
-              </Box>
-            ) : (
-              <TextField
-                select
-                size="small"
-                label="Scenario"
-                value={operation}
-                disabled={loading}
-                onChange={(event) => change(setOperation, event.target.value)}
-              >
-                {operations.map(([value, label, enabled]) => (
-                  <MenuItem key={value} value={value} disabled={!enabled}>
-                    {label}
-                  </MenuItem>
-                ))}
-              </TextField>
-            )}
-            {operation && operation !== 'add' && (
-              <TextField
-                select
-                size="small"
-                label={consolidated ? `Source ${noun}` : componentLabel}
-                value={group}
-                disabled={loading}
-                onChange={(event) => {
-                  change(setGroup, event.target.value);
-                  setTarget('');
-                }}
-                sx={{ minWidth: 110 }}
-              >
-                {groups.map((entry) => (
-                  <MenuItem key={entry._id} value={entry._id}>
-                    {componentLabel} {entry.groupNumber}
-                  </MenuItem>
-                ))}
-              </TextField>
-            )}
-            {consolidated ? (
-              <TextField
-                select
-                size="small"
-                label={`Receiving ${noun}`}
-                value={target}
-                disabled={loading}
-                onChange={(event) => change(setTarget, event.target.value)}
-                sx={{ minWidth: 145 }}
-                slotProps={{ inputLabel: { shrink: true } }}
-              >
-                {groups
-                  .filter((entry) => entry._id !== group)
-                  .map((entry) => (
+          {suggestion?.kind === 'consolidate' && (
+            <Box sx={{ mt: 0.5, display: 'grid', gap: 0.5 }}>
+              <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+                <strong>Merge groups</strong> to free up one teaching group, or{' '}
+                <strong>reduce seats</strong> to lower a group’s capacity while keeping it open.
+              </Typography>
+              {isSuggestedMerge && (
+                <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+                  In this merge, {targetName} would take over the reservations from {sourceName},
+                  and {sourceName} could close. After accommodating students with recorded unmet
+                  demand, the remaining groups would have{' '}
+                  <strong>{seatCount(suggestion.seatsAfterDemand)} spare</strong>.
+                </Typography>
+              )}
+            </Box>
+          )}
+          {operations.length > 0 ? (
+            <Box
+              component="form"
+              onSubmit={run}
+              sx={{
+                mt: 1.5,
+                display: 'flex',
+                flexWrap: 'wrap',
+                alignItems: 'flex-start',
+                gap: 1.5,
+              }}
+            >
+              {operations.length > 1 && (
+                <Box
+                  role="group"
+                  aria-label="Capacity actions"
+                  sx={{ width: '100%', display: 'flex', flexWrap: 'wrap', gap: 1 }}
+                >
+                  {operations.map(([value, label]) => (
+                    <Button
+                      key={value}
+                      size="small"
+                      variant={operation === value ? 'contained' : 'outlined'}
+                      aria-pressed={operation === value}
+                      disabled={loading}
+                      onClick={() => {
+                        change(setOperation, value);
+                        setSeats('');
+                      }}
+                    >
+                      {label}
+                    </Button>
+                  ))}
+                </Box>
+              )}
+              {!isAdd && (
+                <TextField
+                  select
+                  size="small"
+                  label={isMerge ? 'Move students from' : 'Group to change'}
+                  helperText={isMerge ? groupAvailability(sourceGroup) : undefined}
+                  value={group}
+                  disabled={loading}
+                  sx={{ minWidth: 142 }}
+                  onChange={(event) => {
+                    change(setGroup, event.target.value);
+                    setTarget('');
+                  }}
+                >
+                  {groups.map((entry) => (
                     <MenuItem key={entry._id} value={entry._id}>
-                      {componentLabel} {entry.groupNumber}
+                      {groupName(entry)} ·{' '}
+                      {isMerge ? groupAvailability(entry) : seatCount(entry.capacity)}
                     </MenuItem>
                   ))}
-              </TextField>
-            ) : (
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, maxWidth: '100%' }}>
-                {suggestion && (
-                  <IconButton
-                    size="small"
-                    aria-label="Decrease proposed seats"
-                    disabled={
-                      loading || !operation || Number(capacity) <= (operation === 'add' ? 1 : 0)
-                    }
-                    onClick={() => change(setCapacity, Number(capacity) - 1)}
-                  >
-                    <RemoveRounded fontSize="small" />
-                  </IconButton>
-                )}
+                </TextField>
+              )}
+              {isMerge ? (
                 <TextField
-                  label={
-                    suggestion && operation === 'add' ? `Seats in new ${noun}` : 'New capacity'
-                  }
+                  select
+                  size="small"
+                  label="Move students into"
+                  helperText={groupAvailability(targetGroup)}
+                  value={target}
+                  disabled={loading}
+                  slotProps={{ inputLabel: { shrink: true } }}
+                  sx={{ minWidth: 142 }}
+                  onChange={(event) => change(setTarget, event.target.value)}
+                >
+                  {groups
+                    .filter((entry) => entry._id !== group)
+                    .map((entry) => (
+                      <MenuItem key={entry._id} value={entry._id}>
+                        {groupName(entry)} ·{' '}
+                        {isMerge ? groupAvailability(entry) : seatCount(entry.capacity)}
+                      </MenuItem>
+                    ))}
+                </TextField>
+              ) : (
+                <TextField
                   type="number"
                   size="small"
-                  value={capacity}
                   required
-                  disabled={loading || !operation}
-                  onChange={(event) => change(setCapacity, event.target.value)}
-                  sx={{ width: 130, minWidth: 0 }}
-                  slotProps={{ htmlInput: { min: operation === 'add' ? 1 : 0, step: 1 } }}
+                  disabled={loading}
+                  value={seats}
+                  label={
+                    isIncrease ? 'Seats to add' : isAdd ? 'New group capacity' : 'New seat limit'
+                  }
+                  helperText={
+                    isIncrease && seats !== '' && Number.isSafeInteger(capacity)
+                      ? `${seatCount(capacity)} in the group after expansion`
+                      : undefined
+                  }
+                  onChange={(event) => change(setSeats, event.target.value)}
+                  sx={{ width: 180 }}
+                  slotProps={{ htmlInput: { min: isAdd || isIncrease ? 1 : 0, step: 1 } }}
                 />
-                {suggestion && (
-                  <IconButton
-                    size="small"
-                    aria-label="Increase proposed seats"
-                    disabled={loading || !operation || Number(capacity) >= Number.MAX_SAFE_INTEGER}
-                    onClick={() => change(setCapacity, Number(capacity) + 1)}
-                  >
-                    <AddRounded fontSize="small" />
-                  </IconButton>
-                )}
-                {compareButton}
+              )}
+              <Box sx={{ flexBasis: '100%' }}>
+                <Button type="submit" variant="contained" disabled={loading || !canPreview}>
+                  {loading ? 'Calculating…' : 'Preview impact'}
+                </Button>
               </Box>
-            )}
-            {consolidated && compareButton}
-          </Box>
-          {priority === 'Unavailable' && (
-            <Typography variant="caption" sx={{ display: 'block', mt: 1, color: 'text.secondary' }}>
-              Simulation actions are unavailable because demand pressure cannot be calculated.
-            </Typography>
-          )}
-          {suggestion?.additionalSeats > 0 && operation === 'add' && (
-            <Typography
-              variant="caption"
-              sx={{ display: 'block', mt: 0.75, color: 'text.secondary' }}
-            >
-              Suggested new seats · {suggestion.additionalSeats}
+            </Box>
+          ) : (
+            <Typography variant="body2" sx={{ color: 'text.secondary', mt: 0.5 }}>
+              No capacity actions are available for this component.
             </Typography>
           )}
           {error && (
@@ -342,33 +344,7 @@ export default function CapacityScenario({
               {error}
             </Alert>
           )}
-          {result &&
-            (suggestion ? (
-              <ComparisonCards result={result} isForecast={isForecast} />
-            ) : (
-              <Table size="small" aria-label="Capacity simulation results" sx={{ mt: 1 }}>
-                <TableHead>
-                  <TableRow>
-                    <TableCell>Measure</TableCell>
-                    <TableCell align="right">Current</TableCell>
-                    <TableCell align="right">Simulated</TableCell>
-                  </TableRow>
-                </TableHead>
-                <TableBody>
-                  {measures.map(([key, label]) => (
-                    <TableRow key={key}>
-                      <TableCell component="th" scope="row">
-                        {label}
-                      </TableCell>
-                      <TableCell align="right">{formatMetric(result.current[key], key)}</TableCell>
-                      <TableCell align="right">
-                        {formatMetric(result.projected[key], key)}
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            ))}
+          {result && <Impact result={result} action={result.action} isForecast={isForecast} />}
         </>
       )}
     </Box>
