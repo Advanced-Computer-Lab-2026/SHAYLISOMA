@@ -2,6 +2,7 @@ import { publishNotificationEvent } from './notificationPublisher.service.js';
 import { AcademicTerm } from '../models/AcademicTerm.js';
 import { StudentSchedule } from '../models/StudentSchedule.js';
 import { SwapRequest } from '../models/SwapRequest.js';
+import { User } from '../models/User.js';
 import { Slot } from '../models/Slot.js';
 import { SWAP_STATUSES, ROLES, STUDENT_TYPES, SCHEDULE_SOURCES } from '../constants/enums.js';
 import { AppError } from '../utils/AppError.js';
@@ -37,16 +38,36 @@ export function requestStatusForRead(request, now = new Date()) {
   return request.status;
 }
 
-async function expirePastDeadlineRequests({ bestEffort = false, now = new Date() } = {}) {
+export async function expirePastDeadlineRequests({ bestEffort = false, now = new Date() } = {}) {
   try {
-    const terms = await AcademicTerm.find({ swapDeadline: { $lte: now } })
-      .select('_id')
-      .lean();
+    const terms = await AcademicTerm.find({ swapDeadline: { $lte: now } }, '_id isCurrent').lean();
     if (!terms.length) return;
-    await SwapRequest.updateMany(
-      { term: { $in: terms.map(({ _id }) => _id) }, status: SWAP_STATUSES.OPEN },
-      { $set: { status: SWAP_STATUSES.EXPIRED } },
-    );
+    const overdue = { term: { $in: terms.map(({ _id }) => _id) }, status: SWAP_STATUSES.OPEN };
+    const requesters = await SwapRequest.distinct('requester', overdue);
+    // Older expiry runs could leave the profile open after the underlying request was closed.
+    if (terms.some((term) => term.isCurrent)) {
+      requesters.push(
+        ...(await User.distinct('_id', {
+          role: ROLES.STUDENT,
+          'studentProfile.studentType': STUDENT_TYPES.NORMAL,
+          'studentProfile.workflowStatus': 'SWAP_REQUEST_OPEN',
+        })),
+      );
+    }
+    for (const requester of new Set(requesters.map(String))) {
+      await SwapRequest.db.transaction(async (session) => {
+        const termIds = await AcademicTerm.distinct('_id', {
+          _id: overdue.term,
+          swapDeadline: { $lte: now },
+        }).session(session);
+        await SwapRequest.updateMany(
+          { requester, term: { $in: termIds }, status: SWAP_STATUSES.OPEN },
+          { $set: { status: SWAP_STATUSES.EXPIRED } },
+          { session },
+        );
+        await recomputeWorkflowStatus(requester, session);
+      });
+    }
   } catch (error) {
     if (!bestEffort) throw error;
   }
@@ -224,6 +245,7 @@ export function isSwapRequestEligible(
     String(request.term) !== String(termId) ||
     !isCompleteProcessedSchedule(viewerSchedule, termId) ||
     !isCompleteProcessedSchedule(requesterSchedule, termId) ||
+    request.scheduleVersion !== requesterSchedule.version ||
     !sameCourseCodeSet(scheduleCodes(viewerSchedule), scheduleCodes(requesterSchedule))
   )
     return false;
@@ -461,19 +483,24 @@ export async function completeSwapRequest(viewer, requestId, now = null) {
           );
       }
 
-      await recomputeWorkflowStatus(viewer._id, session);
-      await recomputeWorkflowStatus(request.requester, session);
-      // REQ-117: each participant receives their own completion alert.
-      for (const studentId of [viewer._id, request.requester]) {
+      // REQ-35/37: accepting a different swap supersedes the taker's advertised assignment.
+      await SwapRequest.updateMany(
+        { requester: viewer._id, term: term._id, status: SWAP_STATUSES.OPEN },
+        { $set: { status: SWAP_STATUSES.WITHDRAWN } },
+        { session },
+      );
+      // REQ-117: each receipt identifies the exact schedule revision the participant received.
+      for (const { schedule } of scheduleUpdates) {
         await publishNotificationEvent(
           {
             type: 'SWAP_COMPLETED',
-            studentId: String(studentId),
-            resourceId: String(request._id),
-            transitionId: 'completed',
+            studentId: String(schedule.student),
+            resourceId: String(schedule._id),
+            transitionId: String(schedule.version + 1),
           },
           { session },
         );
+        await recomputeWorkflowStatus(schedule.student, session);
       }
       return { _id: request._id, status: SWAP_STATUSES.COMPLETED };
     });
@@ -532,13 +559,30 @@ export async function submitSwapRequest(viewer, { desiredGroupIds }, now = new D
   if (selected.length !== wantedIds.size) {
     throw new AppError(400, 'Choose only eligible destination groups for your current schedule');
   }
-  if (await SwapRequest.exists({ requester: viewer._id, status: SWAP_STATUSES.OPEN })) {
-    throw new AppError(409, 'You already have an open schedule swap request');
-  }
-  ensureBeforeSwapDeadline(term);
-
   try {
     return await SwapRequest.db.transaction(async (session) => {
+      const liveTerm = await AcademicTerm.findOne({ _id: term._id, isCurrent: true }).session(
+        session,
+      );
+      ensureBeforeSwapDeadline(liveTerm);
+      if (
+        !(await StudentSchedule.exists({ _id: schedule._id, version: schedule.version }).session(
+          session,
+        ))
+      ) {
+        throw new AppError(409, 'Your schedule changed. Refresh the destination groups');
+      }
+      // Also recover an open request stranded by a swap or reassignment on an earlier release.
+      await SwapRequest.updateMany(
+        {
+          requester: viewer._id,
+          term: term._id,
+          status: SWAP_STATUSES.OPEN,
+          scheduleVersion: { $ne: schedule.version },
+        },
+        { $set: { status: SWAP_STATUSES.WITHDRAWN } },
+        { session },
+      );
       const [request] = await SwapRequest.create(
         [
           {
@@ -562,6 +606,7 @@ export async function submitSwapRequest(viewer, { desiredGroupIds }, now = new D
         },
         { session },
       );
+      await recomputeWorkflowStatus(viewer._id, session);
       return request;
     });
   } catch (error) {
@@ -613,11 +658,14 @@ export async function withdrawSwapRequest(viewer, requestId, now = new Date()) {
     throw new AppError(409, 'Only an open swap request can be withdrawn');
   }
   ensureBeforeSwapDeadline(term);
-  const updated = await SwapRequest.findOneAndUpdate(
-    { _id: request._id, requester: viewer._id, term: term._id, status: SWAP_STATUSES.OPEN },
-    { $set: { status: SWAP_STATUSES.WITHDRAWN } },
-    { returnDocument: 'after', runValidators: true },
-  );
-  if (!updated) throw new AppError(409, 'This swap request is no longer open');
-  return updated;
+  return SwapRequest.db.transaction(async (session) => {
+    const updated = await SwapRequest.findOneAndUpdate(
+      { _id: request._id, requester: viewer._id, term: term._id, status: SWAP_STATUSES.OPEN },
+      { $set: { status: SWAP_STATUSES.WITHDRAWN } },
+      { returnDocument: 'after', runValidators: true, session },
+    );
+    if (!updated) throw new AppError(409, 'This swap request is no longer open');
+    await recomputeWorkflowStatus(viewer._id, session);
+    return updated;
+  });
 }

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { SWAP_STATUSES } from '../constants/enums.js';
 import { AcademicTerm } from '../models/AcademicTerm.js';
+import { NotificationDelivery } from '../models/NotificationDelivery.js';
 import { Slot } from '../models/Slot.js';
 import { StudentSchedule } from '../models/StudentSchedule.js';
 import { SwapRequest } from '../models/SwapRequest.js';
@@ -158,7 +159,7 @@ function makeSwapFixture() {
   const viewerSlot = makeSlot('slot-viewer', 1);
   const requesterSlot = makeSlot('slot-requester', 2);
   const makeSchedule = (student, templateId, groupNumber, slot) => ({
-    _id: `schedule-${student}`,
+    _id: student === viewerId ? '000000000000000000000031' : '000000000000000000000032',
     student,
     term: termId,
     source: 'TEMPLATE',
@@ -180,11 +181,13 @@ function makeSwapFixture() {
     requester: requesterId,
     term: termId,
     status: SWAP_STATUSES.OPEN,
+    scheduleVersion: requesterSchedule.version,
     desiredGroups: [{ template: 'template-viewer' }],
   };
   const users = [viewerId, requesterId].map((_id) => ({
     _id,
     role: 'STUDENT',
+    isActive: true,
     studentProfile: { studentType: 'NORMAL', workflowStatus: 'SCHEDULE_ASSIGNED' },
   }));
   return {
@@ -193,6 +196,7 @@ function makeSwapFixture() {
     schedules: [viewerSchedule, requesterSchedule],
     slots: [viewerSlot, requesterSlot],
     users,
+    receipts: [],
   };
 }
 
@@ -220,6 +224,7 @@ function setupCompletionMocks(t, options = {}) {
         state.schedules = before.schedules;
         state.slots = before.slots;
         state.users = before.users;
+        state.receipts = before.receipts;
       }
       throw error;
     }
@@ -228,7 +233,9 @@ function setupCompletionMocks(t, options = {}) {
   t.mock.method(SwapRequest, 'findById', () => makeQuery(() => ({ ...state.request })));
   t.mock.method(StudentSchedule, 'findOne', (filter) =>
     makeQuery(() =>
-      state.schedules.find((schedule) => String(schedule.student) === String(filter.student)),
+      structuredClone(
+        state.schedules.find((schedule) => String(schedule.student) === String(filter.student)),
+      ),
     ),
   );
   t.mock.method(StudentSchedule, 'updateOne', async (filter, update) => {
@@ -269,7 +276,23 @@ function setupCompletionMocks(t, options = {}) {
     state.request.status = update.$set.status;
     return { matchedCount: 1 };
   });
-  t.mock.method(User, 'findOne', () => ({ session: async () => null }));
+  t.mock.method(SwapRequest, 'updateMany', async () => ({ matchedCount: 0 }));
+  t.mock.method(SwapRequest, 'findOne', ({ requester }) =>
+    makeQuery(() => (requester === state.request.requester ? state.request : null)),
+  );
+  t.mock.method(User, 'findOne', ({ _id }) =>
+    makeQuery(() => state.users.find((user) => user._id === _id)),
+  );
+  t.mock.method(NotificationDelivery, 'updateOne', async ({ eventKey, recipient }) => {
+    state.receipts.push({ eventKey, recipient });
+  });
+  t.mock.method(NotificationDelivery, 'exists', ({ eventKey, recipient }) =>
+    makeQuery(() =>
+      state.receipts.some(
+        (receipt) => receipt.eventKey === eventKey && receipt.recipient === recipient,
+      ),
+    ),
+  );
   t.mock.method(User, 'findById', (id) =>
     makeQuery(() => state.users.find((user) => String(user._id) === String(id))),
   );
@@ -365,7 +388,7 @@ test('REQ-37 atomically exchanges templates and slots, keeps subjects and metada
   );
   assert.deepEqual(
     state.users.map((user) => user.studentProfile.workflowStatus),
-    ['SCHEDULE_ASSIGNED', 'SCHEDULE_ASSIGNED'],
+    ['SWAP_COMPLETED', 'SWAP_COMPLETED'],
   );
   assert.equal(calls.requestUpdate, 1);
   assert.equal(calls.scheduleUpdate, 2);

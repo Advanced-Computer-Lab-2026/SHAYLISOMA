@@ -7,7 +7,12 @@ import {
   STUDENT_TYPES,
 } from '../constants/enums.js';
 import { User } from '../models/User.js';
+import { AcademicTerm } from '../models/AcademicTerm.js';
 import { getWorkflowDashboard } from './workflowDashboard.service.js';
+
+test.beforeEach((t) => {
+  t.mock.method(AcademicTerm, 'find', () => ({ lean: async () => [] }));
+});
 
 const query = (result) => {
   const q = {
@@ -60,7 +65,10 @@ test('REQ-122 returns stored workflow fields and groups them by derived work typ
   const result = await getWorkflowDashboard({});
 
   assert.equal(filter.role, ROLES.STUDENT);
-  assert.deepEqual(result.data.map((student) => student.studentId), ['64-10001', '64-10002']);
+  assert.deepEqual(
+    result.data.map((student) => student.studentId),
+    ['64-10001', '64-10002'],
+  );
   assert.equal(result.data[0].requestType, 'OPEN_GROUP_SWAP');
   assert.equal(result.data[0].workflowStatus, NORMAL_WORKFLOW_STATUSES.SWAP_REQUEST_OPEN);
   assert.equal(result.data[0].blockingStep, 'Swap response');
@@ -74,38 +82,35 @@ test('REQ-122 returns stored workflow fields and groups them by derived work typ
   ]);
 });
 
-test(
-  'REQ-122 derives advising change request action from the student and assigned Advisor',
-  async (t) => {
-    const student = {
-      _id: 'student-change-request',
-      fullName: 'Mariam Student',
-      studentProfile: {
-        studentId: '64-10003',
-        studentType: STUDENT_TYPES.ADVISING,
-        assignedAdvisor: {
-          _id: 'advisor-1',
-          fullName: 'Advisor One',
-          email: 'advisor@guc.edu.eg',
-        },
-        workflowStatus: ADVISING_WORKFLOW_STATUSES.CHANGE_REQUEST_PENDING,
-        blockingStep: 'Change request',
-        workflowUpdatedAt: new Date('2026-10-03T10:00:00Z'),
+test('REQ-122 derives advising change request action from the student and assigned Advisor', async (t) => {
+  const student = {
+    _id: 'student-change-request',
+    fullName: 'Mariam Student',
+    studentProfile: {
+      studentId: '64-10003',
+      studentType: STUDENT_TYPES.ADVISING,
+      assignedAdvisor: {
+        _id: 'advisor-1',
+        fullName: 'Advisor One',
+        email: 'advisor@guc.edu.eg',
       },
-    };
-    t.mock.method(User, 'find', () => query([student]));
-    t.mock.method(User, 'countDocuments', async () => 1);
+      workflowStatus: ADVISING_WORKFLOW_STATUSES.CHANGE_REQUEST_PENDING,
+      blockingStep: 'Change request',
+      workflowUpdatedAt: new Date('2026-10-03T10:00:00Z'),
+    },
+  };
+  t.mock.method(User, 'find', () => query([student]));
+  t.mock.method(User, 'countDocuments', async () => 1);
 
-    const result = await getWorkflowDashboard({});
+  const result = await getWorkflowDashboard({});
 
-    assert.deepEqual(result.data[0].awaitingActions, [
-      {
-        type: 'Advising change request',
-        waitingOn: { role: ROLES.ADVISOR, userId: 'advisor-1', fullName: 'Advisor One' },
-      },
-    ]);
-  },
-);
+  assert.deepEqual(result.data[0].awaitingActions, [
+    {
+      type: 'Advising change request',
+      waitingOn: { role: ROLES.ADVISOR, userId: 'advisor-1', fullName: 'Advisor One' },
+    },
+  ]);
+});
 
 test('REQ-122 completed normal group swaps have no awaiting action', async (t) => {
   const student = {
