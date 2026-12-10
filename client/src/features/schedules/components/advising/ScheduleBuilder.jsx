@@ -348,34 +348,36 @@ export default function ScheduleBuilder({
   );
   const courseIds = items.map((item) => String(item.course._id)).join(',');
 
-  // Sprint 3 · Survivability score. It depends on which courses are in the draft, so it is
-  // asked for again when that list changes, after the saves in front of it have landed. The
-  // last score stays on screen meanwhile.
-  const [survivability, setSurvivability] = useState(null);
-  const [scoring, setScoring] = useState(true);
-  // A failed request is shown with a retry (§7.2), never a card that silently disappears
-  const [scoreError, setScoreError] = useState(null);
+  // REQ-58 · Score the persisted draft version, after the pending edits have settled.
+  const [scoreState, setScoreState] = useState({ result: null, error: null });
   const [scoreAttempt, setScoreAttempt] = useState(0);
+  const scoring = saving || scoreState.version !== version || scoreState.attempt !== scoreAttempt;
   useEffect(() => {
     if (saving) return undefined;
-    let current = true;
+    let active = true;
     queue.current
-      .then(() => schedulesApi.survivability(studentId))
+      .then(() => (active ? schedulesApi.survivability(studentId) : null))
       .then((response) => {
-        if (!current) return;
-        setSurvivability(response.data);
-        setScoreError(null);
+        if (!active || !response) return;
+        if (response.data.version !== version) {
+          throw new Error('The draft changed. Refresh it to see its score.');
+        }
+        setScoreState({ version, attempt: scoreAttempt, result: response.data, error: null });
       })
       .catch((error) => {
-        if (current) setScoreError(error);
-      })
-      .finally(() => {
-        if (current) setScoring(false);
+        if (active) {
+          setScoreState((last) => ({ ...last, version, attempt: scoreAttempt, error }));
+        }
       });
     return () => {
-      current = false;
+      active = false;
     };
-  }, [studentId, courseIds, saving, scoreAttempt]);
+  }, [studentId, version, saving, scoreAttempt]);
+
+  async function retryScore() {
+    setScoreAttempt((attempt) => attempt + 1);
+    await onChanged();
+  }
   useEffect(() => {
     for (const courseId of courseIds ? courseIds.split(',') : []) {
       if (asked.current.has(courseId)) continue;
@@ -1021,6 +1023,7 @@ export default function ScheduleBuilder({
           flexDirection: 'column',
           p: '18px',
           minHeight: 0,
+          minWidth: 0,
           overflowY: { lg: 'auto' },
         }}
       >
@@ -1209,7 +1212,7 @@ export default function ScheduleBuilder({
             },
             // on a wide screen the days share the card's height; stacked, they keep a fixed one
             gridTemplateRows: {
-              xs: `30px repeat(${scheduleDays.length}, minmax(${items.length ? 62 : 34}px, auto))`,
+              xs: `44px repeat(${scheduleDays.length}, minmax(${items.length ? 62 : 34}px, auto))`,
               lg: `30px repeat(${scheduleDays.length}, minmax(0, 1fr))`,
             },
           }}
@@ -1229,10 +1232,12 @@ export default function ScheduleBuilder({
                 key={slot.startTime}
                 sx={{
                   display: 'flex',
+                  flexDirection: { xs: 'column', sm: 'row' },
                   alignItems: 'center',
                   justifyContent: 'center',
+                  minWidth: 0,
                   gap: 0.5,
-                  fontSize: 11.5,
+                  fontSize: { xs: 10, sm: 11.5 },
                   color: 'text.secondary',
                   lineHeight: 1.2,
                 }}
@@ -1521,6 +1526,15 @@ export default function ScheduleBuilder({
           '& > *': { flexShrink: 0 },
         }}
       >
+        <Box id="draft-survivability" tabIndex={-1} sx={{ scrollMarginTop: 16 }}>
+          <SurvivabilityCard
+            result={scoreState.result}
+            loading={scoring}
+            error={scoreState.error}
+            onRetry={retryScore}
+            compact
+          />
+        </Box>
         <Panel sx={{ p: { xs: 1.75, sm: 2.25 }, minWidth: 0 }}>
           <StepTitle
             step={3}
@@ -1780,18 +1794,6 @@ export default function ScheduleBuilder({
           </Box>
         </Panel>
 
-        {/* Sprint 3 · how hard this term will be, from the courses' timelines */}
-        <SurvivabilityCard
-          result={survivability}
-          loading={scoring}
-          error={scoreError}
-          onRetry={() => {
-            setScoring(true);
-            setScoreAttempt((attempt) => attempt + 1);
-          }}
-          compact
-        />
-
         {/* REQ-60: next to the checks, so the companion limits are seen while building */}
         {(bachelorEligibility || bachelorSeason) && (
           <Box component="details">
@@ -1844,6 +1846,9 @@ export default function ScheduleBuilder({
           studentName={data?.student?.fullName}
           remainingHours={remainingHours}
           draftCourseIds={inDraft}
+          draftVersion={version}
+          draftSaving={saving}
+          onRefreshDraft={onChanged}
           bachelorCounts={bachelorSeason ? bachelorCounts : null}
           onAdd={addBlockedReason ? undefined : addCourse}
           blockedReason={addBlockedReason}

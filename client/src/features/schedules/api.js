@@ -53,6 +53,7 @@ export const schedulesApi = {
   survivability: (id, add = []) =>
     http.get(`/advising-schedules/${id}/survivability`, {
       params: add.length ? { add: add.join(',') } : undefined,
+      cache: false,
     }),
   // REQ-80 / REQ-81 / REQ-82
   markAdvisingReady: (id, version) => http.post(`/advising-schedules/${id}/ready`, { version }),
