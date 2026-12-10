@@ -1,3 +1,5 @@
+import { AdvisorAllocationFence } from '../models/AdvisorAllocationFence.js';
+import { AdvisorCaseDelegation } from '../models/AdvisorCaseDelegation.js';
 // REQ-61 retakes in advising drafts (Lena's cases from main, run against the current service).
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -105,6 +107,8 @@ function setup(
     draftItems = [],
   } = {},
 ) {
+  t.mock.method(AdvisorAllocationFence, 'updateOne', async () => ({}));
+  t.mock.method(AdvisorCaseDelegation, 'exists', () => query(null));
   t.mock.method(User, 'findOne', () => query(student));
   t.mock.method(User, 'updateOne', async () => ({}));
   t.mock.method(AcademicTerm, 'findOne', () => query(term));
@@ -152,7 +156,7 @@ function setup(
     items: draftItems,
     processedAt: null,
   };
-  t.mock.method(StudentSchedule, 'findOne', async () => draft);
+  t.mock.method(StudentSchedule, 'findOne', () => query(draft));
   t.mock.method(StudentSchedule.db, 'transaction', async (callback) => callback({}));
   t.mock.method(StudentSchedule, 'findOneAndUpdate', async (_filter, update) => ({
     ...draft,
@@ -363,7 +367,7 @@ test('REQ-74 save keeps an empty draft', async (t) => {
 
 test('REQ-62/74 save needs a draft created first', async (t) => {
   setup(t);
-  t.mock.method(StudentSchedule, 'findOne', async () => null);
+  t.mock.method(StudentSchedule, 'findOne', () => query(null));
   await assert.rejects(
     saveAdvisingSchedule('reem', viewer, { slotIds: [], version: 1 }),
     (error) => error.status === 409 && /Create the draft schedule first/.test(error.message),
@@ -573,14 +577,16 @@ test('REQ-60 two core and two humanities courses fit with the project', async (t
 
 const savedProject = { season: 'WINTER', addedBy: 'mona', addedAt: new Date('2026-10-10') };
 const withSavedProject = (t) =>
-  t.mock.method(StudentSchedule, 'findOne', async () => ({
-    _id: 'schedule',
-    source: 'ADVISING',
-    version: 1,
-    items: [],
-    processedAt: null,
-    bachelorProject: savedProject,
-  }));
+  t.mock.method(StudentSchedule, 'findOne', () =>
+    query({
+      _id: 'schedule',
+      source: 'ADVISING',
+      version: 1,
+      items: [],
+      processedAt: null,
+      bachelorProject: savedProject,
+    }),
+  );
 
 test('REQ-60 a saved project is kept when the save does not mention it, without re-checking', async (t) => {
   setup(t); // Reem is not eligible here, but the saved choice is only re-checked when changed

@@ -1,3 +1,4 @@
+import { isDelegatorEvaluationEmail } from '../utils/delegatorEvaluationIdentity.js';
 import { ROLES, STUDENT_TYPES } from '../constants/enums.js';
 import { AcademicTerm } from '../models/AcademicTerm.js';
 import { Course } from '../models/Course.js';
@@ -144,10 +145,10 @@ async function getAdminHome() {
 }
 
 async function getCoordinatorHome(user) {
-  const [term, studentsRes, extraRes, plansRes, exits, slotsRes, groupsRes] = await Promise.all([
+  const [term, studentsRes, extra, plansRes, exits, slotsRes, groupsRes] = await Promise.all([
     currentKeyDates(),
     studentService.listStudents({ studentType: STUDENT_TYPES.ADVISING, limit: 100 }),
-    extraHoursReviewService.filterExtraHoursRequests(user, { decision: 'PENDING', limit: 100 }),
+    extraHoursReviewService.listPendingForCoordinatorHome(user),
     graduationPlanService.listPlans(user, { status: 'SUBMITTED', limit: 100 }),
     ExitExamRequest.find({ status: 'PENDING' })
       .sort({ createdAt: -1, _id: -1 })
@@ -157,7 +158,7 @@ async function getCoordinatorHome(user) {
       .populate('advisor', 'fullName email')
       .lean(),
     slotChangeRequestService.listStaffSlotChangeRequests(user, { status: 'PENDING', limit: 100 }),
-    scheduleTemplateService.listTemplates({ limit: 100 }),
+    scheduleTemplateService.listTemplates({ limit: 100 }, { includeSeatCounts: false }),
   ]);
 
   return {
@@ -165,7 +166,7 @@ async function getCoordinatorHome(user) {
     term,
     students: studentsRes.data,
     studentsTotal: studentsRes.meta?.total ?? studentsRes.data.length,
-    extra: extraRes.data,
+    extra,
     plans: plansRes.data,
     exits,
     slots: slotsRes.data,
@@ -176,6 +177,21 @@ async function getCoordinatorHome(user) {
 async function getAdvisorHome(user) {
   const isMember = user.advisorProfile?.isInAdvisingSystem === true;
   const emptyList = { data: [], meta: { total: 0 } };
+  if (isDelegatorEvaluationEmail(user.email)) {
+    return {
+      role: ROLES.ADVISOR,
+      term: await currentKeyDates(),
+      emails: [],
+      emailTotal: 0,
+      students: [],
+      slots: [],
+      slotTotal: 0,
+      plans: [],
+      firstId: null,
+      firstSummary: null,
+      firstPreference: null,
+    };
+  }
 
   const studentsFocusPromise = isMember
     ? advisorStudentsService
@@ -186,8 +202,7 @@ async function getAdvisorHome(user) {
             .filter((s) => TO_BUILD.includes(statusOf(s)))
             .sort(
               (a, b) =>
-                TO_BUILD.indexOf(statusOf(a)) - TO_BUILD.indexOf(statusOf(b)) ||
-                oldestFirst(a, b),
+                TO_BUILD.indexOf(statusOf(a)) - TO_BUILD.indexOf(statusOf(b)) || oldestFirst(a, b),
             );
           const toProcess = students.filter((s) => TO_PROCESS.includes(statusOf(s)));
           const first = toBuild[0] ?? toProcess.sort(oldestFirst)[0] ?? null;
@@ -237,33 +252,23 @@ async function getAdvisorHome(user) {
 async function getStudentHome(user) {
   const advising = user.studentProfile?.studentType === STUDENT_TYPES.ADVISING;
 
-  const [
-    term,
-    profile,
-    schedule,
-    unread,
-    recent,
-    unreadCount,
-    eligible,
-    wallet,
-    txRes,
-    prefs,
-  ] = await Promise.all([
-    currentKeyDates(),
-    profileService.getMyProfile(user._id),
-    getCurrentSchedule(user._id, user).catch(() => null),
-    Notification.find({ user: user._id, isRead: false })
-      .sort({ createdAt: -1, _id: -1 })
-      .limit(3),
-    Notification.find({ user: user._id }).sort({ createdAt: -1, _id: -1 }).limit(10),
-    Notification.countDocuments({ user: user._id, isRead: false }),
-    advising ? Promise.resolve(null) : getEligibleSwapGroups(user).catch(() => null),
-    advising ? walletService.getMyBalance(user._id).catch(() => null) : Promise.resolve(null),
-    advising
-      ? walletService.listMyTransactions(user._id, { limit: 1 }).catch(() => ({ data: [] }))
-      : Promise.resolve({ data: [] }),
-    advising ? getMyPreferences(user).catch(() => null) : Promise.resolve(null),
-  ]);
+  const [term, profile, schedule, unread, recent, unreadCount, eligible, wallet, txRes, prefs] =
+    await Promise.all([
+      currentKeyDates(),
+      profileService.getMyProfile(user._id),
+      getCurrentSchedule(user._id, user).catch(() => null),
+      Notification.find({ user: user._id, isRead: false })
+        .sort({ createdAt: -1, _id: -1 })
+        .limit(3),
+      Notification.find({ user: user._id }).sort({ createdAt: -1, _id: -1 }).limit(10),
+      Notification.countDocuments({ user: user._id, isRead: false }),
+      advising ? Promise.resolve(null) : getEligibleSwapGroups(user).catch(() => null),
+      advising ? walletService.getMyBalance(user._id).catch(() => null) : Promise.resolve(null),
+      advising
+        ? walletService.listMyTransactions(user._id, { limit: 1 }).catch(() => ({ data: [] }))
+        : Promise.resolve({ data: [] }),
+      advising ? getMyPreferences(user).catch(() => null) : Promise.resolve(null),
+    ]);
 
   return {
     role: ROLES.STUDENT,

@@ -1,0 +1,337 @@
+{
+  "info": {
+    "name": "Advisa Delegator Batch 2 ? EF-40 and EF-41",
+    "description": "Run mutations only against disposable data. Use a Coordinator and an active advising-system Advisor. Use the advisor ID from the overview and obtain revision from the corresponding GET before PATCH. Capacity 1?500 or null (default 20). LIMITED halves capacity rounded down. Leave periods use inclusive Cairo dates and cannot overlap. The overview and allocation preview never return private leave reasons.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5000"
+    },
+    {
+      "key": "coordinatorToken",
+      "value": ""
+    },
+    {
+      "key": "advisorToken",
+      "value": ""
+    },
+    {
+      "key": "advisorId",
+      "value": ""
+    },
+    {
+      "key": "revision",
+      "value": "0"
+    },
+    {
+      "key": "myRevision",
+      "value": "0"
+    }
+  ],
+  "item": [
+    {
+      "name": "Read advisor settings",
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      },
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/advisor-workload/configurations/{{advisorId}}",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{coordinatorToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Expected HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Workforce settings contract', () => {",
+              "  pm.expect(pm.response.json().data).to.include.keys('maximumCapacity', 'effectiveCapacity', 'revision', 'leaves');",
+              "  pm.collectionVariables.set('revision', pm.response.json().data.revision);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Configure capacity and specialization",
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      },
+      "request": {
+        "method": "PATCH",
+        "url": "{{baseUrl}}/api/advisor-workload/configurations/{{advisorId}}",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{coordinatorToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"revision\": {{revision}},\n  \"capacity\": 40,\n  \"specializations\": [\"SCHEDULE_PREPARATION\"]\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Expected HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Workforce settings contract', () => {",
+              "  pm.expect(pm.response.json().data.maximumCapacity).to.eql(40);",
+              "  pm.collectionVariables.set('revision', pm.response.json().data.revision);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject invalid capacity",
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      },
+      "request": {
+        "method": "PATCH",
+        "url": "{{baseUrl}}/api/advisor-workload/configurations/{{advisorId}}",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{coordinatorToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{ \"revision\": {{revision}}, \"capacity\": 0 }",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.test('Expected HTTP 400', () => pm.response.to.have.status(400));"]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read my settings",
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      },
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/advisor-workload/me/configuration",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{advisorToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Expected HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Workforce settings contract', () => {",
+              "  pm.collectionVariables.set('myRevision', pm.response.json().data.revision);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Set my availability",
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      },
+      "request": {
+        "method": "PATCH",
+        "url": "{{baseUrl}}/api/advisor-workload/me/configuration",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{advisorToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{ \"revision\": {{myRevision}}, \"availability\": \"LIMITED\" }",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Expected HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.test('Workforce settings contract', () => {",
+              "  const data = pm.response.json().data;",
+              "  pm.expect(data.availability).to.eql('LIMITED');",
+              "  pm.collectionVariables.set('myRevision', data.revision);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject official capacity on self-service",
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      },
+      "request": {
+        "method": "PATCH",
+        "url": "{{baseUrl}}/api/advisor-workload/me/configuration",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{advisorToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{ \"revision\": {{myRevision}}, \"capacity\": 10 }",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.test('Expected HTTP 400', () => pm.response.to.have.status(400));"]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Prevent advisor editing another account",
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      },
+      "request": {
+        "method": "PATCH",
+        "url": "{{baseUrl}}/api/advisor-workload/configurations/{{advisorId}}",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{advisorToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{ \"revision\": {{revision}}, \"availability\": \"FULL\" }",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.test('Expected HTTP 403', () => pm.response.to.have.status(403));"]
+          }
+        }
+      ]
+    }
+  ]
+}

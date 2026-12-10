@@ -14,6 +14,28 @@ const DETAIL_PAGES = {
 };
 
 /** "Go to Wallet": the page a notification link opens, named like the sidebar names it. */
+export function notificationAction(link, type) {
+  switch (type) {
+    case 'DELEGATOR_COVERAGE_AWAITING_COORDINATOR':
+    case 'DELEGATOR_COVERAGE_ADDITIONAL_REQUESTED':
+    case 'DELEGATOR_COVERAGE_AWAITING_PERMISSION':
+      return 'Review Coverage Request';
+    case 'DELEGATOR_COVERAGE_AUTHORIZED':
+    case 'DELEGATOR_COVERAGE_PARTIALLY_AUTHORIZED':
+      return 'Review and Approve Coverage';
+    case 'DELEGATOR_APPROVED':
+    case 'DELEGATOR_OVERRIDDEN':
+    case 'DELEGATOR_REMINDER':
+      return 'Review Active Delegation';
+    case 'DELEGATOR_COMPLETED':
+    case 'DELEGATOR_REVOKED':
+    case 'DELEGATOR_EXPIRED':
+      return 'Review Delegation History';
+    default:
+      return 'Go to ' + linkLabel(link);
+  }
+}
+
 export function linkLabel(link) {
   const [path, query = ''] = link.split('?');
   if (EXTRA_PAGES[path]) return EXTRA_PAGES[path];

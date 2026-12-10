@@ -2,6 +2,11 @@ import http from '../api/http';
 
 const ROUTE_LOADERS = {
   '/': () => import('../features/home/pages/HomePage'),
+  '/advisor-workload': () => import('../features/advisorWorkload/pages/AdvisorWorkloadPage'),
+  '/advisor-workload/insights': () =>
+    import('../features/advisorWorkload/pages/DelegatorInsightsPage'),
+  '/delegated-work': () => import('../features/advisorWorkload/pages/DelegatedWorkPage'),
+
   '/notifications': () => import('../features/notifications/pages/NotificationsPage'),
   '/profile': () => import('../features/profile/pages/ProfilePage'),
   '/students': () => import('../features/students/pages/StudentsPage'),
@@ -38,8 +43,7 @@ const ROUTE_LOADERS = {
     import('../features/extraHours/pages/CreateExtraHoursRequestPage.jsx'),
   '/approved-extra-hours': () =>
     import('../features/extraHoursReview/pages/ApprovedExtraHoursPage.jsx'),
-  '/extra-hours-history': () =>
-    import('../features/extraHoursHistory/pages/ExtraHoursHistoryPage'),
+  '/extra-hours-history': () => import('../features/extraHoursHistory/pages/ExtraHoursHistoryPage'),
   '/my-financial-history': () =>
     import('../features/financialRecords/pages/MyFinancialHistoryPage'),
   '/extra-hours-financial-records': () =>
@@ -60,6 +64,12 @@ const DATA_PREFETCHERS = {
 };
 
 const preloadedChunks = new Set();
+const idlePriority = [
+  '/advisor-workload',
+  '/delegated-work',
+  '/graduation-plans',
+  '/advising-students',
+];
 
 export function preloadRoute(path, { withData = false } = {}) {
   const loader = ROUTE_LOADERS[path];
@@ -75,7 +85,9 @@ export function preloadRoute(path, { withData = false } = {}) {
 }
 
 export function preloadRoleChunks(paths = []) {
-  const queue = paths.filter((path) => ROUTE_LOADERS[path] && !preloadedChunks.has(path));
+  const queue = idlePriority
+    .filter((path) => paths.includes(path) && !preloadedChunks.has(path))
+    .slice(0, 2);
   if (!queue.length) return undefined;
 
   let cancelled = false;
@@ -87,7 +99,7 @@ export function preloadRoleChunks(paths = []) {
     if (cancelled || index >= queue.length) return;
     const nextPath = queue[index++];
     const run = () => {
-      if (cancelled) return;
+      if (cancelled || document.hidden) return;
       preloadRoute(nextPath);
       if (index < queue.length) {
         timerId = window.setTimeout(scheduleNext, 70);
@@ -95,7 +107,7 @@ export function preloadRoleChunks(paths = []) {
     };
 
     if (typeof window.requestIdleCallback === 'function') {
-      idleId = window.requestIdleCallback(run, { timeout: 1000 });
+      idleId = window.requestIdleCallback(run);
     } else {
       timerId = window.setTimeout(run, 70);
     }

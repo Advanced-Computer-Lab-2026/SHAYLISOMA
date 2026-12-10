@@ -39,7 +39,7 @@ export async function collectFinancialRecords(filters, listPage) {
   return rows;
 }
 
-function csvCell(value) {
+export function csvCell(value) {
   let safe = String(value ?? '').replace(/[\r\n]+/g, ' ');
   // Quoting alone does not prevent spreadsheet formulas, including whitespace-prefixed ones.
   const first = [...safe].find((character) => character.trim() && character.charCodeAt(0) > 31);
@@ -76,12 +76,12 @@ export function financialRecordsCsv(rows, { labelFor, formatDateTime }) {
   );
 }
 
-export function downloadFinancialRecords(csv) {
+export function downloadFinancialRecords(csv, filename = 'extra-hours-financial-records.csv') {
   const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
   const anchor = document.createElement('a');
   try {
     anchor.href = url;
-    anchor.download = 'extra-hours-financial-records.csv';
+    anchor.download = filename;
     document.body.appendChild(anchor);
     anchor.click();
   } finally {
