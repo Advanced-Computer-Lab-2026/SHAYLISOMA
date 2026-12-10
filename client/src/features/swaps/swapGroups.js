@@ -35,6 +35,17 @@ export function toggleDestination(ids, templateId) {
   return ids.includes(templateId) ? ids.filter((id) => id !== templateId) : [...ids, templateId];
 }
 
+export function toggleDestinationPreview({ selectedIds, compareId }, id, defaultPreviewId) {
+  const wasSelected = selectedIds.includes(id);
+  const nextIds = toggleDestination(selectedIds, id);
+  if (!wasSelected) return { selectedIds: nextIds, compareId: id };
+  if (!nextIds.length) return { selectedIds: nextIds, compareId: null };
+  return {
+    selectedIds: nextIds,
+    compareId: (compareId ?? defaultPreviewId) === id ? nextIds.at(-1) : compareId,
+  };
+}
+
 /** Different cohorts may reuse a group and tutorial number in the same term. */
 export function destinationTitle(group, alternatives) {
   const title = groupTitle(group);

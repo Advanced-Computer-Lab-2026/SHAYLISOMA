@@ -8,7 +8,7 @@ import { Panel } from '../../../components/layout/surfaces';
 import { rowRule } from '../../../components/layout/surfaceTokens';
 import { labelFor } from '../../../constants/labels';
 import { tones } from '../../../theme/tokens';
-import MiniWeek from '../../schedules/components/MiniWeek';
+import SwapWeeks from './SwapWeeks';
 import { changeCount, compareGroups, groupTitle, sessionCount } from '../swapGroups';
 
 const headings = ['Session', 'Day', 'Time', 'Room'];
@@ -286,41 +286,12 @@ export default function RequestSwapComparison({
             No courses to compare.
           </Typography>
         )}
-        <Box component="details" sx={{ mt: 1, pt: 1, borderTop: rowRule }}>
-          <Box
-            component="summary"
-            sx={{
-              cursor: 'pointer',
-              color: 'accent.700',
-              fontSize: 13,
-              fontWeight: 600,
-              '&:focus-visible': { outline: '2px solid', outlineColor: 'accent.500' },
-            }}
-          >
-            Show both weeks
-          </Box>
-          <Box
-            sx={{
-              display: 'grid',
-              gap: 2,
-              mt: 1,
-              gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' },
-            }}
-          >
-            <Box sx={{ minWidth: 0 }}>
-              <Typography variant="body2" sx={{ mb: 0.5 }}>
-                {fromLabel} · {currentTitle}
-              </Typography>
-              <MiniWeek items={current.items ?? []} />
-            </Box>
-            <Box sx={{ minWidth: 0 }}>
-              <Typography variant="body2" sx={{ mb: 0.5 }}>
-                {toLabel} · {desiredTitle}
-              </Typography>
-              <MiniWeek items={desired.items ?? []} />
-            </Box>
-          </Box>
-        </Box>
+        <SwapWeeks
+          current={current}
+          desired={desired}
+          currentLabel={`${fromLabel} · ${currentTitle}`}
+          desiredLabel={`${toLabel} · ${desiredTitle}`}
+        />
       </Panel>
     </Box>
   );

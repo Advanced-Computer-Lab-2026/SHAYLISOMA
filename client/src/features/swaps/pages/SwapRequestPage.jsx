@@ -35,7 +35,7 @@ import {
   destinationTitle,
   groupTitle,
   sessionSummary,
-  toggleDestination,
+  toggleDestinationPreview,
 } from '../swapGroups';
 
 const OPEN_REQUEST_WARNING =
@@ -165,9 +165,8 @@ function Facts({ current, term, deadline, swapOpen }) {
 // the form gives way to that request (one at a time); then the swaps you can take, then history.
 export default function SwapRequestPage() {
   const toast = useToast();
-  const [selectedIds, setSelectedIds] = useState([]);
+  const [{ selectedIds, compareId }, setSelection] = useState({ selectedIds: [], compareId: null });
   const [params] = useSearchParams();
-  const [compareId, setCompareId] = useState(null);
   const [confirmingPost, setConfirmingPost] = useState(false);
   const [saving, setSaving] = useState(false);
   const [withdrawing, setWithdrawing] = useState(null);
@@ -191,8 +190,8 @@ export default function SwapRequestPage() {
   const offers = offersFetch.data?.requests ?? [];
   const groups = groupsFetch.data?.groups ?? [];
   const selectedGroups = groups.filter((group) => selectedIds.includes(group._id));
-  const previewId = compareId ?? params.get('tutorial');
-  const compared = groups.find((group) => group._id === previewId) ?? groups[0];
+  const defaultPreview = groups.find((group) => group._id === params.get('tutorial')) ?? groups[0];
+  const compared = groups.find((group) => group._id === compareId) ?? defaultPreview;
   const term = current?.term ?? groupsFetch.data?.term ?? keyDates.data ?? null;
   const deadline = keyDates.data?.swapDeadline ?? openRequest?.term?.swapDeadline ?? null;
   const swapOpen = deadline ? new Date() < new Date(deadline) : true; // the server decides anyway
@@ -215,7 +214,7 @@ export default function SwapRequestPage() {
     setSaving(true);
     try {
       await swapApi.submit(selectedGroups.map((group) => group._id));
-      setSelectedIds([]);
+      setSelection({ selectedIds: [], compareId: null });
       setConfirmingPost(false);
       toast.success('Swap request posted.');
       refresh();
@@ -266,10 +265,10 @@ export default function SwapRequestPage() {
     }
   }
 
-  const toggle = (group) => {
-    setSelectedIds((ids) => toggleDestination(ids, group._id));
-    setCompareId(group._id);
-  };
+  const toggle = (group) =>
+    setSelection((selection) =>
+      toggleDestinationPreview(selection, group._id, defaultPreview?._id),
+    );
 
   // REQ-35: why posting waits, in words next to the button
   const blocked = !current
@@ -519,7 +518,10 @@ export default function SwapRequestPage() {
                         size="small"
                         label="Compare tutorial"
                         value={compared._id}
-                        onChange={(event) => setCompareId(event.target.value)}
+                        onChange={(event) => {
+                          const id = event.target.value;
+                          setSelection((selection) => ({ ...selection, compareId: id }));
+                        }}
                         sx={{ mt: 2, minWidth: { xs: '100%', sm: 260 } }}
                       >
                         {groups.map((group) => (
@@ -669,6 +671,12 @@ export default function SwapRequestPage() {
                                 .filter(Boolean)
                                 .join(' · ')}
                             </Typography>
+                            {request.desiredGroups?.length > 0 && (
+                              <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+                                Requested tutorials:{' '}
+                                {desiredText(request.desiredGroups, request.desiredGroups)}
+                              </Typography>
+                            )}
                           </Box>
                           <Box
                             sx={{
@@ -812,8 +820,6 @@ export default function SwapRequestPage() {
     <Box
       sx={{
         'main:has(&)': { maxWidth: 'none', px: { md: 0 } },
-        // Keep the comparison's visually hidden change labels inside their rows.
-        '& ul[aria-label^="Changes from"] > li': { position: 'relative', overflow: 'clip' },
       }}
     >
       {page}

@@ -1,5 +1,4 @@
 import ArrowForwardRounded from '@mui/icons-material/ArrowForwardRounded';
-import CalendarTodayRounded from '@mui/icons-material/CalendarTodayRounded';
 import ExpandMoreRounded from '@mui/icons-material/ExpandMoreRounded';
 import MenuBookRounded from '@mui/icons-material/MenuBookRounded';
 import SwapHorizRounded from '@mui/icons-material/SwapHorizRounded';
@@ -7,7 +6,7 @@ import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import { rowRule } from '../../../components/layout/surfaceTokens';
 import { labelFor } from '../../../constants/labels';
-import MiniWeek from '../../schedules/components/MiniWeek';
+import SwapWeeks from './SwapWeeks';
 import {
   changeCount,
   compareGroups,
@@ -231,45 +230,12 @@ export default function ActiveSwapComparison({ current, desiredGroups }) {
               No courses to compare.
             </Typography>
           )}
-          <Box component="details" sx={{ mt: 1, borderTop: rowRule, pt: 1 }}>
-            <Box
-              component="summary"
-              sx={{
-                cursor: 'pointer',
-                color: 'accent.700',
-                fontSize: 13,
-                fontWeight: 600,
-                '&:focus-visible': { outline: '2px solid', outlineColor: 'accent.500' },
-              }}
-            >
-              <CalendarTodayRounded
-                aria-hidden
-                sx={{ fontSize: 15, verticalAlign: 'text-bottom', mx: 0.5 }}
-              />
-              Show both weeks
-            </Box>
-            <Box
-              sx={{
-                display: 'grid',
-                gap: 2,
-                mt: 1,
-                gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' },
-              }}
-            >
-              <Box sx={{ minWidth: 0 }}>
-                <Typography variant="body2" sx={{ mb: 0.5 }}>
-                  Current · {groupTitle(current)}
-                </Typography>
-                <MiniWeek items={current.items ?? []} />
-              </Box>
-              <Box sx={{ minWidth: 0 }}>
-                <Typography variant="body2" sx={{ mb: 0.5 }}>
-                  New · {title}
-                </Typography>
-                <MiniWeek items={desired.items ?? []} />
-              </Box>
-            </Box>
-          </Box>
+          <SwapWeeks
+            current={current}
+            desired={desired}
+            currentLabel={`Current · ${groupTitle(current)}`}
+            desiredLabel={`New · ${title}`}
+          />
         </Box>
       ))}
     </Box>
