@@ -91,7 +91,7 @@ test(
       first.stdout,
       /Sprint 2 evaluation students — 67 records, original 12-student layout/,
     );
-    assert.equal(await count('users'), 98);
+    assert.equal(await count('users'), 101);
     assert.equal(await count('courses'), 81);
     assert.equal(await count('courseofferings'), 164);
     assert.equal(await count('slots'), 1784);
@@ -349,6 +349,27 @@ test(
     assert.equal(await count('studentschedules', { student: reseededIncomplete._id }), 1);
     assert.deepEqual(await counts(), firstCounts);
 
+    // With only the ordinary seed in place, the production scan discovers the three-way cycle.
+    const { scanDoubleSwitches, listDoubleSwitches } =
+      await import('../services/doubleSwitch.service.js');
+    assert.equal(await count('doubleswitchproposals'), 0);
+    await scanDoubleSwitches();
+    for (const [login, group, tutorial, nextGroup, nextTutorial] of [
+      ['nour', 1, 2, 2, 2],
+      ['ziad', 2, 2, 1, 3],
+      ['dina', 1, 3, 1, 2],
+    ]) {
+      const student = await byEmail(`double.${login}.demo@student.guc.edu.eg`);
+      const proposals = await listDoubleSwitches(student);
+      assert.equal(proposals.length, 1);
+      const [proposal] = proposals;
+      assert.equal(proposal.status, 'PENDING');
+      assert.equal(proposal.acceptedCount, 0);
+      const { current, final } = proposal.participants[0];
+      assert.deepEqual([current.groupNumber, current.tutorialNumber], [group, tutorial]);
+      assert.deepEqual([final.groupNumber, final.tutorialNumber], [nextGroup, nextTutorial]);
+    }
+
     // 3. Irreplaceable records block an unconfirmed reset and leave the database untouched.
     const lenaNow = await users.findOne({ 'studentProfile.studentId': '99-8119' });
     await db
@@ -397,7 +418,7 @@ test(
     const ownerLena = await users.findOne({ 'studentProfile.studentId': '99-8119' });
     assert.equal(ownerLena.email, ownerEmail);
     assert.equal(await count('courseresults', { student: ownerLena._id }), 55);
-    assert.equal(await count('users'), 98);
+    assert.equal(await count('users'), 101);
 
     // 5. A teammate with SMTP but no override would email the synthetic address: Lena is not
     //    created, and the seed says so with exit code 2 instead of passing silently.
