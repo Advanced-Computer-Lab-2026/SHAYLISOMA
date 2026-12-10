@@ -20,7 +20,7 @@ import { rowRule } from '../../../components/layout/surfaceTokens';
 import { useFetch } from '../../../hooks/useFetch';
 import { useToast } from '../../../hooks/useToast';
 import { MotionBox, duration, ease } from '../../../motion';
-import { glass, radius, tones } from '../../../theme/tokens';
+import { radius, tones } from '../../../theme/tokens';
 import { formatDateTime } from '../../../utils/format';
 import { doubleSwitchApi } from '../doubleSwitchApi';
 import { groupTitle } from '../swapGroups';
@@ -112,21 +112,37 @@ function ExchangeTable({ participants, status }) {
   );
 }
 
-function Assignment({ label, group, color }) {
+function Assignment({ label, group, color, emphasize, reducedMotion }) {
   return (
-    <Box sx={{ minWidth: 0 }}>
-      <Typography component="p" variant="caption" sx={{ color: 'text.secondary' }}>
+    <MotionBox
+      initial={reducedMotion || !emphasize ? false : { y: 6, scale: 0.96 }}
+      whileInView={reducedMotion || !emphasize ? undefined : { y: 0, scale: 1 }}
+      viewport={{ once: true }}
+      transition={{ duration: duration.pop, delay: duration.base, ease: ease.standard }}
+      sx={{ minWidth: 0 }}
+    >
+      <Typography component="p" variant="body2" sx={{ color: 'text.secondary' }}>
         {label}
       </Typography>
-      <Typography component="p" variant="h5" sx={{ color, lineHeight: 1.2, mt: 0.25 }}>
+      <Typography
+        component="p"
+        variant="h3"
+        sx={{
+          color,
+          fontSize: 'clamp(1.5rem, 4.1vw, 3.25rem)',
+          letterSpacing: '-0.045em',
+          lineHeight: 1.08,
+          my: 0.5,
+        }}
+      >
         Group {group.groupNumber}
       </Typography>
       {Number.isInteger(group.tutorialNumber) && (
-        <Typography component="p" variant="body2">
+        <Typography component="p" variant="body1" sx={{ fontSize: { sm: '1.125rem' } }}>
           Tutorial {group.tutorialNumber}
         </Typography>
       )}
-    </Box>
+    </MotionBox>
   );
 }
 
@@ -153,59 +169,60 @@ function Proposal({ proposal, busy, compareOpen, onCompare, onRespond }) {
       tabIndex={-1}
       aria-labelledby={`double-title-${_id}`}
       sx={{
-        ...glass.tile,
-        borderRadius: `${radius.tile}px`,
-        borderInlineStart: '3px solid',
-        borderInlineStartColor: tone.solid,
-        my: 1.25,
-        p: { xs: 1.5, sm: 2 },
+        textAlign: 'center',
+        py: { xs: 2, sm: 3 },
+        '& + article': { borderTop: rowRule },
         scrollMarginBlockStart: 16,
       }}
     >
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
-        <OutcomeIcon aria-hidden sx={{ color: tone.fg, fontSize: 24 }} />
-        <Typography id={`double-title-${_id}`} component="h3" variant="h6">
+      <Box
+        sx={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: 1,
+          flexWrap: 'wrap',
+        }}
+      >
+        <OutcomeIcon aria-hidden sx={{ color: tone.fg, fontSize: { xs: 24, sm: 30 } }} />
+        <Typography id={`double-title-${_id}`} component="h3" variant="h5">
           {completed
             ? 'Your timetable changed'
             : pending
               ? 'Review your proposed move'
               : 'You kept your timetable'}
         </Typography>
-        <StatusChip
-          status={status}
-          label={processing ? 'Processing' : STATUS_LABEL[status]}
-          size="small"
-        />
+        <StatusChip status={status} label={processing ? 'Processing' : STATUS_LABEL[status]} />
         {!pending && proposal.closedAt && (
-          <Typography
-            component="p"
-            variant="caption"
-            sx={{ color: 'text.secondary', ml: { sm: 'auto' } }}
-          >
+          <Typography component="p" variant="body2" sx={{ color: 'text.secondary', width: '100%' }}>
             <time dateTime={proposal.closedAt}>{formatDateTime(proposal.closedAt)} Cairo time</time>
           </Typography>
         )}
       </Box>
       <Box
         sx={{
-          backgroundImage: `linear-gradient(100deg, ${tone.bg} 0%, transparent 90%)`,
-          borderRadius: `${radius.control}px`,
           display: 'grid',
-          gridTemplateColumns: 'minmax(0, auto) clamp(48px, 8vw, 88px) minmax(0, auto)',
-          justifyContent: 'start',
+          gridTemplateColumns: 'minmax(0, 1fr) clamp(52px, 15vw, 190px) minmax(0, 1fr)',
+          maxWidth: 980,
+          backgroundImage: `radial-gradient(ellipse 32% 55% at ${closed ? '20%' : '80%'} 50%, ${tone.bg}, transparent)`,
+          mx: 'auto',
           alignItems: 'center',
           columnGap: { xs: 1.5, sm: 3 },
           px: { xs: 1, sm: 2 },
-          py: 1.5,
-          my: 1.5,
+          py: { xs: 2, sm: 3 },
+          my: { xs: 1, sm: 2 },
         }}
       >
         <Assignment
           label={closed ? 'Retained' : pending ? 'Current' : 'Original'}
           group={participants[0].current}
+          key={`from-${status}`}
+          emphasize={closed}
+          reducedMotion={reducedMotion}
           color={closed ? tone.fg : 'text.primary'}
         />
         <MotionBox
+          key={status}
           aria-hidden="true"
           initial={reducedMotion ? false : { clipPath: 'inset(0 100% 0 0)' }}
           whileInView={reducedMotion ? undefined : { clipPath: 'inset(0 0% 0 0)' }}
@@ -213,18 +230,17 @@ function Proposal({ proposal, busy, compareOpen, onCompare, onRespond }) {
           transition={{ duration: duration.draw, ease: ease.grow }}
           sx={{ color: tone.fg, lineHeight: 0 }}
         >
-          <svg viewBox="0 0 88 28" width="100%" fill="none" focusable="false">
-            <g stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <svg viewBox="0 0 96 32" width="100%" fill="none" focusable="false">
+            <g stroke="currentColor" strokeWidth="3.8" strokeLinecap="round" strokeLinejoin="round">
               {closed ? (
                 <>
-                  <path d="M3 21h21c8 0 12-3 17-8" />
-                  <path d="M42 20l6-12" />
-                  <path d="M55 8h28" strokeDasharray="1 5" opacity=".4" />
+                  <path d="M5 16h28m30 0h28" opacity=".35" />
+                  <path d="M43 7v18m10-18v18" strokeWidth="5" />
                 </>
               ) : (
                 <>
-                  <path d="M3 21h21c9 0 13-3 20-8 5-4 9-5 17-5h22" />
-                  <path d="m77 2 6 6-6 6" />
+                  <path d="M4 24h21c14 0 21-15 36-15h29" />
+                  <path d="m83 3 7 6-7 7" />
                 </>
               )}
             </g>
@@ -233,15 +249,19 @@ function Proposal({ proposal, busy, compareOpen, onCompare, onRespond }) {
         <Assignment
           label={completed ? 'Assigned' : 'Proposed'}
           group={participants[0].final}
+          key={`to-${status}`}
+          emphasize={!closed}
+          reducedMotion={reducedMotion}
           color={closed ? 'text.secondary' : tone.fg}
         />
       </Box>
-      <Box sx={{ my: 1, maxWidth: 360 }}>
+      <Box sx={{ my: 1, mx: 'auto', maxWidth: 360 }}>
         <Typography
           id={`double-status-${_id}`}
           tabIndex={-1}
           role="status"
-          variant="body2"
+          variant="body1"
+          sx={{ fontWeight: 600 }}
           aria-label={`${STATUS_LABEL[status]} · ${acceptedCount} of ${total} accepted`}
         >
           {acceptedCount} of {total} accepted
@@ -278,7 +298,8 @@ function Proposal({ proposal, busy, compareOpen, onCompare, onRespond }) {
         open={pending}
         sx={{
           my: 1,
-          borderTop: rowRule,
+          maxWidth: 760,
+          mx: 'auto',
           '&[open] .participant-caret': { transform: 'rotate(180deg)' },
         }}
       >
@@ -289,10 +310,11 @@ function Proposal({ proposal, busy, compareOpen, onCompare, onRespond }) {
             gap: 0.5,
             alignItems: 'center',
             width: 'fit-content',
+            mx: 'auto',
             py: 1,
             cursor: 'pointer',
             color: 'text.secondary',
-            typography: 'body2',
+            typography: 'body1',
             fontWeight: 600,
             '&::-webkit-details-marker': { display: 'none' },
           }}
@@ -302,13 +324,13 @@ function Proposal({ proposal, busy, compareOpen, onCompare, onRespond }) {
         </Box>
         <ExchangeTable participants={participants} status={status} />
       </Box>
-      <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75, mt: 1 }}>
-        <Button size="small" aria-expanded={compareOpen} onClick={onCompare}>
+      <Box sx={{ display: 'flex', justifyContent: 'center', flexWrap: 'wrap', gap: 0.75, mt: 1 }}>
+        <Button size="medium" aria-expanded={compareOpen} onClick={onCompare}>
           {compareOpen ? 'Hide comparison' : 'Compare schedules'}
         </Button>
         {status === 'COMPLETED' && (
           <Button
-            size="small"
+            size="medium"
             variant="outlined"
             component={Link}
             to="/my-schedule"
@@ -321,7 +343,7 @@ function Proposal({ proposal, busy, compareOpen, onCompare, onRespond }) {
           <>
             {(!acceptedByViewer || busy === 'accept') && (
               <Button
-                size="small"
+                size="medium"
                 variant="contained"
                 loading={busy === 'accept'}
                 disabled={Boolean(busy)}
@@ -330,7 +352,7 @@ function Proposal({ proposal, busy, compareOpen, onCompare, onRespond }) {
                 Accept
               </Button>
             )}
-            <Button size="small" disabled={Boolean(busy)} onClick={() => onRespond('decline')}>
+            <Button size="medium" disabled={Boolean(busy)} onClick={() => onRespond('decline')}>
               Decline
             </Button>
           </>
