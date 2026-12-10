@@ -1,0 +1,205 @@
+{
+  "info": {
+    "name": "Advisa – Sprint 3 Survivability score",
+    "description": "Use the cookie jar and log in again when switching roles. Use a disposable standard seed. Set the student, course, and offering IDs from the corresponding reads. Tests never require a production token.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5000/api"
+    },
+    {
+      "key": "email",
+      "value": ""
+    },
+    {
+      "key": "password",
+      "value": ""
+    },
+    {
+      "key": "studentId",
+      "value": ""
+    },
+    {
+      "key": "candidateCourseId",
+      "value": ""
+    },
+    {
+      "key": "offeringId",
+      "value": ""
+    },
+    {
+      "key": "offeringUpdatedAt",
+      "value": ""
+    },
+    {
+      "key": "midtermDate",
+      "value": ""
+    },
+    {
+      "key": "finalDate",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Sign in as a seeded user",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });"]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/auth/login",
+        "description": "Select the role appropriate for the next request.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "My schedule score",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });"]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/schedules/mine/survivability",
+        "description": "REQ-31. Use a Normal Student with an assignment or an Advising Student with a review-ready or processed schedule."
+      }
+    },
+    {
+      "name": "Staff schedule score",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });"]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/schedules/students/{{studentId}}/survivability",
+        "description": "REQ-31. Use authorized staff to view the score alongside the current schedule."
+      }
+    },
+    {
+      "name": "Saved draft and course preview",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });"]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/advising-schedules/{{studentId}}/survivability?add={{candidateCourseId}}",
+        "description": "REQ-58 and REQ-70. Use an Advisor or Coordinator and a created draft. The candidate must be eligible and outside the draft."
+      }
+    },
+    {
+      "name": "Reject a malformed candidate",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.test(\"HTTP 400\", function () { pm.response.to.have.status(400); });"]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/advising-schedules/{{studentId}}/survivability?add=invalid",
+        "description": "REQ-70. Use an Advisor or Coordinator."
+      }
+    },
+    {
+      "name": "Read offering before editing",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });"]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/course-offerings/{{offeringId}}",
+        "description": "REQ-25. Use an Administrator and save response.data.updatedAt in offeringUpdatedAt. Set both assessment dates within this offering’s academic term."
+      }
+    },
+    {
+      "name": "Replace a timeline using its snapshot",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });"]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "If-Match",
+            "value": "\"{{offeringUpdatedAt}}\""
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/course-offerings/{{offeringId}}",
+        "description": "REQ-25 and REQ-27. Replaces all timeline entries in the disposable offering. Resending the same snapshot after the successful update should return 409.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"assessments\": [\n    {\n      \"type\": \"MIDTERM\",\n      \"title\": \"Midterm\",\n      \"date\": \"{{midtermDate}}\",\n      \"startTime\": \"09:00\",\n      \"endTime\": \"11:00\",\n      \"isTentative\": false\n    },\n    {\n      \"type\": \"FINAL\",\n      \"title\": \"Final\",\n      \"date\": \"{{finalDate}}\",\n      \"startTime\": \"09:00\",\n      \"endTime\": \"11:00\",\n      \"isTentative\": false\n    }\n  ]\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    }
+  ]
+}

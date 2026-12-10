@@ -549,8 +549,8 @@ export default function OfferingDuplicationPage({ embedded = false, open = true,
 
       <Alert severity="info" sx={{ alignItems: 'flex-start' }}>
         <Typography variant="body2">
-          <b>Will copy:</b> offered courses, instructors, eligible majors and semesters, and
-          lecture, tutorial, and lab groups with their days, times, rooms, and maximum capacities.
+          Copies course details and groups into unpublished drafts. Assessment dates shift to the
+          target term and are marked tentative. Dates outside the target term are omitted.
         </Typography>
         <Typography variant="body2" sx={{ mt: 0.5 }}>
           <b>Will not copy:</b> enrolled students, assigned-student counts, remaining-capacity
@@ -603,6 +603,27 @@ export default function OfferingDuplicationPage({ embedded = false, open = true,
                 ? 'Copied offerings are unpublished drafts. Review and publish them before scheduling can use them.'
                 : 'No new offerings were created. Existing target offerings were left unchanged.'}
             </Typography>
+            {Boolean(result.dropped?.length) && (
+              <Box component="details" open sx={{ mt: 1 }}>
+                <Typography
+                  component="summary"
+                  variant="body2"
+                  sx={{ cursor: 'pointer', fontWeight: 600 }}
+                >
+                  Review omitted assessments in {plural(result.dropped.length, 'offering')}
+                </Typography>
+                <Typography variant="body2" sx={{ mt: 0.5 }}>
+                  Add replacement dates for required assessments before publishing these drafts.
+                </Typography>
+                <Box component="ul" sx={{ pl: 3, maxHeight: 192, overflowY: 'auto' }}>
+                  {result.dropped.map(({ course, reason }) => (
+                    <Typography key={course} component="li" variant="body2">
+                      {course} · {reason}
+                    </Typography>
+                  ))}
+                </Box>
+              </Box>
+            )}
             {resultConflicts.length > 0 && (
               <Box component="details" sx={{ mt: 1 }}>
                 <Typography

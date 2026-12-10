@@ -242,14 +242,14 @@ export default function SurvivabilityCard({
         maxWidth="md"
         aria-labelledby={titleId}
       >
-        <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-          <Box component="span" id={titleId}>
+        <Box sx={{ display: 'flex', alignItems: 'center', pr: 2 }}>
+          <DialogTitle id={titleId} sx={{ flex: 1 }}>
             Survivability details
-          </Box>
-          <IconButton onClick={() => setDetailsOpen(false)} aria-label="Close" sx={{ ml: 'auto' }}>
+          </DialogTitle>
+          <IconButton onClick={() => setDetailsOpen(false)} aria-label="Close">
             <CloseRounded />
           </IconButton>
-        </DialogTitle>
+        </Box>
         <DialogContent dividers>
           {!empty && result.complete && (
             <Typography variant="body1" sx={{ mb: 1 }}>
