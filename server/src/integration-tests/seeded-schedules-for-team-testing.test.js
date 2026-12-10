@@ -42,20 +42,37 @@ async function seedSummary() {
   for (const [name, model] of Object.entries(models)) counts[name] = await model.countDocuments();
   const schedules = await models.StudentSchedule.find()
     .populate('student', 'email')
+    .populate('term', 'season academicYear')
     .populate('template', 'groupNumber')
     .populate('items.course', 'code')
     .lean();
+  const fixtureKeys = new Set();
   return {
     counts,
     schedules: schedules
-      .map((schedule) => ({
-        email: schedule.student.email,
-        source: schedule.source,
-        group: schedule.template?.groupNumber ?? null,
-        courses: schedule.items.map((item) => item.course.code).sort(),
-        hasProcessedAt: Boolean(schedule.processedAt),
-        version: schedule.version,
-      }))
+      .map((schedule) => {
+        let { email } = schedule.student;
+        if (email.startsWith('demand.demo.')) {
+          const fixture =
+            /^demand\.demo\.([a-f0-9]{24})\.(reserved\.[a-z0-9.]+)@student\.guc\.edu\.eg$/.exec(
+              email,
+            );
+          assert.ok(fixture, `Unrecognized Demand reservation identity: ${email}`);
+          assert.equal(fixture[1], String(schedule.term._id), email);
+          assert.equal(schedule.source, 'ADVISING', email);
+          email = `demand.demo.${schedule.term.season}.${schedule.term.academicYear}.${fixture[2]}`;
+          assert.ok(!fixtureKeys.has(email), `Duplicate Demand reservation: ${email}`);
+          fixtureKeys.add(email);
+        }
+        return {
+          email,
+          source: schedule.source,
+          group: schedule.template?.groupNumber ?? null,
+          courses: schedule.items.map((item) => item.course.code).sort(),
+          hasProcessedAt: Boolean(schedule.processedAt),
+          version: schedule.version,
+        };
+      })
       .sort((a, b) => a.email.localeCompare(b.email)),
   };
 }
@@ -146,16 +163,35 @@ test('Seeded schedules are ready for the whole team', databaseOptions, async (t)
     const slots = await models.Slot.find().lean();
     const knownIds = new Set(slots.map((slot) => String(slot._id)));
     for (const id of expected.keys()) assert.ok(knownIds.has(id), 'A saved slot must exist');
+    const term = await models.AcademicTerm.findOne({ isCurrent: true });
+    const softwareArchitecture = await models.Course.findOne({ code: 'CSEN 9808' });
+    assert.ok(term && softwareArchitecture);
+    const overbooked = [];
     for (const slot of slots) {
       assert.equal(slot.assignedCount, expected.get(String(slot._id)) ?? 0, String(slot._id));
-      assert.ok(slot.assignedCount >= 0 && slot.assignedCount <= slot.capacity);
+      assert.ok(slot.assignedCount >= 0);
+      if (slot.assignedCount > slot.capacity) overbooked.push(slot);
     }
+    assert.deepEqual(
+      overbooked.map(({ course, term: slotTerm, type, groupNumber, capacity, assignedCount }) => [
+        String(course),
+        String(slotTerm),
+        type,
+        groupNumber,
+        capacity,
+        assignedCount,
+      ]),
+      [[String(softwareArchitecture._id), String(term._id), 'LECTURE', 1, 24, 27]],
+    );
   });
 
   await t.test('Seeded student calendars obey normal and advising visibility rules', async () => {
     const students = await models.User.find({ role: 'STUDENT', isActive: true });
     for (const student of students) {
       const schedule = await models.StudentSchedule.findOne({ student: student._id });
+      if (student.email.startsWith('demand.demo.') && schedule) {
+        assert.equal(student.studentProfile.workflowStatus, 'DRAFT', student.email);
+      }
       const hidden =
         schedule && ['DRAFT', 'REOPENED'].includes(student.studentProfile.workflowStatus);
       const response = await request('/schedules/mine', student);

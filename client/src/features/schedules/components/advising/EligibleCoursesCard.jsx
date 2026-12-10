@@ -8,7 +8,7 @@ import DialogTitle from '@mui/material/DialogTitle';
 import Typography from '@mui/material/Typography';
 import { useTheme } from '@mui/material/styles';
 import useMediaQuery from '@mui/material/useMediaQuery';
-import { useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import ErrorState from '../../../../components/common/ErrorState';
 import FilterBar from '../../../../components/common/FilterBar';
 import LoadingState from '../../../../components/common/LoadingState';
@@ -16,7 +16,6 @@ import StatusChip from '../../../../components/common/StatusChip';
 import { rowRule } from '../../../../components/layout/surfaceTokens';
 import { labelFor } from '../../../../constants/labels';
 import { useFetch } from '../../../../hooks/useFetch';
-import { schedulesApi } from '../../api';
 
 const REASONS = {
   COMPLETED: 'Already completed',
@@ -78,6 +77,8 @@ function eligibilityText(course, excluded) {
 // REQ-70 / REQ-71: the server supplies eligibility. The draft still adds and places groups separately.
 export default function EligibleCoursesCard({
   studentId,
+  api,
+  onConnectionFailure,
   studentName,
   remainingHours,
   draftCourseIds,
@@ -98,10 +99,30 @@ export default function EligibleCoursesCard({
   const results = useRef(null);
   const addPending = useRef(false);
   const fullScreen = useMediaQuery(useTheme().breakpoints.down('sm'));
-  const { data, loading, error, reload } = useFetch(
-    () => schedulesApi.eligibleCourses(studentId),
-    [studentId],
-  );
+  const [result, setResult] = useState(null);
+  const [attempt, setAttempt] = useState(0);
+  const loading = result?.attempt !== attempt;
+  const { data, error } = loading ? {} : result;
+
+  useEffect(() => {
+    let active = true;
+    api.eligibleCourses(studentId).then(
+      (response) => {
+        if (active) setResult({ attempt, data: response.data });
+      },
+      (error) => {
+        if (active) setResult({ attempt, error });
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [api, studentId, attempt, onConnectionFailure]);
+
+  function reload() {
+    api.invalidateEligible();
+    setAttempt((value) => value + 1);
+  }
 
   const eligible = data?.eligible ?? [];
   // Sprint 3: one request scores the draft with each eligible course added in turn. It is asked
@@ -114,14 +135,14 @@ export default function EligibleCoursesCard({
     if (draftSaving || !candidateKey) return { data: null };
     const batches = [];
     for (let index = 0; index < candidateIds.length; index += 60) {
-      batches.push(schedulesApi.survivability(studentId, candidateIds.slice(index, index + 60)));
+      batches.push(api.survivability(studentId, candidateIds.slice(index, index + 60)));
     }
     const answers = await Promise.all(batches);
     if (answers.some(({ data }) => data.version !== draftVersion)) {
       throw new Error('The draft changed. Refresh the previews.');
     }
     return { data: { version: draftVersion, entries: answers.flatMap(({ data }) => data.whatIf) } };
-  }, [studentId, candidateKey, draftVersion, draftSaving]);
+  }, [api, studentId, candidateKey, draftVersion, draftSaving]);
   const previewLoading = draftSaving || whatIfFetch.loading;
   const whatIf = new Map(
     !previewLoading && !whatIfFetch.error && whatIfFetch.data?.version === draftVersion

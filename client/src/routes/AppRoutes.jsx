@@ -1,6 +1,6 @@
 // Page registry. Owned by the Scrum Master: add your routes in your slice's block, don't reorder.
 import { lazy, Suspense } from 'react';
-import { Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes } from 'react-router-dom';
 import ExtraHoursHistoryRoute from '../features/extraHoursHistory/ExtraHoursHistoryRoute';
 import FullPageLoader from '../components/common/FullPageLoader';
 import AppShell from '../components/layout/AppShell';
@@ -8,11 +8,15 @@ import LoginPage from '../features/auth/pages/LoginPage';
 import { ROLES, STUDENT_TYPES } from '../constants/enums';
 import ProtectedRoute from './ProtectedRoute';
 import WelcomeAtRoot from './WelcomeAtRoot';
+import GraduationPlanBoundary from '../features/graduationPlans/components/GraduationPlanBoundary';
 import AdvisingMemberRoute from '../features/advisorStudents/components/AdvisingMemberRoute';
 
 const ForgotPasswordPage = lazy(() => import('../features/auth/pages/ForgotPasswordPage'));
 const ResetPasswordPage = lazy(() => import('../features/auth/pages/ResetPasswordPage'));
 const HomePage = lazy(() => import('../features/home/pages/HomePage'));
+const DemandAnalyticsPage = lazy(
+  () => import('../features/demandAnalytics/pages/DemandAnalyticsPage'),
+);
 const OfferingsPage = lazy(() => import('../features/offerings/pages/OfferingsPage'));
 const OfferingDetailsPage = lazy(() => import('../features/offerings/pages/OfferingDetailsPage'));
 const AcademicTermsPage = lazy(() => import('../features/academicTerms/pages/AcademicTermsPage'));
@@ -38,6 +42,12 @@ const FinancialRecordDetailsPage = lazy(
 const UsersPage = lazy(() => import('../features/users/pages/UsersPage'));
 const UserDetailsPage = lazy(() => import('../features/users/pages/UserDetailsPage'));
 const AdvisorsPage = lazy(() => import('../features/advisors/pages/AdvisorsPage'));
+const DelegatorInsightsPage = lazy(
+  () => import('../features/advisorWorkload/pages/DelegatorInsightsPage'),
+);
+const AdvisorWorkloadPage = lazy(
+  () => import('../features/advisorWorkload/pages/AdvisorWorkloadPage'),
+);
 const GraduationPlansPage = lazy(
   () => import('../features/graduationPlans/pages/GraduationPlansPage'),
 );
@@ -49,6 +59,10 @@ const MyGraduationPlansPage = lazy(
 );
 const MyExitExamsPage = lazy(() => import('../features/graduationPlans/pages/MyExitExamsPage'));
 const ExitExamsPage = lazy(() => import('../features/graduationPlans/pages/ExitExamsPage'));
+const DelegatedWorkPage = lazy(() => import('../features/advisorWorkload/pages/DelegatedWorkPage'));
+const AdvisorAvailabilityPage = lazy(
+  () => import('../features/advisorWorkload/pages/AdvisorAvailabilityPage'),
+);
 const AdvisorInboxPage = lazy(() => import('../features/advisorEmails/pages/AdvisorInboxPage'));
 const AdvisorEmailDetailsPage = lazy(
   () => import('../features/advisorEmails/pages/AdvisorEmailDetailsPage'),
@@ -68,6 +82,14 @@ const RegisteredCourseDetailsPage = lazy(
 const EligibleSwapGroupsPage = lazy(
   () => import('../features/registration/pages/EligibleSwapGroupsPage'),
 );
+const TutoringManagementPage = lazy(
+  () => import('../features/peerBridge/pages/TutoringManagementPage'),
+);
+const TutoringReportsRoute = lazy(() => import('../features/peerBridge/TutoringReportsRoute'));
+const TutoringHubPage = lazy(() => import('../features/peerBridge/pages/TutoringHubPage'));
+const FindTutorPage = lazy(() => import('../features/peerBridge/pages/FindTutorPage'));
+const AdvisorTutoringPage = lazy(() => import('../features/peerBridge/pages/AdvisorTutoringPage'));
+const MyContributionsPage = lazy(() => import('../features/peerBridge/pages/MyContributionsPage'));
 const ProcessedSchedulePage = lazy(
   () => import('../features/registration/pages/ProcessedSchedulePage'),
 );
@@ -228,6 +250,11 @@ export default function AppRoutes() {
             }
           >
             <Route path="/eligible-swap-groups" element={<EligibleSwapGroupsPage />} />
+            <Route path="/tutoring-hub" element={<TutoringHubPage />} />
+            <Route path="/my-tutor-eligibility" element={<TutoringHubPage />} />
+            <Route path="/volunteer-as-tutor" element={<TutoringHubPage />} />
+            <Route path="/tutor-sessions" element={<TutoringHubPage />} />
+            <Route path="/my-contributions" element={<MyContributionsPage />} />
             {/* REQ-35–39 */}
             <Route path="/swaps" element={<SwapRequestPage />} />
           </Route>
@@ -276,6 +303,8 @@ export default function AppRoutes() {
             }
           >
             <Route path="/transcript" element={<TranscriptPage />} />
+            <Route path="/find-a-tutor" element={<FindTutorPage />} />
+            <Route path="/my-tutoring-sessions" element={<FindTutorPage />} />
           </Route>
 
           {/* Person 10 — REQ-57 */}
@@ -300,6 +329,7 @@ export default function AppRoutes() {
 
           {/* Person 3 — student directory (Coordinator/Admin) */}
           <Route element={<ProtectedRoute roles={[ROLES.COORDINATOR, ROLES.ADMIN]} />}>
+            <Route path="/demand-analytics" element={<DemandAnalyticsPage />} />
             <Route path="/students" element={<StudentsPage />} />
             {/* REQ-98 */}
             <Route path="/extra-hours-financial-records" element={<FinancialRecordsPage />} />
@@ -325,8 +355,22 @@ export default function AppRoutes() {
             <Route path="/users/:id" element={<UserDetailsPage />} />
           </Route>
           {/* Person 4 — REQ-11 */}
+          <Route element={<ProtectedRoute roles={[ROLES.COORDINATOR, ROLES.ADMIN]} />}>
+            <Route path="/tutoring-reports" element={<TutoringReportsRoute />} />
+          </Route>
           <Route element={<ProtectedRoute roles={[ROLES.COORDINATOR]} />}>
+            <Route path="/tutoring-management" element={<TutoringManagementPage />} />
+            <Route
+              path="/peer-tutor-eligibility"
+              element={<Navigate to="/tutoring-management" replace />}
+            />
+            <Route
+              path="/tutoring-settings"
+              element={<Navigate to="/tutoring-management" replace />}
+            />
             <Route path="/advisors" element={<AdvisorsPage />} />
+            <Route path="/advisor-workload" element={<AdvisorWorkloadPage />} />
+            <Route path="/advisor-workload/insights" element={<DelegatorInsightsPage />} />
             <Route path="/schedule-templates" element={<ScheduleTemplatesPage />} />
             <Route path="/pending-work" element={<WorkflowDashboardPage />} />
             <Route path="/exit-exams" element={<ExitExamsPage />} />
@@ -343,6 +387,9 @@ export default function AppRoutes() {
           {/* Person 9 — REQ-50–53 */}
           <Route element={<ProtectedRoute roles={[ROLES.ADVISOR]} />}>
             <Route element={<AdvisingMemberRoute />}>
+              <Route path="/tutoring" element={<AdvisorTutoringPage />} />
+              <Route path="/delegated-work" element={<DelegatedWorkPage />} />
+              <Route path="/my-availability" element={<AdvisorAvailabilityPage />} />
               <Route path="/advising-students" element={<AdvisorStudentsPage />} />
               <Route path="/advising-students/:id" element={<AdvisorStudentDetailsPage />} />
             </Route>
@@ -352,7 +399,14 @@ export default function AppRoutes() {
           <Route element={<ProtectedRoute roles={[ROLES.ADVISOR, ROLES.COORDINATOR]} />}>
             <Route element={<AdvisingMemberRoute />}>
               <Route path="/graduation-plans" element={<GraduationPlansPage />} />
-              <Route path="/graduation-plans/:id" element={<GraduationPlanPage />} />
+              <Route
+                path="/graduation-plans/:id"
+                element={
+                  <GraduationPlanBoundary>
+                    <GraduationPlanPage />
+                  </GraduationPlanBoundary>
+                }
+              />
             </Route>
           </Route>
 
@@ -360,6 +414,7 @@ export default function AppRoutes() {
           <Route element={<ProtectedRoute roles={[ROLES.ADVISOR, ROLES.COORDINATOR]} />}>
             <Route element={<AdvisingMemberRoute />}>
               <Route path="/advising-schedules/:id" element={<AdvisingSchedulePage />} />
+              <Route path="/delegated-work/schedules/:id" element={<AdvisingSchedulePage coverage />} />
             </Route>
           </Route>
 

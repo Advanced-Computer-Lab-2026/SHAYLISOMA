@@ -1,0 +1,192 @@
+{
+  "info": {
+    "name": "Advisa Delegator Batch 4 execution",
+    "description": "Run on the disposable Delegator demo only. Sign in as the Coordinator and as one of the receiving advisors, and keep the returned tokens local. The approval request writes real temporary grants. Resending the identical approval payload with the same key returns the original result.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1"
+    },
+    {
+      "key": "coordinatorToken",
+      "value": ""
+    },
+    {
+      "key": "advisorToken",
+      "value": ""
+    },
+    {
+      "key": "snapshotId",
+      "value": ""
+    },
+    {
+      "key": "caseIds",
+      "value": "[]"
+    },
+    {
+      "key": "approvalKey",
+      "value": ""
+    },
+    {
+      "key": "requestId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Refresh optimization snapshot",
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      },
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/advisor-workload/optimization-preview",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "type": "string",
+              "value": "{{coordinatorToken}}"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Batch 4 contract', () => {",
+              "  pm.response.to.have.status(200);",
+              "  const plan = pm.response.json().data;",
+              "  pm.expect(plan.simulation).to.eql(true);",
+              "  pm.expect(plan.recommendations.length).to.be.above(0);",
+              "  pm.collectionVariables.set('snapshotId', plan.snapshotId);",
+              "  pm.collectionVariables.set('caseIds', JSON.stringify(plan.recommendations.map(row => row.caseId)));",
+              "  pm.collectionVariables.set('approvalKey', pm.variables.replaceIn('{{$guid}}'));",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Approve selected slot-change proposals",
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      },
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/advisor-workload/optimization-preview/approve",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "type": "string",
+              "value": "{{coordinatorToken}}"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{ \"snapshotId\": \"{{snapshotId}}\", \"caseIds\": {{caseIds}}, \"idempotencyKey\": \"{{approvalKey}}\", \"hours\": 24, \"reason\": \"Disposable coverage test\" }"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Batch 4 contract', () => {",
+              "  pm.response.to.have.status(200);",
+              "  pm.expect(pm.response.json().data.delegations.length).to.be.above(0);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read own delegated work",
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      },
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/advisor-workload/me/delegations",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "type": "string",
+              "value": "{{advisorToken}}"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Batch 4 contract', () => {",
+              "  pm.response.to.have.status(200);",
+              "  const entry = pm.response.json().data.find(row => row.status === 'ACTIVE');",
+              "  pm.expect(entry, 'Use a receiving advisor token').to.be.an('object');",
+              "  pm.collectionVariables.set('requestId', entry.source);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Compare groups through the original academic endpoint",
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      },
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/slot-change-requests/staff/{{requestId}}/comparison",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "type": "string",
+              "value": "{{advisorToken}}"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Batch 4 contract', () => {",
+              "  pm.response.to.have.status(200);",
+              "  pm.expect(pm.response.json().data.canApprove).to.eql(true);",
+              "});"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -50,7 +50,10 @@ const brief = ({ score, band, complete, blocked, hasTentative }) => ({
  */
 export async function getDraftSurvivability(studentId, viewer, { add = [] } = {}) {
   assertStaffViewer(viewer);
-  const [student, term] = await Promise.all([getAdvisingStudent(studentId), getCurrentTerm()]);
+  const [student, term] = await Promise.all([
+    getAdvisingStudent(studentId),
+    getCurrentTerm(null, viewer.scheduleTerm),
+  ]);
   const schedule = await StudentSchedule.findOne({ student: student._id, term: term._id })
     .populate('items.course', COURSE_FIELDS)
     .lean();

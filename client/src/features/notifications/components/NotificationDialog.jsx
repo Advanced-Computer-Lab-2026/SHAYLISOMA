@@ -8,7 +8,7 @@ import DialogTitle from '@mui/material/DialogTitle';
 import Typography from '@mui/material/Typography';
 import { useNavigate } from 'react-router-dom';
 import { formatDateTime } from '../../../utils/format';
-import { linkLabel } from '../notificationLinks';
+import { notificationAction } from '../notificationLinks';
 
 /**
  * REQ-5: one notification opened in full. Opening never leaves the page by itself; when the
@@ -64,7 +64,7 @@ export default function NotificationDialog({ notification, onClose }) {
                 }}
                 autoFocus
               >
-                Go to {linkLabel(link)}
+                {notificationAction(link, notification.type)}
               </Button>
             )}
           </DialogActions>

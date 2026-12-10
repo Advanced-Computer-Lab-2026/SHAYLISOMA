@@ -1,7 +1,7 @@
-import bcrypt from 'bcryptjs';
 import { env } from '../config/env.js';
 import { ROLES, SEASONS } from '../constants/enums.js';
 import { AcademicTerm, User } from '../models/index.js';
+import { installDemandDemo } from './data/demandAnalytics.js';
 import { addGraduationPlanFixtures, graduationTermsSeeder } from './data/graduationTerms.js';
 import { person10FinancialScenariosSeeder } from './data/person10FinancialScenarios.js';
 
@@ -22,7 +22,7 @@ async function findAccounts(expected) {
       { 'studentProfile.studentId': { $in: expected.map(({ studentId }) => studentId) } },
     ],
   })
-    .select('email role isActive studentProfile.studentId +passwordHash')
+    .select('email role isActive studentProfile.studentId')
     .lean();
   const byEmail = new Map(expected.map(({ email, studentId }) => [email, studentId]));
   if (
@@ -38,7 +38,7 @@ async function findAccounts(expected) {
   return accounts;
 }
 
-async function syncBatch(group, expected, install, password) {
+async function syncBatch(group, expected, install) {
   let accounts = await findAccounts(expected);
   if (accounts.length === 0) {
     await install();
@@ -49,28 +49,8 @@ async function syncBatch(group, expected, install, password) {
   if (accounts.some(({ isActive }) => !isActive))
     throw new Error('One or more demo accounts are inactive.');
 
-  const matches = await Promise.all(
-    accounts.map(({ passwordHash }) => bcrypt.compare(password, passwordHash)),
-  );
-  const outdated = accounts.filter((_, index) => !matches[index]);
-  if (outdated.length) {
-    const passwordHash = await bcrypt.hash(password, 10);
-    await User.bulkWrite(
-      outdated.map((account) => ({
-        updateOne: {
-          filter: { _id: account._id, email: account.email, passwordHash: account.passwordHash },
-          update: { $set: { passwordHash } },
-        },
-      })),
-    );
-  }
-  const ready = await findAccounts(expected);
-  const verified = await Promise.all(
-    ready.map(({ passwordHash }) => bcrypt.compare(password, passwordHash)),
-  );
-  if (ready.length !== expected.length || verified.includes(false))
-    throw new Error('Demo password verification failed.');
-  console.info('Person ' + group + ': ' + ready.length + ' demo logins ready.');
+  // Startup validates existing identities without reconciling their credentials to SEED_PASSWORD.
+  console.info('Person ' + group + ': ' + accounts.length + ' demo accounts verified.');
 }
 
 export async function syncDemoFixtures(password) {
@@ -119,7 +99,7 @@ export async function syncDemoFixtures(password) {
     ],
   ]) {
     try {
-      await syncBatch(group, expected, install, password);
+      await syncBatch(group, expected, install);
     } catch (error) {
       failures.push('Person ' + group + ': ' + error.message);
     }
@@ -131,6 +111,11 @@ export async function syncDemoFixtures(password) {
     console.info(await installStudentFixtures({ env, password }));
   } catch (error) {
     failures.push('Test students: ' + error.message);
+  }
+  try {
+    console.info(`Demand Analytics demo ready: ${await installDemandDemo({ password })}`);
+  } catch (error) {
+    failures.push('Demand Analytics demo: ' + error.message);
   }
   if (failures.length) throw new Error(failures.join('\n'));
 }

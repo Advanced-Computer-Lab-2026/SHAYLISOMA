@@ -61,11 +61,12 @@ export async function moveAdvisingWorkflow(studentId, { from, to, blockingStep }
 }
 
 // REQ-6, REQ-58: an advisor's first saved draft moves an advising student from Not Started to
-// Draft. Later statuses (review, approval, payment, processing) come from Sprint 2 actions.
-export async function markAdvisingDraftSaved(studentId) {
-  await User.updateOne(
+// Draft. The fixture installer initializes several already-persisted drafts at once.
+export async function markAdvisingDraftSaved(studentId, session = null) {
+  const isBatch = Array.isArray(studentId);
+  await User[isBatch ? 'updateMany' : 'updateOne'](
     {
-      _id: studentId,
+      _id: isBatch ? { $in: studentId } : studentId,
       'studentProfile.studentType': STUDENT_TYPES.ADVISING,
       'studentProfile.workflowStatus': ADVISING_WORKFLOW_STATUSES.NOT_STARTED,
     },
@@ -76,5 +77,6 @@ export async function markAdvisingDraftSaved(studentId) {
         'studentProfile.workflowUpdatedAt': new Date(),
       },
     },
+    { session },
   );
 }

@@ -20,30 +20,24 @@ import {
   versionQuery,
 } from '../validators/advisingScheduleActions.validators.js';
 const router = Router();
+const scheduleAuth = (req, res, next) =>
+  req.scheduleCoverageChecked ? next() : requireAuth(req, res, next);
 
 // REQ-59: read-only advising summary. Registered BEFORE the router-wide check below, because the
 // Administrator may view it too (the draft routes stay Advisor / Coordinator only).
 router.get(
   '/:id/summary',
-  requireAuth,
+  scheduleAuth,
   requireRole(ROLES.ADVISOR, ROLES.COORDINATOR, ROLES.ADMIN),
   requireAdvisingMember,
   validate(advisingScheduleStudentParams, 'params'),
   controller.summary,
 );
 
-router.use(
-  requireAuth,
-  requireRole(ROLES.ADVISOR, ROLES.COORDINATOR),
-  requireAdvisingMember,
-);
+router.use(scheduleAuth, requireRole(ROLES.ADVISOR, ROLES.COORDINATOR), requireAdvisingMember);
 
 // REQ-58: available published slots for an advising student
-router.get(
-  '/:id/options',
-  validate(advisingScheduleStudentParams, 'params'),
-  controller.options,
-);
+router.get('/:id/options', validate(advisingScheduleStudentParams, 'params'), controller.options);
 
 // REQ-70: the other courses the student is eligible to take this term (and why others aren't)
 router.get(
@@ -53,11 +47,7 @@ router.get(
 );
 
 // REQ-58: view an advising student's draft schedule
-router.get(
-  '/:id',
-  validate(advisingScheduleStudentParams, 'params'),
-  controller.get,
-);
+router.get('/:id', validate(advisingScheduleStudentParams, 'params'), controller.get);
 
 // REQ-62: create an open (empty) draft schedule for the current term
 router.post(
@@ -91,7 +81,11 @@ router.delete(
   controller.removeCourse,
 );
 // REQ-75: a chosen course's lecture, tutorial and lab groups with remaining seats
-router.get('/:id/courses/:courseId/slots', validate(draftCourseParams, 'params'), controller.courseSlots);
+router.get(
+  '/:id/courses/:courseId/slots',
+  validate(draftCourseParams, 'params'),
+  controller.courseSlots,
+);
 // REQ-76/77: assign or change one component's group (atomic seats, no overlaps)
 router.put(
   '/:id/courses/:courseId/slots/:type',
@@ -107,7 +101,11 @@ router.delete(
   controller.removeSlot,
 );
 // REQ-79: every validation issue in the draft
-router.get('/:id/validation', validate(advisingScheduleStudentParams, 'params'), controller.validation);
+router.get(
+  '/:id/validation',
+  validate(advisingScheduleStudentParams, 'params'),
+  controller.validation,
+);
 // REQ-58 / REQ-70 · Sprint 3: score the draft and each eligible course under consideration.
 router.get(
   '/:id/survivability',

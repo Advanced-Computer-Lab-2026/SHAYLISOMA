@@ -1,3 +1,4 @@
+import { AdvisorCaseDelegation } from '../models/AdvisorCaseDelegation.js';
 import { randomUUID } from 'node:crypto';
 import { NotificationDelivery } from '../models/NotificationDelivery.js';
 import { Notification } from '../models/Notification.js';
@@ -10,6 +11,24 @@ async function resolvePayload(delivery, recipient, now) {
   if (!recipient?.isActive) return null;
   if (['PROBATION_WARNING', 'ADVISING_DEADLINE'].includes(delivery.eventType))
     return resolveAlert(delivery, recipient, now);
+  if (delivery.eventType.startsWith('DELEGATOR_')) {
+    if (delivery.channel !== 'IN_APP' || recipient.role !== delivery.payload.expectedRole)
+      return null;
+    if (recipient.role === 'ADVISOR' && !recipient.advisorProfile?.isInAdvisingSystem) return null;
+    if (delivery.eventType === 'DELEGATOR_REMINDER') {
+      const grantId = delivery.eventKey.split(':')[2];
+      if (
+        !(await AdvisorCaseDelegation.exists({
+          _id: grantId,
+          recipient: recipient._id,
+          status: 'ACTIVE',
+          expiresAt: { $gt: now },
+        }))
+      )
+        return null;
+    }
+    return delivery.payload;
+  }
   const { studentId, expectedAdvisorId } = delivery.payload;
   const student = await User.findOne({ _id: studentId, role: 'STUDENT', isActive: true });
   if (!student) return null;

@@ -1,0 +1,54 @@
+{
+  "info": {
+    "name": "Advisa Delegator Batch 3",
+    "description": "Coordinator-only read-only department optimization. Existing ownership remains unchanged. A returned plan is a simulation and never grants access.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5000"
+    },
+    {
+      "key": "coordinatorToken",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Generate department optimization preview",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/advisor-workload/optimization-preview",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "type": "string",
+              "value": "{{coordinatorToken}}"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Read-only optimization result', () => {",
+              "  pm.response.to.have.status(200);",
+              "  const plan = pm.response.json().data;",
+              "  pm.expect(plan.simulation).to.eql(true);",
+              "  const ids = plan.recommendations.map(entry => entry.caseId);",
+              "  pm.expect(new Set(ids).size).to.eql(ids.length);",
+              "  pm.expect(plan.recommendations.every(entry => entry.kind === 'SLOT_CHANGE')).to.eql(true);",
+              "});"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
