@@ -26,6 +26,7 @@ export function missingTimeline(assessments = []) {
 
 /** 'Needs a lab group' / 'Needs a tutorial and a lab group' */
 export function needsText(missing) {
+  if (!missing.length) return '';
   const names = missing.map((type) =>
     SESSION_TYPES.find(([value]) => value === type)[1].toLowerCase(),
   );
@@ -90,5 +91,7 @@ export function useOfferingSlots(ids, version = 0) {
 }
 
 export function timelineNeedsText(assessments = []) {
-  return missingTimeline(assessments).length ? 'Needs a midterm and a final in the timeline' : '';
+  const missing = missingTimeline(assessments);
+  if (!missing.length) return '';
+  return `Add ${missing.map((type) => `a ${type.toLowerCase()}`).join(' and ')}`;
 }

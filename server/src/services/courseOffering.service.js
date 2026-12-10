@@ -278,10 +278,15 @@ export async function getOffering(id) {
   };
 }
 
-export async function updateOffering(id, { slots, ...input }) {
+export async function updateOffering(id, { slots, ...input }, { ifMatch } = {}) {
   return CourseOffering.db.transaction(async (session) => {
     const offering = await CourseOffering.findById(id).session(session);
     if (!offering) throw new AppError(404, 'Course offering not found');
+
+    // The timeline is replaced as a whole. Recheck the editor's snapshot on transaction retries.
+    if (input.assessments && ifMatch && ifMatch !== `"${offering.updatedAt?.toISOString()}"`) {
+      throw new AppError(409, 'This offering changed while you were editing. Close the editor, reload the offering and reapply your changes');
+    }
 
     // Moving an offering to another course or term would move its students' and schedule
     // groups' slots with it

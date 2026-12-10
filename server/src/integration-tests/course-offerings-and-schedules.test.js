@@ -27,6 +27,45 @@ test('Course offerings and student schedules work together', databaseOptions, as
     expectStatus(await request('/schedules/mine', normal), 200);
   });
 
+  await t.test('REQ-25/27: concurrent timeline edits preserve the successful save', async () => {
+    const path = `/course-offerings/${offering._id}`;
+    const snapshot = expectStatus(await request(path, admin), 200);
+    const headers = { 'If-Match': `"${snapshot.updatedAt}"` };
+    const payload = (title) => ({
+      assessments: offering.assessments.map((entry, index) =>
+        index ? entry : { ...entry, title },
+      ),
+    });
+    const saved = await Promise.all(
+      ['First edit', 'Second edit'].map((title) =>
+        request(path, admin, 'PATCH', payload(title), headers),
+      ),
+    );
+    assert.deepEqual(
+      saved.map(({ status }) => status).sort(),
+      [200, 409],
+      saved.map(({ message }) => message).join(' | '),
+    );
+    const winner = saved.find(({ status }) => status === 200);
+    const stale = saved.find(({ status }) => status === 409);
+    assert.match(stale.message, /changed while you were editing/i);
+    const current = expectStatus(await request(path, admin), 200);
+    assert.deepEqual(current.assessments, winner.data.assessments);
+    const outside = await request(path, admin, 'PATCH', {
+      assessments: current.assessments.map((entry, i) =>
+        i ? entry : { ...entry, date: '2025-10-01' },
+      ),
+    });
+    assert.equal(outside.status, 400);
+    assert.equal(outside.errors[0].field, 'assessments.0.date');
+    const incomplete = await request(path, admin, 'PATCH', { assessments: [] });
+    assert.equal(incomplete.status, 409);
+    assert.deepEqual(
+      expectStatus(await request(path, admin), 200).assessments,
+      current.assessments,
+    );
+  });
+
   await t.test('Capacity reductions respect seats already reserved by schedules', async () => {
     expectStatus(
       await request(`/course-offerings/slots/${tutorial._id}`, admin, 'PATCH', { capacity: 0 }),

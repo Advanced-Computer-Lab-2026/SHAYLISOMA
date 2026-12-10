@@ -26,15 +26,12 @@ const newAssessment = () => ({
 });
 
 // REQ-27: admins can see and edit the dates that make an offering publishable.
-export default function TimelineEditor({ assessments = [], onChange, error }) {
-  const entries = assessments
-    .map((assessment, index) => ({ assessment, index }))
-    .sort((a, b) =>
-      (a.assessment.date || '9999-99-99').localeCompare(b.assessment.date || '9999-99-99'),
-    );
-
+export default function TimelineEditor({ assessments = [], onChange, error, autoFocus }) {
   const update = (index, field, value) => {
-    onChange(assessments.map((entry, i) => (i === index ? { ...entry, [field]: value } : entry)));
+    onChange(
+      assessments.map((entry, i) => (i === index ? { ...entry, [field]: value } : entry)),
+      `assessments.${index}.`,
+    );
   };
 
   const add = () => onChange([...assessments, newAssessment()]);
@@ -51,12 +48,18 @@ export default function TimelineEditor({ assessments = [], onChange, error }) {
             Add the midterm and final before publishing this offering.
           </Typography>
         </Box>
-        <Button startIcon={<AddRounded />} size="small" onClick={add}>
+        <Button
+          autoFocus={autoFocus}
+          startIcon={<AddRounded />}
+          size="small"
+          onClick={add}
+          disabled={assessments.length >= 60}
+        >
           Add entry
         </Button>
       </Stack>
       <Stack spacing={2}>
-        {entries.map(({ assessment, index }) => {
+        {assessments.map((assessment, index) => {
           const path = `assessments.${index}`;
           // only a midterm or a final needs its sitting times
           const isExam = [ASSESSMENT_TYPES.MIDTERM, ASSESSMENT_TYPES.FINAL].includes(
@@ -105,12 +108,12 @@ export default function TimelineEditor({ assessments = [], onChange, error }) {
                 />
                 <TextField
                   label="Date"
-                  type="date"
+                  placeholder="YYYY-MM-DD"
                   value={assessment.date}
                   onChange={(e) => update(index, 'date', e.target.value)}
                   error={!!error(`${path}.date`)}
-                  helperText={error(`${path}.date`)}
-                  slotProps={{ inputLabel: { shrink: true } }}
+                  helperText={error(`${path}.date`) || 'YYYY-MM-DD'}
+                  slotProps={{ htmlInput: { maxLength: 10 } }}
                 />
               </Box>
               <Box
@@ -125,27 +128,21 @@ export default function TimelineEditor({ assessments = [], onChange, error }) {
               >
                 <TextField
                   label="Start time"
-                  type="time"
                   value={assessment.startTime ?? ''}
                   placeholder="09:00"
                   onChange={(e) => update(index, 'startTime', e.target.value)}
                   error={!!error(`${path}.startTime`)}
-                  helperText={
-                    error(`${path}.startTime`) || (isExam ? 'Required for an exam' : 'Optional')
-                  }
-                  slotProps={{ inputLabel: { shrink: true } }}
+                  helperText={error(`${path}.startTime`) || (isExam ? '24-hour time' : 'Optional')}
+                  slotProps={{ htmlInput: { maxLength: 5 } }}
                 />
                 <TextField
                   label="End time"
-                  type="time"
                   value={assessment.endTime ?? ''}
                   placeholder="11:00"
                   onChange={(e) => update(index, 'endTime', e.target.value)}
                   error={!!error(`${path}.endTime`)}
-                  helperText={
-                    error(`${path}.endTime`) || (isExam ? 'Required for an exam' : 'Optional')
-                  }
-                  slotProps={{ inputLabel: { shrink: true } }}
+                  helperText={error(`${path}.endTime`) || (isExam ? '24-hour time' : 'Optional')}
+                  slotProps={{ htmlInput: { maxLength: 5 } }}
                 />
                 <TextField
                   label="Weight (%)"

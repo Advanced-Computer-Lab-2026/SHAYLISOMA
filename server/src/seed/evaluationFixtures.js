@@ -133,7 +133,9 @@ export function makeBatch(
         offeringSeasons: [term.season],
       })
     : null;
-  if (legacy) offering('different-cohort-offering', differentCourse, term);
+  const differentOffering = legacy
+    ? offering('different-cohort-offering', differentCourse, term)
+    : null;
   const seminar = offering('seminar', blocker, term);
   const slot = (key, offer, type, groupNumber, startTime, endTime, capacity, assignedCount = 0) =>
     add(Slot, key, {

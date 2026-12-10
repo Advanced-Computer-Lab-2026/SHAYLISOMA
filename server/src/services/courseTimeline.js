@@ -25,10 +25,6 @@ export const assessmentName = (type) => NAMES[type] ?? 'assessment';
 // What every published offering must have: students sit one midterm and one final per course
 export const REQUIRED_TO_PUBLISH = [ASSESSMENT_TYPES.MIDTERM, ASSESSMENT_TYPES.FINAL];
 
-/**
- * Why this timeline can't go on a published offering, as a list of sentences (empty when it
- * can). `term` needs startDate and endDate; without a term only the required types are checked.
- */
 export function timelineDateErrors(assessments, term) {
   if (!term?.startDate || !term?.endDate) return [];
   const first = cairoDay(term.startDate);
@@ -45,6 +41,7 @@ export function timelineDateErrors(assessments, term) {
   );
 }
 
+// The term is optional for callers that only check for the required assessments.
 export function timelineProblems(assessments = [], term = null) {
   const problems = [];
   const missing = REQUIRED_TO_PUBLISH.filter(

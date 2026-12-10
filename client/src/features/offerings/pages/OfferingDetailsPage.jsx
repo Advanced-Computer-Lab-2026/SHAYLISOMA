@@ -32,6 +32,7 @@ import { academicTermsApi } from '../../academicTerms/api';
 import { useFetch } from '../../../hooks/useFetch';
 import { useToast } from '../../../hooks/useToast';
 import OfferingForm from '../components/OfferingForm';
+import dayjs from 'dayjs';
 import SlotForm from '../components/SlotForm';
 import AddGroupRow from '../components/AddGroupRow';
 import OfferingWeek from '../components/OfferingWeek';
@@ -97,10 +98,10 @@ export default function OfferingDetailsPage() {
   const [draft, setDraft] = useState(null);
   const [view, setView] = useState('groups');
 
-  const handleUpdateOffering = async (payload) => {
+  const handleUpdateOffering = async (payload, updatedAt) => {
     setSaving(true);
     try {
-      await offeringsApi.update(id, payload);
+      await offeringsApi.update(id, payload, updatedAt);
       setPublishError('');
       toast.success('Offering updated');
       reload();
@@ -441,6 +442,13 @@ export default function OfferingDetailsPage() {
             <Typography id="offering-timeline" component="h2" variant="h5">
               Course timeline
             </Typography>
+            <Button
+              size="small"
+              onClick={() => setIsEditing('timeline')}
+              disabled={saving || !courseInfo || !termInfo}
+            >
+              Edit timeline
+            </Button>
           </Box>
           {assessments.length ? (
             <Box component="ul" sx={{ listStyle: 'none', p: 0, m: 0, mt: 1 }}>
@@ -459,7 +467,9 @@ export default function OfferingDetailsPage() {
                     py: 1,
                   }}
                 >
-                  <Typography variant="mono">{assessment.date}</Typography>
+                  <Typography variant="mono">
+                    {dayjs(assessment.date).format('D MMM YYYY')}
+                  </Typography>
                   <Typography>{labelFor(assessment.type)}</Typography>
                   <Typography sx={{ overflowWrap: 'anywhere' }}>{assessment.title}</Typography>
                   <Typography variant="mono">
@@ -500,7 +510,7 @@ export default function OfferingDetailsPage() {
                     ? 'Course details are needed to check publication readiness.'
                     : missing.length || missingTimeline(assessments).length
                       ? 'Add the missing groups and timeline entries before publishing.'
-                      : 'The required group types are present.'}
+                      : 'The required groups, midterm and final are in place.'}
               </Typography>
             </Box>
             <Button
@@ -583,7 +593,8 @@ export default function OfferingDetailsPage() {
 
       {isEditing && (
         <OfferingForm
-          open={isEditing}
+          open={Boolean(isEditing)}
+          focusTimeline={isEditing === 'timeline'}
           onClose={() => setIsEditing(false)}
           onSubmit={handleUpdateOffering}
           initialData={offering}
