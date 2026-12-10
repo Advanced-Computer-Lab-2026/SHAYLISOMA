@@ -1,3 +1,5 @@
+import { withScheduleCoverageWrite } from './schedulePreparationCoverage.service.js';
+import { closeCaseGrant } from './advisorDelegationAccess.service.js';
 // Owner: Person 8 (Sprint 2) — building, finalising and reopening an advising schedule one action
 // at a time: add/remove a course (REQ-71/72), its lecture/tutorial/lab groups (REQ-75–78), the
 // validation issues (REQ-79), Ready for Student Review (REQ-80), process (REQ-81), reopen (REQ-82).
@@ -83,11 +85,16 @@ function assertVersion(schedule, version) {
  * The student's draft for the current term with every course and group populated. `editable`
  * also applies the edit lock (processed, in review, deadline passed) that REQ-6 requires.
  */
-async function loadDraft(studentId, viewer, { editable = true } = {}) {
+async function loadDraft(studentId, viewer, { editable = true, session = null } = {}) {
   assertStaffViewer(viewer);
-  const student = await getAdvisingStudent(studentId);
-  const term = await getCurrentTerm();
+  const [student, term] = session
+    ? [
+        await getAdvisingStudent(studentId, session),
+        await getCurrentTerm(session, viewer.scheduleTerm),
+      ]
+    : await Promise.all([getAdvisingStudent(studentId), getCurrentTerm(null, viewer.scheduleTerm)]);
   const schedule = await StudentSchedule.findOne({ student: student._id, term: term._id })
+    .session(session)
     .populate('items.course', COURSE_FIELDS)
     .populate({
       path: 'items.slots',
@@ -221,85 +228,88 @@ const INELIGIBLE_MESSAGE = {
 
 /** REQ-71: add an eligible non-mandatory course (its groups are assigned next, REQ-76). */
 export async function addDraftCourse(studentId, viewer, { courseId, version }) {
-  const { student, term, schedule } = await loadDraft(studentId, viewer);
-  assertVersion(schedule, version);
-  if (findItem(schedule, courseId)) throw new AppError(409, 'This course is already in the draft');
+  await withScheduleCoverageWrite(studentId, viewer, 'EDIT_PREPARATION', async (session) => {
+    const { student, term, schedule } = await loadDraft(studentId, viewer, { session });
+    assertVersion(schedule, version);
+    if (findItem(schedule, courseId))
+      throw new AppError(409, 'This course is already in the draft');
 
-  const { mandatoryIds, offeredMandatory: mandatory } = await offeredMandatory(student, term._id);
-  if (mandatoryIds.has(String(courseId))) {
-    throw new AppError(
-      409,
-      'This is a mandatory course. Include it from the mandatory courses, which come first',
+    const { mandatoryIds, offeredMandatory: mandatory } = await offeredMandatory(student, term._id);
+    if (mandatoryIds.has(String(courseId))) {
+      throw new AppError(
+        409,
+        'This is a mandatory course. Include it from the mandatory courses, which come first',
+      );
+    }
+    // REQ-63: mandatory courses that can be taken this term are selected before other courses
+    const missing = mandatory.filter((result) => !findItem(schedule, result.course._id));
+    if (missing.length) {
+      throw new AppError(
+        409,
+        `Add the mandatory courses first (${missing
+          .map((r) => r.course.code)
+          .sort()
+          .join(', ')}). Other courses come after them`,
+      );
+    }
+
+    // REQ-70: only a course from the eligible list can be added
+    const { eligible, excluded } = await getEligibleCourses(student._id, viewer);
+    const course = eligible.find((entry) => String(entry._id) === String(courseId));
+    if (!course) {
+      const blocked = excluded.find((entry) => String(entry._id) === String(courseId));
+      throw new AppError(
+        409,
+        blocked
+          ? `${blocked.code} can't be added: ${INELIGIBLE_MESSAGE[blocked.reason] ?? 'it is not eligible'}`
+          : "This course can't be taken by this student this term",
+      );
+    }
+
+    const courses = [...schedule.items.map((item) => item.course), course];
+    validateCreditHours(
+      student,
+      courses,
+      mandatoryIds,
+      await activeExtraHours(student._id, term._id),
     );
-  }
-  // REQ-63: mandatory courses that can be taken this term are selected before other courses
-  const missing = mandatory.filter((result) => !findItem(schedule, result.course._id));
-  if (missing.length) {
-    throw new AppError(
-      409,
-      `Add the mandatory courses first (${missing
-        .map((r) => r.course.code)
-        .sort()
-        .join(', ')}). Other courses come after them`,
-    );
-  }
+    if (schedule.bachelorProject) validateBachelorCompanions(courses);
 
-  // REQ-70: only a course from the eligible list can be added
-  const { eligible, excluded } = await getEligibleCourses(student._id, viewer);
-  const course = eligible.find((entry) => String(entry._id) === String(courseId));
-  if (!course) {
-    const blocked = excluded.find((entry) => String(entry._id) === String(courseId));
-    throw new AppError(
-      409,
-      blocked
-        ? `${blocked.code} can't be added: ${INELIGIBLE_MESSAGE[blocked.reason] ?? 'it is not eligible'}`
-        : "This course can't be taken by this student this term",
-    );
-  }
-
-  const courses = [...schedule.items.map((item) => item.course), course];
-  validateCreditHours(
-    student,
-    courses,
-    mandatoryIds,
-    await activeExtraHours(student._id, term._id),
-  );
-  if (schedule.bachelorProject) validateBachelorCompanions(courses);
-
-  await StudentSchedule.db.transaction((session) =>
-    commitItems(schedule, [...schedule.items, { course: course._id, slots: [] }], session),
-  );
-  await markAdvisingDraftSaved(student._id);
-  return getAdvisingSchedule(student._id, viewer);
+    await commitItems(schedule, [...schedule.items, { course: course._id, slots: [] }], session);
+    await markAdvisingDraftSaved(student._id, session);
+  });
+  return getAdvisingSchedule(studentId, viewer);
 }
 
 /** REQ-72: remove a non-mandatory course and give back its seats in the same transaction. */
 export async function removeDraftCourse(studentId, viewer, { courseId, version }) {
-  const { student, term, schedule } = await loadDraft(studentId, viewer);
-  assertVersion(schedule, version);
-  const item = findItem(schedule, courseId);
-  if (!item) throw new AppError(404, 'This course is not in the draft');
+  await withScheduleCoverageWrite(studentId, viewer, 'EDIT_PREPARATION', async (session) => {
+    const { student, term, schedule } = await loadDraft(studentId, viewer, { session });
+    assertVersion(schedule, version);
+    const item = findItem(schedule, courseId);
+    if (!item) throw new AppError(404, 'This course is not in the draft');
 
-  const { mandatoryIds } = await offeredMandatory(student, term._id);
-  if (mandatoryIds.has(String(courseId))) {
-    throw new AppError(
-      409,
-      `${item.course.code} is a mandatory course. It can only be removed through an approved mandatory-course removal request`,
-    );
-  }
+    const { mandatoryIds } = await offeredMandatory(student, term._id);
+    if (mandatoryIds.has(String(courseId))) {
+      throw new AppError(
+        409,
+        `${item.course.code} is a mandatory course. It can only be removed through an approved mandatory-course removal request`,
+      );
+    }
 
-  await StudentSchedule.db.transaction(async (session) => {
-    await releaseSeats(
-      item.slots.map((slot) => slot._id),
-      session,
-    );
-    await commitItems(
-      schedule,
-      schedule.items.filter((other) => other !== item),
-      session,
-    );
+    await (async () => {
+      await releaseSeats(
+        item.slots.map((slot) => slot._id),
+        session,
+      );
+      await commitItems(
+        schedule,
+        schedule.items.filter((other) => other !== item),
+        session,
+      );
+    })();
   });
-  return getAdvisingSchedule(student._id, viewer);
+  return getAdvisingSchedule(studentId, viewer);
 }
 
 // --- REQ-75–78: lecture, tutorial and lab groups ---
@@ -388,71 +398,84 @@ export async function getCourseSlots(studentId, viewer, { courseId }) {
  * counts and the schedule never disagree.
  */
 export async function assignDraftSlot(studentId, viewer, { courseId, type, slotId, version }) {
-  const { student, term, schedule } = await loadDraft(studentId, viewer);
-  assertVersion(schedule, version);
-  const item = findItem(schedule, courseId);
-  if (!item) throw new AppError(409, 'Add this course to the draft first, then choose its groups');
-  if (!requiredTypes(item.course).includes(type)) {
-    throw new AppError(409, `${item.course.code} has no ${typeLabel(type)}`);
-  }
+  const changed = await withScheduleCoverageWrite(
+    studentId,
+    viewer,
+    'EDIT_PREPARATION',
+    async (session) => {
+      const { student, term, schedule } = await loadDraft(studentId, viewer, { session });
+      assertVersion(schedule, version);
+      const item = findItem(schedule, courseId);
+      if (!item)
+        throw new AppError(409, 'Add this course to the draft first, then choose its groups');
+      if (!requiredTypes(item.course).includes(type)) {
+        throw new AppError(409, `${item.course.code} has no ${typeLabel(type)}`);
+      }
 
-  const slot = await Slot.findOne({ _id: slotId, term: term._id })
-    .populate('course', COURSE_FIELDS)
-    .populate('offering', 'course term eligibleGroups isPublished');
-  if (!slot || String(slot.course?._id) !== String(item.course._id) || slot.type !== type) {
-    throw new AppError(409, `Choose a ${typeLabel(type)} group of ${item.course.code}`);
-  }
-  if (!slot.offering?.isPublished)
-    throw new AppError(409, 'Only published course offerings can be scheduled');
-  if (!slot.offering.eligibleGroups.some((group) => group.major === student.studentProfile.major)) {
-    throw new AppError(409, `${item.course.code} is not offered for this student's major`);
-  }
+      const slot = await Slot.findOne({ _id: slotId, term: term._id })
+        .populate('course', COURSE_FIELDS)
+        .populate('offering', 'course term eligibleGroups isPublished');
+      if (!slot || String(slot.course?._id) !== String(item.course._id) || slot.type !== type) {
+        throw new AppError(409, `Choose a ${typeLabel(type)} group of ${item.course.code}`);
+      }
+      if (!slot.offering?.isPublished)
+        throw new AppError(409, 'Only published course offerings can be scheduled');
+      if (
+        !slot.offering.eligibleGroups.some((group) => group.major === student.studentProfile.major)
+      ) {
+        throw new AppError(409, `${item.course.code} is not offered for this student's major`);
+      }
 
-  const current = item.slots.find((assigned) => assigned.type === type) ?? null;
-  if (current && String(current._id) === String(slot._id)) {
-    throw new AppError(409, `The student already has ${groupLabel(slot)}`);
-  }
+      const current = item.slots.find((assigned) => assigned.type === type) ?? null;
+      if (current && String(current._id) === String(slot._id)) {
+        throw new AppError(409, `The student already has ${groupLabel(slot)}`);
+      }
 
-  // No overlapping groups (REQ-76/77): checked against everything else the student holds
-  const others = schedule.items
-    .flatMap((other) => other.slots)
-    .filter((assigned) => !current || String(assigned._id) !== String(current._id));
-  validateScheduleSlots([...others, slot], { term: term._id });
+      // No overlapping groups (REQ-76/77): checked against everything else the student holds
+      const others = schedule.items
+        .flatMap((other) => other.slots)
+        .filter((assigned) => !current || String(assigned._id) !== String(current._id));
+      validateScheduleSlots([...others, slot], { term: term._id });
 
-  const items = schedule.items.map((other) =>
-    other === item
-      ? { course: item.course, slots: [...item.slots.filter((s) => s.type !== type), slot] }
-      : other,
+      const items = schedule.items.map((other) =>
+        other === item
+          ? { course: item.course, slots: [...item.slots.filter((s) => s.type !== type), slot] }
+          : other,
+      );
+      await (async () => {
+        await takeSeat(slot, session);
+        if (current) await releaseSeats([current._id], session);
+        await commitItems(schedule, items, session);
+      })();
+      await markAdvisingDraftSaved(student._id, session);
+      return Boolean(current);
+    },
   );
-  await StudentSchedule.db.transaction(async (session) => {
-    await takeSeat(slot, session);
-    if (current) await releaseSeats([current._id], session);
-    await commitItems(schedule, items, session);
-  });
-  await markAdvisingDraftSaved(student._id);
-  return { ...(await getAdvisingSchedule(student._id, viewer)), changed: Boolean(current) };
+  return { ...(await getAdvisingSchedule(studentId, viewer)), changed };
 }
 
 /** REQ-78: remove the student's lecture, tutorial or lab group and give back its seat. */
 export async function removeDraftSlot(studentId, viewer, { courseId, type, version }) {
-  const { student, schedule } = await loadDraft(studentId, viewer);
-  assertVersion(schedule, version);
-  const item = findItem(schedule, courseId);
-  if (!item) throw new AppError(404, 'This course is not in the draft');
-  const current = item.slots.find((assigned) => assigned.type === type);
-  if (!current)
-    throw new AppError(404, `${item.course.code} has no ${typeLabel(type)} group assigned`);
+  await withScheduleCoverageWrite(studentId, viewer, 'EDIT_PREPARATION', async (session) => {
+    const { schedule } = await loadDraft(studentId, viewer, { session });
+    assertVersion(schedule, version);
+    const item = findItem(schedule, courseId);
+    if (!item) throw new AppError(404, 'This course is not in the draft');
+    const current = item.slots.find((assigned) => assigned.type === type);
+    if (!current)
+      throw new AppError(404, `${item.course.code} has no ${typeLabel(type)} group assigned`);
 
-  const items = schedule.items.map((other) =>
-    other === item
-      ? { course: item.course, slots: item.slots.filter((s) => s !== current) }
-      : other,
-  );
-  await StudentSchedule.db.transaction(async (session) => {
-    await releaseSeats([current._id], session);
-    await commitItems(schedule, items, session);
+    const items = schedule.items.map((other) =>
+      other === item
+        ? { course: item.course, slots: item.slots.filter((s) => s !== current) }
+        : other,
+    );
+    await (async () => {
+      await releaseSeats([current._id], session);
+      await commitItems(schedule, items, session);
+    })();
   });
-  return getAdvisingSchedule(student._id, viewer);
+  return getAdvisingSchedule(studentId, viewer);
 }
 
 // --- REQ-79: validation issues ---
@@ -627,13 +650,14 @@ export async function collectIssues(student, term, schedule, { extraHours } = {}
 /** REQ-79: the validation issues of the student's draft and whether it can go to the student. */
 export async function getDraftValidation(studentId, viewer) {
   const { student, term, schedule } = await loadDraft(studentId, viewer, { editable: false });
-  const { issues, creditHours } = await collectIssues(student, term, schedule);
+  const [{ issues, creditHours }, blockers] = await Promise.all([
+    collectIssues(student, term, schedule),
+    Promise.all(processingBlockers.map((blocker) => blocker(student, schedule))),
+  ]);
   const status = student.studentProfile.workflowStatus;
   // REQ-81: what processing is still waiting on (e.g. a pending slot-change request), so the
   // page can say so instead of offering a Process button that is then refused
-  const processBlockers = (
-    await Promise.all(processingBlockers.map((blocker) => blocker(student, schedule)))
-  ).filter(Boolean);
+  const processBlockers = blockers.filter(Boolean);
   return {
     issues,
     creditHours,
@@ -659,33 +683,59 @@ function refuseWithIssues(issues, action) {
  * changes before processing (REQ-40–48).
  */
 export async function markReadyForReview(studentId, viewer, { version }) {
-  const { student, term, schedule } = await loadDraft(studentId, viewer);
-  assertVersion(schedule, version);
-  const { issues } = await collectIssues(student, term, schedule);
-  if (issues.length) refuseWithIssues(issues, 'sending it to the student');
+  await withScheduleCoverageWrite(
+    studentId,
+    viewer,
+    'SEND_FOR_STUDENT_REVIEW',
+    async (session, { grant }) => {
+      const { student, term, schedule } = await loadDraft(studentId, viewer, { session });
+      assertVersion(schedule, version);
+      const { issues } = await collectIssues(student, term, schedule);
+      if (issues.length) refuseWithIssues(issues, 'sending it to the student');
 
-  await StudentSchedule.db.transaction(async (session) => {
-    const moved = await moveAdvisingWorkflow(
-      student._id,
-      {
-        from: [S.DRAFT, S.REOPENED, S.NOT_STARTED],
-        to: S.READY_FOR_STUDENT_REVIEW,
-        blockingStep: 'Student review',
-      },
-      session,
-    );
-    if (!moved) throw new AppError(409, STALE);
-    await publishNotificationEvent(
-      {
-        type: 'SCHEDULE_REVIEW_READY',
-        studentId: String(student._id),
-        resourceId: String(schedule._id),
-        transitionId: `review-ready:${schedule._id}:${schedule.version}`,
-      },
-      { session },
-    );
-  });
-  return getAdvisingSchedule(student._id, viewer);
+      await (async () => {
+        if (grant) {
+          const current = await StudentSchedule.updateOne(
+            { _id: schedule._id, version, processedAt: null },
+            { $inc: { version: 1 } },
+            { session },
+          );
+          if (!current.matchedCount) throw new AppError(409, STALE);
+        }
+        const moved = await moveAdvisingWorkflow(
+          student._id,
+          {
+            from: [S.DRAFT, S.REOPENED, S.NOT_STARTED],
+            to: S.READY_FOR_STUDENT_REVIEW,
+            blockingStep: 'Student review',
+          },
+          session,
+        );
+        if (!moved) throw new AppError(409, STALE);
+        await publishNotificationEvent(
+          {
+            type: 'SCHEDULE_REVIEW_READY',
+            studentId: String(student._id),
+            resourceId: String(schedule._id),
+            transitionId: `review-ready:${schedule._id}:${grant ? version + 1 : version}`,
+          },
+          { session },
+        );
+      })();
+      if (
+        grant &&
+        !(await closeCaseGrant(
+          grant.source,
+          viewer._id,
+          'SENT_FOR_STUDENT_REVIEW',
+          session,
+          'SCHEDULE_PREPARATION',
+        ))
+      )
+        throw new AppError(409, 'Schedule coverage ended before the review was sent.');
+    },
+  );
+  return getAdvisingSchedule(studentId, viewer);
 }
 
 /**
@@ -696,53 +746,60 @@ export const processingBlockers = [];
 
 /** REQ-81: finalise a valid schedule that nothing is still waiting on. */
 export async function processSchedule(studentId, viewer, { version }) {
-  const { student, term, schedule } = await loadDraft(studentId, viewer, { editable: false });
-  assertVersion(schedule, version);
-  if (schedule.processedAt) throw new AppError(409, 'This schedule has already been processed');
-
-  const status = student.studentProfile.workflowStatus;
-  if (PROCESS_BLOCKED_BY[status]) throw new AppError(409, PROCESS_BLOCKED_BY[status]);
-  if (!PROCESSABLE_STATUSES.includes(status)) {
-    throw new AppError(409, 'Mark the schedule Ready for Student Review before processing it');
-  }
-  for (const blocker of processingBlockers) {
-    const message = await blocker(student, schedule);
-    if (message) throw new AppError(409, message);
-  }
-  const { issues } = await collectIssues(student, term, schedule);
-  if (issues.length) refuseWithIssues(issues, 'processing it');
-
-  await StudentSchedule.db.transaction(async (session) => {
-    const processed = await StudentSchedule.findOneAndUpdate(
-      { _id: schedule._id, version: schedule.version, processedAt: null },
-      { $set: { processedAt: new Date() }, $inc: { version: 1 } },
-      { session, returnDocument: 'after' },
-    );
-    if (!processed) throw new AppError(409, STALE);
-    const moved = await moveAdvisingWorkflow(
-      student._id,
-      { from: PROCESSABLE_STATUSES, to: S.PROCESSED, blockingStep: null },
-      session,
-    );
-    if (!moved) throw new AppError(409, STALE);
-    await recordScheduleActivity({
-      studentId: student._id,
-      action: SCHEDULE_ACTIVITY_ACTIONS.PROCESSED,
-      scheduleVersion: processed.version,
-      actor: viewer,
+  if (viewer.scheduleGrantId)
+    throw new AppError(403, 'This action is outside temporary schedule coverage.');
+  await withScheduleCoverageWrite(studentId, viewer, 'EDIT_PREPARATION', async (session) => {
+    const { student, term, schedule } = await loadDraft(studentId, viewer, {
+      editable: false,
       session,
     });
-    await publishNotificationEvent(
-      {
-        type: 'SCHEDULE_PROCESSED',
-        studentId: String(student._id),
-        resourceId: String(schedule._id),
-        transitionId: `processed:${schedule._id}:${processed.version}`,
-      },
-      { session },
-    );
+    assertVersion(schedule, version);
+    if (schedule.processedAt) throw new AppError(409, 'This schedule has already been processed');
+
+    const status = student.studentProfile.workflowStatus;
+    if (PROCESS_BLOCKED_BY[status]) throw new AppError(409, PROCESS_BLOCKED_BY[status]);
+    if (!PROCESSABLE_STATUSES.includes(status)) {
+      throw new AppError(409, 'Mark the schedule Ready for Student Review before processing it');
+    }
+    for (const blocker of processingBlockers) {
+      const message = await blocker(student, schedule);
+      if (message) throw new AppError(409, message);
+    }
+    const { issues } = await collectIssues(student, term, schedule);
+    if (issues.length) refuseWithIssues(issues, 'processing it');
+
+    await (async () => {
+      const processed = await StudentSchedule.findOneAndUpdate(
+        { _id: schedule._id, version: schedule.version, processedAt: null },
+        { $set: { processedAt: new Date() }, $inc: { version: 1 } },
+        { session, returnDocument: 'after' },
+      );
+      if (!processed) throw new AppError(409, STALE);
+      const moved = await moveAdvisingWorkflow(
+        student._id,
+        { from: PROCESSABLE_STATUSES, to: S.PROCESSED, blockingStep: null },
+        session,
+      );
+      if (!moved) throw new AppError(409, STALE);
+      await recordScheduleActivity({
+        studentId: student._id,
+        action: SCHEDULE_ACTIVITY_ACTIONS.PROCESSED,
+        scheduleVersion: processed.version,
+        actor: viewer,
+        session,
+      });
+      await publishNotificationEvent(
+        {
+          type: 'SCHEDULE_PROCESSED',
+          studentId: String(student._id),
+          resourceId: String(schedule._id),
+          transitionId: `processed:${schedule._id}:${processed.version}`,
+        },
+        { session },
+      );
+    })();
   });
-  return getAdvisingSchedule(student._id, viewer);
+  return getAdvisingSchedule(studentId, viewer);
 }
 
 /**
@@ -750,42 +807,46 @@ export async function processSchedule(studentId, viewer, { version }) {
  * validated and marked Ready for Student Review again. The reason is kept in the activity log.
  */
 export async function reopenSchedule(studentId, viewer, { version, reason }) {
-  const { student, schedule } = await loadDraft(studentId, viewer, { editable: false });
-  assertVersion(schedule, version);
-  if (!schedule.processedAt) throw new AppError(409, 'Only a processed schedule can be reopened');
-  const why = reason?.trim();
-  if (!why) throw new AppError(400, 'Give a reason for reopening the schedule');
+  if (viewer.scheduleGrantId)
+    throw new AppError(403, 'This action is outside temporary schedule coverage.');
+  await withScheduleCoverageWrite(studentId, viewer, 'EDIT_PREPARATION', async (session) => {
+    const { student, schedule } = await loadDraft(studentId, viewer, { editable: false, session });
+    assertVersion(schedule, version);
+    if (!schedule.processedAt) throw new AppError(409, 'Only a processed schedule can be reopened');
+    const why = reason?.trim();
+    if (!why) throw new AppError(400, 'Give a reason for reopening the schedule');
 
-  await StudentSchedule.db.transaction(async (session) => {
-    const reopened = await StudentSchedule.findOneAndUpdate(
-      { _id: schedule._id, version: schedule.version, processedAt: { $ne: null } },
-      { $set: { processedAt: null }, $inc: { version: 1 } },
-      { session, returnDocument: 'after' },
-    );
-    if (!reopened) throw new AppError(409, STALE);
-    const moved = await moveAdvisingWorkflow(
-      student._id,
-      { from: [S.PROCESSED], to: S.REOPENED, blockingStep: 'Advisor draft' },
-      session,
-    );
-    if (!moved) throw new AppError(409, STALE);
-    await recordScheduleActivity({
-      studentId: student._id,
-      action: SCHEDULE_ACTIVITY_ACTIONS.REOPENED,
-      scheduleVersion: reopened.version,
-      actor: viewer,
-      reason: why,
-      session,
-    });
-    await publishNotificationEvent(
-      {
-        type: 'SCHEDULE_REOPENED',
-        studentId: String(student._id),
-        resourceId: String(schedule._id),
-        transitionId: `reopened:${schedule._id}:${reopened.version}`,
-      },
-      { session },
-    );
+    await (async () => {
+      const reopened = await StudentSchedule.findOneAndUpdate(
+        { _id: schedule._id, version: schedule.version, processedAt: { $ne: null } },
+        { $set: { processedAt: null }, $inc: { version: 1 } },
+        { session, returnDocument: 'after' },
+      );
+      if (!reopened) throw new AppError(409, STALE);
+      const moved = await moveAdvisingWorkflow(
+        student._id,
+        { from: [S.PROCESSED], to: S.REOPENED, blockingStep: 'Advisor draft' },
+        session,
+      );
+      if (!moved) throw new AppError(409, STALE);
+      await recordScheduleActivity({
+        studentId: student._id,
+        action: SCHEDULE_ACTIVITY_ACTIONS.REOPENED,
+        scheduleVersion: reopened.version,
+        actor: viewer,
+        reason: why,
+        session,
+      });
+      await publishNotificationEvent(
+        {
+          type: 'SCHEDULE_REOPENED',
+          studentId: String(student._id),
+          resourceId: String(schedule._id),
+          transitionId: `reopened:${schedule._id}:${reopened.version}`,
+        },
+        { session },
+      );
+    })();
   });
-  return getAdvisingSchedule(student._id, viewer);
+  return getAdvisingSchedule(studentId, viewer);
 }

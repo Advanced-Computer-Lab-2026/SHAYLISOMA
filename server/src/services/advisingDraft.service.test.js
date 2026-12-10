@@ -1,3 +1,5 @@
+import { AdvisorAllocationFence } from '../models/AdvisorAllocationFence.js';
+import { AdvisorCaseDelegation } from '../models/AdvisorCaseDelegation.js';
 // REQ-62 (and later Person 7 draft requirements): building an advising student's draft schedule.
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -29,6 +31,7 @@ const term = { _id: 't1', season: 'WINTER', academicYear: '2026/2027', advisingD
 // query chains: every method returns the chain, awaiting it (or .lean()) resolves `value`
 const chain = (value) => {
   const query = {
+    session: () => query,
     select: () => query,
     populate: () => query,
     sort: () => query,
@@ -46,17 +49,23 @@ function setup(t, { student = {}, existing = false, termOverrides = {} } = {}) {
     ...student,
     studentProfile: { ...profile, ...student.studentProfile },
   };
+  t.mock.method(AdvisorAllocationFence, 'updateOne', async () => ({}));
+  t.mock.method(AdvisorCaseDelegation, 'exists', () => chain(null));
+  t.mock.method(AdvisorAllocationFence.db, 'transaction', async (work) => work({}));
   t.mock.method(User, 'findOne', () => chain(doc));
   const statusUpdate = t.mock.method(User, 'updateOne', async () => ({}));
   t.mock.method(AcademicTerm, 'findOne', () => chain({ ...term, ...termOverrides }));
-  t.mock.method(StudentSchedule, 'exists', async () => (existing ? { _id: 'old' } : null));
-  const create = t.mock.method(StudentSchedule, 'create', async (input) => ({
+  const create = t.mock.method(StudentSchedule, 'create', async ([input]) => ({
     _id: 'draft',
     ...input,
   }));
   t.mock.method(StudentSchedule, 'findOne', () =>
     chain(
-      create.mock.callCount() ? { _id: 'draft', source: 'ADVISING', items: [], version: 1 } : null,
+      existing
+        ? { _id: 'old' }
+        : create.mock.callCount()
+          ? { _id: 'draft', source: 'ADVISING', items: [], version: 1 }
+          : null,
     ),
   );
   t.mock.method(SchedulingPreference, 'findOne', () => chain(null));
@@ -69,7 +78,7 @@ test('REQ-62 creates an empty open advising draft and moves Not Started to Draft
   const result = await createAdvisingDraft('s1', advisor);
 
   assert.equal(create.mock.callCount(), 1);
-  const [input] = create.mock.calls[0].arguments;
+  const [[input]] = create.mock.calls[0].arguments;
   assert.equal(input.source, 'ADVISING');
   assert.deepEqual(input.items, []);
   assert.equal(input.processedAt, null);

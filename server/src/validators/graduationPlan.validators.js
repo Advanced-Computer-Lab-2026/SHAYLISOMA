@@ -7,7 +7,11 @@ const content = {
   exitExamRequest: objectId.nullable().default(null),
 };
 export const createPlanBody = z.strictObject({ student: objectId, ...content });
-export const savePlanBody = z.strictObject({ ...content, version: z.number().int().positive() });
+export const savePlanBody = z.strictObject({
+  ...content,
+  version: z.number().int().positive(),
+  preserveCoverageConsent: z.boolean().optional(),
+});
 export const versionBody = z.strictObject({ version: z.number().int().positive() });
 export const exitRequestBody = z.strictObject({
   student: objectId,

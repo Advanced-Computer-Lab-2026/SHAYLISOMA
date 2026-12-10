@@ -33,7 +33,18 @@ export async function connectDB() {
   mongoose.connection.on('reconnected', () => console.info('✅ MongoDB reconnected'));
 
   try {
-    await mongoose.connect(env.MONGO_URI, CONNECTION_OPTIONS);
+    try {
+      await mongoose.connect(env.MONGO_URI, CONNECTION_OPTIONS);
+    } catch (error) {
+      if (
+        error.name !== 'MongooseServerSelectionError' ||
+        error.reason?.type !== 'ReplicaSetNoPrimary'
+      )
+        throw error;
+      // Retry initial discovery once without extending the driver's request timeout.
+      console.warn('MongoDB primary was not reachable during startup. Retrying once.');
+      await mongoose.connect(env.MONGO_URI, CONNECTION_OPTIONS);
+    }
   } catch (error) {
     if (SRV_DNS_ERROR.test(error.message)) error.message += `\n${SRV_HELP}`;
     throw error;

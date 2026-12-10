@@ -7,7 +7,7 @@ import IconButton from '@mui/material/IconButton';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import { tones } from '../../../theme/tokens';
-import { linkLabel } from '../notificationLinks';
+import { linkLabel, notificationAction } from '../notificationLinks';
 import { formatDateTime, formatRelative, formatShortDateTime } from '../../../utils/format';
 
 /**
@@ -304,7 +304,9 @@ function PageRow({ notification, onOpen, onMarkAsRead, onGo, busy }) {
               onClick={() => onGo(notification)}
               sx={{ whiteSpace: 'nowrap' }}
             >
-              {linkLabel(link)}
+              {notification.type?.startsWith('DELEGATOR_')
+                ? notificationAction(link, notification.type)
+                : linkLabel(link)}
             </Button>
           )}
         </Box>

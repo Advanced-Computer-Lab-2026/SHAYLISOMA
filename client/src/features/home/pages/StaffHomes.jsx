@@ -489,7 +489,9 @@ const KIND_PLURAL = {
 };
 
 export function CoordinatorHome({ user, term, home }) {
-  if (home.error) return <ErrorState error={home.error} onRetry={home.reload} />;
+  if (home.error && (!home.data || (home.error.status !== 0 && home.error.status < 500))) {
+    return <ErrorState error={home.error} onRetry={home.reload} />;
+  }
 
   const data = home.data;
   const list = data?.students ?? [];
@@ -559,7 +561,7 @@ export function CoordinatorHome({ user, term, home }) {
         action: { label: 'Review', to: `/advising-schedules/${s._id}` },
       })),
   ].sort((a, b) => new Date(a.since ?? 0) - new Date(b.since ?? 0));
-  const requestsLoading = home.loading;
+  const requestsLoading = home.loading && !data;
   const oldest = requests[0];
   const oldestDays = oldest ? daysSince(oldest.since) : 0;
   const kinds = Object.keys(KIND_PLURAL)
@@ -831,7 +833,9 @@ export function AdminHome({ user, term, home }) {
   const toast = useToast();
   const [publishing, setPublishing] = useState(null);
 
-  if (home.error) return <ErrorState error={home.error} onRetry={home.reload} />;
+  if (home.error && (!home.data || (home.error.status !== 0 && home.error.status < 500))) {
+    return <ErrorState error={home.error} onRetry={home.reload} />;
+  }
 
   const data = home.data;
   const termsList = data?.terms ?? [];

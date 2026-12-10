@@ -58,19 +58,32 @@ const serializeCourse = (course) => ({
  */
 export async function getEligibleCourses(studentId, viewer) {
   assertStaffViewer(viewer);
-  return loadEligibleCourses(studentId);
+  return loadEligibleCourses(studentId, viewer.scheduleTerm);
 }
 
 // REQ-91: internal settlement evaluation; HTTP callers still use the guarded entry above.
-export async function loadEligibleCourses(studentId) {
-  const student = await getAdvisingStudent(studentId);
-  const term = await getCurrentTerm();
+export async function loadEligibleCourses(studentId, scheduleTerm = null) {
+  const [student, term] = await Promise.all([
+    getAdvisingStudent(studentId),
+    getCurrentTerm(null, scheduleTerm),
+  ]);
   const { major, currentSemester } = student.studentProfile;
 
-  const results = await CourseResult.find({ student: student._id })
-    .populate('course', 'code')
-    .select('course status academicYear period')
-    .lean();
+  const [results, offerings, curriculum] = await Promise.all([
+    CourseResult.find({ student: student._id })
+      .populate('course', 'code')
+      .select('course status academicYear period')
+      .lean(),
+    CourseOffering.find({
+      term: term._id,
+      isPublished: true,
+      eligibleGroups: { $elemMatch: { major } },
+    })
+      .populate('course', COURSE_FIELDS)
+      .select('course eligibleGroups')
+      .lean(),
+    Course.find({ majors: major }).select(COURSE_FIELDS).lean(),
+  ]);
   const codesWith = (status) =>
     new Set(
       results
@@ -86,15 +99,6 @@ export async function loadEligibleCourses(studentId) {
   );
   const mandatoryIds = new Set(activeMandatory.map((result) => String(result.course._id)));
 
-  // REQ-27: only published offerings of this term, open to the student's major
-  const offerings = await CourseOffering.find({
-    term: term._id,
-    isPublished: true,
-    eligibleGroups: { $elemMatch: { major } },
-  })
-    .populate('course', COURSE_FIELDS)
-    .select('course eligibleGroups')
-    .lean();
   // The earliest semester of the major each offered course is open to (e.g. CS takes DMET 502 in 7)
   const openFrom = new Map();
   for (const offering of offerings) {
@@ -106,7 +110,6 @@ export async function loadEligibleCourses(studentId) {
   }
 
   // The student's curriculum, plus anything offered to the major (e.g. electives)
-  const curriculum = await Course.find({ majors: major }).select(COURSE_FIELDS).lean();
   const courses = new Map(curriculum.map((course) => [String(course._id), course]));
   for (const offering of offerings) {
     if (offering.course) courses.set(String(offering.course._id), offering.course);

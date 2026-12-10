@@ -82,6 +82,84 @@ test(
     }
     const count = (collection, filter = {}) => db.collection(collection).countDocuments(filter);
     const byEmail = (email) => users.findOne({ email });
+    const doubleSwitchCycle = [
+      ['nour', 1, 2, 2, 2],
+      ['ziad', 2, 2, 1, 3],
+      ['dina', 1, 3, 1, 2],
+    ];
+    const doubleSwitchEmail = (login) => `double.${login}.demo@student.guc.edu.eg`;
+    async function assertSeedInventory() {
+      const terms = db.collection('academicterms');
+      const current = await terms.findOne({ isCurrent: true });
+      assert.ok(current);
+      const forecastCourse = await db.collection('courses').findOne({ code: 'CSEN 9807' });
+      assert.ok(forecastCourse);
+      const futureOffering = await db.collection('courseofferings').findOne({
+        course: forecastCourse._id,
+        term: { $ne: current._id },
+      });
+      assert.ok(futureOffering);
+      const future = await terms.findOne({ _id: futureOffering.term, isCurrent: false });
+      assert.ok(future);
+      const advisor = await byEmail('advisor1.demo@guc.edu.eg');
+      const coordinator = await byEmail('coordinator.demo@guc.edu.eg');
+      assert.ok(advisor && coordinator);
+      const { buildDemandDemo } = await import('./data/demandAnalytics.js');
+      const demand = buildDemandDemo({
+        term: current,
+        future,
+        advisor: advisor._id,
+        coordinator: coordinator._id,
+        passwordHash: 'inventory-only',
+        now: new Date(),
+      });
+      const doubleSwitchUsers = await users
+        .find({ email: { $in: doubleSwitchCycle.map(([login]) => doubleSwitchEmail(login)) } })
+        .project({ _id: 1 })
+        .toArray();
+      assert.equal(doubleSwitchUsers.length, 3, 'users: Double Switch fixtures');
+      for (const [collection, records, demandCount, legacyCount] of [
+        ['users', demand.students, 414, 98],
+        ['courses', demand.courses, 10, 81],
+        ['courseofferings', demand.offerings, 12, 164],
+        ['slots', demand.slots, 23, 1784],
+      ]) {
+        const ids = records.map(({ _id }) => _id);
+        assert.equal(ids.length, demandCount, `${collection}: Demand manifest size`);
+        assert.equal(
+          await count(collection, { _id: { $in: ids } }),
+          demandCount,
+          `${collection}: Demand fixtures`,
+        );
+        const extraIds =
+          collection === 'users' ? [...ids, ...doubleSwitchUsers.map(({ _id }) => _id)] : ids;
+        assert.equal(
+          await count(collection, { _id: { $nin: extraIds } }),
+          legacyCount,
+          `${collection}: legacy fixtures`,
+        );
+      }
+      for (const [collection, records] of [
+        ['studentschedules', demand.schedules],
+        ['enrollmentdemands', demand.observations],
+        ['schedulingpreferences', demand.preferences],
+        ['graduationplans', demand.plans],
+      ]) {
+        const stored = await db
+          .collection(collection)
+          .find({ _id: { $in: records.map(({ _id }) => _id) } })
+          .toArray();
+        const owners = new Map(stored.map(({ _id, student }) => [String(_id), String(student)]));
+        assert.equal(stored.length, records.length, `${collection}: Demand fixtures`);
+        for (const { _id, student } of records) {
+          assert.equal(
+            owners.get(String(_id)),
+            String(student),
+            `${collection}: fixture owner ${_id}`,
+          );
+        }
+      }
+    }
 
     // 1. Fresh database, synthetic teammate configuration (SMTP off).
     const first = await seed();
@@ -91,10 +169,7 @@ test(
       first.stdout,
       /Sprint 2 evaluation students — 67 records, original 12-student layout/,
     );
-    assert.equal(await count('users'), 101);
-    assert.equal(await count('courses'), 81);
-    assert.equal(await count('courseofferings'), 164);
-    assert.equal(await count('slots'), 1784);
+    await assertSeedInventory();
     assert.equal(await count('users', { email: /^sprint2\./ }), 12);
     assert.equal(await count('users', { email: /^p5\.fixture\.920[1-9]@student/ }), 9);
     assert.equal(await count('users', { email: /^p10\.fixture\./ }), 17);
@@ -261,7 +336,15 @@ test(
       const guide = readFileSync('docs/testing/SPRINT2-EVALUATION-SEED.md', 'utf8');
       let tiles = 0;
       for (const role of roles) {
-        for (const group of Object.values(role).filter(Array.isArray)) {
+        for (const [section, group] of Object.entries(role).filter(([, value]) =>
+          Array.isArray(value),
+        )) {
+          // Delegator demo identities are installed by their own transactional fixture command.
+          // Keep the Sprint 2 seed assertions scoped to accounts created by that seed.
+          if (section === 'delegatorTests') {
+            assert.ok(group.every(({ email }) => /^delegator\.eval\./.test(email)));
+            continue;
+          }
           for (const row of group) {
             tiles += 1;
             assert.ok(guide.includes(row.email), 'Missing from evaluation guide: ' + row.email);
@@ -354,12 +437,8 @@ test(
       await import('../services/doubleSwitch.service.js');
     assert.equal(await count('doubleswitchproposals'), 0);
     await scanDoubleSwitches();
-    for (const [login, group, tutorial, nextGroup, nextTutorial] of [
-      ['nour', 1, 2, 2, 2],
-      ['ziad', 2, 2, 1, 3],
-      ['dina', 1, 3, 1, 2],
-    ]) {
-      const student = await byEmail(`double.${login}.demo@student.guc.edu.eg`);
+    for (const [login, group, tutorial, nextGroup, nextTutorial] of doubleSwitchCycle) {
+      const student = await byEmail(doubleSwitchEmail(login));
       const proposals = await listDoubleSwitches(student);
       assert.equal(proposals.length, 1);
       const [proposal] = proposals;
@@ -418,7 +497,7 @@ test(
     const ownerLena = await users.findOne({ 'studentProfile.studentId': '99-8119' });
     assert.equal(ownerLena.email, ownerEmail);
     assert.equal(await count('courseresults', { student: ownerLena._id }), 55);
-    assert.equal(await count('users'), 101);
+    await assertSeedInventory();
 
     // 5. A teammate with SMTP but no override would email the synthetic address: Lena is not
     //    created, and the seed says so with exit code 2 instead of passing silently.

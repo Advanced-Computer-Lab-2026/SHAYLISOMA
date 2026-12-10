@@ -41,12 +41,20 @@ export function useUnreadCount() {
 
   useEffect(() => {
     const refresh = () => setRefreshKey((key) => key + 1);
-    const timer = setInterval(refresh, REFRESH_EVERY_MS);
-    window.addEventListener('focus', refresh);
+    const refreshWhenVisible = () => {
+      if (!document.hidden) refresh();
+    };
+    const refreshOnFocus = () => {
+      if (Date.now() - loadedAt.current >= PAGE_CHANGE_REFRESH_AFTER_MS) refreshWhenVisible();
+    };
+    const timer = setInterval(refreshWhenVisible, REFRESH_EVERY_MS);
+    window.addEventListener('focus', refreshOnFocus);
+    document.addEventListener('visibilitychange', refreshOnFocus);
     const stopListening = onNotificationsChanged(refresh);
     return () => {
       clearInterval(timer);
-      window.removeEventListener('focus', refresh);
+      window.removeEventListener('focus', refreshOnFocus);
+      document.removeEventListener('visibilitychange', refreshOnFocus);
       stopListening();
     };
   }, []);
