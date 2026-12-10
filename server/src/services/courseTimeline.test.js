@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { shiftTimeline, timelineProblems } from './courseTimeline.js';
+import { shiftTimeline, timelineDateErrors, timelineProblems } from './courseTimeline.js';
 import {
   createOfferingSchema,
   updateOfferingSchema,
@@ -83,6 +83,25 @@ test('type, title, date and weight are checked', () => {
     [...new Set(bad.error.issues.map((issue) => issue.path.at(-1)))],
     ['type', 'title', 'date', 'weight'],
   );
+});
+
+test('calendar dates reject rollover and the term check identifies the incorrect row', () => {
+  const result = updateOfferingSchema.safeParse({
+    assessments: [
+      { ...quiz, date: '2027-02-29' },
+      { ...quiz, date: '2028-02-29' },
+    ],
+  });
+  assert.deepEqual(
+    result.error.issues.map((issue) => issue.path),
+    [['assessments', 0, 'date']],
+  );
+  assert.deepEqual(timelineDateErrors([midterm, { ...final, date: '2027-02-26' }], term), [
+    {
+      field: 'assessments.1.date',
+      message: 'Choose a date for “Final” between 2026-10-17 and 2027-02-25',
+    },
+  ]);
 });
 
 test('an offering without a timeline is still a valid draft', () => {

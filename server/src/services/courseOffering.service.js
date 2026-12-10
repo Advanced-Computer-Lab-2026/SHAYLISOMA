@@ -10,7 +10,7 @@ import { AppError } from '../utils/AppError.js';
 import { paginate, searchFilter } from '../utils/query.js';
 import { slotPopulation } from './scheduleTemplate.service.js';
 import { validateScheduleSlots } from './scheduleValidation.js';
-import { timelineProblems } from './courseTimeline.js';
+import { timelineDateErrors, timelineProblems } from './courseTimeline.js';
 
 // "Lecture group 2"
 const slotName = (slot) =>
@@ -86,6 +86,12 @@ async function assertReadyToPublish(offering, session) {
     throw new AppError(409, message, [{ field: 'isPublished', message }]);
   }
   await assertTimelineReady(offering, session, course?.code);
+}
+
+// REQ-22 / REQ-25 · Sprint 3: incomplete timelines can be saved in a draft, within the term.
+function assertTimelineDates(assessments, term) {
+  const errors = timelineDateErrors(assessments, term);
+  if (errors.length) throw new AppError(400, 'Some timeline dates are outside the academic term', errors);
 }
 
 // Sprint 3 · Survivability score: a published offering always has its timeline (at least the
@@ -221,8 +227,9 @@ export async function createOffering(input) {
     const courseExists = await Course.exists({ _id: input.course }).session(session);
     if (!courseExists) throw new AppError(404, 'Referenced course not found');
 
-    const termExists = await AcademicTerm.exists({ _id: input.term }).session(session);
-    if (!termExists) throw new AppError(404, 'Referenced academic term not found');
+    const term = await AcademicTerm.findById(input.term).select('startDate endDate').session(session);
+    if (!term) throw new AppError(404, 'Referenced academic term not found');
+    if (input.assessments) assertTimelineDates(input.assessments, term);
 
     let createdOffering;
     try {
@@ -303,12 +310,15 @@ export async function updateOffering(id, { slots, ...input }) {
       const courseExists = input.course
         ? await Course.exists({ _id: input.course }).session(session)
         : true;
-      const termExists = input.term
-        ? await AcademicTerm.exists({ _id: input.term }).session(session)
-        : true;
-
       if (!courseExists) throw new AppError(404, 'Referenced course not found');
-      if (!termExists) throw new AppError(404, 'Referenced academic term not found');
+    }
+
+    if (input.term || input.assessments) {
+      const term = await AcademicTerm.findById(input.term ?? offering.term)
+        .select('startDate endDate')
+        .session(session);
+      if (!term) throw new AppError(404, 'Referenced academic term not found');
+      assertTimelineDates(input.assessments ?? offering.assessments ?? [], term);
     }
 
     let updated = offering;

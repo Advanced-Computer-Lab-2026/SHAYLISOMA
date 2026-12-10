@@ -29,6 +29,22 @@ export const REQUIRED_TO_PUBLISH = [ASSESSMENT_TYPES.MIDTERM, ASSESSMENT_TYPES.F
  * Why this timeline can't go on a published offering, as a list of sentences (empty when it
  * can). `term` needs startDate and endDate; without a term only the required types are checked.
  */
+export function timelineDateErrors(assessments, term) {
+  if (!term?.startDate || !term?.endDate) return [];
+  const first = cairoDay(term.startDate);
+  const last = cairoDay(term.endDate);
+  return assessments.flatMap((assessment, index) =>
+    assessment.date >= first && assessment.date <= last
+      ? []
+      : [
+          {
+            field: `assessments.${index}.date`,
+            message: `Choose a date for “${assessment.title}” between ${first} and ${last}`,
+          },
+        ],
+  );
+}
+
 export function timelineProblems(assessments = [], term = null) {
   const problems = [];
   const missing = REQUIRED_TO_PUBLISH.filter(

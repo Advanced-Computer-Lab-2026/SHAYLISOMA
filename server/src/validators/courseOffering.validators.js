@@ -70,10 +70,7 @@ const assessmentSchema = z
       .trim()
       .min(1, 'Enter a title')
       .max(80, 'Keep the title to 80 characters'),
-    date: z
-      .string({ error: 'Choose a date' })
-      .regex(/^\d{4}-\d{2}-\d{2}$/, 'Choose a date')
-      .refine((value) => !Number.isNaN(Date.parse(`${value}T00:00:00Z`)), 'Choose a real date'),
+    date: z.iso.date({ error: 'Enter a valid date in YYYY-MM-DD format' }),
     startTime: optionalTime('09:00'),
     endTime: optionalTime('11:00'),
     weight: z
@@ -127,7 +124,7 @@ export const updateOfferingSchema = z.object({
   instructors: z.array(z.string().trim().min(1)).optional(),
   eligibleGroups: z.array(eligibleGroupSchema).optional(),
   isPublished: z.boolean().optional(),
-  // Sprint 3: the whole timeline is sent on every save; entries left out are removed
+  // Sprint 3: when provided, this replaces the timeline; omitted entries are removed.
   assessments: timelineSchema.optional(),
   // REQ-25: retain persisted IDs so existing slots are not recreated during offering edits.
   slots: z.array(slotSchema.extend({
