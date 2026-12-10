@@ -117,7 +117,7 @@ export default function CapacityScenario({ offering, component, cohort, groups, 
       variant="contained"
       size="small"
       disabled={loading || (consolidated && !target)}
-      sx={suggestion ? { minHeight: 40, flexShrink: 0 } : undefined}
+      sx={{ position: 'relative', top: 8, ...(suggestion && { minHeight: 40, flexShrink: 0 }) }}
     >
       {loading ? 'Calculating…' : 'Compare'}
     </Button>
