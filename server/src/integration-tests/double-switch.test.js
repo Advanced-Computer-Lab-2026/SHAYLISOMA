@@ -117,6 +117,12 @@ test(
     assert.equal(finished.status, 'COMPLETED');
     assert.equal(finished.acceptedCount, 3);
     assert.ok(finished.completedAt);
+    for (const student of students) {
+      assert.equal(
+        (await User.findById(student._id)).studentProfile.workflowStatus,
+        'SWAP_COMPLETED',
+      );
+    }
     const rotated = await e.schedules();
     assert.deepEqual(scheduleGroups(rotated), [
       templates[1]._id,
@@ -248,33 +254,89 @@ test(
   },
 );
 
-test('two overlapping proposals cannot consume the same requests', databaseOptions, async () => {
-  const e = await resetFixture();
-  const [first, second, third] = e.students;
-  expectStatus(await e.assign(e.outsider, e.templates[1]), 200);
-  await e.openCycle();
-  await e.open(e.outsider, [2]);
-  await scanDoubleSwitches();
-  const proposals = await e.list();
-  assert.equal(proposals.length, 2);
-  const forSecond = (await e.list(second))[0];
-  const forOutsider = (await e.list(e.outsider))[0];
-  for (const [proposal, actor] of [
-    [forSecond, second],
-    [forOutsider, e.outsider],
-  ]) {
-    expectStatus(await e.respond(proposal, first), 200);
-    expectStatus(await e.respond(proposal, actor), 200);
-  }
-  for (const response of await Promise.all(
-    proposals.map((proposal) => e.respond(proposal, third)),
-  )) {
-    expectStatus(response, 200);
-  }
-  const result = await e.list();
-  assert.deepEqual(result.map(({ status }) => status).sort(), ['CANCELLED', 'COMPLETED']);
-  assert.equal(await SwapRequest.countDocuments({ status: 'COMPLETED' }), 3);
-});
+test(
+  'decline frees participants for a different offer and legacy overlaps remain safe',
+  databaseOptions,
+  async () => {
+    const e = await resetFixture();
+    const [first, second, third] = e.students;
+    expectStatus(await e.assign(e.outsider, e.templates[1]), 200);
+    await e.openCycle();
+    const [forSecond] = await e.list(second);
+    await e.open(e.outsider, [2]);
+    await scanDoubleSwitches();
+    assert.deepEqual(await e.list(e.outsider), []);
+    expectStatus(await e.respond(forSecond, second, 'decline'), 200);
+    await scanDoubleSwitches();
+    const forOutsider = (await e.list(e.outsider))[0];
+    assert.equal(forOutsider.status, 'PENDING');
+    assert.deepEqual(
+      (await e.list(second)).map(({ status }) => status),
+      ['DECLINED'],
+    );
+    // Restore the overlapping pending state that older workers could persist.
+    await DoubleSwitchProposal.updateOne(
+      { _id: forSecond._id },
+      { status: 'PENDING', reason: null },
+    );
+    await scanDoubleSwitches();
+    const proposals = await e.list();
+    assert.deepEqual(
+      proposals.map(({ status }) => status),
+      ['PENDING', 'PENDING'],
+    );
+    for (const [proposal, actor] of [
+      [forSecond, second],
+      [forOutsider, e.outsider],
+    ]) {
+      expectStatus(await e.respond(proposal, first), 200);
+      expectStatus(await e.respond(proposal, actor), 200);
+    }
+    for (const response of await Promise.all(
+      proposals.map((proposal) => e.respond(proposal, third)),
+    )) {
+      expectStatus(response, 200);
+    }
+    const result = await e.list();
+    assert.deepEqual(result.map(({ status }) => status).sort(), ['CANCELLED', 'COMPLETED']);
+    assert.equal(await SwapRequest.countDocuments({ status: 'COMPLETED' }), 3);
+  },
+);
+
+test(
+  'thirty compatible requests receive ten offers and one alert each',
+  databaseOptions,
+  async () => {
+    const e = await resetFixture();
+    await models.Slot.updateMany({}, { capacity: 30 });
+    const cohort = [...e.students];
+    for (let i = 3; i < 30; i++) {
+      const actor = await e.addStudent(10 + i);
+      cohort.push(actor);
+      expectStatus(await e.assign(actor, e.templates[i % 3]), 200);
+    }
+    for (const [index, actor] of cohort.entries()) await e.open(actor, [(index + 1) % 3]);
+    await Promise.all([scanDoubleSwitches(), scanDoubleSwitches()]);
+    await scanDoubleSwitches();
+    const proposals = await DoubleSwitchProposal.find({ status: 'PENDING' }).lean();
+    assert.equal(proposals.length, 10);
+    assert.equal(
+      new Set(
+        proposals.flatMap(({ participants }) => participants.map(({ request }) => String(request))),
+      ).size,
+      30,
+    );
+    const eventType = 'DOUBLE_SWITCH_AVAILABLE';
+    assert.equal(await NotificationDelivery.countDocuments({ eventType }), 30);
+    await drainNotificationDeliveries();
+    const notifications = await Notification.find({ type: eventType }).lean();
+    assert.deepEqual(
+      notifications.map(({ user }) => String(user)).sort(),
+      cohort.map(({ _id }) => String(_id)).sort(),
+    );
+    assert.equal((await e.list(cohort[0])).length, 1);
+  },
+);
 
 test(
   'reconciliation cancels proposals with changed or ineligible participants or destinations',
@@ -377,6 +439,43 @@ test(
     await drainNotificationDeliveries();
     assert.equal(await DoubleSwitchProposal.countDocuments(), 1);
     assert.equal(await Notification.countDocuments({ type: 'DOUBLE_SWITCH_AVAILABLE' }), 3);
+  },
+);
+
+test(
+  'workers with different candidate snapshots cannot publish overlapping offers',
+  databaseOptions,
+  async (t) => {
+    const e = await resetFixture();
+    expectStatus(await e.assign(e.outsider, e.templates[1]), 200);
+    const requests = await e.openCycle({ scan: false });
+    await e.open(e.outsider, [2]);
+
+    // One scan sees a different eligible group-2 student. Both transactions observe empty
+    // proposal history before either gets to write its three requests.
+    const find = SwapRequest.find.bind(SwapRequest);
+    t.mock.method(
+      SwapRequest,
+      'find',
+      (filter) => find({ ...filter, _id: { $ne: requests[1]._id } }),
+      { times: 1 },
+    );
+    const updateMany = SwapRequest.updateMany.bind(SwapRequest);
+    const bothReady = Promise.withResolvers();
+    const attempts = [];
+    t.mock.method(SwapRequest, 'updateMany', async (...args) => {
+      attempts.push(args[0]._id.$in.map(String).sort().join(','));
+      if (attempts.length === 2) bothReady.resolve();
+      await Promise.race([bothReady.promise, delay(5000, null, { ref: false })]);
+      return updateMany(...args);
+    });
+    await Promise.all([scanDoubleSwitches(), scanDoubleSwitches()]);
+    assert.equal(new Set(attempts).size, 2);
+    assert.equal(await DoubleSwitchProposal.countDocuments(), 1);
+    assert.equal(
+      await NotificationDelivery.countDocuments({ eventType: 'DOUBLE_SWITCH_AVAILABLE' }),
+      3,
+    );
   },
 );
 
