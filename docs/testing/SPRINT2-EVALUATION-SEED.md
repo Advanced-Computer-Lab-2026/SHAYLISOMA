@@ -82,21 +82,20 @@ existing records. The synthetic advisor is created by the full seed registry.
 
 `npm run seed` installs the original 12-student layout (67 records): the eleven advising students and the non-matching DMET swap student listed below.
 The DMET case uses EVAL 954 and its DMET semester 5 template.
-Their full names start with "Evaluation" (for example "Evaluation Incomplete Draft"); the
-login selector shows the descriptive names below.
+Student records use realistic sample names; scenario descriptions below identify each test case.
 
 ### Advising Student evaluation accounts
 
-| Name and condition                                 | ID       | Login email                                        | Advisor | Check                                                                                                    |
+| Account and scenario                              | ID       | Login email                                        | Advisor | Check                                                                                                    |
 | -------------------------------------------------- | -------- | -------------------------------------------------- | ------- | -------------------------------------------------------------------------------------------------------- |
 | Salma Ahmed (Incomplete Schedule)                  | 99-95001 | sprint2.incomplete.demo@student.guc.edu.eg         | Mona    | Builder shows missing groups and permits an incomplete draft (REQ-74, 79)                                |
 | Mariam Khaled (Complete Schedule, Timetable Clash) | 99-95002 | sprint2.complete.demo@student.guc.edu.eg           | Omar    | Builder shows both placed courses. EVAL 951 tutorial 93 is full and 94 clashes with EVAL 952 (REQ-75-79) |
-| Evaluation Full Slot Occupant (Full Tutorial)      | 99-95003 | sprint2.full.demo@student.guc.edu.eg               | Mona    | Occupies the only seat in EVAL 951 tutorial 93                                                           |
+| Youssef Galal (Full Tutorial)                      | 99-95003 | sprint2.full.demo@student.guc.edu.eg               | Mona    | Occupies the only seat in EVAL 951 tutorial 93                                                           |
 | Nour Hassan (Mandatory Removal Pending)            | 99-95004 | sprint2.removal-pending.demo@student.guc.edu.eg    | Omar    | Coordinator can find the pending decision (REQ-64-69)                                                    |
 | Hana Mahmoud (Mandatory Removal Approved)          | 99-95005 | sprint2.removal-approved.demo@student.guc.edu.eg   | Mona    | Approved exception is honored in the builder (REQ-69)                                                    |
 | Yara Mostafa (Mandatory Removal Rejected)          | 99-95006 | sprint2.removal-rejected.demo@student.guc.edu.eg   | Omar    | Rejected course remains mandatory (REQ-69)                                                               |
 | Farah Adel (Approved Slot Change)                  | 99-95007 | sprint2.slot-approved.demo@student.guc.edu.eg      | Mona    | Slot-change history shows approval and the move to tutorial 92 (REQ-41, 43-48)                           |
-| Evaluation Slot Change Rejected                    | 99-95008 | sprint2.slot-rejected.demo@student.guc.edu.eg      | Omar    | Slot-change history shows the separate rejected request                                                  |
+| Maha Said (Rejected Slot Change)                   | 99-95008 | sprint2.slot-rejected.demo@student.guc.edu.eg      | Omar    | Slot-change history shows the separate rejected request                                                  |
 | Omar Khaled (Wallet Reversal Pending)              | 99-95010 | sprint2.reversal-pending.demo@student.guc.edu.eg   | Omar    | Coordinator can review the pending wallet reversal (REQ-102)                                             |
 | Mariam Nader (Wallet Reversal Completed)           | 99-95011 | sprint2.reversal-completed.demo@student.guc.edu.eg | Mona    | Financial detail shows refund and wallet credit (REQ-89, 97, 102)                                        |
 | Ahmed Samir (Wallet Reversal Declined)             | 99-95012 | sprint2.reversal-declined.demo@student.guc.edu.eg  | Omar    | Financial detail shows declined reversal, payment still paid (REQ-97, 102)                               |
@@ -116,7 +115,7 @@ Set SEED_PASSWORD locally for the dev shortcuts and manual logins.
 | Rana Hassan (Open Swap)             | 65-5101  | schedule.student1.demo@student.guc.edu.eg | Schedule Swaps shows own open request (REQ-35, 38-39)                     |
 | Yara Khaled (Matching Swap)         | 65-5109  | schedule.student9.demo@student.guc.edu.eg | Schedule Swaps shows eligible counterpart (REQ-34, 36-37)                 |
 | Nourhan Khaled (Non-matching Swap)  | 58-1002  | nourhan.khaled.demo@student.guc.edu.eg    | Rana's request is unavailable because the course sets differ (REQ-34, 36) |
-| Evaluation Nonmatching Swap Student | 99-95009 | sprint2.nonmatch.demo@student.guc.edu.eg  | Assigned to the separate DMET cohort                                      |
+| Dina Hassan (Nonmatching Swap Student) | 99-95009 | sprint2.nonmatch.demo@student.guc.edu.eg  | Assigned to the separate DMET cohort                                      |
 | Nada Adel (Completed Swap)          | 65-5104  | schedule.student4.demo@student.guc.edu.eg | Schedule Swaps history (REQ-38)                                           |
 | Mostafa Kamal (Withdrawn Swap)      | 65-5102  | schedule.student2.demo@student.guc.edu.eg | Schedule Swaps history (REQ-38-39)                                        |
 | Tarek Nabil (Deactivated)           | 56-3001  | inactive.student.demo@student.guc.edu.eg  | Login is rejected (REQ-10)                                                |

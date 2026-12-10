@@ -1,6 +1,6 @@
 // Page registry. Owned by the Scrum Master: add your routes in your slice's block, don't reorder.
 import { lazy, Suspense } from 'react';
-import { Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes } from 'react-router-dom';
 import ExtraHoursHistoryRoute from '../features/extraHoursHistory/ExtraHoursHistoryRoute';
 import FullPageLoader from '../components/common/FullPageLoader';
 import AppShell from '../components/layout/AppShell';
@@ -79,6 +79,14 @@ const RegisteredCourseDetailsPage = lazy(
 const EligibleSwapGroupsPage = lazy(
   () => import('../features/registration/pages/EligibleSwapGroupsPage'),
 );
+const TutoringManagementPage = lazy(
+  () => import('../features/peerBridge/pages/TutoringManagementPage'),
+);
+const TutoringReportsRoute = lazy(() => import('../features/peerBridge/TutoringReportsRoute'));
+const TutoringHubPage = lazy(() => import('../features/peerBridge/pages/TutoringHubPage'));
+const FindTutorPage = lazy(() => import('../features/peerBridge/pages/FindTutorPage'));
+const AdvisorTutoringPage = lazy(() => import('../features/peerBridge/pages/AdvisorTutoringPage'));
+const MyContributionsPage = lazy(() => import('../features/peerBridge/pages/MyContributionsPage'));
 const ProcessedSchedulePage = lazy(
   () => import('../features/registration/pages/ProcessedSchedulePage'),
 );
@@ -239,6 +247,11 @@ export default function AppRoutes() {
             }
           >
             <Route path="/eligible-swap-groups" element={<EligibleSwapGroupsPage />} />
+            <Route path="/tutoring-hub" element={<TutoringHubPage />} />
+            <Route path="/my-tutor-eligibility" element={<TutoringHubPage />} />
+            <Route path="/volunteer-as-tutor" element={<TutoringHubPage />} />
+            <Route path="/tutor-sessions" element={<TutoringHubPage />} />
+            <Route path="/my-contributions" element={<MyContributionsPage />} />
             {/* REQ-35–39 */}
             <Route path="/swaps" element={<SwapRequestPage />} />
           </Route>
@@ -287,6 +300,8 @@ export default function AppRoutes() {
             }
           >
             <Route path="/transcript" element={<TranscriptPage />} />
+            <Route path="/find-a-tutor" element={<FindTutorPage />} />
+            <Route path="/my-tutoring-sessions" element={<FindTutorPage />} />
           </Route>
 
           {/* Person 10 — REQ-57 */}
@@ -336,7 +351,19 @@ export default function AppRoutes() {
             <Route path="/users/:id" element={<UserDetailsPage />} />
           </Route>
           {/* Person 4 — REQ-11 */}
+          <Route element={<ProtectedRoute roles={[ROLES.COORDINATOR, ROLES.ADMIN]} />}>
+            <Route path="/tutoring-reports" element={<TutoringReportsRoute />} />
+          </Route>
           <Route element={<ProtectedRoute roles={[ROLES.COORDINATOR]} />}>
+            <Route path="/tutoring-management" element={<TutoringManagementPage />} />
+            <Route
+              path="/peer-tutor-eligibility"
+              element={<Navigate to="/tutoring-management" replace />}
+            />
+            <Route
+              path="/tutoring-settings"
+              element={<Navigate to="/tutoring-management" replace />}
+            />
             <Route path="/advisors" element={<AdvisorsPage />} />
             <Route path="/advisor-workload" element={<AdvisorWorkloadPage />} />
             <Route path="/advisor-workload/insights" element={<DelegatorInsightsPage />} />
@@ -356,6 +383,7 @@ export default function AppRoutes() {
           {/* Person 9 — REQ-50–53 */}
           <Route element={<ProtectedRoute roles={[ROLES.ADVISOR]} />}>
             <Route element={<AdvisingMemberRoute />}>
+              <Route path="/tutoring" element={<AdvisorTutoringPage />} />
               <Route path="/delegated-work" element={<DelegatedWorkPage />} />
               <Route path="/my-availability" element={<AdvisorAvailabilityPage />} />
               <Route path="/advising-students" element={<AdvisorStudentsPage />} />
