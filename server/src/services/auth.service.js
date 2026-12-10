@@ -8,6 +8,7 @@ import {
 } from '../constants/rules.js';
 import { passwordResetEmail } from '../emails/passwordResetEmail.js';
 import { User } from '../models/User.js';
+import { isDelegatorEvaluationEmail } from '../utils/delegatorEvaluationIdentity.js';
 import { env } from '../config/env.js';
 import { AppError } from '../utils/AppError.js';
 import { explainEmailError, sendEmail } from '../utils/email.js';
@@ -31,7 +32,7 @@ export async function login({ email, password }) {
     ? await user.comparePassword(password)
     : await bcrypt.compare(password, DUMMY_HASH).then(() => false);
 
-  if (!user || !passwordMatches) {
+  if (!user || !passwordMatches || (env.isProduction && isDelegatorEvaluationEmail(user.email))) {
     throw new AppError(401, INVALID_CREDENTIALS);
   }
   if (!user.isActive) {

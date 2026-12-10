@@ -1,7 +1,8 @@
+import { z } from 'zod';
 import { Router } from 'express';
 import { requireAuth, requireRole, requireAdvisingMember } from '../middleware/auth.js';
 import { validate } from '../middleware/validate.js';
-import { idParamsSchema } from '../validators/common.validators.js';
+import { idParamsSchema, objectId } from '../validators/common.validators.js';
 import * as schema from '../validators/graduationPlan.validators.js';
 import * as controller from '../controllers/graduationPlan.controller.js';
 
@@ -61,6 +62,19 @@ router.post(
   controller.decidePlan,
 );
 router.use(requireRole('ADVISOR'));
+router.get('/:id/coverage', validate(idParamsSchema, 'params'), controller.coverageOptions);
+router.post(
+  '/:id/coverage',
+  validate(idParamsSchema, 'params'),
+  validate(z.strictObject({ recipientId: objectId, version: z.number().int().positive() })),
+  controller.giveCoverage,
+);
+router.delete('/:id/coverage', validate(idParamsSchema, 'params'), controller.withdrawCoverage);
+router.get(
+  '/:id/delegated-options',
+  validate(idParamsSchema, 'params'),
+  controller.delegatedOptions,
+);
 // REQ-103
 router.get('/options/:id', validate(idParamsSchema, 'params'), controller.options);
 // REQ-103/106

@@ -12,14 +12,17 @@ export default function SlotChangeRequestDetailsPage({ staff = false }) {
   const { search } = useLocation();
   const navigate = useNavigate();
   const hasInAppOrigin = useNavigationType() === 'PUSH';
-  const listPath = `${staff ? '/advising-slot-change-requests' : '/slot-change-requests'}${search}`;
+  const fromDelegated = staff && new URLSearchParams(search).get('from') === 'delegated';
+  const listPath = fromDelegated
+    ? '/delegated-work'
+    : `${staff ? '/advising-slot-change-requests' : '/slot-change-requests'}${search}`;
 
   return (
     <PageLayout
       title="Slot-change request"
       breadcrumbs={[
         { label: 'Home', to: '/' },
-        { label: 'Slot-change requests', to: listPath },
+        { label: fromDelegated ? 'Delegated work' : 'Slot-change requests', to: listPath },
         { label: 'Request details' },
       ]}
       backTo={hasInAppOrigin ? false : listPath}
@@ -32,7 +35,11 @@ export default function SlotChangeRequestDetailsPage({ staff = false }) {
       }
     >
       {staff ? (
-        <StaffSlotChangeReview key={id} requestId={id} />
+        <StaffSlotChangeReview
+          key={id}
+          requestId={id}
+          onChanged={fromDelegated ? () => navigate('/delegated-work') : undefined}
+        />
       ) : (
         <StudentSlotChangeReview key={id} requestId={id} />
       )}

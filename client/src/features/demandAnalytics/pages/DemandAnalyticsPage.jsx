@@ -65,7 +65,8 @@ export default function DemandAnalyticsPage() {
   const [view, setView] = useState('overview');
   const [refresh, setRefresh] = useState(0);
   const [page, setPage] = useState(1);
-  const [pageSize, measureTable] = useFittedRows(52, 38);
+  // Reserve room for the 44px metric button and the table cell padding and divider.
+  const [pageSize, measureTable] = useFittedRows(67, 38);
   const [summaryOpen, setSummaryOpen] = useState(false);
   const [selected, setSelected] = useState(null);
   const { data, loading, error, reload } = useFetch(

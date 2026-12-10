@@ -12,6 +12,7 @@ import {
   User,
 } from '../../models/index.js';
 import { EnrollmentDemand } from '../../models/EnrollmentDemand.js';
+import { markAdvisingDraftSaved } from '../../services/workflow.service.js';
 import {
   COURSE_TYPES,
   DAYS,
@@ -497,6 +498,22 @@ export async function installDemandDemo({ password, now = new Date() }) {
     ]) {
       await insertFixtures(Model, records, session, now);
     }
+    const fixtureOwners = new Map(
+      schedules.map(({ _id, student }) => [String(_id), String(student)]),
+    );
+    const drafts = await StudentSchedule.find({
+      _id: { $in: schedules.map(({ _id }) => _id) },
+      term: term._id,
+      source: SCHEDULE_SOURCES.ADVISING,
+      processedAt: null,
+    })
+      .select('student')
+      .session(session)
+      .lean();
+    const draftOwners = drafts
+      .filter(({ _id, student }) => fixtureOwners.get(String(_id)) === String(student))
+      .map(({ student }) => student);
+    await markAdvisingDraftSaved(draftOwners, session);
   });
   return `${fixtures.courses.length} courses, ${fixtures.observations.length} demand observations, ${fixtures.plans.length} accepted forecast snapshots`;
 }

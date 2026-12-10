@@ -1,0 +1,355 @@
+{
+  "info": {
+    "name": "Advisa Delegator Batch 5 - Relief and history",
+    "description": "Use the existing login API on the same baseUrl with the Postman cookie jar. Change roles as named. Run write requests only against approved evaluation data. Supply variables from the corresponding preview and request responses. Decline and cancel are alternative scenarios, each requiring an open request.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5173/api/advisor-workload"
+    },
+    {
+      "key": "advisorId",
+      "value": ""
+    },
+    {
+      "key": "requestId",
+      "value": ""
+    },
+    {
+      "key": "draftId",
+      "value": ""
+    },
+    {
+      "key": "recipientId",
+      "value": ""
+    },
+    {
+      "key": "caseId",
+      "value": ""
+    },
+    {
+      "key": "snapshotId",
+      "value": ""
+    },
+    {
+      "key": "approvalKey",
+      "value": ""
+    },
+    {
+      "key": "points",
+      "value": "1"
+    },
+    {
+      "key": "draftVersion",
+      "value": "1"
+    },
+    {
+      "key": "secondCaseId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Preview relief for one advisor",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/relief-preview/{{advisorId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Expected status 200', () => pm.response.to.have.status(200));",
+              "pm.test('Returns a data envelope', () => pm.expect(pm.response.json()).to.have.property('data'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Open a coverage request",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/relief-requests",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"advisorId\": \"{{advisorId}}\",\n  \"requestedPoints\": {{points}},\n  \"explanation\": \"Temporary graduation workload coverage\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Expected status 201', () => pm.response.to.have.status(201));",
+              "pm.test('Returns a data envelope', () => pm.expect(pm.response.json()).to.have.property('data'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "List my authorized requests",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/relief-requests"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Expected status 200', () => pm.response.to.have.status(200));",
+              "pm.test('Returns a data envelope', () => pm.expect(pm.response.json()).to.have.property('data'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Open request as its assigned author or a Coordinator",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/relief-requests/{{requestId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Expected status 200', () => pm.response.to.have.status(200));",
+              "pm.test('Returns a data envelope', () => pm.expect(pm.response.json()).to.have.property('data'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Authorize selected drafts as the author",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/relief-requests/{{requestId}}/respond",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"action\": \"AUTHORIZE\",\n  \"drafts\": [\n    {\n      \"draftId\": \"{{draftId}}\",\n      \"version\": {{draftVersion}},\n      \"recipientId\": \"{{recipientId}}\"\n    }\n  ]\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Expected status 200', () => pm.response.to.have.status(200));",
+              "pm.test('Returns a data envelope', () => pm.expect(pm.response.json()).to.have.property('data'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Decline as the author",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/relief-requests/{{requestId}}/respond",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"action\": \"DECLINE\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Expected status 200', () => pm.response.to.have.status(200));",
+              "pm.test('Returns a data envelope', () => pm.expect(pm.response.json()).to.have.property('data'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Cancel as Coordinator",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/relief-requests/{{requestId}}/respond",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"action\": \"CANCEL\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Expected status 200', () => pm.response.to.have.status(200));",
+              "pm.test('Returns a data envelope', () => pm.expect(pm.response.json()).to.have.property('data'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Preview the authorized case as Coordinator",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/direct-delegation-preview?caseId={{caseId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Expected status 200', () => pm.response.to.have.status(200));",
+              "pm.test('Returns a data envelope', () => pm.expect(pm.response.json()).to.have.property('data'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Approve the authorized case as Coordinator",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/optimization-preview/approve",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"snapshotId\": \"{{snapshotId}}\",\n  \"directCaseId\": \"{{caseId}}\",\n  \"caseIds\": [\n    \"{{caseId}}\"\n  ],\n  \"idempotencyKey\": \"{{approvalKey}}\",\n  \"hours\": 24,\n  \"reason\": \"Temporary workload relief\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Expected status 200', () => pm.response.to.have.status(200));",
+              "pm.test('Returns a data envelope', () => pm.expect(pm.response.json()).to.have.property('data'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Filter delegation history by override",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/delegation-history?overridden=true&page=1"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Expected status 200', () => pm.response.to.have.status(200));",
+              "pm.test('Returns a data envelope', () => pm.expect(pm.response.json()).to.have.property('data'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Approve selected authorizations atomically as Coordinator",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/optimization-preview/approve",
+        "description": "Copy snapshotId and opaque case IDs from GET /relief-requests/:id. Each selected case must belong to the request and use the author-named recipient. Retry the same body and approvalKey after a lost response.",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"reliefRequestId\": \"{{requestId}}\",\n  \"snapshotId\": \"{{snapshotId}}\",\n  \"caseIds\": [\n    \"{{caseId}}\",\n    \"{{secondCaseId}}\"\n  ],\n  \"idempotencyKey\": \"{{approvalKey}}\",\n  \"hours\": 24,\n  \"reason\": \"Authorized graduation workload coverage\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Atomic approval succeeded', () => pm.response.to.have.status(200));",
+              "pm.test('Both selected cases returned', () => pm.expect(pm.response.json().data.delegations).to.have.lengthOf(2));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

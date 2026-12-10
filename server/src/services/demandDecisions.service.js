@@ -137,7 +137,18 @@ export function recommendationsForComponent(
       group.capacity > 0 &&
       capacityBand((assigned(group) / group.capacity) * 100).priority === 'Low',
   );
-  if (!underused.length) return [];
+  if (!underused.length) {
+    if (priority !== 'Medium' || mergeStatus !== 'Blocked') return [];
+    return [
+      {
+        ...result,
+        kind: 'review',
+        title: 'Review groups before consolidating',
+        evidence: `${reserved}/${capacity} seats reserved. Merge blocked.`,
+        action: 'Keep the groups separate unless a preview confirms the merge is feasible.',
+      },
+    ];
+  }
   return [
     {
       ...result,

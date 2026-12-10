@@ -46,15 +46,18 @@ const cases = [
 ];
 const retired = new Set(['full', 'slot-rejected', 'nonmatch']);
 const names = {
-  incomplete: 'Salma Ahmed (Incomplete Schedule)',
-  complete: 'Mariam Khaled (Complete Schedule, Timetable Clash)',
-  'removal-pending': 'Nour Hassan (Mandatory Removal Pending)',
-  'removal-approved': 'Hana Mahmoud (Mandatory Removal Approved)',
-  'removal-rejected': 'Yara Mostafa (Mandatory Removal Rejected)',
-  'slot-approved': 'Farah Adel (Approved Slot Change)',
-  'reversal-pending': 'Omar Khaled (Wallet Reversal Pending)',
-  'reversal-completed': 'Mariam Nader (Wallet Reversal Completed)',
-  'reversal-declined': 'Ahmed Samir (Wallet Reversal Declined)',
+  incomplete: 'Salma Ahmed',
+  complete: 'Mariam Khaled',
+  full: 'Youssef Galal',
+  'removal-pending': 'Nour Hassan',
+  'removal-approved': 'Hana Mahmoud',
+  'removal-rejected': 'Yara Mostafa',
+  'slot-approved': 'Farah Adel',
+  'slot-rejected': 'Maha Said',
+  nonmatch: 'Dina Hassan',
+  'reversal-pending': 'Omar Khaled',
+  'reversal-completed': 'Mariam Nader',
+  'reversal-declined': 'Ahmed Samir',
 };
 const dayMs = 86400000;
 
@@ -187,13 +190,13 @@ export function makeBatch(
   });
   const at = (offset) => new Date(Date.now() - offset * dayMs);
   const users = new Map();
-  for (const [index, [key, label]] of cases.entries()) {
+  for (const [index, [key]] of cases.entries()) {
     if (!legacy && retired.has(key)) continue;
     const nonmatch = key === 'nonmatch';
     const assigned = index % 2 ? otherAdvisor : advisor;
     const user = add(User, 'user:' + key, {
       role: 'STUDENT',
-      fullName: legacy ? 'Evaluation ' + label : names[key],
+      fullName: names[key],
       email: email(key),
       passwordHash,
       isActive: true,

@@ -1,0 +1,49 @@
+{
+  "info": {
+    "name": "Advisa EF-50 Management Analytics",
+    "description": "Read-only report. Use the same origin as the existing Coordinator or Advisor login session. The React workspace exports the authenticated report as CSV.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5173/api"
+    }
+  ],
+  "item": [
+    {
+      "name": "Coordinator report filtered by case type",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/advisor-workload/analytics?kind=GRADUATION_DRAFT"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Returns record-based analytics', () => { pm.response.to.have.status(200); const data = pm.response.json().data; pm.expect(data.filters.kind).to.eql('GRADUATION_DRAFT'); pm.expect(data.workforce).to.have.property('workload'); pm.expect(data.activity).to.have.property('uniqueCases'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Advisor and student cannot read analytics",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/advisor-workload/analytics"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Rejects non-Coordinator role', () => pm.response.to.have.status(403));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

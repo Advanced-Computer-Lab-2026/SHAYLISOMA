@@ -62,7 +62,11 @@ export default function CourseDemandMatrix({ rows, mode, component, onSelect, ta
           <TableBody>
             {rows.map((row) => (
               <TableRow hover key={row._id} sx={{ height: 52, '& > *': { py: 0 } }}>
-                <TableCell component="th" scope="row">
+                <TableCell
+                  component="th"
+                  scope="row"
+                  sx={{ 'tr:last-child > &': { borderBottomColor: 'transparent' } }}
+                >
                   <Typography
                     variant="body2"
                     noWrap

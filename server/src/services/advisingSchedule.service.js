@@ -19,6 +19,7 @@ import { AppError } from '../utils/AppError.js';
 import { EnrollmentCapacityError, observeCapacityFailure } from './enrollmentDemand.service.js';
 import { scheduleItems, validateScheduleSlots } from './scheduleValidation.js';
 import { mandatoryCandidates } from './transcript.service.js';
+import { withScheduleCoverageWrite } from './schedulePreparationCoverage.service.js';
 import { markAdvisingDraftSaved } from './workflow.service.js';
 import { CourseOffering } from '../models/CourseOffering.js';
 import { Payment } from '../models/Payment.js';
@@ -39,13 +40,13 @@ export const EDITABLE_STATUSES = [S.NOT_STARTED, S.DRAFT, S.REOPENED, S.CHANGE_R
  * change what they are reviewing; Sprint 2 actions move it back (e.g. Reopened).
  * REQ-16/17: affected actions are blocked after the advising deadline.
  */
-export function editLock(student, term, schedule) {
+export function editLock(student, term, schedule, now = new Date()) {
   if (schedule?.processedAt)
     return 'This advising schedule has already been processed and cannot be edited';
   const status = student.studentProfile?.workflowStatus;
   if (status && !EDITABLE_STATUSES.includes(status))
     return `This advising schedule is ${READABLE_STATUS[status] ?? 'in review'} and can't be edited now`;
-  if (term.advisingDeadline && new Date() > new Date(term.advisingDeadline))
+  if (term.advisingDeadline && now > new Date(term.advisingDeadline))
     return 'The advising deadline has passed. Advising schedules can no longer be changed';
   return null;
 }
@@ -65,8 +66,10 @@ export function assertStaffViewer(viewer) {
   }
 }
 
-export async function getCurrentTerm() {
-  const term = await AcademicTerm.findOne({ isCurrent: true }).select(
+export async function getCurrentTerm(session = null, boundTerm = null) {
+  const query = AcademicTerm.findOne({ isCurrent: true, ...(boundTerm && { _id: boundTerm }) });
+  if (session) query.session(session);
+  const term = await query.select(
     'season academicYear teachingStartDate teachingEndDate advisingDeadline',
   );
 
@@ -77,12 +80,14 @@ export async function getCurrentTerm() {
   return term;
 }
 
-export async function getAdvisingStudent(studentId) {
-  const student = await User.findOne({
+export async function getAdvisingStudent(studentId, session = null) {
+  const query = User.findOne({
     _id: studentId,
     role: ROLES.STUDENT,
     'studentProfile.studentType': STUDENT_TYPES.ADVISING,
-  }).select(
+  });
+  if (session) query.session(session);
+  const student = await query.select(
     'fullName email isActive studentProfile.studentId studentProfile.studentType studentProfile.major studentProfile.currentSemester studentProfile.academicStanding studentProfile.gpa studentProfile.workflowStatus',
   );
 
@@ -303,12 +308,12 @@ async function resolveMandatorySelection(student, termId, slotCourses, courseIds
  */
 export async function activeExtraHours(studentId, termId, session = null) {
   // REQ-91: only committed activations contribute; failed/captured-only attempts grant nothing.
-  const payments = await Payment.find({ student: studentId, term: termId, status: 'PAID' })
+  const paymentsQuery = Payment.find({ student: studentId, term: termId, status: 'PAID' })
     .select('activatedHours')
     .session(session)
     .lean();
   // REQ-92: a committed outstanding deferral grants hours immediately, without a payment.
-  const charges = await DeferredCharge.find({
+  const chargesQuery = DeferredCharge.find({
     student: studentId,
     term: termId,
     status: 'OUTSTANDING',
@@ -316,6 +321,9 @@ export async function activeExtraHours(studentId, termId, session = null) {
     .select('activatedHours')
     .session(session)
     .lean();
+  const [payments, charges] = session
+    ? [await paymentsQuery, await chargesQuery]
+    : await Promise.all([paymentsQuery, chargesQuery]);
   return [...payments, ...charges].reduce((sum, record) => sum + record.activatedHours, 0);
 }
 
@@ -427,56 +435,73 @@ function serializeSchedule(schedule) {
 }
 
 // REQ-58
-export async function getAdvisingScheduleOptions(studentId, viewer) {
+export async function getAdvisingScheduleOptions(studentId, viewer, { metadataOnly = false } = {}) {
   assertStaffViewer(viewer);
 
-  const [student, term] = await Promise.all([getAdvisingStudent(studentId), getCurrentTerm()]);
+  const [student, term] = await Promise.all([
+    getAdvisingStudent(studentId),
+    getCurrentTerm(null, viewer.scheduleTerm),
+  ]);
 
   const mandatory = await mandatoryCourseResults(student._id);
   const retakeIds = mandatory.map((result) => result.course._id);
-  const offerings = await CourseOffering.find({
-    term: term._id,
-    isPublished: true,
-    $or: [
-      {
-        eligibleGroups: {
-          $elemMatch: {
-            major: student.studentProfile.major,
-            semester: student.studentProfile.currentSemester,
-          },
-        },
-      },
-      // REQ-61: a retake may come from another semester, never from another major
-      {
-        course: { $in: retakeIds },
-        eligibleGroups: { $elemMatch: { major: student.studentProfile.major } },
-      },
-    ],
-  })
-    .select('_id course')
-    .lean();
+  const offerings =
+    metadataOnly && !retakeIds.length
+      ? []
+      : await CourseOffering.find({
+          term: term._id,
+          isPublished: true,
+          $or: (metadataOnly
+            ? []
+            : [
+                {
+                  eligibleGroups: {
+                    $elemMatch: {
+                      major: student.studentProfile.major,
+                      semester: student.studentProfile.currentSemester,
+                    },
+                  },
+                },
+              ]
+          ).concat([
+            // REQ-61: a retake may come from another semester, never from another major
+            {
+              course: { $in: retakeIds },
+              eligibleGroups: { $elemMatch: { major: student.studentProfile.major } },
+            },
+          ]),
+        })
+          .select('_id course')
+          .lean();
 
   const offeringIds = offerings.map((offering) => offering._id);
 
-  const slots = await Slot.find({
-    offering: { $in: offeringIds },
-    term: term._id,
-  })
-    .populate(
-      'course',
-      'code name type creditHours lectureHours tutorialHours labHours prerequisites',
-    )
-    .populate('offering', 'course term eligibleGroups isPublished')
-    .sort({
-      'course.code': 1,
-      type: 1,
-      groupNumber: 1,
-    })
-    .lean();
+  const slots = metadataOnly
+    ? []
+    : await Slot.find({
+        offering: { $in: offeringIds },
+        term: term._id,
+      })
+        .populate(
+          'course',
+          'code name type creditHours lectureHours tutorialHours labHours prerequisites',
+        )
+        .populate('offering', 'course term eligibleGroups isPublished')
+        .sort({
+          'course.code': 1,
+          type: 1,
+          groupNumber: 1,
+        })
+        .lean();
 
   // REQ-58/61: listed on the draft page so the advisor sees what must be included, and whether
   // it can be (a course without published groups this term can't be added yet)
-  const offeredCourseIds = new Set(slots.map((slot) => String(slot.course?._id)));
+  const offeredIds = metadataOnly
+    ? offeringIds.length
+      ? await Slot.distinct('course', { offering: { $in: offeringIds }, term: term._id })
+      : []
+    : slots.map((slot) => slot.course?._id);
+  const offeredCourseIds = new Set(offeredIds.map(String));
   const mandatoryCourses = mandatory.map((result) => ({
     course: result.course,
     status: result.status,
@@ -505,7 +530,10 @@ export async function getAdvisingSchedule(studentId, viewer) {
 
   // Independent lookups run together: this answer is behind every page load and every save of
   // the schedule builder, so it should cost as few trips to the database as possible
-  const [student, term] = await Promise.all([getAdvisingStudent(studentId), getCurrentTerm()]);
+  const [student, term] = await Promise.all([
+    getAdvisingStudent(studentId),
+    getCurrentTerm(null, viewer.scheduleTerm),
+  ]);
 
   const scheduleQuery = StudentSchedule.findOne({
     student: student._id,
@@ -555,46 +583,55 @@ export async function getAdvisingSchedule(studentId, viewer) {
 export async function createAdvisingDraft(studentId, viewer) {
   assertStaffViewer(viewer);
 
-  const student = await getAdvisingStudent(studentId);
-  const term = await getCurrentTerm();
+  await withScheduleCoverageWrite(
+    studentId,
+    viewer,
+    'EDIT_PREPARATION',
+    async (session, { term, schedule }) => {
+      const student = await getAdvisingStudent(studentId, session);
 
-  if (!student.isActive) {
-    throw new AppError(409, 'Activate this student before creating a draft schedule');
-  }
+      if (!student.isActive) {
+        throw new AppError(409, 'Activate this student before creating a draft schedule');
+      }
 
-  const existing = await StudentSchedule.exists({ student: student._id, term: term._id });
-  if (existing) {
-    throw new AppError(
-      409,
-      'This student already has a schedule for this term. Open it to continue editing',
-    );
-  }
+      if (schedule) {
+        throw new AppError(
+          409,
+          'This student already has a schedule for this term. Open it to continue editing',
+        );
+      }
 
-  const lock = editLock(student, term, null);
-  if (lock) throw new AppError(409, lock);
+      const lock = editLock(student, term, null);
+      if (lock) throw new AppError(409, lock);
 
-  try {
-    await StudentSchedule.create({
-      student: student._id,
-      term: term._id,
-      source: SCHEDULE_SOURCES.ADVISING,
-      template: null,
-      items: [],
-      version: 1,
-      processedAt: null,
-    });
-  } catch (error) {
-    // Two staff members pressed "Create draft" at the same moment: the unique index keeps one
-    if (error?.code === 11000) {
-      throw new AppError(409, 'A draft was just created for this student. Reload to open it');
-    }
-    throw error;
-  }
+      try {
+        await StudentSchedule.create(
+          [
+            {
+              student: student._id,
+              term: term._id,
+              source: SCHEDULE_SOURCES.ADVISING,
+              template: null,
+              items: [],
+              version: 1,
+              processedAt: null,
+            },
+          ],
+          { session },
+        );
+      } catch (error) {
+        // Two staff members pressed "Create draft" at the same moment: the unique index keeps one
+        if (error?.code === 11000) {
+          throw new AppError(409, 'A draft was just created for this student. Reload to open it');
+        }
+        throw error;
+      }
 
-  // REQ-6: Not Started -> Draft (the workflow service is the only writer of the status)
-  await markAdvisingDraftSaved(student._id);
-
-  return getAdvisingSchedule(student._id, viewer);
+      // REQ-6: Not Started -> Draft (the workflow service is the only writer of the status)
+      await markAdvisingDraftSaved(student._id, session);
+    },
+  );
+  return getAdvisingSchedule(studentId, viewer);
 }
 
 // REQ-58, REQ-74: saves the draft as it is, even unfinished, so the advisor can continue later.
@@ -604,251 +641,245 @@ export async function createAdvisingDraft(studentId, viewer) {
 export async function saveAdvisingSchedule(studentId, viewer, input) {
   assertStaffViewer(viewer);
 
-  const student = await getAdvisingStudent(studentId);
-  const term = await getCurrentTerm();
-
-  const existingSchedule = await StudentSchedule.findOne({
-    student: student._id,
-    term: term._id,
-  });
-
-  // REQ-62/74: saving continues an open draft; creating one is its own step
-  if (!existingSchedule) {
-    throw new AppError(409, 'Create the draft schedule first, then save your changes to it');
-  }
-
-  if (existingSchedule.source !== SCHEDULE_SOURCES.ADVISING) {
-    throw new AppError(409, 'The existing schedule is not an advising schedule');
-  }
-
-  if (existingSchedule?.processedAt) {
-    throw new AppError(
-      409,
-      'This advising schedule has already been processed and cannot be edited',
-    );
-  }
-
-  const lock = editLock(student, term, existingSchedule);
-  if (lock) throw new AppError(409, lock);
-
-  if (input.version !== existingSchedule.version) {
-    throw new AppError(
-      409,
-      'The advising schedule was updated by someone else. Reload it before saving again',
-    );
-  }
-
-  const slots = await getSelectedSlots(input.slotIds, term._id);
-
-  const heldSlotIds = new Set(
-    (existingSchedule?.items ?? []).flatMap((item) => item.slots.map(String)),
-  );
-  const fullSlots = slots.filter(
-    (slot) => !heldSlotIds.has(String(slot._id)) && slot.assignedCount >= slot.capacity,
-  );
-  const firstFull = fullSlots[0];
-  const capacityError =
-    firstFull &&
-    new EnrollmentCapacityError(
-      `${firstFull.course.code} ${firstFull.type.toLowerCase()} group ${firstFull.groupNumber} is full`,
-      fullSlots,
-    );
   try {
-    return await saveValidatedAdvisingDraft({
-      student,
-      term,
-      existingSchedule,
-      slots,
-      heldSlotIds,
-      input,
-      viewer,
-      capacityError,
-    });
+    return await withScheduleCoverageWrite(studentId, viewer, 'EDIT_PREPARATION', saveDraft);
   } catch (error) {
-    if (error instanceof EnrollmentCapacityError) {
-      await observeCapacityFailure({
-        slots: error.slots,
-        heldSlotIds,
-        student: student._id,
-        term: term._id,
-        source: SCHEDULE_SOURCES.ADVISING,
-        version: existingSchedule.version,
-      });
+    // The allocation transaction has already aborted, including any seats it briefly held.
+    if (error instanceof EnrollmentCapacityError && error.demandContext) {
+      await observeCapacityFailure({ ...error.demandContext, slots: error.slots });
     }
-    // Preserve the original capacity-first error for drafts with other validation failures.
-    throw capacityError || error;
+    throw error;
   }
-}
 
-async function saveValidatedAdvisingDraft({
-  student,
-  term,
-  existingSchedule,
-  slots,
-  heldSlotIds,
-  input,
-  viewer,
-  capacityError,
-}) {
-  // REQ-74: complete: false, a course may hold only some of its lecture/tutorial/lab groups
-  validateScheduleSlots(slots, { term: term._id, complete: false });
-  validateAdvisingEligibility(student, slots, await mandatoryCourseIds(student._id));
+  async function saveDraft(session, { term, schedule: existingSchedule }) {
+    const student = await getAdvisingStudent(studentId, session);
+    if (
+      viewer.scheduleGrantId &&
+      input.bachelorProject !== undefined &&
+      (input.bachelorProject?.season ?? null) !==
+        (existingSchedule?.bachelorProject?.season ?? null)
+    ) {
+      throw new AppError(
+        403,
+        'Bachelor Project changes are outside temporary schedule coverage.',
+      );
+    }
 
-  const slotCourses = [
-    ...new Map(slots.map((slot) => [String(slot.course._id), slot.course])).values(),
-  ];
+    // REQ-62/74: saving continues an open draft; creating one is its own step
+    if (!existingSchedule) {
+      throw new AppError(409, 'Create the draft schedule first, then save your changes to it');
+    }
 
-  // REQ-63: ticked mandatory courses stay in the draft even before their groups are picked
-  const { courses: selectedCourses, mandatoryIds } = await resolveMandatorySelection(
-    student,
-    term._id,
-    slotCourses,
-    [...new Set((input.courseIds ?? []).map(String))],
-  );
+    if (existingSchedule.source !== SCHEDULE_SOURCES.ADVISING) {
+      throw new AppError(409, 'The existing schedule is not an advising schedule');
+    }
 
-  // A save never removes a course already in the draft; removing has its own rules.
-  // REQ-63/61/64: a mandatory course leaves only through an approved removal request.
-  // REQ-74/72: an other course waiting for its groups stays (Remove course is REQ-72's action),
-  // so "Save draft" can't silently delete courses that have no group yet.
-  const selectedIds = new Set(selectedCourses.map((course) => String(course._id)));
-  const keptIds = [];
-  for (const item of existingSchedule.items ?? []) {
-    const courseId = String(item.course?._id ?? item.course);
-    if (selectedIds.has(courseId)) continue;
-    if (mandatoryIds.has(courseId)) {
-      const mandatory = await Course.findById(courseId).select('code').lean();
+    if (existingSchedule?.processedAt) {
       throw new AppError(
         409,
-        `${mandatory?.code ?? 'This course'} is a mandatory course. It can only be removed through an approved mandatory-course removal request`,
-      );
-    }
-    keptIds.push(courseId);
-  }
-  if (keptIds.length) {
-    const kept = await Course.find({ _id: { $in: keptIds } })
-      .select('code name type creditHours prerequisites')
-      .lean();
-    selectedCourses.push(...kept);
-  }
-
-  await validatePrerequisites(student._id, selectedCourses);
-
-  // REQ-60: undefined keeps the saved choice, null removes the project, { season } adds or
-  // changes it. Eligibility is re-checked on the server whenever it is added or changed.
-  const savedProject = existingSchedule.bachelorProject ?? null;
-  let bachelorProject = savedProject
-    ? {
-        season: savedProject.season,
-        addedBy: savedProject.addedBy,
-        addedAt: savedProject.addedAt,
-      }
-    : null;
-  if (input.bachelorProject === null) bachelorProject = null;
-  else if (input.bachelorProject && input.bachelorProject.season !== savedProject?.season) {
-    const eligibility = await getBachelorEligibility(student);
-    if (!eligibility.isEligible) {
-      throw new AppError(
-        409,
-        `This student is not eligible for the bachelor project. ${eligibility.explanation}`,
-      );
-    }
-    bachelorProject = {
-      season: input.bachelorProject.season,
-      addedBy: viewer._id,
-      addedAt: new Date(),
-    };
-  }
-  if (bachelorProject) validateBachelorCompanions(selectedCourses);
-
-  const creditHours = validateCreditHours(
-    student,
-    selectedCourses,
-    mandatoryIds,
-    await activeExtraHours(student._id, term._id),
-  );
-
-  if (capacityError) throw capacityError;
-
-  const items = scheduleItems(slots);
-  for (const course of selectedCourses) {
-    if (!items.some((item) => String(item.course) === String(course._id)))
-      items.push({ course: course._id, slots: [] });
-  }
-
-  // REQ-22/26: a draft holds its seats, like the seeded drafts and template assignments do.
-  // Seats move with the draft in one transaction, so counts never drift.
-  const newSlotIds = new Set(slots.map((slot) => String(slot._id)));
-  const added = slots.filter((slot) => !heldSlotIds.has(String(slot._id)));
-  const removed = [...heldSlotIds].filter((id) => !newSlotIds.has(id));
-
-  const schedule = await StudentSchedule.db.transaction(async (session) => {
-    for (const slot of added) {
-      const taken = await Slot.findOneAndUpdate(
-        { _id: slot._id, $expr: { $lt: ['$assignedCount', '$capacity'] } },
-        { $inc: { assignedCount: 1 } },
-        { session },
-      );
-      if (!taken) {
-        throw new EnrollmentCapacityError(
-          `${slot.course.code} ${slot.type.toLowerCase()} group ${slot.groupNumber} is full`,
-          [slot],
-        );
-      }
-    }
-    if (removed.length) {
-      await Slot.updateMany(
-        { _id: { $in: removed }, assignedCount: { $gt: 0 } },
-        { $inc: { assignedCount: -1 } },
-        { session },
+        'This advising schedule has already been processed and cannot be edited',
       );
     }
 
-    const updated = await StudentSchedule.findOneAndUpdate(
-      {
-        _id: existingSchedule._id,
-        version: existingSchedule.version,
-        processedAt: null,
-      },
-      {
-        $set: {
-          items,
-          bachelorProject,
-          source: SCHEDULE_SOURCES.ADVISING,
-          template: null,
-          processedAt: null,
-        },
-        $inc: {
-          version: 1,
-        },
-      },
-      {
-        returnDocument: 'after',
-        runValidators: true,
-        session,
-      },
-    );
+    const lock = editLock(student, term, existingSchedule);
+    if (lock) throw new AppError(409, lock);
 
-    if (!updated) {
+    if (input.version !== existingSchedule.version) {
       throw new AppError(
         409,
         'The advising schedule was updated by someone else. Reload it before saving again',
       );
     }
-    return updated;
-  });
 
-  await markAdvisingDraftSaved(student._id);
+    const slots = await getSelectedSlots(input.slotIds, term._id);
 
-  const preference = await getPreferences(student._id, term._id);
+    const heldSlotIds = new Set(
+      (existingSchedule?.items ?? []).flatMap((item) => item.slots.map(String)),
+    );
+    const fullSlots = slots.filter(
+      (slot) => !heldSlotIds.has(String(slot._id)) && slot.assignedCount >= slot.capacity,
+    );
+    const firstFull = fullSlots[0];
+    const capacityError = firstFull && capacityFailure(firstFull, fullSlots);
 
-  return {
-    student,
-    term,
-    schedule: serializeSchedule(schedule),
-    preference,
-    totalCreditHours: creditHours.selected,
-    creditHours,
-  };
+    function capacityFailure(slot, failedSlots) {
+      return new EnrollmentCapacityError(
+        `${slot.course.code} ${slot.type.toLowerCase()} group ${slot.groupNumber} is full`,
+        failedSlots,
+      );
+    }
+
+    const demandContext = {
+      heldSlotIds,
+      student: student._id,
+      term: term._id,
+      source: SCHEDULE_SOURCES.ADVISING,
+      version: existingSchedule.version,
+    };
+
+    try {
+      // REQ-74: complete: false, a course may hold only some of its lecture/tutorial/lab groups
+      validateScheduleSlots(slots, { term: term._id, complete: false });
+      validateAdvisingEligibility(student, slots, await mandatoryCourseIds(student._id));
+
+      const slotCourses = [
+        ...new Map(slots.map((slot) => [String(slot.course._id), slot.course])).values(),
+      ];
+
+      // REQ-63: ticked mandatory courses stay in the draft even before their groups are picked
+      const { courses: selectedCourses, mandatoryIds } = await resolveMandatorySelection(
+        student,
+        term._id,
+        slotCourses,
+        [...new Set((input.courseIds ?? []).map(String))],
+      );
+
+      // A save never removes a course already in the draft; removing has its own rules.
+      // REQ-63/61/64: a mandatory course leaves only through an approved removal request.
+      // REQ-74/72: an other course waiting for its groups stays (Remove course is REQ-72's action),
+      // so "Save draft" can't silently delete courses that have no group yet.
+      const selectedIds = new Set(selectedCourses.map((course) => String(course._id)));
+      const keptIds = [];
+      for (const item of existingSchedule.items ?? []) {
+        const courseId = String(item.course?._id ?? item.course);
+        if (selectedIds.has(courseId)) continue;
+        if (mandatoryIds.has(courseId)) {
+          const mandatory = await Course.findById(courseId).select('code').lean();
+          throw new AppError(
+            409,
+            `${mandatory?.code ?? 'This course'} is a mandatory course. It can only be removed through an approved mandatory-course removal request`,
+          );
+        }
+        keptIds.push(courseId);
+      }
+      if (keptIds.length) {
+        const kept = await Course.find({ _id: { $in: keptIds } })
+          .select('code name type creditHours prerequisites')
+          .lean();
+        selectedCourses.push(...kept);
+      }
+
+      await validatePrerequisites(student._id, selectedCourses);
+
+      // REQ-60: undefined keeps the saved choice, null removes the project, { season } adds or
+      // changes it. Eligibility is re-checked on the server whenever it is added or changed.
+      const savedProject = existingSchedule.bachelorProject ?? null;
+      let bachelorProject = savedProject
+        ? {
+            season: savedProject.season,
+            addedBy: savedProject.addedBy,
+            addedAt: savedProject.addedAt,
+          }
+        : null;
+      if (input.bachelorProject === null) bachelorProject = null;
+      else if (input.bachelorProject && input.bachelorProject.season !== savedProject?.season) {
+        const eligibility = await getBachelorEligibility(student);
+        if (!eligibility.isEligible) {
+          throw new AppError(
+            409,
+            `This student is not eligible for the bachelor project. ${eligibility.explanation}`,
+          );
+        }
+        bachelorProject = {
+          season: input.bachelorProject.season,
+          addedBy: viewer._id,
+          addedAt: new Date(),
+        };
+      }
+      if (bachelorProject) validateBachelorCompanions(selectedCourses);
+
+      const creditHours = validateCreditHours(
+        student,
+        selectedCourses,
+        mandatoryIds,
+        await activeExtraHours(student._id, term._id, session),
+      );
+
+      if (capacityError) throw Object.assign(capacityError, { demandContext });
+
+      const items = scheduleItems(slots);
+      for (const course of selectedCourses) {
+        if (!items.some((item) => String(item.course) === String(course._id)))
+          items.push({ course: course._id, slots: [] });
+      }
+
+      // REQ-22/26: a draft holds its seats, like the seeded drafts and template assignments do.
+      // Seats move with the draft in one transaction, so counts never drift.
+      const newSlotIds = new Set(slots.map((slot) => String(slot._id)));
+      const added = slots.filter((slot) => !heldSlotIds.has(String(slot._id)));
+      const removed = [...heldSlotIds].filter((id) => !newSlotIds.has(id));
+
+      const schedule = await (async () => {
+        for (const slot of added) {
+          const taken = await Slot.findOneAndUpdate(
+            { _id: slot._id, $expr: { $lt: ['$assignedCount', '$capacity'] } },
+            { $inc: { assignedCount: 1 } },
+            { session },
+          );
+          if (!taken) {
+            throw Object.assign(capacityFailure(slot, [slot]), { demandContext });
+          }
+        }
+        if (removed.length) {
+          await Slot.updateMany(
+            { _id: { $in: removed }, assignedCount: { $gt: 0 } },
+            { $inc: { assignedCount: -1 } },
+            { session },
+          );
+        }
+
+        const updated = await StudentSchedule.findOneAndUpdate(
+          {
+            _id: existingSchedule._id,
+            version: existingSchedule.version,
+            processedAt: null,
+          },
+          {
+            $set: {
+              items,
+              bachelorProject,
+              source: SCHEDULE_SOURCES.ADVISING,
+              template: null,
+              processedAt: null,
+            },
+            $inc: {
+              version: 1,
+            },
+          },
+          {
+            returnDocument: 'after',
+            runValidators: true,
+            session,
+          },
+        );
+
+        if (!updated) {
+          throw new AppError(
+            409,
+            'The advising schedule was updated by someone else. Reload it before saving again',
+          );
+        }
+        return updated;
+      })();
+
+      await markAdvisingDraftSaved(student._id, session);
+
+      const preference = await getPreferences(student._id, term._id);
+
+      return {
+        student,
+        term,
+        schedule: serializeSchedule(schedule),
+        preference,
+        totalCreditHours: creditHours.selected,
+        creditHours,
+      };
+    } catch (error) {
+      // Keep the original capacity-first response without observing invalid drafts.
+      if (error.hasErrorLabel?.('TransientTransactionError')) throw error;
+      throw capacityError || error;
+    }
+  }
 }
 const meetingsOverlap = (a, b) =>
   a.some((m) =>

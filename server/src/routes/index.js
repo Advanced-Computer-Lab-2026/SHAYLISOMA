@@ -37,6 +37,8 @@ import deferredChargeRoutes from './deferredCharge.routes.js';
 import settlementDocumentRoutes from './settlementDocument.routes.js';
 import financialRecordRoutes from './financialRecord.routes.js';
 import homeRoutes from './home.routes.js';
+import peerBridgeRoutes from '../features/peerBridge/peerBridge.routes.js';
+import advisorWorkloadRoutes from './advisorWorkload.routes.js';
 
 import demandAnalyticsRoutes from './demandAnalytics.routes.js';
 
@@ -86,6 +88,8 @@ router.use('/settlement-documents', settlementDocumentRoutes); // REQ-94
 
 router.use('/extra-hours-financial-records', financialRecordRoutes); // REQ-97, REQ-98
 router.use('/home', homeRoutes);
+router.use(peerBridgeRoutes); // PeerBridge Sprint 3
+router.use('/advisor-workload', advisorWorkloadRoutes);
 
 router.use('/demand-analytics', demandAnalyticsRoutes);
 

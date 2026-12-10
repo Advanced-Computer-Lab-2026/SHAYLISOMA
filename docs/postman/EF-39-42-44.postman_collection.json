@@ -1,0 +1,248 @@
+{
+  "info": {
+    "name": "Advisa Delegator ? Batch 1",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5000"
+    },
+    {
+      "key": "coordinatorToken",
+      "value": ""
+    },
+    {
+      "key": "advisorToken",
+      "value": ""
+    },
+    {
+      "key": "caseId",
+      "value": ""
+    },
+    {
+      "key": "baseline",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Capture Coordinator workload",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/advisor-workload",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{coordinatorToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+              "pm.test('Response matches Batch 1 contract', () => {",
+              "  const data = pm.response.json().data;",
+              "  pm.expect(data.department).to.include.keys('assignedStudentCount', 'actionableCaseCount', 'weightedWorkload', 'breakdown');",
+              "  pm.expect(data.cases, 'isolated fixture should contain an actionable case').to.not.be.empty;",
+              "  pm.collectionVariables.set('baseline', JSON.stringify(data));",
+              "  pm.collectionVariables.set('caseId', data.cases[0]._id);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Preview case",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/advisor-workload/allocation-preview?caseId={{caseId}}",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{coordinatorToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+              "pm.test('Response matches Batch 1 contract', () => {",
+              "  const data = pm.response.json().data;",
+              "  pm.expect(data.case._id).to.eql(pm.collectionVariables.get('caseId'));",
+              "  const recommendation = data.advisors.find(advisor => advisor.recommended);",
+              "  if (recommendation) pm.expect(recommendation.after).to.be.at.most(data.provisionalCapacity);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Compare Coordinator workload after preview",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/advisor-workload",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{coordinatorToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+              "pm.test('Response matches Batch 1 contract', () => {",
+              "  pm.expect(pm.response.json().data).to.deep.eql(JSON.parse(pm.collectionVariables.get('baseline')));",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Malformed case ID",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/advisor-workload/allocation-preview?caseId=invalid",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{coordinatorToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.test('Status is 400', () => pm.response.to.have.status(400));"]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Advisor cannot read workload",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/advisor-workload",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{advisorToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.test('Status is 403', () => pm.response.to.have.status(403));"]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Advisor cannot preview",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/advisor-workload/allocation-preview?caseId={{caseId}}",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{advisorToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.test('Status is 403', () => pm.response.to.have.status(403));"]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Anonymous session cannot read workload",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/advisor-workload",
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.test('Status is 401', () => pm.response.to.have.status(401));"]
+          }
+        }
+      ]
+    }
+  ]
+}

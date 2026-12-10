@@ -1,0 +1,156 @@
+{
+  "info": {
+    "name": "Advisa Delegator - Direct and Graduation Coverage",
+    "description": "Sign in through the existing application login API before using each role's request. Use the cookie jar and the same base URL for sign-in. Approval and withdrawal write records.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5173/api"
+    },
+    {
+      "key": "caseId",
+      "value": ""
+    },
+    {
+      "key": "snapshotId",
+      "value": ""
+    },
+    {
+      "key": "approvalKey",
+      "value": ""
+    },
+    {
+      "key": "draftId",
+      "value": ""
+    },
+    {
+      "key": "recipientId",
+      "value": ""
+    },
+    {
+      "key": "draftVersion",
+      "value": "1"
+    }
+  ],
+  "item": [
+    {
+      "name": "List eligible direct cases",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/advisor-workload/delegatable-cases",
+        "description": "Coordinator. Private drafts appear only after current author permission. Copy the requested opaque _id to caseId."
+      }
+    },
+    {
+      "name": "Preview direct delegation",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/advisor-workload/direct-delegation-preview?caseId={{caseId}}",
+        "description": "Coordinator. Copy snapshotId from the response. A private draft proposes only the named advisor."
+      }
+    },
+    {
+      "name": "Approve direct delegation",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/advisor-workload/optimization-preview/approve",
+        "description": "Coordinator. Creates a real grant. Use disposable data or an explicitly selected evaluation case. Reuse the same key and body only for retries.",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"snapshotId\": \"{{snapshotId}}\",\n  \"directCaseId\": \"{{caseId}}\",\n  \"caseIds\": [\n    \"{{caseId}}\"\n  ],\n  \"hours\": 24,\n  \"reason\": \"Temporary academic coverage\",\n  \"idempotencyKey\": \"{{approvalKey}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "Approve a direct delegation with an override",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/advisor-workload/optimization-preview/approve",
+        "description": "Coordinator. Pick from eligibleRecipients in the preview. Private graduation drafts require the recipient named by the author.",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"snapshotId\": \"{{snapshotId}}\",\n  \"directCaseId\": \"{{caseId}}\",\n  \"caseIds\": [\n    \"{{caseId}}\"\n  ],\n  \"hours\": 24,\n  \"reason\": \"Temporary academic coverage\",\n  \"idempotencyKey\": \"{{approvalKey}}\",\n  \"recipientOverrides\": [\n    {\n      \"caseId\": \"{{caseId}}\",\n      \"recipientId\": \"{{recipientId}}\",\n      \"reason\": \"Continuity during leave\"\n    }\n  ]\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "List author coverage options",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/graduation-plans/{{draftId}}/coverage",
+        "description": "Original draft author only."
+      }
+    },
+    {
+      "name": "Give draft coverage permission",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/graduation-plans/{{draftId}}/coverage",
+        "description": "Original draft author. Use the version from the saved draft.",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"recipientId\": \"{{recipientId}}\",\n  \"version\": {{draftVersion}}\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "Withdraw draft permission and coverage",
+      "request": {
+        "method": "DELETE",
+        "url": "{{baseUrl}}/graduation-plans/{{draftId}}/coverage",
+        "description": "Original draft author. Revokes active coverage when present."
+      }
+    },
+    {
+      "name": "List my delegated work",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/advisor-workload/me/delegations",
+        "description": "Recipient advisor. The active graduation grant returns the plan ID as source."
+      }
+    },
+    {
+      "name": "Load delegated graduation options",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/graduation-plans/{{draftId}}/delegated-options",
+        "description": "Active named recipient only. Read or save the same plan through the usual graduation plan endpoints."
+      }
+    }
+  ]
+}

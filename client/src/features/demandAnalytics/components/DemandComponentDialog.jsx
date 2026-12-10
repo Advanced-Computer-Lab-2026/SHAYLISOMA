@@ -16,7 +16,7 @@ import { useFetch } from '../../../hooks/useFetch';
 import { demandAnalyticsApi } from '../api';
 import { glass, radius, tones } from '../../../theme/tokens';
 import CapacityScenario from './CapacityScenario';
-import { formatMetric } from '../demandMetrics';
+import { formatMetric, metricBand } from '../demandMetrics';
 
 const metrics = [
   ['capacity', 'Capacity'],
@@ -27,17 +27,17 @@ const metrics = [
   ['shortage', 'Seat shortage'],
 ];
 
-function PreviewSnapshot({ data, component, isForecast }) {
+function PreviewSnapshot({ data, component, isForecast, demandTone }) {
   const { assigned, capacity, available, unmet, pressure, shortage } = data.metrics;
   const overview = [
     ['Seats taken', `${assigned} / ${capacity}`, `${available} free`],
     [
-      isForecast ? 'Students still to seat' : 'Students blocked',
+      isForecast ? 'Students still to seat' : 'Previously blocked students',
       formatMetric(unmet),
       null,
       unmet > 0,
     ],
-    ['Demand pressure', formatMetric(pressure, 'pressure'), null, pressure > 100],
+    ['Demand pressure', formatMetric(pressure, 'pressure'), null, Number.isFinite(pressure)],
     ['Seats short', formatMetric(shortage), null, shortage > 0],
   ];
   return (
@@ -60,7 +60,7 @@ function PreviewSnapshot({ data, component, isForecast }) {
             <Typography variant="caption" sx={{ color: 'text.secondary' }}>
               {label}
             </Typography>
-            <Typography variant="h5" sx={{ color: alert ? 'error.main' : 'text.primary' }}>
+            <Typography variant="h5" sx={{ color: alert ? demandTone.fg : 'text.primary' }}>
               {value}
             </Typography>
             {detail && (
@@ -104,8 +104,13 @@ function PreviewSnapshot({ data, component, isForecast }) {
       <Typography variant="caption" sx={{ display: 'block', mt: 1.25, color: 'text.secondary' }}>
         {isForecast
           ? 'Students still to seat are counted from accepted plans, excluding those with a reservation.'
-          : 'Reservations can include advising drafts. Blocked students have recorded assignment attempts that failed because all groups for this component were full.'}
+          : 'Reservations can include advising drafts. Earlier assignment attempts failed when all groups for this component were full.'}
       </Typography>
+      {!isForecast && unmet > 0 && available > 0 && (
+        <Typography variant="caption" sx={{ display: 'block', mt: 0.5, color: 'text.secondary' }}>
+          Check whether these students can now take the open seats.
+        </Typography>
+      )}
     </Box>
   );
 }
@@ -125,6 +130,7 @@ export default function DemandComponentDialog({
     [offering, component, cohort.major, cohort.semester, demand],
   );
   if (suggestion) {
+    const demandTone = tones[metricBand(data?.metrics, 'pressure').tone];
     return (
       <Dialog open onClose={onClose} fullWidth maxWidth="md" aria-labelledby="demand-preview-title">
         <DialogTitle
@@ -139,8 +145,8 @@ export default function DemandComponentDialog({
               {!isForecast && data?.metrics.unmet > 0 && (
                 <Chip
                   size="small"
-                  label={`${data.metrics.unmet} ${data.metrics.unmet === 1 ? 'student' : 'students'} blocked`}
-                  sx={{ bgcolor: tones.red.bg, color: tones.red.fg }}
+                  label={`${data.metrics.unmet} ${data.metrics.unmet === 1 ? 'student' : 'students'} previously blocked`}
+                  sx={{ bgcolor: demandTone.bg, color: demandTone.fg }}
                 />
               )}
             </Box>
@@ -167,7 +173,12 @@ export default function DemandComponentDialog({
                 gridTemplateColumns: { xs: '1fr', md: 'minmax(0, 36fr) minmax(0, 64fr)' },
               }}
             >
-              <PreviewSnapshot data={data} component={component} isForecast={isForecast} />
+              <PreviewSnapshot
+                data={data}
+                component={component}
+                isForecast={isForecast}
+                demandTone={demandTone}
+              />
               <Box sx={{ minWidth: 0, p: 2.5 }}>
                 <CapacityScenario
                   offering={offering}

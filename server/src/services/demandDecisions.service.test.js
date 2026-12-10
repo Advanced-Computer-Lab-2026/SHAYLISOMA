@@ -92,6 +92,18 @@ test('overbooked capacity reviews use the demand pressure band', () => {
   }
 });
 
+test('a Medium component with a blocked merge remains visible when every group is at least 70% occupied', () => {
+  const tutorials = [
+    { ...source, capacity: 20, assignedCount: 14 },
+    { ...target, capacity: 30, assignedCount: 25 },
+  ];
+  const metrics = calculateComponentMetrics(tutorials, 0);
+  const [item] = recommendationsForComponent({ metrics }, tutorials, links);
+  assert.equal(item.priority, 'Medium');
+  assert.equal(item.mergeStatus, 'Blocked');
+  assert.equal(item.kind, 'review');
+});
+
 test('consolidation rejects timetable mismatches, reserved seats, missing demand, and dependent templates', () => {
   assert.equal(canConsolidate(groups, source, target, 4, links), true);
   assert.equal(canConsolidate(groups, source, target, 12, links), false);
