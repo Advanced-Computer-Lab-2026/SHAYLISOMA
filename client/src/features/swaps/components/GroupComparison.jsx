@@ -91,7 +91,7 @@ export default function GroupComparison({ current, desired, currentLabel = 'Now'
           ) : (
             <>
               <Box component="strong" sx={{ color: 'text.primary' }}>
-                {changed} of {total} sessions change.
+                {changed} of {total} course components change.
               </Box>
               <Box component="span" sx={{ display: 'block' }}>
                 Courses stay the same.

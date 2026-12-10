@@ -46,17 +46,7 @@ function MeetingCells({ entry, type }) {
   );
 }
 
-function CourseMeetings({
-  course,
-  current,
-  desired,
-  currentTitle,
-  desiredTitle,
-  chosen,
-  proposed,
-}) {
-  const fromTitle = `Current (${currentTitle})`;
-  const toTitle = `${proposed ? 'Final' : chosen ? 'New' : 'Preview'} (${desiredTitle})`;
+function CourseMeetings({ course, current, desired, fromTitle, toTitle }) {
   return (
     <Box
       component="table"
@@ -79,7 +69,10 @@ function CourseMeetings({
         '& thead th[scope="col"]': { fontWeight: 500, color: 'text.secondary' },
         '& tbody tr': {
           display: { xs: 'grid', md: 'table-row' },
-          gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.25fr) minmax(0, .75fr)',
+          gridTemplateColumns: {
+            xs: 'repeat(2, minmax(0, 1fr))',
+            sm: 'minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.25fr) minmax(0, .75fr)',
+          },
           borderTop: rowRule,
         },
         '& .swap-side-label': {
@@ -149,7 +142,7 @@ export default function RequestSwapComparison({
   desired,
   desiredTitle,
   chosen,
-  proposed = false,
+  proposalStatus,
 }) {
   const [position, setPosition] = useState({ group: desired._id, page: 1 });
   const sameGroup = position.group === desired._id;
@@ -158,6 +151,15 @@ export default function RequestSwapComparison({
   const page = sameGroup ? Math.min(position.page, Math.max(rows.length, 1)) : 1;
   const course = rows[page - 1];
   const currentTitle = groupTitle(current, { withTutorial: true });
+  const fromLabel = proposalStatus && proposalStatus !== 'PENDING' ? 'Original' : 'Current';
+  const toLabel =
+    proposalStatus === 'COMPLETED'
+      ? 'Assigned'
+      : proposalStatus
+        ? 'Proposed'
+        : chosen
+          ? 'New'
+          : 'Preview';
 
   return (
     <Box sx={{ mt: 2, minWidth: 0 }}>
@@ -177,7 +179,7 @@ export default function RequestSwapComparison({
       >
         <Box>
           <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-            Current schedule
+            {fromLabel} schedule
           </Typography>
           <Typography variant="h5" sx={{ color: 'accent.700' }}>
             {currentTitle}
@@ -186,11 +188,7 @@ export default function RequestSwapComparison({
         <ArrowForwardRounded aria-hidden sx={{ display: { xs: 'none', sm: 'block' } }} />
         <Box sx={{ overflowWrap: 'anywhere' }}>
           <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-            {proposed
-              ? 'Final proposed schedule'
-              : chosen
-                ? 'New schedule'
-                : 'Preview schedule · not selected'}
+            {toLabel} schedule{!proposalStatus && !chosen && ' � not selected'}
           </Typography>
           <Typography variant="h5" sx={{ color: 'ember.700' }}>
             {desiredTitle}
@@ -198,7 +196,7 @@ export default function RequestSwapComparison({
         </Box>
         <Box sx={{ borderLeft: { sm: rowRule }, pl: { sm: 1.5 } }}>
           <Typography variant="body2" sx={{ color: 'ember.700', fontWeight: 600 }}>
-            {changeCount(rows)} of {sessionCount(rows)} sessions change
+            {changeCount(rows)} of {sessionCount(rows)} course components change
           </Typography>
           {course && (
             <Box
@@ -279,10 +277,8 @@ export default function RequestSwapComparison({
               course={course}
               current={current}
               desired={desired}
-              currentTitle={currentTitle}
-              desiredTitle={desiredTitle}
-              chosen={chosen}
-              proposed={proposed}
+              fromTitle={`${fromLabel} (${currentTitle})`}
+              toTitle={`${toLabel} (${desiredTitle})`}
             />
           </>
         ) : (
@@ -313,13 +309,13 @@ export default function RequestSwapComparison({
           >
             <Box sx={{ minWidth: 0 }}>
               <Typography variant="body2" sx={{ mb: 0.5 }}>
-                Current · {currentTitle}
+                {fromLabel} · {currentTitle}
               </Typography>
               <MiniWeek items={current.items ?? []} />
             </Box>
             <Box sx={{ minWidth: 0 }}>
               <Typography variant="body2" sx={{ mb: 0.5 }}>
-                {proposed ? 'Final' : chosen ? 'New' : 'Preview'} · {desiredTitle}
+                {toLabel} · {desiredTitle}
               </Typography>
               <MiniWeek items={desired.items ?? []} />
             </Box>

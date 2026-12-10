@@ -5,7 +5,7 @@ import Tab from '@mui/material/Tab';
 import Tabs from '@mui/material/Tabs';
 import Typography from '@mui/material/Typography';
 import { useEffect, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import ConfirmDialog from '../../../components/common/ConfirmDialog';
 import ErrorState from '../../../components/common/ErrorState';
 import LoadingState from '../../../components/common/LoadingState';
@@ -36,7 +36,7 @@ const STATUS_DETAIL = {
 
 const scheduleLabel = (group) => groupTitle(group, { withTutorial: true });
 
-function Comparison({ proposalId }) {
+function Comparison({ proposalId, status }) {
   const { data, error, loading, reload } = useFetch(
     () => doubleSwitchApi.compare(proposalId),
     [proposalId],
@@ -49,12 +49,12 @@ function Comparison({ proposalId }) {
       current={data.current}
       desired={{ ...data.final, _id: proposalId }}
       desiredTitle={scheduleLabel(data.final)}
-      proposed
+      proposalStatus={status}
     />
   );
 }
 
-function ExchangeTable({ participants }) {
+function ExchangeTable({ participants, status }) {
   return (
     <Box
       component="table"
@@ -78,8 +78,8 @@ function ExchangeTable({ participants }) {
       <thead>
         <tr>
           <th scope="col">Participant</th>
-          <th scope="col">Current group</th>
-          <th scope="col">Final group</th>
+          <th scope="col">{status === 'PENDING' ? 'Current group' : 'Original group'}</th>
+          <th scope="col">{status === 'COMPLETED' ? 'Assigned group' : 'Proposed group'}</th>
         </tr>
       </thead>
       <tbody>
@@ -88,7 +88,11 @@ function ExchangeTable({ participants }) {
             <th scope="row">
               {label}
               <Typography component="div" variant="caption" sx={{ color: 'text.secondary' }}>
-                {accepted ? 'Accepted' : 'Awaiting confirmation'}
+                {accepted
+                  ? 'Accepted'
+                  : status === 'PENDING'
+                    ? 'Awaiting confirmation'
+                    : 'Did not accept'}
               </Typography>
             </th>
             <td>{scheduleLabel(current)}</td>
@@ -124,10 +128,21 @@ function Proposal({ proposal, busy, compareOpen, onCompare, onRespond }) {
         />
       </Box>
 
-      <ExchangeTable participants={participants} />
+      <Typography variant="body1" sx={{ fontWeight: 600, mb: 1 }}>
+        {status === 'COMPLETED' ? 'Your exchange' : 'Your proposed move'}
+        {' · '}
+        {scheduleLabel(participants[0].current)} → {scheduleLabel(participants[0].final)}
+      </Typography>
+      <ExchangeTable participants={participants} status={status} />
 
       <Box sx={{ my: 1, maxWidth: 360 }}>
-        <Typography role="status" variant="body2">
+        <Typography
+          id={`double-status-${_id}`}
+          tabIndex={-1}
+          role="status"
+          variant="body2"
+          aria-label={`${STATUS_LABEL[status]} · ${acceptedCount} of ${total} accepted`}
+        >
           {acceptedCount} of {total} accepted
         </Typography>
         <LinearProgress
@@ -145,7 +160,7 @@ function Proposal({ proposal, busy, compareOpen, onCompare, onRespond }) {
             ? 'Confirming the schedule exchange.'
             : acceptedByViewer
               ? 'You accepted. Waiting for the other confirmations.'
-              : 'Eligible for the same registered courses.'}{' '}
+              : 'Your courses stay the same. All three students must accept before any timetable changes.'}{' '}
           {expiresAt && !processing && `Deadline ${formatDateTime(expiresAt)}.`}
         </Typography>
       )}
@@ -159,6 +174,11 @@ function Proposal({ proposal, busy, compareOpen, onCompare, onRespond }) {
         <Button size="small" aria-expanded={compareOpen} onClick={onCompare}>
           {compareOpen ? 'Hide comparison' : 'Compare schedules'}
         </Button>
+        {status === 'COMPLETED' && (
+          <Button size="small" component={Link} to="/my-schedule">
+            View my schedule
+          </Button>
+        )}
         {pending && !processing && (
           <>
             {(!acceptedByViewer || busy === 'accept') && (
@@ -178,7 +198,7 @@ function Proposal({ proposal, busy, compareOpen, onCompare, onRespond }) {
           </>
         )}
       </Box>
-      {compareOpen && <Comparison proposalId={_id} />}
+      {compareOpen && <Comparison proposalId={_id} status={status} />}
     </Box>
   );
 }
@@ -191,7 +211,7 @@ export default function DoubleSwitches({ directCount, onScheduleChanged, childre
   const wasPending = useRef(new Set());
   const toast = useToast();
   const [comparisonId, setComparisonId] = useState(null);
-  const [decliningId, setDecliningId] = useState(null);
+  const [decision, setDecision] = useState(null);
   const [busy, setBusy] = useState(null);
   const [latest, setLatest] = useState(null);
 
@@ -228,6 +248,23 @@ export default function DoubleSwitches({ directCount, onScheduleChanged, childre
   );
   const pending = proposals.filter(({ status }) => status === 'PENDING');
   const history = proposals.filter(({ status }) => status !== 'PENDING');
+  const selected = pending.find(({ _id }) => _id === decision?.id);
+  const canRespond = Boolean(
+    selected && (decision.action === 'decline' || !selected.acceptedByViewer),
+  );
+
+  // A vote or background refresh can remove the control that opened the dialog.
+  useEffect(() => {
+    if (!decision || canRespond) return;
+    const frame = window.requestAnimationFrame(() => {
+      const target =
+        document.getElementById(`double-status-${decision.id}`) ??
+        document.getElementById('double-switch-tab');
+      target?.focus();
+      setDecision(null);
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [decision, canRespond]);
 
   function selectTab(_event, value) {
     const next = new URLSearchParams(params);
@@ -242,7 +279,6 @@ export default function DoubleSwitches({ directCount, onScheduleChanged, childre
     try {
       const { data: result } = await doubleSwitchApi.respond(id, action);
       setLatest(result);
-      setDecliningId(null);
       if (result.status === 'COMPLETED') {
         toast.success('Double Switch completed. Your new group is on My schedule.');
         onScheduleChanged();
@@ -269,9 +305,7 @@ export default function DoubleSwitches({ directCount, onScheduleChanged, childre
         busy={busy?.id === proposal._id ? busy.action : null}
         compareOpen={comparisonId === proposal._id}
         onCompare={() => setComparisonId((id) => (id === proposal._id ? null : proposal._id))}
-        onRespond={(action) =>
-          action === 'decline' ? setDecliningId(proposal._id) : void respond(proposal._id, action)
-        }
+        onRespond={(action) => setDecision({ id: proposal._id, action })}
       />
     );
   }
@@ -316,7 +350,8 @@ export default function DoubleSwitches({ directCount, onScheduleChanged, childre
         {error && <ErrorState error={error} onRetry={reload} />}
         {data && !pending.length && (
           <Typography variant="body2" sx={{ color: 'text.secondary', py: 0.75 }}>
-            No compatible Double Switch is available.
+            No pending Double Switch. Every minute we check open requests for three students who can
+            each move to a group they requested.
           </Typography>
         )}
         {pending.map(renderProposal)}
@@ -330,14 +365,26 @@ export default function DoubleSwitches({ directCount, onScheduleChanged, childre
         )}
       </Box>
       <ConfirmDialog
-        open={Boolean(decliningId)}
+        open={canRespond && decision?.action === 'accept'}
+        title="Accept this Double Switch?"
+        message={
+          selected &&
+          `You will move from ${scheduleLabel(selected.participants[0].current)} to ${scheduleLabel(selected.participants[0].final)}. Once all three students accept, their timetables change immediately. This exchange cannot be undone.`
+        }
+        confirmLabel="Confirm acceptance"
+        loading={busy?.action === 'accept'}
+        onClose={() => setDecision(null)}
+        onConfirm={() => canRespond && respond(selected._id, 'accept')}
+      />
+      <ConfirmDialog
+        open={canRespond && decision?.action === 'decline'}
         title="Decline this Double Switch?"
         message="The proposal will close for all three students. Your original swap request stays open."
         confirmLabel="Decline"
         destructive
         loading={busy?.action === 'decline'}
-        onClose={() => setDecliningId(null)}
-        onConfirm={() => respond(decliningId, 'decline')}
+        onClose={() => setDecision(null)}
+        onConfirm={() => canRespond && respond(selected._id, 'decline')}
       />
     </>
   );

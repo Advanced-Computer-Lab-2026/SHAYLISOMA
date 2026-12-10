@@ -360,7 +360,8 @@ export default function SwapRequestPage() {
                     <Typography variant="body2" sx={{ color: 'text.secondary' }}>
                       When a student in {desiredText(openRequest.desiredGroups)} with exactly your
                       courses accepts, your whole schedules swap straight away and you are notified.
-                      If nobody accepts before the swap deadline, the request expires.
+                      Your request can also form a Double Switch. In that case, all three students
+                      must confirm before the deadline.
                     </Typography>
                   </Box>
                 </Box>
@@ -565,7 +566,11 @@ export default function SwapRequestPage() {
                 Available swaps
               </Box>
             </SectionHeading>
-            <DoubleSwitches directCount={offers.length} onScheduleChanged={refresh}>
+            <DoubleSwitches
+              key={openRequest?._id ?? 'no-open-request'}
+              directCount={offers.length}
+              onScheduleChanged={refresh}
+            >
               <Typography variant="body2" sx={{ color: 'text.secondary', mb: 1.5 }}>
                 Students in other groups who want your group. Taking one trades your whole tutorial
                 schedule with theirs straight away.

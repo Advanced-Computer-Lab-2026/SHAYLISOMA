@@ -198,7 +198,7 @@ export default function ActiveSwapComparison({ current, desiredGroups }) {
             return (
               <Box key={desired.template} component="span" sx={{ display: 'block' }}>
                 {comparisons.length > 1 ? `${groupTitle(desired)} · ` : ''}
-                {changeCount(rows)} of {sessionCount(rows)} sessions change.
+                {changeCount(rows)} of {sessionCount(rows)} course components change.
                 {sameCourses && ' Courses stay the same.'}
               </Box>
             );
