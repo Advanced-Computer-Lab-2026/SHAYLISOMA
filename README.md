@@ -18,6 +18,12 @@ unfinished Sprint 2 workflows are implemented and tested; their end-to-end integ
 with those workflow owners. Storage, `googleapis`, and feature changes are delivered together.
 See the [testing report and reproduction steps](docs/testing/REQ-116-121.md).
 
+## Survivability score (Sprint 3)
+
+Administrators maintain course assessment timelines in Course offerings. Advisors and Coordinators can preview the score impact of eligible courses in the schedule builder. The score follows the current schedule’s visibility for students and staff, and includes a term timeline with the reasons behind it.
+
+Use the [survivability QA audit](docs/audits/survivability-score.md) for verification steps and the [Postman collection](docs/postman/survivability-score.postman_collection.json) for the score and timeline API requests.
+
 ## Registered courses (REQ-32)
 
 Normal and Advising Students can open **Registered courses** (`/registered-courses`) to view

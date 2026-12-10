@@ -59,6 +59,21 @@ function fixtures(t) {
           ]
         : [{ major: 'CS', semester: index + 1 }],
     isPublished: index !== 0,
+    assessments:
+      index === 0
+        ? [
+            {
+              _id: 'assessment-1',
+              type: 'MIDTERM',
+              title: 'Midterm',
+              date: '2026-02-01',
+              startTime: '09:00',
+              endTime: '11:00',
+              weight: 25,
+              isTentative: false,
+            },
+          ]
+        : [],
   }));
   const targetOffering = {
     _id: targetOfferingId,
@@ -173,6 +188,17 @@ test('REQ-24 copies complete unpublished drafts, skips existing courses and repo
   assert.deepEqual(result.summary, { copied: 2, skipped: 1, conflicts: 2 });
   assert.equal(result.copied.length, 2);
   assert.equal(result.copiedWithConflicts, 2);
+  assert.deepEqual(createdOfferings[0].assessments, [
+    {
+      type: 'MIDTERM',
+      title: 'Midterm',
+      date: '2026-10-02',
+      startTime: '09:00',
+      endTime: '11:00',
+      weight: 25,
+      isTentative: true,
+    },
+  ]);
   assert.equal(result.skipped[0].course, 'CSEN 103');
   assert.deepEqual(result.conflicts.map((conflict) => conflict.type).sort(), [
     'INSTRUCTOR',

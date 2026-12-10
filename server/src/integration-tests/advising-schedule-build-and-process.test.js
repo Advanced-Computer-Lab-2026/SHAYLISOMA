@@ -52,6 +52,30 @@ test(
       assert.match(again.message, /already in the draft/);
     });
 
+    await t.test('REQ-31/70: scores follow schedule visibility and preview only eligible courses', async () => {
+      const scoreUrl = `${base}/survivability`;
+      const staffUrl = `/schedules/students/${advising._id}/survivability`;
+      const unavailable = '000000000000000000000000';
+      const query = `${scoreUrl}?add=${course._id},${secondCourse._id},${unavailable}`;
+      assert.equal((await request(scoreUrl)).status, 401);
+      assert.equal((await request(scoreUrl, advising)).status, 403);
+      assert.equal((await request(scoreUrl, admin)).status, 403);
+      assert.equal((await request(staffUrl, advising)).status, 403);
+      assert.equal((await request('/schedules/mine/survivability', advising)).status, 403);
+      assert.equal((await request(`${scoreUrl}?add=invalid`, advisor)).status, 400);
+      const score = expectStatus(await request(query, advisor), 200);
+      assert.equal(score.version, version);
+      assert.equal(score.complete, true);
+      assert.equal(score.counts.courses, 1);
+      assert.equal(score.whatIf.length, 1);
+      assert.equal(score.whatIf[0].course, String(secondCourse._id));
+      assert.equal(score.whatIf[0].blocked, true);
+      assert.ok(score.whatIf[0].newReasons.length);
+      const readOnly = expectStatus(await request(staffUrl, admin), 200);
+      assert.equal(readOnly.version, version);
+      assert.equal(readOnly.score, score.score);
+    });
+
     await t.test('An action on an outdated version is refused', async () => {
       const stale = await request(`${base}/courses`, advisor, 'POST', {
         courseId: String(secondCourse._id),
@@ -155,6 +179,22 @@ test(
           instructors: ['Test instructor'],
           eligibleGroups: [{ major: 'CS', semester: 3 }],
           isPublished: true,
+          assessments: [
+            {
+              type: 'MIDTERM',
+              title: 'Midterm',
+              date: '2026-11-10',
+              startTime: '09:00',
+              endTime: '11:00',
+            },
+            {
+              type: 'FINAL',
+              title: 'Final',
+              date: '2027-01-20',
+              startTime: '09:00',
+              endTime: '12:00',
+            },
+          ],
           slots: [
             {
               type: 'LECTURE',

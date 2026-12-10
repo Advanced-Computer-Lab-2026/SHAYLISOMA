@@ -68,7 +68,7 @@ export async function getCurrentSchedule(studentId, viewer) {
   if (!canViewSchedule(viewer, student, null))
     throw new AppError(403, 'This schedule is not available to your role');
   const term = await AcademicTerm.findOne({ isCurrent: true }).select(
-    'season academicYear teachingStartDate teachingEndDate',
+    'season academicYear startDate teachingStartDate teachingEndDate',
   );
   const schedule = term
     ? await StudentSchedule.findOne({ student: studentId, term: term._id })

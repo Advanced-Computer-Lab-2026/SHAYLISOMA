@@ -120,8 +120,16 @@ test(
     const eligible = await call(scoped + '/eligible-courses', first);
     assert.ok(eligible.eligible.some((course) => course._id === String(alternative.course)));
     await call(scoped + '/eligible-courses', second, 'GET', undefined, 404);
+    await call(scoped + '/survivability', second, 'GET', undefined, 404);
     const created = await call(scoped, first, 'POST', {}, 201);
     assert.equal(created.schedule.version, 1);
+    const scorePreview = await call(scoped + '/survivability?add=' + alternative.course, first);
+    assert.equal(scorePreview.version, created.schedule.version);
+    assert.equal(scorePreview.counts.courses, 0);
+    assert.deepEqual(
+      scorePreview.whatIf.map(({ course }) => course),
+      [String(alternative.course)],
+    );
     await call(scoped + '/ready', first, 'POST', { version: 1 }, 409);
     await call(
       scoped,
@@ -135,6 +143,9 @@ test(
       slotIds: [String(alternative._id)],
     });
     assert.equal(draft.schedule.version, 2);
+    const savedScore = await call(scoped + '/survivability', first);
+    assert.equal(savedScore.version, draft.schedule.version);
+    assert.equal(savedScore.counts.courses, 1);
     assert.equal((await Slot.findById(alternative._id)).assignedCount, 1);
     await call(scoped, first, 'PUT', { version: 1, slotIds: [] }, 409);
     const after = await call(root, coordinator);
@@ -221,6 +232,7 @@ test(
     assert.equal((await AdvisorCaseDelegation.findById(grant._id)).status, 'COMPLETED');
     await call(scoped, first, 'GET', undefined, 404);
     await call(scoped + '/access', first, 'GET', undefined, 404);
+    await call(scoped + '/survivability', first, 'GET', undefined, 404);
     const persisted = await User.findById(student._id);
     assert.equal(String(persisted.studentProfile.assignedAdvisor), String(source._id));
     assert.equal(persisted.studentProfile.workflowStatus, 'READY_FOR_STUDENT_REVIEW');

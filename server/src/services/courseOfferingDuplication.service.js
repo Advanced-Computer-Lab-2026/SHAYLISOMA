@@ -2,6 +2,7 @@ import { AcademicTerm } from '../models/AcademicTerm.js';
 import { CourseOffering } from '../models/CourseOffering.js';
 import { Slot } from '../models/Slot.js';
 import { AppError } from '../utils/AppError.js';
+import { shiftTimeline } from './courseTimeline.js';
 
 const timeOverlaps = (left, right) =>
   left.day === right.day && left.startTime < right.endTime && right.startTime < left.endTime;
@@ -175,6 +176,7 @@ async function duplicateOnce(input) {
     const { sourceTerm, targetTerm, sourceRows, conflicts } = await loadDuplication(input, session);
     const copied = [];
     const skipped = [];
+    const dropped = [];
     const createdIds = new Map();
 
     for (const { offering: source, slots, skipped: alreadyExists } of sourceRows) {
@@ -184,6 +186,14 @@ async function duplicateOnce(input) {
           reason: 'Offering already exists in target term',
         });
         continue;
+      }
+
+      const timeline = shiftTimeline(source.assessments ?? [], sourceTerm, targetTerm);
+      if (timeline.dropped.length) {
+        dropped.push({
+          course: source.course.code,
+          reason: `Dropped timeline entries outside target term: ${timeline.dropped.map((title) => `"${title}"`).join(', ')}`,
+        });
       }
 
       const [created] = await CourseOffering.create(
@@ -196,6 +206,7 @@ async function duplicateOnce(input) {
               major,
               semester,
             })),
+            assessments: timeline.assessments,
             isPublished: false,
           },
         ],
@@ -238,13 +249,14 @@ async function duplicateOnce(input) {
       if (createdClashingOfferingId) copiedWithConflicts.add(createdClashingOfferingId);
     }
 
-    return {
+    const result = {
       sourceTerm: { season: sourceTerm.season, academicYear: sourceTerm.academicYear },
       targetTerm: { season: targetTerm.season, academicYear: targetTerm.academicYear },
       summary: { copied: copied.length, skipped: skipped.length, conflicts: conflicts.length },
       copied,
       copiedWithConflicts: copiedWithConflicts.size,
       skipped,
+      dropped,
       conflicts: conflicts.map((conflict) => ({
         ...conflict,
         offeringId: createdIds.get(conflict.offeringId),
@@ -255,6 +267,11 @@ async function duplicateOnce(input) {
         },
       })),
     };
+    if (dropped.length) {
+      result.dropped = dropped;
+      result.summary.dropped = dropped.length;
+    }
+    return result;
   });
 }
 

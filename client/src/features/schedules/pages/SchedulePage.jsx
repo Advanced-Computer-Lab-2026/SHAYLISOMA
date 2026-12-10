@@ -16,6 +16,7 @@ import { useAuth } from '../../../hooks/useAuth';
 import { useFetch } from '../../../hooks/useFetch';
 import { schedulesApi } from '../api';
 import WeeklySchedule from '../components/WeeklySchedule';
+import SurvivabilityCard from '../components/SurvivabilityCard';
 import ScheduleNotReady from '../components/ScheduleNotReady';
 import ScheduleOverview from '../components/ScheduleOverview';
 import CoordinatorScheduleActions from '../components/CoordinatorScheduleActions';
@@ -28,6 +29,29 @@ import { Panel } from '../../../components/layout/surfaces';
 
 const OBJECT_ID = /^[a-f\d]{24}$/i;
 
+// REQ-31: load the score only after the underlying schedule is visible to this viewer.
+function ScheduleSurvivability({ id, version, reloadSchedule }) {
+  const { data, loading, error, reload } = useFetch(
+    () => (id ? schedulesApi.studentSurvivability(id) : schedulesApi.mySurvivability()),
+    [id, version],
+  );
+  const stale = data && data.version !== version;
+  const retry = () => {
+    reloadSchedule();
+    reload();
+  };
+  return (
+    <SurvivabilityCard
+      result={stale ? null : data}
+      loading={loading}
+      error={
+        error || (stale ? { message: 'The schedule changed. Reload it to see its score.' } : null)
+      }
+      onRetry={retry}
+    />
+  );
+}
+
 // REQ-31
 export default function SchedulePage() {
   const { id } = useParams();
@@ -38,6 +62,14 @@ export default function SchedulePage() {
     [id],
   );
   const schedule = data?.schedule;
+  const score = schedule && (
+    <ScheduleSurvivability
+      key={schedule._id}
+      id={id}
+      version={schedule.version}
+      reloadSchedule={reload}
+    />
+  );
   const meetings = schedule ? weeklyMeetings(schedule.items) : [];
   const group = schedule?.template ? tutorialLabel(schedule.template) : undefined;
   const daysOff = [...daysWithoutMeetings(meetings).map(labelFor), 'Friday'].join(', ');
@@ -177,33 +209,37 @@ export default function SchedulePage() {
             ]}
           />
           {actionArea}
+          {score}
           <WeeklySchedule items={schedule.items} laneHeight={92} wrapNames />
         </Stack>
       ) : (
-        <Panel aria-label="Weekly timetable" sx={{ p: { xs: 2, sm: 3, lg: 4 } }}>
-          <WeeklySchedule
-            items={schedule.items}
-            framed={false}
-            laneHeight={84}
-            wrapNames
-            summary={false}
-            header={
-              <ScheduleOverview
-                own
-                status={
-                  schedule.processedAt ? 'PROCESSED' : data.student.studentProfile.workflowStatus
-                }
-                studentType={data.student.studentProfile.studentType}
-                term={data.term.name}
-                group={group}
-                courseCount={schedule.items.length}
-                sessionCount={meetings.length}
-                daysOff={daysOff}
-                facts={bachelorFacts}
-              />
-            }
-          />
-        </Panel>
+        <Stack spacing={2}>
+          {score}
+          <Panel aria-label="Weekly timetable" sx={{ p: { xs: 2, sm: 3, lg: 4 } }}>
+            <WeeklySchedule
+              items={schedule.items}
+              framed={false}
+              laneHeight={84}
+              wrapNames
+              summary={false}
+              header={
+                <ScheduleOverview
+                  own
+                  status={
+                    schedule.processedAt ? 'PROCESSED' : data.student.studentProfile.workflowStatus
+                  }
+                  studentType={data.student.studentProfile.studentType}
+                  term={data.term.name}
+                  group={group}
+                  courseCount={schedule.items.length}
+                  sessionCount={meetings.length}
+                  daysOff={daysOff}
+                  facts={bachelorFacts}
+                />
+              }
+            />
+          </Panel>
+        </Stack>
       )}
     </PageLayout>
   );

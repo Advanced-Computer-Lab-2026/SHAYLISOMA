@@ -1,7 +1,7 @@
 // Owner: Person 6 (Course offerings) — Reqs 22–27
 import { z } from 'zod';
 import { objectId, paginationQuery } from './common.validators.js';
-import { MAJORS, SLOT_TYPES, DAYS, values } from '../constants/enums.js';
+import { ASSESSMENT_TYPES, MAJORS, SLOT_TYPES, DAYS, values } from '../constants/enums.js';
 
 // Every message names the field in plain words: the offering form shows it under that input
 const time = (example) =>
@@ -56,6 +56,54 @@ const eligibleGroupSchema = z.object({
     .max(10, 'Semester must be 1–10'),
 });
 
+// Sprint 3 · Survivability score: one entry of the course timeline. Exams need their sitting
+// times (two exams can only clash if we know when they are); other entries may be a day only.
+const optionalTime = (example) =>
+  z.preprocess((value) => (value === '' ? null : value), time(example).nullable().optional());
+const EXAMS = [ASSESSMENT_TYPES.MIDTERM, ASSESSMENT_TYPES.FINAL];
+const assessmentSchema = z
+  .object({
+    _id: z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid assessment ID').optional(),
+    type: z.enum(values(ASSESSMENT_TYPES), { error: 'Select what this is' }),
+    title: z
+      .string({ error: 'Enter a title' })
+      .trim()
+      .min(1, 'Enter a title')
+      .max(80, 'Keep the title to 80 characters'),
+    date: z.iso.date({ error: 'Enter a valid date in YYYY-MM-DD format' }),
+    startTime: optionalTime('09:00'),
+    endTime: optionalTime('11:00'),
+    weight: z
+      .number({ error: 'Enter the weight as a number' })
+      .min(0, 'The weight cannot be negative')
+      .max(100, 'The weight cannot be more than 100')
+      .nullable()
+      .optional(),
+    isTentative: z.boolean().optional(),
+  })
+  .superRefine((entry, ctx) => {
+    const isExam = EXAMS.includes(entry.type);
+    if (isExam && !entry.startTime)
+      ctx.addIssue({ code: 'custom', path: ['startTime'], message: 'An exam needs a start time' });
+    if (isExam && !entry.endTime)
+      ctx.addIssue({ code: 'custom', path: ['endTime'], message: 'An exam needs an end time' });
+    if (Boolean(entry.startTime) !== Boolean(entry.endTime) && !isExam)
+      ctx.addIssue({
+        code: 'custom',
+        path: [entry.startTime ? 'endTime' : 'startTime'],
+        message: 'Enter both times, or neither',
+      });
+    if (entry.startTime && entry.endTime && entry.endTime <= entry.startTime)
+      ctx.addIssue({
+        code: 'custom',
+        path: ['endTime'],
+        message: 'End time must be later than start time',
+      });
+  });
+const timelineSchema = z
+  .array(assessmentSchema)
+  .max(60, 'A course timeline holds at most 60 entries');
+
 const reference = (what) =>
   z.string({ error: `Select a ${what}` }).regex(/^[0-9a-fA-F]{24}$/, `Select a ${what}`);
 
@@ -67,6 +115,7 @@ export const createOfferingSchema = z.object({
   eligibleGroups: z.array(eligibleGroupSchema).default([]),
   isPublished: z.boolean().optional(),
   slots: z.array(slotSchema).optional(),
+  assessments: timelineSchema.optional(),
 });
 
 export const updateOfferingSchema = z.object({
@@ -75,6 +124,8 @@ export const updateOfferingSchema = z.object({
   instructors: z.array(z.string().trim().min(1)).optional(),
   eligibleGroups: z.array(eligibleGroupSchema).optional(),
   isPublished: z.boolean().optional(),
+  // Sprint 3: when provided, this replaces the timeline; omitted entries are removed.
+  assessments: timelineSchema.optional(),
   // REQ-25: retain persisted IDs so existing slots are not recreated during offering edits.
   slots: z.array(slotSchema.extend({
     _id: z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid slot ID').optional(),

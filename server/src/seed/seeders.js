@@ -18,8 +18,8 @@ import { person10FinancialScenariosSeeder } from './data/person10FinancialScenar
 import { graduationTermsSeeder } from './data/graduationTerms.js';
 import { studentFixturesSeeder } from './studentFixtureInstall.js';
 import { evaluationAdvisorsSeeder } from './data/evaluationAdvisors.js';
-
 import { demandAnalyticsSeeder } from './data/demandAnalytics.js';
+import { courseTimelinesSeeder } from './data/courseTimelines.js';
 
 export const seeders = [
   usersSeeder, // Person 1 — staff accounts + demo students
@@ -40,4 +40,5 @@ export const seeders = [
   studentFixturesSeeder, // Lena and Adam test students (docs/testing/LENA-ADAM-TEST-STUDENTS.md)
   evaluationAdvisorsSeeder, // Synthetic evaluation advisor with no students (REQ-11–15)
   demandAnalyticsSeeder,
+  courseTimelinesSeeder, // Backfill assessment timelines after all published demo offerings exist.
 ];

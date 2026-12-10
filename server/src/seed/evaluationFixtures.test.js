@@ -365,6 +365,11 @@ test(
       lena.passwordHash,
       { legacy: true },
     );
+    const missingTimelines = await db.collection('courseofferings').countDocuments({
+      isPublished: true,
+      $or: [{ 'assessments.type': { $ne: 'MIDTERM' } }, { 'assessments.type': { $ne: 'FINAL' } }],
+    });
+    assert.equal(missingTimelines, 0, 'All published offerings, including evaluation fixtures, have timelines');
     const complete = await snapshot();
     assert.deepEqual(await installEvaluationFixtures({ password: PASSWORD }), {
       status: 'READY',

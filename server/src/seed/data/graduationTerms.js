@@ -34,6 +34,7 @@ import {
   submitPlan,
 } from '../../services/graduationPlan.service.js';
 import { demoTerm } from './calendar.js';
+import { buildCourseTimeline } from './courseTimelines.js';
 
 dayjs.extend(utc);
 dayjs.extend(timezone);
@@ -231,6 +232,9 @@ export const graduationTermsSeeder = {
       .lean();
     const springIds = new Set(springCourses.map((course) => String(course._id)));
     const winterOfferings = await CourseOffering.find({ term: winter._id }).lean();
+    const coursesById = new Map(
+      (await Course.find().lean()).map((course) => [String(course._id), course]),
+    );
     const copies = await CourseOffering.insertMany(
       winterOfferings.map((offering) => ({
         course: offering.course,
@@ -238,6 +242,14 @@ export const graduationTermsSeeder = {
         instructors: offering.instructors,
         eligibleGroups: offering.eligibleGroups.map(({ major, semester }) => ({ major, semester })),
         isPublished: offering.isPublished && springIds.has(String(offering.course)),
+        assessments:
+          offering.isPublished && springIds.has(String(offering.course))
+            ? buildCourseTimeline(
+                coursesById.get(String(offering.course)),
+                springDates,
+                offering.eligibleGroups,
+              )
+            : [],
       })),
     );
     const copyOf = new Map(

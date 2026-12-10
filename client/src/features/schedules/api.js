@@ -2,6 +2,10 @@ import http from '../../api/http';
 
 export const schedulesApi = {
   mine: () => http.get('/schedules/mine'),
+  // Sprint 3 · Survivability score of the student's own schedule
+  mySurvivability: () => http.get('/schedules/mine/survivability', { cache: false }),
+  studentSurvivability: (id) =>
+    http.get(`/schedules/students/${id}/survivability`, { cache: false }),
   get: (id) => http.get(`/schedules/students/${id}`),
   students: (query) =>
     http.get('/schedules/students', {
@@ -58,6 +62,12 @@ function advisingApi(base) {
       }),
     // REQ-79
     advisingValidation: (id) => get(`${base}/${id}/validation`),
+    // REQ-58 / REQ-70: score reads use the same direct or delegated scope as the draft.
+    survivability: (id, add = []) =>
+      http.get(`${base}/${id}/survivability`, {
+        params: add.length ? { add: add.join(',') } : undefined,
+        cache: false,
+      }),
     // REQ-80 / REQ-81 / REQ-82
     markAdvisingReady: (id, version) => http.post(`${base}/${id}/ready`, { version }),
     processAdvising: (id, version) => http.post(`${base}/${id}/process`, { version }),

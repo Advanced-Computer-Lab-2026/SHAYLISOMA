@@ -14,6 +14,7 @@ import { Slot } from '../../models/Slot.js';
 import { COURSE_TYPES, DAYS, MAJORS, SLOT_TYPES } from '../../constants/enums.js';
 import { createOfferingSchema } from '../../validators/courseOffering.validators.js';
 import { COURSES, LANGUAGES, SEMESTER_OVERRIDES } from './courses.js';
+import { buildCourseTimeline } from './courseTimelines.js';
 
 export const GROUPS_PER_COHORT = 2; // groups per major + semester (each with its own lectures)
 export const TUTORIALS_PER_GROUP = 3; // tutorials per group (each with its own tutorials and labs)
@@ -268,12 +269,20 @@ export const offeringsSeeder = {
       (await Course.find().select('code').lean()).map((c) => [c.code, String(c._id)]),
     );
     const { offerings, studyGroups } = planWinterOfferings();
+    const coursesByCode = new Map(COURSES.map((course) => [course.code, course]));
 
     // Same rules as POST /course-offerings (REQ-22); the planner already guarantees no room clashes
     const inputs = offerings.map(({ courseCode, ...offering }) => {
       if (!courseIds.has(courseCode)) throw new Error(`Seed the course ${courseCode} first`);
       return createOfferingSchema.parse({
         ...offering,
+        assessments: offering.isPublished
+          ? buildCourseTimeline(
+              coursesByCode.get(courseCode),
+              context.term,
+              offering.eligibleGroups,
+            )
+          : [],
         course: courseIds.get(courseCode),
         term: termId,
       });

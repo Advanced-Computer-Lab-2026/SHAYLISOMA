@@ -10,6 +10,7 @@ import { AppError } from '../utils/AppError.js';
 import { paginate, searchFilter } from '../utils/query.js';
 import { slotPopulation } from './scheduleTemplate.service.js';
 import { validateScheduleSlots } from './scheduleValidation.js';
+import { timelineDateErrors, timelineProblems } from './courseTimeline.js';
 
 // "Lecture group 2"
 const slotName = (slot) =>
@@ -80,9 +81,32 @@ async function assertReadyToPublish(offering, session) {
     ['LAB', 'lab', course?.labHours],
   ].filter(([, , hours]) => Number(hours) > 0);
   const missing = needed.filter(([type]) => count(type) === 0).map(([, name]) => name);
-  if (!missing.length) return;
-  const message = `${course?.code ?? 'This offering'} can't be published yet: add at least one ${missing.join(' and one ')} group first.`;
-  throw new AppError(409, message, [{ field: 'isPublished', message }]);
+  if (missing.length) {
+    const message = `${course?.code ?? 'This offering'} can't be published yet: add at least one ${missing.join(' and one ')} group first.`;
+    throw new AppError(409, message, [{ field: 'isPublished', message }]);
+  }
+  await assertTimelineReady(offering, session, course?.code);
+}
+
+// REQ-22 / REQ-25 · Sprint 3: incomplete timelines can be saved in a draft, within the term.
+function assertTimelineDates(assessments, term) {
+  const errors = timelineDateErrors(assessments, term);
+  if (errors.length) throw new AppError(400, 'Some timeline dates are outside the academic term', errors);
+}
+
+// Sprint 3 · Survivability score: a published offering always has its timeline (at least the
+// midterm and the final, every date inside the term), so a schedule built from published
+// offerings can always be scored.
+async function assertTimelineReady(offering, session, courseCode, { published = false } = {}) {
+  const term = await AcademicTerm.findById(offering.term)
+    .select('startDate endDate')
+    .session(session);
+  const problems = timelineProblems(offering.assessments ?? [], term);
+  if (!problems.length) return;
+  // already published: the edit is refused, the offering stays as it was
+  const why = published ? 'is published, so its timeline must stay complete' : "can't be published yet";
+  const message = `${courseCode ?? 'This offering'} ${why}: ${problems.join(', and ')}.`;
+  throw new AppError(409, message, [{ field: 'assessments', message }]);
 }
 
 async function validatePublicationChange(offeringId, nextState, session) {
@@ -203,8 +227,9 @@ export async function createOffering(input) {
     const courseExists = await Course.exists({ _id: input.course }).session(session);
     if (!courseExists) throw new AppError(404, 'Referenced course not found');
 
-    const termExists = await AcademicTerm.exists({ _id: input.term }).session(session);
-    if (!termExists) throw new AppError(404, 'Referenced academic term not found');
+    const term = await AcademicTerm.findById(input.term).select('startDate endDate').session(session);
+    if (!term) throw new AppError(404, 'Referenced academic term not found');
+    if (input.assessments) assertTimelineDates(input.assessments, term);
 
     let createdOffering;
     try {
@@ -253,10 +278,15 @@ export async function getOffering(id) {
   };
 }
 
-export async function updateOffering(id, { slots, ...input }) {
+export async function updateOffering(id, { slots, ...input }, { ifMatch } = {}) {
   return CourseOffering.db.transaction(async (session) => {
     const offering = await CourseOffering.findById(id).session(session);
     if (!offering) throw new AppError(404, 'Course offering not found');
+
+    // The timeline is replaced as a whole. Recheck the editor's snapshot on transaction retries.
+    if (input.assessments && ifMatch && ifMatch !== `"${offering.updatedAt?.toISOString()}"`) {
+      throw new AppError(409, 'This offering changed while you were editing. Close the editor, reload the offering and reapply your changes');
+    }
 
     // Moving an offering to another course or term would move its students' and schedule
     // groups' slots with it
@@ -285,12 +315,15 @@ export async function updateOffering(id, { slots, ...input }) {
       const courseExists = input.course
         ? await Course.exists({ _id: input.course }).session(session)
         : true;
-      const termExists = input.term
-        ? await AcademicTerm.exists({ _id: input.term }).session(session)
-        : true;
-
       if (!courseExists) throw new AppError(404, 'Referenced course not found');
-      if (!termExists) throw new AppError(404, 'Referenced academic term not found');
+    }
+
+    if (input.term || input.assessments) {
+      const term = await AcademicTerm.findById(input.term ?? offering.term)
+        .select('startDate endDate')
+        .session(session);
+      if (!term) throw new AppError(404, 'Referenced academic term not found');
+      assertTimelineDates(input.assessments ?? offering.assessments ?? [], term);
     }
 
     let updated = offering;
@@ -335,6 +368,10 @@ export async function updateOffering(id, { slots, ...input }) {
     // Checked last, so groups added in this same save count
     if (input.isPublished === true && !offering.isPublished) {
       await assertReadyToPublish(updated, session);
+    } else if (updated.isPublished && (input.assessments || input.term)) {
+      // a published offering keeps a complete timeline when it is edited
+      const course = await Course.findById(updated.course).select('code').session(session);
+      await assertTimelineReady(updated, session, course?.code, { published: true });
     }
 
     return updated;

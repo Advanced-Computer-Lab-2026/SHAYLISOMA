@@ -15,6 +15,7 @@ import LoadingState from '../../../../components/common/LoadingState';
 import StatusChip from '../../../../components/common/StatusChip';
 import { rowRule } from '../../../../components/layout/surfaceTokens';
 import { labelFor } from '../../../../constants/labels';
+import { useFetch } from '../../../../hooks/useFetch';
 
 const REASONS = {
   COMPLETED: 'Already completed',
@@ -37,6 +38,32 @@ const rowLayout = {
   gap: { xs: 0.75, md: 1.5 },
 };
 
+// Sprint 3 · Survivability score: what the draft's score becomes if this course is added, so
+// the Advisor sees the cost of a course before choosing it
+function WhatIfHint({ entry }) {
+  const score = entry.complete
+    ? `Score ${entry.score} / 100${entry.change < 0 ? ` (−${Math.abs(entry.change)})` : ''}`
+    : 'Score incomplete';
+  const [reason] = entry.newReasons;
+  return (
+    <Box sx={{ minWidth: 0 }}>
+      <Typography variant="body2" sx={{ color: entry.blocked ? 'error.main' : 'text.secondary' }}>
+        {entry.blocked ? 'Exam clash · ' : ''}
+        {score}
+        {entry.hasTentative ? ' · Tentative dates' : ''}
+      </Typography>
+      {reason && (
+        <Typography
+          variant="caption"
+          sx={{ display: 'block', color: 'text.secondary', overflowWrap: 'anywhere' }}
+        >
+          {reason}
+        </Typography>
+      )}
+    </Box>
+  );
+}
+
 function eligibilityText(course, excluded) {
   if (excluded) {
     const reason = REASONS[course.reason] ?? labelFor(course.reason);
@@ -55,6 +82,9 @@ export default function EligibleCoursesCard({
   studentName,
   remainingHours,
   draftCourseIds,
+  draftVersion,
+  draftSaving,
+  onRefreshDraft,
   bachelorCounts,
   onAdd,
   blockedReason,
@@ -95,6 +125,30 @@ export default function EligibleCoursesCard({
   }
 
   const eligible = data?.eligible ?? [];
+  // Sprint 3: one request scores the draft with each eligible course added in turn. It is asked
+  // again when the draft changes, because every answer is relative to the courses in it.
+  const candidateIds = eligible
+    .map(({ _id }) => String(_id))
+    .filter((id) => !draftCourseIds.has(id));
+  const candidateKey = candidateIds.join(',');
+  const whatIfFetch = useFetch(async () => {
+    if (draftSaving || !candidateKey) return { data: null };
+    const batches = [];
+    for (let index = 0; index < candidateIds.length; index += 60) {
+      batches.push(api.survivability(studentId, candidateIds.slice(index, index + 60)));
+    }
+    const answers = await Promise.all(batches);
+    if (answers.some(({ data }) => data.version !== draftVersion)) {
+      throw new Error('The draft changed. Refresh the previews.');
+    }
+    return { data: { version: draftVersion, entries: answers.flatMap(({ data }) => data.whatIf) } };
+  }, [api, studentId, candidateKey, draftVersion, draftSaving]);
+  const previewLoading = draftSaving || whatIfFetch.loading;
+  const whatIf = new Map(
+    !previewLoading && !whatIfFetch.error && whatIfFetch.data?.version === draftVersion
+      ? whatIfFetch.data.entries.map((entry) => [String(entry.course), entry])
+      : [],
+  );
   const excluded = data?.excluded ?? [];
   const types = [
     ...new Set([...eligible, ...excluded].map((course) => course.type).filter(Boolean)),
@@ -190,6 +244,27 @@ export default function EligibleCoursesCard({
               : 'After adding a course, choose its groups in the builder.'}
           </Typography>
         )}
+        {candidateKey && (previewLoading || whatIfFetch.error) && (
+          <Box
+            role={previewLoading ? 'status' : 'alert'}
+            sx={{ mt: 1, display: 'flex', flexWrap: 'wrap', gap: 1, alignItems: 'center' }}
+          >
+            <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+              {previewLoading ? 'Updating score previews…' : 'Score previews are unavailable.'}
+            </Typography>
+            {!previewLoading && (
+              <Button
+                size="small"
+                onClick={async () => {
+                  await onRefreshDraft();
+                  whatIfFetch.reload();
+                }}
+              >
+                Retry previews
+              </Button>
+            )}
+          </Box>
+        )}
       </Box>
       <DialogContent ref={results} sx={{ px: 0, py: 0, minHeight: 0 }}>
         {loading ? (
@@ -248,6 +323,7 @@ export default function EligibleCoursesCard({
                           alignItems: 'center',
                           flexWrap: 'wrap',
                           justifyContent: { md: 'flex-end' },
+                          minWidth: 0,
                         }}
                       >
                         <StatusChip
@@ -255,6 +331,10 @@ export default function EligibleCoursesCard({
                           label={status}
                           size="small"
                         />
+                        {/* Sprint 3 · what the survivability score becomes with this course */}
+                        {!inDraft && !unavailable && whatIf.get(String(course._id)) && (
+                          <WhatIfHint entry={whatIf.get(String(course._id))} />
+                        )}
                         {!inDraft && !unavailable && onAdd && addLimitReason && (
                           <Typography variant="body2" sx={{ color: 'text.secondary' }}>
                             {addLimitReason}
